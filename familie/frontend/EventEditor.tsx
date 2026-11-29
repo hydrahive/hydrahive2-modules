@@ -4,7 +4,7 @@ import { AdminConfirmDialog } from "@/features/cockpit/admin/ui"
 import { errorMessage, familieApi } from "./api"
 import { EventDialog } from "./EventDialog"
 import {
-  blankForm, formFromEvent, seriesFieldsChanged, toCreateBody, toOccurrenceBody, toSeriesBody, toUpdateBody, validateForm,
+  blankForm, formFromEvent, seriesDropsExceptions, seriesFieldsChanged, toCreateBody, toOccurrenceBody, toSeriesBody, toUpdateBody, validateForm,
   type EventForm,
 } from "./eventForm"
 import { SeriesChoiceDialog } from "./SeriesChoiceDialog"
@@ -20,8 +20,8 @@ interface Props {
   persons: Person[]
   mePersonId: number | null
   onClose: () => void
-  /** Etwas wurde gespeichert oder gelöscht: Termine neu laden. */
-  onChanged: () => void
+  /** Etwas wurde gespeichert oder gelöscht: Termine neu laden; `notice` ist eine Meldung für die Seite. */
+  onChanged: (notice?: string) => void
 }
 
 type Step = "form" | "series-save" | "series-delete" | "confirm-delete"
@@ -44,7 +44,7 @@ export function EventEditor({ request, calendars, persons, mePersonId, onClose, 
 
   const run = async (job: () => Promise<unknown>) => {
     setBusy(true); setError(null)
-    try { await job(); onChanged(); onClose() } catch (e) {
+    try { const notice = await job(); onChanged(typeof notice === "string" ? notice : undefined); onClose() } catch (e) {
       setError(errorMessage(e) || t("dialog.saveFailed")); setStep("form")
     } finally { setBusy(false) }
   }
@@ -66,7 +66,10 @@ export function EventEditor({ request, calendars, persons, mePersonId, onClose, 
   const saveAll = () => run(async () => {
     const master = await familieApi.event(original!.id)
     const body = toSeriesBody(form, original!, master)
-    if (Object.keys(body).length > 0) await familieApi.updateEvent(original!.id, body)
+    if (Object.keys(body).length === 0) return
+    const res = await familieApi.updateEvent(original!.id, body)
+    const n = res?.exceptions_dropped ?? 0
+    return n > 0 ? t("exceptionsDropped", { n }) : undefined
   })
 
   const remove = () => setStep(recurring ? "series-delete" : "confirm-delete")
@@ -81,6 +84,7 @@ export function EventEditor({ request, calendars, persons, mePersonId, onClose, 
       />
       {step === "series-save" && original && (
         <SeriesChoiceDialog mode="edit" busy={busy} onlyDisabled={seriesFieldsChanged(form, original)}
+          dropsExceptions={seriesDropsExceptions(form, original)}
           onOnly={() => void saveOnly()} onAll={() => void saveAll()} onClose={() => setStep("form")} />
       )}
       {step === "series-delete" && original && (

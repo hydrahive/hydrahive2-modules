@@ -45,6 +45,12 @@ def test_whoami_linked_returns_person(client, admin_headers, mama_headers) -> No
     body = client.get(f"{PREFIX}/me", headers=mama_headers).json()
     assert body["linked"] is True and body["hinweis"] is None and body["person"]["name"] == "Mama"
     assert body["person"]["username"] == "mama"
+    assert body["timezone"] == "Europe/Berlin"
+
+
+def test_whoami_unlinked_also_gets_family_timezone(client, fremd_headers) -> None:
+    # Die Oberfläche rechnet „heute“ und die Jetzt-Linie in dieser Zone (Review 7712a7bf).
+    assert client.get(f"{PREFIX}/me", headers=fremd_headers).json()["timezone"] == "Europe/Berlin"
 
 
 def test_unlinked_user_gets_no_data(client, admin_headers, mama_headers, fremd_headers) -> None:

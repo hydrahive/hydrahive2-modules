@@ -137,7 +137,7 @@ const wallText = (ms: number, withTime: boolean) => {
  * Die Verschiebung des Beginns gegenüber dem Vorkommen wird auf den Stammtermin übertragen, die Dauer kommt aus dem Formular.
  * Gibt nichts zurück, wenn sich die Zeit nicht geändert hat.
  */
-export function seriesTimeBody(f: EventForm, occ: FamilyEvent, master: FamilyEvent): Record<string, unknown> {
+function seriesTimeBody(f: EventForm, occ: FamilyEvent, master: FamilyEvent): Record<string, unknown> {
   const o = formFromEvent(occ)
   const unchanged = f.allDay === o.allDay && f.startDate === o.startDate && f.endDate === o.endDate &&
     (f.allDay || (f.startTime === o.startTime && f.endTime === o.endTime))
@@ -161,6 +161,14 @@ export function seriesFieldsChanged(f: EventForm, occ: FamilyEvent): boolean {
   const o = formFromEvent(occ)
   return !sameIds(f.personIds, o.personIds) || f.calendarId !== o.calendarId || f.visibility !== o.visibility ||
     buildRule(f.repeat) !== (occ.rrule ?? null)
+}
+
+/** Ändert „Ganze Serie“ Zeit oder Wiederholung? Dann löscht das Backend die Ausnahmen (`exceptions_dropped`). */
+export function seriesDropsExceptions(f: EventForm, occ: FamilyEvent): boolean {
+  const o = formFromEvent(occ)
+  const timeChanged = f.allDay !== o.allDay || f.startDate !== o.startDate || f.endDate !== o.endDate ||
+    (!f.allDay && (f.startTime !== o.startTime || f.endTime !== o.endTime))
+  return timeChanged || buildRule(f.repeat) !== (occ.rrule ?? null)
 }
 
 /** Update-Body für die ganze Serie: wie `toUpdateBody`, aber Zeit auf den Stammtermin übertragen. */

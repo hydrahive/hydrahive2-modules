@@ -12,15 +12,17 @@ interface Props {
   calendars: CalendarInfo[]
   onOpen: (e: FamilyEvent) => void
   onNewOn: (day: string) => void
+  /** Heute in der Zeitzone der Familie (Standard: Browser). */
+  today?: Date
 }
 
 const timeRange = (e: FamilyEvent, allDay: string) =>
   e.all_day ? allDay : `${e.start_local!.slice(11, 16)} – ${e.end_local!.slice(11, 16)}`
 
 /** Liste nach Tagen gruppiert. Leere Tage entfallen, außer heute – dort steht „Heute ist nichts geplant“. */
-export function AgendaView({ from, to, events, calendars, onOpen, onNewOn }: Props) {
+export function AgendaView({ from, to, events, calendars, onOpen, onNewOn, today }: Props) {
   const { t, i18n } = useTranslation("familie")
-  const todayKey = iso(new Date())
+  const todayKey = iso(today ?? new Date())
   const groups = useMemo(() => {
     const out: { key: string; items: FamilyEvent[] }[] = []
     for (let d = from; d < to; d = addDays(d, 1)) {

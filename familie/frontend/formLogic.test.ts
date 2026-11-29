@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  blankForm, formFromEvent, moveStart, seriesFieldsChanged, toCreateBody, toOccurrenceBody, toSeriesBody, toUpdateBody,
+  blankForm, formFromEvent, moveStart, seriesDropsExceptions, seriesFieldsChanged, toCreateBody, toOccurrenceBody, toSeriesBody, toUpdateBody,
   validateForm,
 } from "./eventForm"
 import { filterEvents, initialHidden } from "./filters"
@@ -98,6 +98,15 @@ describe("Termin-Formular", () => {
     expect(toOccurrenceBody(f, e)).toEqual({ title: "Sport (Halle)", start_local: "2026-12-14T18:00", end_local: "2026-12-14T19:00" })
     expect(seriesFieldsChanged(f, e)).toBe(true)
     expect(seriesFieldsChanged({ ...f, personIds: [2] }, e)).toBe(false)
+  })
+
+  it("„Ganze Serie“ warnt nur, wenn Zeit oder Wiederholung die Ausnahmen kosten", () => {
+    const occ = ev({ recurring: true, rrule: "FREQ=WEEKLY", occurrence_key: "2026-12-21T17:00:00",
+      start_local: "2026-12-21T17:00", end_local: "2026-12-21T18:00" })
+    const f = formFromEvent(occ)
+    expect(seriesDropsExceptions({ ...f, title: "Neu" }, occ)).toBe(false)
+    expect(seriesDropsExceptions({ ...f, startTime: "18:00" }, occ)).toBe(true)
+    expect(seriesDropsExceptions({ ...f, repeat: NO_REPEAT }, occ)).toBe(true)
   })
 
   it("„Ganze Serie“: Zeitverschiebung wird auf den Stammtermin übertragen, nicht auf das Vorkommen", () => {

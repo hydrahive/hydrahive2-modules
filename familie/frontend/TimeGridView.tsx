@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { addDays, eventColor, eventsOnDay, iso, sameDay, weekStart } from "./dates"
+import { addDays, eventColor, eventsOnDay, familyNow, iso, sameDay, weekStart } from "./dates"
+import { pressKey } from "./keys"
 import { EventChip } from "./EventChip"
 import { dayShort, hourLabel } from "./format"
 import { nowMinutes, placeEvents } from "./layout"
@@ -14,16 +15,18 @@ interface Props {
   onOpen: (e: FamilyEvent) => void
   /** Klick ins Raster: Tag und Uhrzeit (auf eine halbe Stunde gerundet); ganztägig = Klick in die Leiste oben. */
   onNewAt: (day: string, time: string | null) => void
+  /** IANA-Zeitzone der Familie für „heute“ und die Jetzt-Linie. */
+  timeZone?: string
 }
 
 const HOUR_PX = 48
 const FIRST_VISIBLE_HOUR = 7
 
 /** Zeitraster 0–24 Uhr mit ganztägiger Leiste oben, Jetzt-Linie und Scroll auf 7 Uhr. */
-export function TimeGridView({ mode, anchor, events, calendars, onOpen, onNewAt }: Props) {
+export function TimeGridView({ mode, anchor, events, calendars, onOpen, onNewAt, timeZone }: Props) {
   const { t, i18n } = useTranslation("familie")
   const scroller = useRef<HTMLDivElement>(null)
-  const [now, setNow] = useState(() => new Date())
+  const [now, setNow] = useState(() => familyNow(timeZone))
   const days = useMemo(() => {
     const first = mode === "week" ? weekStart(anchor) : anchor
     return Array.from({ length: mode === "week" ? 7 : 1 }, (_, i) => addDays(first, i))
@@ -31,9 +34,10 @@ export function TimeGridView({ mode, anchor, events, calendars, onOpen, onNewAt 
 
   useEffect(() => { scroller.current && (scroller.current.scrollTop = FIRST_VISIBLE_HOUR * HOUR_PX) }, [mode])
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000)
+    setNow(familyNow(timeZone))
+    const id = window.setInterval(() => setNow(familyNow(timeZone)), 60_000)
     return () => window.clearInterval(id)
-  }, [])
+  }, [timeZone])
 
   const cols = `3.25rem repeat(${days.length}, minmax(0, 1fr))`
   const dayEvents = days.map((d) => eventsOnDay(events, iso(d)))
@@ -64,7 +68,7 @@ export function TimeGridView({ mode, anchor, events, calendars, onOpen, onNewAt 
         {days.map((d, i) => (
           <div
             key={iso(d)} role="button" tabIndex={0} onClick={() => onNewAt(iso(d), null)}
-            onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onNewAt(iso(d), null) }}
+            onKeyDown={pressKey(() => onNewAt(iso(d), null))} aria-label={`${t("allDay")}: ${t("newEvent")}`}
             className="flex min-h-9 min-w-0 cursor-pointer flex-col gap-0.5 border-l border-s-rand p-0.5 hover:bg-s-hebung/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff]/45"
           >
             {dayEvents[i].filter((e) => e.all_day).map((e) => (
@@ -89,7 +93,8 @@ export function TimeGridView({ mode, anchor, events, calendars, onOpen, onNewAt 
             const today = sameDay(d, now)
             return (
               <div
-                key={key} onClick={(e) => onNewAt(key, clickTime(e))}
+                key={key} onClick={(e) => onNewAt(key, clickTime(e))} tabIndex={0} aria-label={t("newEvent")}
+                onKeyDown={pressKey(() => onNewAt(key, `${String(Math.min(23, Math.max(FIRST_VISIBLE_HOUR, now.getHours() + 1))).padStart(2, "0")}:00`))}
                 className={`relative cursor-pointer border-l border-s-rand ${today ? "bg-[#69d7ff]/[0.04]" : ""}`}
                 style={{ backgroundImage: "linear-gradient(to bottom, rgb(var(--hh-s-rand, 43 56 82) / 0.7) 1px, transparent 1px)", backgroundSize: `100% ${HOUR_PX}px` }}
               >

@@ -7,13 +7,15 @@ interface Props {
   busy?: boolean
   /** „Nur dieser Termin“ geht nicht, weil Felder der ganzen Serie geändert wurden. */
   onlyDisabled?: boolean
+  /** Zeit oder Wiederholung geändert: Ausnahmen der Serie gehen beim Speichern verloren – vorher sagen. */
+  dropsExceptions?: boolean
   onOnly: () => void
   onAll: () => void
   onClose: () => void
 }
 
 /** Rückfrage bei Serien: „Nur dieser Termin“ oder „Ganze Serie“. */
-export function SeriesChoiceDialog({ mode, busy = false, onlyDisabled = false, onOnly, onAll, onClose }: Props) {
+export function SeriesChoiceDialog({ mode, busy = false, onlyDisabled = false, dropsExceptions = false, onOnly, onAll, onClose }: Props) {
   const { t } = useTranslation("familie")
   const del = mode === "delete"
   const option = "flex w-full items-start gap-3 rounded-[4px] border border-s-rand bg-s-innen p-3 text-left transition-colors hover:border-[#69d7ff]/50 hover:bg-s-hebung focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]/45 disabled:opacity-50"
@@ -32,7 +34,7 @@ export function SeriesChoiceDialog({ mode, busy = false, onlyDisabled = false, o
         <button type="button" className={option} disabled={busy} onClick={onAll} autoFocus={onlyDisabled}>
           <Repeat size={18} className="mt-0.5 shrink-0 text-[#69d7ff]" />
           <span><span className="block text-sm font-bold text-[#e8eef8]">{t("series.all")}</span>
-            <span className="block text-xs text-[#9aa7bc]">{del ? t("series.allDeleteHint") : t("series.allHint")}</span></span>
+            <span className="block text-xs text-[#9aa7bc]">{del ? t("series.allDeleteHint") : dropsExceptions ? t("series.allTimeHint") : t("series.allHint")}</span></span>
         </button>
       </div>
     </AdminDialog>

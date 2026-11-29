@@ -13,8 +13,6 @@ const de = {
   setupFirstButton: "Familie einrichten",
 
   today: "Heute",
-  previous: "Zurück",
-  next: "Weiter",
   prevMonth: "Voriger Monat",
   nextMonth: "Nächster Monat",
   prevWeek: "Vorige Woche",
@@ -31,12 +29,13 @@ const de = {
   allDay: "Ganztägig",
   moreEvents: "+ {{n}} weitere",
   nothingToday: "Heute ist nichts geplant",
-  noEventsDay: "Nichts geplant",
   openDay: "Tag öffnen",
+  newOnDay: "Neuer Termin am {{day}}",
+  filteredAway: "Alle Termine in diesem Zeitraum sind ausgeblendet (Kalender oder Personen-Auswahl).",
+  resetFilter: "Alles zeigen",
+  exceptionsDropped: "Gespeichert. {{n}} verschobene oder abgesagte Einzeltermine der Serie gelten nicht mehr.",
   now: "Jetzt",
   recurring: "Wiederholt sich",
-  moved: "Verschoben",
-  mine: "Von dir",
   privateEvent: "Privat",
   participantsEvent: "Nur Beteiligte",
 
@@ -53,7 +52,6 @@ const de = {
   side: {
     calendars: "Kalender",
     people: "Personen",
-    allPeople: "Alle",
     showAll: "Alle zeigen",
     hide: "Ausblenden",
     show: "Einblenden",
@@ -141,8 +139,8 @@ const de = {
     onlyDisabled: "Du hast Personen, Kalender, Sichtbarkeit oder Wiederholung geändert. Das gilt nur für die ganze Serie.",
     all: "Ganze Serie",
     allHint: "Alle Termine der Serie ändern sich.",
+    allTimeHint: "Alle Termine der Serie ändern sich. Verschobene oder abgesagte Einzeltermine gelten danach nicht mehr.",
     allDeleteHint: "Alle Termine der Serie werden gelöscht.",
-    restore: "Wieder einsetzen",
   },
 
   setup: {
@@ -164,8 +162,6 @@ const de = {
     accountTaken: "Dieses Konto gehört schon zu einer anderen Person.",
     saveFailed: "Das hat nicht geklappt.",
     done: "Fertig",
-    adminOnly: "Nur Admins können Personen anlegen.",
-    youLabel: "Du",
   },
 }
 
@@ -185,8 +181,6 @@ const en: Texts = {
   setupFirstButton: "Set up family",
 
   today: "Today",
-  previous: "Back",
-  next: "Forward",
   prevMonth: "Previous month",
   nextMonth: "Next month",
   prevWeek: "Previous week",
@@ -203,12 +197,13 @@ const en: Texts = {
   allDay: "All day",
   moreEvents: "+ {{n}} more",
   nothingToday: "Nothing planned today",
-  noEventsDay: "Nothing planned",
   openDay: "Open day",
+  newOnDay: "New event on {{day}}",
+  filteredAway: "All events in this period are hidden (calendars or people filter).",
+  resetFilter: "Show all",
+  exceptionsDropped: "Saved. {{n}} moved or cancelled single events of the series no longer apply.",
   now: "Now",
   recurring: "Repeats",
-  moved: "Moved",
-  mine: "Yours",
   privateEvent: "Private",
   participantsEvent: "Participants only",
 
@@ -225,7 +220,6 @@ const en: Texts = {
   side: {
     calendars: "Calendars",
     people: "People",
-    allPeople: "Everyone",
     showAll: "Show all",
     hide: "Hide",
     show: "Show",
@@ -313,8 +307,8 @@ const en: Texts = {
     onlyDisabled: "You changed people, calendar, visibility or repeat. That only applies to the whole series.",
     all: "Whole series",
     allHint: "All events of the series change.",
+    allTimeHint: "All events of the series change. Moved or cancelled single events no longer apply afterwards.",
     allDeleteHint: "All events of the series are deleted.",
-    restore: "Restore",
   },
 
   setup: {
@@ -336,8 +330,6 @@ const en: Texts = {
     accountTaken: "This account already belongs to another person.",
     saveFailed: "That did not work.",
     done: "Done",
-    adminOnly: "Only admins can add people.",
-    youLabel: "You",
   },
 }
 

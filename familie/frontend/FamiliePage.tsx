@@ -6,7 +6,7 @@ import { CockpitTopbar } from "@/features/cockpit/CockpitTopbar"
 import { EmptyState } from "@/shared/EmptyState"
 import { AgendaView } from "./AgendaView"
 import { CalendarToolbar } from "./CalendarToolbar"
-import { iso, shift } from "./dates"
+import { familyNow, iso, shift } from "./dates"
 import { EventEditor, type EditorRequest } from "./EventEditor"
 import { filterEvents, loadHidden, saveHidden } from "./filters"
 import { MonthView } from "./MonthView"
@@ -29,6 +29,7 @@ export function FamiliePage() {
   const [editor, setEditor] = useState<EditorRequest | null>(null)
   const [setup, setSetup] = useState(false)
   const [sideOpen, setSideOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const isAdmin = base.me?.is_admin === true
   const linked = base.me?.linked === true
@@ -46,7 +47,9 @@ export function FamiliePage() {
   }
   const reloadAll = () => { base.reload(); ev.reload() }
 
-  const todayKey = iso(new Date())
+  const tz = base.me?.timezone
+  const today = familyNow(tz)
+  const todayKey = iso(today)
   const newOn = (day: string, time?: string, allDay?: boolean) => setEditor({ kind: "new", day, time, allDay })
   const openDay = (day: string) => { setAnchor(new Date(`${day}T12:00:00`)); setMode("day") }
   const calendars = base.calendars
@@ -75,10 +78,22 @@ export function FamiliePage() {
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <CalendarToolbar mode={ev.view} anchor={anchor} narrow={narrow} onMode={setMode}
-            onShift={(dir) => setAnchor(shift(ev.view, anchor, dir))} onToday={() => setAnchor(new Date())}
+            onShift={(dir) => setAnchor(shift(ev.view, anchor, dir))} onToday={() => setAnchor(familyNow(tz))}
             onNew={() => newOn(iso(anchor) > todayKey || ev.view === "day" ? iso(anchor) : todayKey)} onToggleSide={() => setSideOpen(!sideOpen)} />
           {ev.problem === "failed" && <p role="alert" className="border-b border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{t("loadError")}</p>}
+          {notice && (
+            <div role="status" className="flex items-center gap-3 border-b border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+              <span className="flex-1">{notice}</span>
+              <AdminAction onClick={() => setNotice(null)}>{t("dialog.close")}</AdminAction>
+            </div>
+          )}
           {ev.truncated && <p className="border-b border-s-rand bg-s-innen px-3 py-2 text-xs text-[#9aa7bc]">{t("truncated")}</p>}
+          {ev.events.length > 0 && shown.length === 0 && (
+            <div className="flex flex-wrap items-center gap-3 border-b border-s-rand bg-s-innen px-3 py-2 text-xs text-[#c5d2e6]">
+              <span>{t("filteredAway")}</span>
+              <AdminAction onClick={() => { setHidden([]); saveHidden([]); setPersonIds([]) }}>{t("resetFilter")}</AdminAction>
+            </div>
+          )}
           {ev.events.length === 0 && ev.problem === "none" && (
             <div className="border-b border-s-rand bg-s-box">
               <EmptyState src={leerBild} title={t("emptyTitle")} hint={t("emptyHint")} size={88} className="!py-4">
@@ -87,11 +102,11 @@ export function FamiliePage() {
             </div>
           )}
           {ev.view === "month" && <MonthView anchor={anchor} events={shown} calendars={calendars}
-            onOpen={(e) => setEditor({ kind: "open", event: e })} onNewOn={(d) => newOn(d)} onOpenDay={openDay} />}
+            onOpen={(e) => setEditor({ kind: "open", event: e })} onNewOn={(d) => newOn(d)} onOpenDay={openDay} today={today} />}
           {(ev.view === "week" || ev.view === "day") && <TimeGridView mode={ev.view} anchor={anchor} events={shown} calendars={calendars}
-            onOpen={(e) => setEditor({ kind: "open", event: e })} onNewAt={(d, time) => newOn(d, time ?? undefined, time === null)} />}
+            onOpen={(e) => setEditor({ kind: "open", event: e })} onNewAt={(d, time) => newOn(d, time ?? undefined, time === null)} timeZone={tz} />}
           {ev.view === "list" && <AgendaView from={ev.from} to={ev.to} events={shown} calendars={calendars}
-            onOpen={(e) => setEditor({ kind: "open", event: e })} onNewOn={(d) => newOn(d)} />}
+            onOpen={(e) => setEditor({ kind: "open", event: e })} onNewOn={(d) => newOn(d)} today={today} />}
         </div>
       </div>
     )
@@ -106,7 +121,7 @@ export function FamiliePage() {
       {editor && (
         <EventEditor key={JSON.stringify(editor.kind === "new" ? editor : [editor.event.id, editor.event.occurrence_key])} request={editor}
           calendars={calendars} persons={base.persons} mePersonId={base.me?.person?.id ?? null}
-          onClose={() => setEditor(null)} onChanged={ev.reload} />
+          onClose={() => setEditor(null)} onChanged={(n) => { setNotice(n ?? null); ev.reload() }} />
       )}
       {setup && <SetupPanel persons={base.persons} calendars={calendars} onChanged={reloadAll} onClose={() => setSetup(false)} />}
     </CockpitShell>

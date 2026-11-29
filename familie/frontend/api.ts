@@ -31,7 +31,7 @@ export const familieApi = {
   event: (id: number) => api.get<FamilyEvent>(`${BASE}/events/${id}`),
   createEvent: (body: EventBody) => api.post<FamilyEvent>(`${BASE}/events`, body),
   updateEvent: (id: number, body: Partial<EventBody> & { clear_color?: boolean; clear_rrule?: boolean }) =>
-    api.put<FamilyEvent>(`${BASE}/events/${id}`, body),
+    api.put<FamilyEvent & { exceptions_dropped?: number }>(`${BASE}/events/${id}`, body),
   deleteEvent: (id: number) => api.delete<void>(`${BASE}/events/${id}`),
   moveOccurrence: (id: number, key: string, body: Record<string, string | null>) =>
     api.put<unknown>(occ(id, key), body),

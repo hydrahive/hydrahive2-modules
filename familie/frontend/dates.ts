@@ -27,15 +27,31 @@ export function weekStart(d: Date): Date {
   return addDays(d, -((d.getDay() + 6) % 7))
 }
 
+/**
+ * „Jetzt“ als Wandzeit der Familie: ein Date, dessen lokale Felder (Jahr … Minute) die Uhrzeit in `timeZone` zeigen.
+ * So passen „heute“ und die Jetzt-Linie zu den Terminen (`start_local`), auch wenn der Browser anders eingestellt ist.
+ */
+export function familyNow(timeZone: string | undefined, now: Date = new Date()): Date {
+  if (!timeZone) return now
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(now)
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0)
+    return new Date(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"))
+  } catch {
+    return now
+  }
+}
+
 export function sameDay(a: Date, b: Date): boolean {
   return iso(a) === iso(b)
 }
 
-export function isWeekend(d: Date): boolean {
+function isWeekend(d: Date): boolean {
   return d.getDay() === 0 || d.getDay() === 6
 }
 
-export interface MonthCell {
+interface MonthCell {
   date: Date
   key: string
   inMonth: boolean
@@ -99,7 +115,7 @@ export function eventsOnDay(events: FamilyEvent[], day: string): FamilyEvent[] {
 }
 
 /** Ganztägige zuerst, dann nach Beginn, dann nach Titel. */
-export function compareEvents(a: FamilyEvent, b: FamilyEvent): number {
+function compareEvents(a: FamilyEvent, b: FamilyEvent): number {
   if (a.all_day !== b.all_day) return a.all_day ? -1 : 1
   const sa = a.all_day ? a.start_date! : a.start_local!
   const sb = b.all_day ? b.start_date! : b.start_local!
@@ -131,7 +147,7 @@ export function splitVisible<T>(items: T[], max = 3): { shown: T[]; more: number
 }
 
 /** Schmale Bildschirme (unter 640 px) zeigen statt des Monatsrasters die Liste. */
-export const NARROW_PX = 640
+const NARROW_PX = 640
 export function effectiveView<T extends string>(mode: T, width: number): T | "list" {
   return width < NARROW_PX && mode === "month" ? "list" : mode
 }

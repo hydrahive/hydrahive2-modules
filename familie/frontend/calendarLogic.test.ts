@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  addMonths, effectiveView, eventColor, eventDays, eventsOnDay, iso, monthGrid, plusHour, rangeFor, shift,
+  addMonths, effectiveView, eventColor, eventDays, eventsOnDay, familyNow, iso, monthGrid, plusHour, rangeFor, shift,
   splitVisible, weekStart,
 } from "./dates"
 import { buildRule, dayCodeOf, NO_REPEAT, parseRule, type RepeatChoice } from "./recurrence"
@@ -184,5 +184,21 @@ describe("Wiederholung: RRULE → Auswahl (Rückweg)", () => {
   it("Wochentag-Kürzel eines Datums", () => {
     expect(dayCodeOf("2026-12-07")).toBe("MO")
     expect(dayCodeOf("2026-12-13")).toBe("SU")
+  })
+})
+
+describe("Heute in der Zeitzone der Familie", () => {
+  it("23:30 UTC ist in Berlin schon der nächste Tag, in New York noch derselbe", () => {
+    const instant = new Date(Date.UTC(2026, 11, 7, 23, 30))
+    const berlin = familyNow("Europe/Berlin", instant)
+    expect(iso(berlin)).toBe("2026-12-08")
+    expect(berlin.getHours()).toBe(0)
+    expect(berlin.getMinutes()).toBe(30)
+    expect(iso(familyNow("America/New_York", instant))).toBe("2026-12-07")
+  })
+  it("ohne oder mit kaputter Zone bleibt die Browserzeit", () => {
+    const instant = new Date(Date.UTC(2026, 11, 7, 12, 0))
+    expect(familyNow(undefined, instant)).toBe(instant)
+    expect(familyNow("Mond/Krater", instant)).toBe(instant)
   })
 })

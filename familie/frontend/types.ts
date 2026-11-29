@@ -5,6 +5,8 @@ export interface Me {
   hinweis: string | null
   person: { id: number; name: string; color: string; username?: string | null } | null
   is_admin: boolean
+  /** IANA-Zeitzone der Familie; danach richten sich „heute“ und die Jetzt-Linie. */
+  timezone?: string
 }
 
 export interface Person {

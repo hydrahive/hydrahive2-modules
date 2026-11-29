@@ -65,6 +65,10 @@ describe("Monatsansicht", () => {
       calendars={cals} onOpen={noop} onNewOn={noop} onOpenDay={noop} />)
     expect(o).toContain("border-left-color:#ff0000")
   })
+  it("Tageszellen sind für Screenreader beschriftet", () => {
+    expect(out).toContain('aria-label="Neuer Termin am ')
+    expect(out).toContain('aria-label="Tag öffnen: ')
+  })
   it("lange Titel brechen im Monat auf zwei Zeilen um statt abgeschnitten zu werden", () => {
     expect(out).toContain("line-clamp-2")
     const grid = html(<TimeGridView mode="week" anchor={new Date(2026, 11, 7)} events={five} calendars={cals} onOpen={noop} onNewAt={noop} />)
@@ -179,5 +183,17 @@ describe("Wiederholungs-Auswahl", () => {
     expect(pick({ ...NO_REPEAT, freq: "daily", end: "until" })).toContain('type="date"')
     expect(pick({ ...NO_REPEAT, freq: "daily", end: "count" })).toContain("Terminen")
     expect(pick({ ...NO_REPEAT, freq: "daily" })).not.toContain('type="date"')
+  })
+})
+
+describe("Tastatur", () => {
+  it("Enter und Leertaste lösen aus, andere Tasten und Kinder-Elemente nicht", async () => {
+    const { pressKey } = await import("./keys")
+    let n = 0
+    const handler = pressKey(() => { n += 1 })
+    const self = {}
+    const fire = (key: string, target: object = self) => handler({ key, target, currentTarget: self, preventDefault: () => {} } as never)
+    fire("Enter"); fire(" "); fire("a"); fire("Enter", {})
+    expect(n).toBe(2)
   })
 })
