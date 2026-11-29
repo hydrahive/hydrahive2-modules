@@ -56,11 +56,19 @@ describe("Abo-Knöpfe nennen den Kalender", () => {
     const o = section()
     expect(o).toContain('aria-label="„Schulferien“ jetzt abholen"')
     expect(o).toContain('aria-label="„Schulferien“ entfernen"')
-    expect(section("en")).toContain("aria-label=\"Fetch “Schulferien” now\"")
+    expect(section("en")).toContain("aria-label=\"Fetch now: “Schulferien”\"")
     expect(section("en")).toContain("aria-label=\"Remove “Schulferien”\"")
   })
   it("sichtbarer Text des Abholen-Knopfs bleibt kurz", () => {
     expect(section()).toContain(">Jetzt abholen<")
+  })
+  it("sichtbarer Text steckt am Stück im Knopfnamen (WCAG 2.5.3, Review d91ca485)", () => {
+    for (const lng of ["de", "en"] as const) {
+      const o = section(lng)
+      const visible = lng === "de" ? "jetzt abholen" : "Fetch now"
+      const label = /aria-label="([^"]*)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?(?:Jetzt abholen|Fetch now)</.exec(o)?.[1] ?? ""
+      expect(label.toLowerCase(), lng).toContain(visible.toLowerCase())
+    }
   })
 })
 

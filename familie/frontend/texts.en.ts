@@ -61,7 +61,7 @@ export const en: Texts = {
     url: "Calendar address",
     add: "Subscribe",
     refresh: "Fetch now",
-    refreshOne: "Fetch “{{name}}” now",
+    refreshOne: "Fetch now: “{{name}}”",
     listLabel: "Subscribed calendars",
     stand: "As of: {{when}}",
     never: "Not fetched yet",
