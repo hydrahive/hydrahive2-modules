@@ -46,6 +46,8 @@ USERS = {
     "admin": ("user-admin", "admin"),
     "mama": ("user-mama", "user"),
     "fremd": ("user-fremd", "user"),
+    "opa": ("user-opa", "user"),
+    "boss": ("user-boss", "admin"),
 }
 # Wie bei den anderen Modulen: Test-Nutzer im von _hh_isolation angelegten Wegwerf-Verzeichnis, nie im echten System.
 (_ROOT / "config" / "users.json").write_text(

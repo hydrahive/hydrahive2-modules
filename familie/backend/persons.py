@@ -65,6 +65,8 @@ def update_person(person_id: int, body: PersonUpdate, principal: AuthPrincipal) 
             raise coded(status.HTTP_404_NOT_FOUND, "person_not_found")
         user_id = row["user_id"]
         if body.unlink:
+            # Private Termine hängen am Konto (created_by_user_id), nicht an der Person: sie bleiben privat und
+            # erscheinen wieder, sobald das Konto erneut verknüpft ist. Nie öffnen, nie löschen (Review bf630da8).
             user_id = None
         elif body.user_id:
             _check_user(conn, body.user_id, own_id=person_id)
@@ -82,6 +84,7 @@ def update_person(person_id: int, body: PersonUpdate, principal: AuthPrincipal) 
 def delete_person(person_id: int, principal: AuthPrincipal) -> None:
     require_admin(principal)
     with db(immediate=True) as conn:
+        # Private Termine des Kontos bleiben unverändert privat (siehe update_person) – kein Öffnen, kein Löschen.
         cur = conn.execute("DELETE FROM module_familie_persons WHERE id = ?", (person_id,))
         if cur.rowcount == 0:
             raise coded(status.HTTP_404_NOT_FOUND, "person_not_found")

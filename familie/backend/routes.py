@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Response, status
 
-from . import calendars, persons
+from . import calendars, events, events_query, persons
 from .access import Principal
-from .models import CalendarCreate, CalendarUpdate, PersonCreate, PersonUpdate
+from .models import CalendarCreate, CalendarUpdate, EventIn, EventUpdate, OccurrenceUpdate, PersonCreate, PersonUpdate
 
 router = APIRouter()
 
@@ -59,4 +59,50 @@ def update_calendar(calendar_id: int, body: CalendarUpdate, principal: Principal
 @router.delete("/calendars/{calendar_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_calendar(calendar_id: int, principal: Principal) -> Response:
     calendars.delete_calendar(calendar_id, principal)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/events")
+def list_events(principal: Principal, von: str, bis: str, calendar_id: int | None = None,
+                person_id: int | None = None) -> dict:
+    """Termine im Zeitraum [von, bis) – Datum oder Wandzeit der Familie; Serien sind aufgelöst."""
+    return events_query.list_events(principal, von, bis, calendar_id, person_id)
+
+
+@router.post("/events", status_code=status.HTTP_201_CREATED)
+def create_event(body: EventIn, principal: Principal) -> dict:
+    return events.create_event(body, principal)
+
+
+@router.get("/events/{event_id}")
+def get_event(event_id: int, principal: Principal) -> dict:
+    return events.get_event(event_id, principal)
+
+
+@router.put("/events/{event_id}")
+def update_event(event_id: int, body: EventUpdate, principal: Principal) -> dict:
+    return events.update_event(event_id, body, principal)
+
+
+@router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_event(event_id: int, principal: Principal) -> Response:
+    events.delete_event(event_id, principal)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/events/{event_id}/occurrences/{key}")
+def move_occurrence(event_id: int, key: str, body: OccurrenceUpdate, principal: Principal) -> dict:
+    """Ein Vorkommen einer Serie verschieben/ändern; `key` ist `occurrence_key` aus der Liste."""
+    return events.move_occurrence(event_id, key, body, principal)
+
+
+@router.post("/events/{event_id}/occurrences/{key}/cancel")
+def cancel_occurrence(event_id: int, key: str, principal: Principal) -> dict:
+    return events.cancel_occurrence(event_id, key, principal)
+
+
+@router.delete("/events/{event_id}/occurrences/{key}", status_code=status.HTTP_204_NO_CONTENT)
+def restore_occurrence(event_id: int, key: str, principal: Principal) -> Response:
+    """Absage/Verschiebung eines Vorkommens zurücknehmen."""
+    events.restore_occurrence(event_id, key, principal)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

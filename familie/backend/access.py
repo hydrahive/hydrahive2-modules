@@ -35,3 +35,11 @@ def require_member_or_admin(conn: sqlite3.Connection, principal: AuthPrincipal) 
     if person is None and principal.role != "admin":
         raise coded(status.HTTP_403_FORBIDDEN, NOT_LINKED)
     return person
+
+
+def require_member(conn: sqlite3.Connection, principal: AuthPrincipal) -> sqlite3.Row:
+    """Für Termine: nur wer mit einer Person verknüpft ist. Auch Admins ohne Verknüpfung sehen keine Termine."""
+    person = linked_person(conn, principal)
+    if person is None:
+        raise coded(status.HTTP_403_FORBIDDEN, NOT_LINKED)
+    return person
