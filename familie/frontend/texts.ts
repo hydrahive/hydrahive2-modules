@@ -49,6 +49,15 @@ const de = {
   adminNotLinkedTitle: "Du bist noch keiner Person zugeordnet",
   adminNotLinkedHint: "Lege dich unter „Familie einrichten“ als Person an und wähle dein Konto. Erst dann siehst du Termine.",
 
+  tile: {
+    title: "Heute und morgen",
+    today: "Heute",
+    tomorrow: "Morgen",
+    nothingToday: "Heute ist nichts geplant.",
+    nothingTomorrow: "Morgen ist nichts geplant.",
+    allDayShort: "Ganztägig",
+  },
+
   side: {
     calendars: "Kalender",
     people: "Personen",
@@ -216,6 +225,15 @@ const en: Texts = {
   vaultHint: "Unlock the vault and the events will appear.",
   adminNotLinkedTitle: "You are not assigned to a person yet",
   adminNotLinkedHint: "Add yourself as a person under “Set up family” and choose your account. Only then you will see events.",
+
+  tile: {
+    title: "Today and tomorrow",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    nothingToday: "Nothing planned today.",
+    nothingTomorrow: "Nothing planned tomorrow.",
+    allDayShort: "All day",
+  },
 
   side: {
     calendars: "Calendars",

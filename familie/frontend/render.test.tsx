@@ -13,6 +13,7 @@ import { RepeatPicker } from "./RepeatPicker"
 import { SeriesChoiceDialog } from "./SeriesChoiceDialog"
 import { Sidebar } from "./Sidebar"
 import { TimeGridView } from "./TimeGridView"
+import { TodayTile } from "./TodayTile"
 import { VisibilityPicker } from "./VisibilityPicker"
 import { NO_REPEAT } from "./recurrence"
 import { texts } from "./texts"
@@ -195,5 +196,49 @@ describe("Tastatur", () => {
     const fire = (key: string, target: object = self) => handler({ key, target, currentTarget: self, preventDefault: () => {} } as never)
     fire("Enter"); fire(" "); fire("a"); fire("Enter", {})
     expect(n).toBe(2)
+  })
+})
+
+describe("Kachel „Heute“", () => {
+  const today = new Date(2026, 11, 7)
+  const tile = (events: FamilyEvent[], lng: "de" | "en" = "de") =>
+    html(<TodayTile today={today} events={events} calendars={cals} onOpen={noop} />, lng)
+  it("zeigt Heute und Morgen mit Terminen, Uhrzeit und Farbpunkt der ersten Person", () => {
+    const o = tile([
+      ev(1, { title: "Augenarzt", persons: [{ id: 1, name: "Mia", color: "#f472b6" }] }),
+      ev(2, { title: "Elternabend", start_local: "2026-12-08T19:30", end_local: "2026-12-08T21:00" }),
+    ])
+    expect(o).toContain("Heute und morgen")
+    expect(o).toContain(">Heute<")
+    expect(o).toContain(">Morgen<")
+    expect(o).toContain("Augenarzt")
+    expect(o).toContain("10:00")
+    expect(o).toContain("Elternabend")
+    expect(o).toContain("19:30")
+    expect(o).toContain("background-color:#f472b6")          // Farbe der ersten Person
+    expect(o).toContain("Mia")
+  })
+  it("leere Tage sagen es ausdrücklich", () => {
+    const o = tile([])
+    expect(o).toContain("Heute ist nichts geplant.")
+    expect(o).toContain("Morgen ist nichts geplant.")
+  })
+  it("ganztägig, mehrtägige Termine und englische Texte", () => {
+    const o = tile([ev(3, { title: "Urlaub", all_day: true, start_date: "2026-12-06", end_date: "2026-12-08", start_local: undefined, end_local: undefined })], "en")
+    expect(o).toContain("Today and tomorrow")
+    expect(o).toContain("Tomorrow")
+    expect((o.match(/Urlaub/g) ?? []).length).toBe(4)      // heute und morgen, je Titel-Attribut und Text
+    expect(o).toContain("All day")
+    expect(o).not.toContain("Nothing planned today")
+  })
+  it("Termine anderer Tage erscheinen nicht, ab dem fünften Termin steht „+ N weitere“", () => {
+    expect(tile([ev(1, { start_local: "2026-12-09T10:00", end_local: "2026-12-09T11:00" })])).not.toContain("Termin 1")
+    const six = [1, 2, 3, 4, 5, 6].map((i) => ev(i, { start_local: `2026-12-07T0${i}:00`, end_local: `2026-12-07T0${i}:30` }))
+    const o = tile(six)
+    expect(o).toContain("+ 2 weitere")
+    expect(o).not.toContain("Termin 5<")
+  })
+  it("jeder Termin ist ein Knopf (Klick öffnet ihn)", () => {
+    expect((tile([ev(1)]).match(/<button/g) ?? []).length).toBe(1)
   })
 })

@@ -13,8 +13,9 @@ import { MonthView } from "./MonthView"
 import { SetupPanel } from "./SetupPanel"
 import { Sidebar } from "./Sidebar"
 import { TimeGridView } from "./TimeGridView"
+import { TodayTile } from "./TodayTile"
 import type { ViewMode } from "./types"
-import { useBase, useEvents, useWidth } from "./useFamilie"
+import { useBase, useEvents, useTodayEvents, useWidth } from "./useFamilie"
 import leerBild from "./assets/leer.webp"
 
 /** Familien-Kalender: Monat, Woche, Tag und Liste mit Seitenleiste, Termin-Dialog und Einrichtung für Admins. */
@@ -45,11 +46,14 @@ export function FamiliePage() {
     const next = hiddenIds.includes(id) ? hiddenIds.filter((x) => x !== id) : [...hiddenIds, id]
     setHidden(next); saveHidden(next)
   }
-  const reloadAll = () => { base.reload(); ev.reload() }
 
   const tz = base.me?.timezone
   const today = familyNow(tz)
   const todayKey = iso(today)
+  const [todayTick, setTodayTick] = useState(0)
+  const todayEvents = useTodayEvents(todayKey, linked && base.problem === "none" && !base.loading && base.calendars.length > 0, todayTick)
+  const reloadEvents = () => { ev.reload(); setTodayTick((n) => n + 1) }
+  const reloadAll = () => { base.reload(); reloadEvents() }
   const newOn = (day: string, time?: string, allDay?: boolean) => setEditor({ kind: "new", day, time, allDay })
   const openDay = (day: string) => { setAnchor(new Date(`${day}T12:00:00`)); setMode("day") }
   const calendars = base.calendars
@@ -80,6 +84,8 @@ export function FamiliePage() {
           <CalendarToolbar mode={ev.view} anchor={anchor} narrow={narrow} onMode={setMode}
             onShift={(dir) => setAnchor(shift(ev.view, anchor, dir))} onToday={() => setAnchor(familyNow(tz))}
             onNew={() => newOn(iso(anchor) > todayKey || ev.view === "day" ? iso(anchor) : todayKey)} onToggleSide={() => setSideOpen(!sideOpen)} />
+          <TodayTile today={today} events={filterEvents(todayEvents, hiddenIds, personIds)} calendars={calendars}
+            onOpen={(e) => setEditor({ kind: "open", event: e })} />
           {ev.problem === "failed" && <p role="alert" className="border-b border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{t("loadError")}</p>}
           {notice && (
             <div role="status" className="flex items-center gap-3 border-b border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
@@ -121,7 +127,7 @@ export function FamiliePage() {
       {editor && (
         <EventEditor key={JSON.stringify(editor.kind === "new" ? editor : [editor.event.id, editor.event.occurrence_key])} request={editor}
           calendars={calendars} persons={base.persons} mePersonId={base.me?.person?.id ?? null}
-          onClose={() => setEditor(null)} onChanged={(n) => { setNotice(n ?? null); ev.reload() }} />
+          onClose={() => setEditor(null)} onChanged={(n) => { setNotice(n ?? null); reloadEvents() }} />
       )}
       {setup && <SetupPanel persons={base.persons} calendars={calendars} onChanged={reloadAll} onClose={() => setSetup(false)} />}
     </CockpitShell>
