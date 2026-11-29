@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, File, Response, UploadFile, status
 
-from . import calendars, events, events_query, ics_export, ics_import, persons
+from . import abo, calendars, events, events_query, ics_export, ics_import, persons
 from .access import Principal
 from .models import CalendarCreate, CalendarUpdate, EventIn, EventUpdate, OccurrenceUpdate, PersonCreate, PersonUpdate
 
@@ -118,3 +118,9 @@ def export_ics(principal: Principal, calendar_id: int | None = None) -> Response
 async def import_ics(calendar_id: int, principal: Principal, file: UploadFile = File(...)) -> dict:
     """.ics-Datei (höchstens 5 MB) in einen lokalen Kalender einlesen; zweiter Import aktualisiert statt zu verdoppeln."""
     return await ics_import.import_ics(calendar_id, file, principal)
+
+
+@router.post("/calendars/{calendar_id}/refresh")
+async def refresh_subscription(calendar_id: int, principal: Principal) -> dict:
+    """Abo-Kalender jetzt abholen (nur Admins). Fehler stehen als fester Code in `error` und am Kalender."""
+    return await abo.refresh_route(calendar_id, principal)

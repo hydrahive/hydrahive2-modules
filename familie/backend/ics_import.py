@@ -87,7 +87,8 @@ def _update_master(conn: sqlite3.Connection, row_id: int, p: ParsedEvent) -> Non
     )
 
 
-def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, parsed: ParseResult) -> dict:
+def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, parsed: ParseResult, *,
+                  visibility: str = "participants") -> dict:
     """Schreibt die gelesenen Termine; `conn` ist eine offene (immediate) Transaktion."""
     neu = aktualisiert = 0
     uebersprungen = parsed.skipped                              # z. B. abgesagte Einzeltermine
@@ -98,7 +99,7 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
             "SELECT * FROM module_familie_events WHERE calendar_id = ? AND uid = ? AND recurrence_id IS NULL",
             (calendar_id, p.uid)).fetchone()
         if row is None:
-            rid = _insert(conn, calendar_id, user_id, p, rrule=p.rrule)
+            rid = _insert(conn, calendar_id, user_id, p, rrule=p.rrule, visibility=visibility)
             neu += 1
         elif row["created_by_user_id"] != user_id:          # fremder Termin: nie überschreiben (auch nicht lesen)
             uebersprungen += 1
@@ -114,7 +115,8 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
                 key = _wall_key(ex, masters[p.uid])
                 if conn.execute("SELECT 1 FROM module_familie_events WHERE recurrence_parent_id=? AND recurrence_id=?",
                                 (rid, key)).fetchone() is None:
-                    _insert(conn, calendar_id, user_id, p, rrule=None, parent=rid, key=key, cancelled=True)
+                    _insert(conn, calendar_id, user_id, p, rrule=None, parent=rid, key=key, cancelled=True,
+                            visibility=visibility)
     for p in (e for e in parsed.events if e.rid is not None):
         master = masters.get(p.uid)
         if master is None or not master["rrule"]:
@@ -124,7 +126,8 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
         key = _wall_key(p.rid, master)
         conn.execute("DELETE FROM module_familie_events WHERE recurrence_parent_id=? AND recurrence_id=?",
                      (master["id"], key))
-        _insert(conn, calendar_id, user_id, p, rrule=None, parent=master["id"], key=key, cancelled=p.cancelled)
+        _insert(conn, calendar_id, user_id, p, rrule=None, parent=master["id"], key=key, cancelled=p.cancelled,
+                visibility=visibility)
         neu += 1
     return {"neu": neu, "aktualisiert": aktualisiert, "uebersprungen": uebersprungen, "notes": notes}
 
