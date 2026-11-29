@@ -10,6 +10,7 @@ from hydrahive.db.connection import db
 
 from .access import NOT_LINKED, linked_person, require_admin, require_member_or_admin
 from .models import PersonCreate, PersonUpdate
+from .timeutil import family_tzid
 
 
 def _out(row: sqlite3.Row) -> dict:
@@ -32,9 +33,10 @@ def _check_user(conn: sqlite3.Connection, user_id: str, own_id: int | None = Non
 def me(principal: AuthPrincipal) -> dict:
     with db() as conn:
         row = linked_person(conn, principal)
+        tz = family_tzid(conn)          # „heute“ und die Jetzt-Linie rechnet die Oberfläche in dieser Zone (Review 7712a7bf)
     if row is None:
-        return {"linked": False, "hinweis": NOT_LINKED, "person": None, "is_admin": principal.role == "admin"}
-    return {"linked": True, "hinweis": None, "person": _out(row), "is_admin": principal.role == "admin"}
+        return {"linked": False, "hinweis": NOT_LINKED, "person": None, "is_admin": principal.role == "admin", "timezone": tz}
+    return {"linked": True, "hinweis": None, "person": _out(row), "is_admin": principal.role == "admin", "timezone": tz}
 
 
 def list_persons(principal: AuthPrincipal) -> list[dict]:
