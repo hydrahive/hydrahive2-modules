@@ -19,6 +19,12 @@
 4. **Externe Kanäle nie:** Läuft der Agent für eine Nachricht aus WhatsApp, Discord, Telegram, E-Mail oder einem
    anderen Kommunikationskanal, liefern Vault-Werkzeuge **nie** Daten, auch nicht bei entsperrtem Vault und auch
    nicht mit Ausnahme (Regel 5). Hinweis: „Diese Daten gibt es nur in HydraHive, nicht über <Kanal>.“
+4a. **Aufträge an fremde Agenten nie (Till, 29.11.2026: „ja“):** Läuft ein Agent, weil ein **anderer Nutzer** ihn per
+   `ask_agent` beauftragt hat (Auftraggeber ≠ Besitzer des Ziel-Agenten), liefern Vault-Werkzeuge **nie** Daten, auch
+   nicht bei entsperrtem Vault des Besitzers und auch nicht mit Ausnahme (Regel 5). Das gilt auch weiter unten in der
+   Kette (der Spezialist des Spezialisten). Hinweis: „Diese Daten gibt es nur für den Besitzer, nicht in Aufträgen
+   anderer.“ Aufträge innerhalb desselben Besitzers bleiben wie bisher. Auslöser: Security-Review 7a3e08a6
+   (modules#488), Task 813402b2.
 5. **Ausnahme für Auswertungen:** Pro Agent gibt es die Einstellung „Darf Vault-Daten auch bei gesperrtem Vault
    lesen“. Nur der Besitzer selbst kann sie setzen (kein anderer Nutzer, kein Agent, kein Werkzeug). Standard: aus.
    Gedacht für geplante Auswertungen (Jobs, Intervalle).
@@ -44,3 +50,5 @@
 | V6 | Protokoll: jeder Aufruf ergibt einen Eintrag ohne Inhalte; Ansicht im Vault-Cockpit |
 | V7 | Spec `docs/specs/vault.md` und Hilfe-Artikel (Vault, Cryptoboard, Patientenakte, Legal, Buddy) auf die neue Regel gebracht |
 | V8 | Live auf dem Server: Buddy im Web gesperrt → Hinweis, entsperrt → Daten; Buddy über WhatsApp → nie Daten |
+| V9 | Auftrag eines anderen Nutzers per `ask_agent` → Vault-Werkzeuge des Ziel-Agenten liefern nie Daten, auch bei entsperrtem Vault des Besitzers und mit Ausnahme; gilt auch für Folgeaufträge in der Kette (Test mit echtem Werkzeug-Aufruf, Gegenprobe ohne Fix rot) |
+| V10 | Auftrag desselben Besitzers per `ask_agent` → unverändert (entsperrt → Daten); Markierung lässt sich nicht über den Auftragstext setzen oder entfernen (Test) |
