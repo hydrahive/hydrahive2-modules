@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response, status
 
-from . import calendars, events, events_query, ics_export, ics_import, persons
+from . import abo, calendars, events, events_query, ics_export, ics_import, persons
 from .access import Principal
 from .models import CalendarCreate, CalendarUpdate, EventIn, EventUpdate, OccurrenceUpdate, PersonCreate, PersonUpdate
 
@@ -126,3 +126,9 @@ async def import_ics(calendar_id: int, principal: Principal, request: Request) -
         return await ics_import.import_ics(calendar_id, file, principal)
     finally:
         await file.close()
+
+
+@router.post("/calendars/{calendar_id}/refresh")
+async def refresh_subscription(calendar_id: int, principal: Principal) -> dict:
+    """Abo-Kalender jetzt abholen (nur Admins). Fehler stehen als fester Code in `error` und am Kalender."""
+    return await abo.refresh_route(calendar_id, principal)
