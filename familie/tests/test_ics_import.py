@@ -65,8 +65,19 @@ def test_unknown_tz_warning_in_answer(client, mama_headers, fam) -> None:
 def test_foreign_event_never_overwritten(client, admin_headers, mama_headers, fam) -> None:
     upload(client, mama_headers, fam, cal(A))
     r = upload(client, admin_headers, fam, cal(A.replace("Eins", "Übernommen")))
-    assert r.json()["aktualisiert"] == 0 and r.json()["uebersprungen"] == 1
+    assert r.json()["aktualisiert"] == 0 and r.json()["neu"] == 0
     assert rows(fam)[0]["title"] == "Eins"
+
+
+def test_foreign_uid_is_not_revealed(client, admin_headers, mama_headers, fam) -> None:
+    # Security-Review 5720e333: Ob eine UID einem fremden (auch privaten) Termin gehört, darf die Antwort nicht verraten.
+    upload(client, mama_headers, fam, cal(A))
+    ex = "UID:a1\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261208T100000\r\nDTSTART;TZID=Europe/Berlin:20261208T120000\r\n" \
+         "DTEND;TZID=Europe/Berlin:20261208T130000\r\nSUMMARY:X\r\n"
+    taken = upload(client, admin_headers, fam, cal(A, ex)).json()
+    unknown = upload(client, admin_headers, fam, cal(A.replace("a1", "zz9"), ex.replace("a1", "zz8"))).json()
+    assert taken["uebersprungen"] == 0 and taken["warnungen"] == []
+    assert unknown["neu"] == 1 and unknown["uebersprungen"] == 1        # unbekannte UID: neu; Ausnahme ohne Serie
 
 
 def test_too_large_413_and_not_calendar_400(client, mama_headers, fam) -> None:
@@ -75,6 +86,15 @@ def test_too_large_413_and_not_calendar_400(client, mama_headers, fam) -> None:
     r = upload(client, mama_headers, fam, b"hallo")
     assert r.status_code == 400 and r.json()["detail"]["code"] == "ics_invalid"
     assert rows(fam) == []
+
+
+def test_oversized_body_rejected_before_reading(client, mama_headers, fam) -> None:
+    # Security-Review 5720e333: Content-Length entscheidet, bevor der Multipart-Body gepuffert wird.
+    big = {**mama_headers, "content-length": str(50 * 1024 * 1024), "content-type": "multipart/form-data; boundary=x"}
+    r = client.post(f"{PREFIX}/calendars/{fam}/import", headers=big, content=b"--x--\r\n")
+    assert r.status_code == 413 and r.json()["detail"]["code"] == "ics_too_large"
+    r = client.post(f"{PREFIX}/calendars/{fam}/import", headers=mama_headers, files={"other": ("x.ics", b"BEGIN", "text/calendar")})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "file_missing"
 
 
 def test_rights(client, fremd_headers, mama_headers, fam) -> None:
@@ -87,7 +107,8 @@ def test_rights(client, fremd_headers, mama_headers, fam) -> None:
                            "'subscription','https://example.com/a.ics')").lastrowid
     r = upload(client, mama_headers, sub, cal(A))
     assert r.status_code == 409 and r.json()["detail"]["code"] == "subscription_read_only"  # nur lokale Kalender
-    assert client.post(f"{PREFIX}/calendars/{fam}/import", headers=mama_headers).status_code == 422   # ohne Datei
+    r = client.post(f"{PREFIX}/calendars/{fam}/import", headers=mama_headers)                 # ohne Datei
+    assert r.status_code in (400, 411)
 
 
 def test_exception_and_exdate_imported(client, mama_headers, fam) -> None:

@@ -39,6 +39,16 @@ def test_headers(client, admin_headers, fam) -> None:
     assert r.content.startswith(b"BEGIN:VCALENDAR")
 
 
+def test_lone_cr_cannot_inject_properties(client, admin_headers, fam) -> None:
+    # Security-Review 5720e333: ein einzelnes CR übersteht das ICS-Escaping und wäre beim Empfänger ein Zeilenende.
+    _ev(client, admin_headers, fam, "Arzt\rATTENDEE;RSVP=TRUE:mailto:x@evil.example", location="Ort\rURL:http://evil.example",
+        note="Notiz\r\nzweite\rdritte")
+    raw = _export(client, admin_headers).content
+    assert b"\r" not in raw.replace(b"\r\n", b"")
+    for line in raw.split(b"\r\n"):
+        assert not line.startswith((b"ATTENDEE", b"URL:"))
+
+
 def test_private_and_participants_of_others_not_exported(client, admin_headers, mama_headers, fam) -> None:
     _ev(client, mama_headers, fam, "Geschenk", visibility="private")
     _ev(client, mama_headers, fam, "Nur Mama", visibility="participants")
