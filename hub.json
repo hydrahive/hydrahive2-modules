@@ -101,6 +101,11 @@
       "path": "haushaltsbuch"
     },
     {
+      "id": "familie",
+      "name": "Familie",
+      "path": "familie"
+    },
+    {
       "id": "voice",
       "name": "Voice",
       "path": "voice"

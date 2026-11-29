@@ -43,7 +43,7 @@ Erlaubte Kennungen, festgelegt im Kern in `frontend/src/features/startdesk/areas
 | wissen | deepresearch, archiver, legal (`/recht`), opentor, zerlegewerkstatt |
 | agenten | tickets, hydralabor, vibe |
 | kommunikation | mailbox, telephony (`/voip`), voice |
-| zuhause | haushaltsbuch, patientenakte (`/akte`), homeassistant, cryptoboard, mining, vitrine, network |
+| zuhause | haushaltsbuch, patientenakte (`/akte`), homeassistant, cryptoboard, mining, vitrine, network, familie |
 | freizeit | mediacenter, boardgames, minigames, vr |
 | verwaltung | ai-security |
 
