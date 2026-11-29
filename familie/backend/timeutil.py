@@ -18,6 +18,11 @@ def _known_zones() -> frozenset[str]:
     return frozenset(available_timezones())
 
 
+def known_zone(name: str | None) -> bool:
+    """Ist `name` eine bekannte IANA-Zone? (Für fremde Quellen: erst fragen, dann auflösen.)"""
+    return bool(name) and name in _known_zones()
+
+
 def get_tz(name: str | None) -> ZoneInfo:
     """Nur bekannte IANA-Zonen (Security-Review 503d0981) – keine Pfade, keine Fantasie-Namen aus fremden Quellen."""
     name = name or DEFAULT_TZ
