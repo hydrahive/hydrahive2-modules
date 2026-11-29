@@ -25,6 +25,11 @@
    Kette (der Spezialist des Spezialisten). Hinweis: „Diese Daten gibt es nur für den Besitzer, nicht in Aufträgen
    anderer.“ Aufträge innerhalb desselben Besitzers bleiben wie bisher. Auslöser: Security-Review 7a3e08a6
    (modules#488), Task 813402b2.
+4b. **Jeder Lauf, den ein anderer Nutzer auslöst (Till, 29.11.2026: „ja“):** Regel 4a gilt nicht nur für `ask_agent`,
+   sondern für jeden Lauf, bei dem der Auslöser nicht der Besitzer der Sitzung ist. Wichtigster Fall: Ein Admin
+   schreibt in die Sitzung eines anderen Nutzers (Nachricht senden, erneut senden, einfügen). Admins dürfen das
+   weiterhin, ihr Lauf bekommt aber keine Vault-Daten. Hinweis wie bei 4a. Auslöser: Security-Review 16c7caac (Kern
+   #845), Task e523e5d0.
 5. **Ausnahme für Auswertungen:** Pro Agent gibt es die Einstellung „Darf Vault-Daten auch bei gesperrtem Vault
    lesen“. Nur der Besitzer selbst kann sie setzen (kein anderer Nutzer, kein Agent, kein Werkzeug). Standard: aus.
    Gedacht für geplante Auswertungen (Jobs, Intervalle).
@@ -52,3 +57,4 @@
 | V8 | Live auf dem Server: Buddy im Web gesperrt → Hinweis, entsperrt → Daten; Buddy über WhatsApp → nie Daten |
 | V9 | Auftrag eines anderen Nutzers per `ask_agent` → Vault-Werkzeuge des Ziel-Agenten liefern nie Daten, auch bei entsperrtem Vault des Besitzers und mit Ausnahme; gilt auch für Folgeaufträge in der Kette (Test mit echtem Werkzeug-Aufruf, Gegenprobe ohne Fix rot) |
 | V10 | Auftrag desselben Besitzers per `ask_agent` → unverändert (entsperrt → Daten); Markierung lässt sich nicht über den Auftragstext setzen oder entfernen (Test) |
+| V11 | Admin sendet in die Sitzung eines anderen Nutzers (Nachricht, erneut senden, einfügen) → Vault-Werkzeuge liefern nie Daten, auch bei entsperrtem Vault der Besitzerin; die Besitzerin selbst in ihrer Sitzung → unverändert; Folgeaufträge (`ask_agent`) aus dem Admin-Lauf erben die Sperre (Test mit echtem Werkzeug-Aufruf, Gegenprobe ohne Fix rot) |
