@@ -175,6 +175,35 @@ Abholen auch privater Kalender ohne geteilte Adresse: Google (OAuth, nur Lesen, 
 und Apple/iCloud über CalDAV mit App-Passwort, **nur lesend**, ohne Rückweg (Till 29.11.: nichts senden). Danach: Kontakte, Erinnerungen über eine zentrale Tabelle, Familien-
 Startseite mit Kacheln aus Patientenakte und Haushaltsbuch, Wand-Modus für die Vitrine.
 
+## Etappe 2a: Wand-Modus in der Vitrine (Till 29.11.2026: „ja mache a“)
+
+**Entscheidungen Till:**
+- **Was:** Nur Termine mit Sichtbarkeit **Alle**, von heute und morgen. Gezeigt werden nur Uhrzeit (oder „ganztägig“),
+  Titel und die Farben der beteiligten Personen. **Kein Ort, keine Notiz, keine Namen von Kalendern.** Private und
+  „Nur Beteiligte“-Termine erscheinen nie, auch nicht als „belegt“.
+- **Bewusste Ausnahme von `ziele/vault-agenten.md`:** Die Vitrine-Statuszentrale läuft ohne Anmeldung (Kiosk-Schlüssel,
+  nur `127.0.0.1`). Für genau diesen Bereich liest sie Familie ohne entsperrten Vault, weil die Termine ohnehin für alle in
+  der Familie freigegeben sind. Die Ausnahme gilt nur für die Vitrine-Route, nicht für Agenten-Werkzeuge oder andere Wege.
+- **Wo:** Neuer Bereich **Familie** in der bestehenden Statuszentrale der Vitrine (`vitrine/SPEC-STATUSZENTRALE.md`), wie
+  die anderen Bereiche ein- und ausschaltbar und einer Seite 1–3 zuordenbar. Eine eigene Vollbild-Seite (Tablet) kommt
+  später, wenn gewünscht.
+
+**Umsetzung (Rahmen):**
+- Familie stellt eine kleine, feste Lesefunktion bereit (z. B. `familie/backend/wall.py`), die nur Termine mit
+  `visibility = 'all'` von heute und morgen in der Zeitzone der Familie liefert, mit Serien aufgelöst und nur den
+  erlaubten Feldern. Sie nutzt nicht `visible_sql` eines Nutzers, sondern filtert fest auf `all`.
+- Die Vitrine liest sie wie andere Bereiche über das geladene Modul (Muster `dash_home.py` mit `sys.modules`). Fehlt das
+  Modul, ist der Bereich `null`. Texte gehen durch die Schwärzung und werden gekürzt.
+- Abo-Termine (Kalender von Google/Apple) zählen mit, weil sie `visibility = 'all'` haben.
+
+**Abnahme-Punkte:**
+- **W1** Familie: Lesefunktion liefert nur `all`-Termine von heute/morgen (Familien-Zeitzone, Serien aufgelöst, Ausnahmen
+  beachtet), nur Uhrzeit/ganztägig, Titel, Personenfarben. Test: private und „Nur Beteiligte“-Termine fehlen
+  (Gegenprobe ohne Filter rot), Ort/Notiz nie im Ergebnis.
+- **W2** Vitrine: neuer Bereich `familie` in Daten-Route, Seite und Cockpit (an/aus, Seite 1–3). Fehlt Familie → `null`,
+  Route antwortet trotzdem. Bestehende Prüfung (Kiosk-Schlüssel, nur `127.0.0.1`) unverändert. Tests.
+- **W3** Hilfe-Artikel Vitrine und Familie um einen Satz ergänzt (was die Wand zeigt und was nie).
+
 ## Abnahme-Punkte
 
 - **K2** Kern: Kachelbild `familie.webp` in `frontend/public/kacheln/` und Eintrag `"/familie"` in
