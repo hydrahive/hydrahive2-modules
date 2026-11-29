@@ -33,8 +33,15 @@ def _check_calendar(conn: sqlite3.Connection, calendar_id: int) -> sqlite3.Row:
     if row is None:
         raise coded(status.HTTP_404_NOT_FOUND, "calendar_not_found")
     if row["kind"] != "local":
-        raise coded(status.HTTP_409_CONFLICT, "calendar_read_only")
+        raise coded(status.HTTP_409_CONFLICT, "subscription_read_only")
     return row
+
+
+def _not_subscription(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
+    """Termine eines Abo-Kalenders sind nur lesend (Regel 10) – vor dem Besitzer-Check, damit der Grund klar ist."""
+    kind = conn.execute("SELECT kind FROM module_familie_calendars WHERE id = ?", (row["calendar_id"],)).fetchone()
+    if kind is not None and kind["kind"] != "local":
+        raise coded(status.HTTP_409_CONFLICT, "subscription_read_only")
 
 
 def _check_persons(conn: sqlite3.Connection, person_ids: list[int]) -> list[int]:
@@ -96,6 +103,7 @@ def update_event(event_id: int, body: EventUpdate, principal: AuthPrincipal) -> 
     with db(immediate=True) as conn:
         require_member(conn, principal)
         row = get_visible(conn, event_id, principal.user_id)
+        _not_subscription(conn, row)
         _owner_only(row, principal)
         data = body.model_dump(exclude_unset=True)
         calendar_id = data.get("calendar_id", row["calendar_id"])
@@ -138,6 +146,7 @@ def delete_event(event_id: int, principal: AuthPrincipal) -> None:
     with db(immediate=True) as conn:
         require_member(conn, principal)
         row = get_visible(conn, event_id, principal.user_id)
+        _not_subscription(conn, row)
         _owner_only(row, principal)
         conn.execute("DELETE FROM module_familie_events WHERE id = ?", (event_id,))
 
@@ -145,6 +154,7 @@ def delete_event(event_id: int, principal: AuthPrincipal) -> None:
 def _master_for_occurrence(conn: sqlite3.Connection, event_id: int, key: str, principal: AuthPrincipal):
     require_member(conn, principal)
     row = get_visible(conn, event_id, principal.user_id)
+    _not_subscription(conn, row)
     _owner_only(row, principal)
     if row["rrule"] is None:
         raise coded(status.HTTP_409_CONFLICT, "event_not_recurring")
@@ -223,6 +233,7 @@ def restore_occurrence(event_id: int, key: str, principal: AuthPrincipal) -> Non
     with db(immediate=True) as conn:
         require_member(conn, principal)
         row = get_visible(conn, event_id, principal.user_id)
+        _not_subscription(conn, row)
         _owner_only(row, principal)
         old = _exception_row(conn, event_id, key)
         if old is None:

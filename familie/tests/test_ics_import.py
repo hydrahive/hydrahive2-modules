@@ -86,7 +86,7 @@ def test_rights(client, fremd_headers, mama_headers, fam) -> None:
         sub = conn.execute("INSERT INTO module_familie_calendars(name,color,kind,url) VALUES('Abo','#112233',"
                            "'subscription','https://example.com/a.ics')").lastrowid
     r = upload(client, mama_headers, sub, cal(A))
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "calendar_read_only"      # nur lokale Kalender
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "subscription_read_only"  # nur lokale Kalender
     assert client.post(f"{PREFIX}/calendars/{fam}/import", headers=mama_headers).status_code == 422   # ohne Datei
 
 
