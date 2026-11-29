@@ -16,6 +16,8 @@ interface Props {
   onForm: (f: EventForm) => void
   isNew: boolean
   readOnly: boolean
+  /** Termin kommt aus einem Abo-Kalender: nur lesend, mit eigenem Hinweis. */
+  fromSubscription?: boolean
   calendars: CalendarInfo[]
   persons: Person[]
   busy: boolean
@@ -27,7 +29,7 @@ interface Props {
   onClose: () => void
 }
 
-export function EventDialog({ form, onForm, isNew, readOnly, calendars, persons, busy, error, onSave, onDelete, onRestore, onClose }: Props) {
+export function EventDialog({ form, onForm, isNew, readOnly, fromSubscription = false, calendars, persons, busy, error, onSave, onDelete, onRestore, onClose }: Props) {
   const { t } = useTranslation("familie")
   const [more, setMore] = useState(!isNew)
   const set = (patch: Partial<EventForm>) => onForm({ ...form, ...patch })
@@ -152,7 +154,7 @@ export function EventDialog({ form, onForm, isNew, readOnly, calendars, persons,
           </div>
         )}
 
-        {readOnly && <p className="rounded-[4px] border border-s-rand bg-s-innen px-3 py-2 text-xs text-[#9aa7bc]">{t("dialog.readOnly")}</p>}
+        {readOnly && <p className="rounded-[4px] border border-s-rand bg-s-innen px-3 py-2 text-xs text-[#9aa7bc]">{fromSubscription ? t("dialog.fromSubscription") : t("dialog.readOnly")}</p>}
         {shownError && <p role="alert" className="rounded-[4px] border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{shownError}</p>}
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>

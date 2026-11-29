@@ -1,5 +1,5 @@
 import { api } from "@/shared/api-client"
-import type { CalendarInfo, EventBody, EventsResponse, FamilyEvent, Me, Person } from "./types"
+import type { CalendarInfo, EventBody, EventsResponse, FamilyEvent, Me, Person, RefreshResult } from "./types"
 
 const BASE = "/modules/familie"
 
@@ -21,9 +21,12 @@ export const familieApi = {
   deletePerson: (id: number) => api.delete<void>(`${BASE}/persons/${id}`),
 
   calendars: () => api.get<CalendarInfo[]>(`${BASE}/calendars`),
-  createCalendar: (body: { name: string; color: string }) => api.post<CalendarInfo>(`${BASE}/calendars`, body),
-  updateCalendar: (id: number, body: { name?: string; color?: string; sichtbar?: boolean }) =>
+  createCalendar: (body: { name: string; color: string; kind?: "local" | "subscription"; url?: string }) =>
+    api.post<CalendarInfo>(`${BASE}/calendars`, body),
+  updateCalendar: (id: number, body: { name?: string; color?: string; sichtbar?: boolean; url?: string }) =>
     api.put<CalendarInfo>(`${BASE}/calendars/${id}`, body),
+  /** Abo jetzt abholen (nur Admins). Fehler beim Abholen kommen als `ok: false, error: <Code>`, nicht als HTTP-Fehler. */
+  refreshCalendar: (id: number) => api.post<RefreshResult>(`${BASE}/calendars/${id}/refresh`, {}),
   deleteCalendar: (id: number) => api.delete<void>(`${BASE}/calendars/${id}`),
 
   events: (von: string, bis: string, filter: { calendar_id?: number; person_id?: number } = {}) =>

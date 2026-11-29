@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { AdminConfirmDialog } from "@/features/cockpit/admin/ui"
 import { errorMessage, familieApi } from "./api"
+import { isSubscription } from "./abo"
 import { EventDialog } from "./EventDialog"
 import {
   blankForm, formFromEvent, seriesDropsExceptions, seriesFieldsChanged, toCreateBody, toOccurrenceBody, toSeriesBody, toUpdateBody, validateForm,
@@ -34,11 +35,12 @@ export function EventEditor({ request, calendars, persons, mePersonId, onClose, 
     original ? formFromEvent(original)
       : blankForm(request.kind === "new" ? request.day : "", {
         time: request.kind === "new" ? request.time : undefined, allDay: request.kind === "new" ? (request.allDay ?? false) : false,
-        calendarId: calendars[0]?.id ?? null, personId: mePersonId }))
+        calendarId: calendars.find((c) => !isSubscription(c))?.id ?? null, personId: mePersonId }))
   const [step, setStep] = useState<Step>("form")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const fromSubscription = original !== null && calendars.some((c) => c.id === original.calendar_id && isSubscription(c))
   const recurring = original?.recurring === true && original.occurrence_key !== null
   const key = original?.occurrence_key ?? ""
 
@@ -77,8 +79,8 @@ export function EventEditor({ request, calendars, persons, mePersonId, onClose, 
   return (
     <>
       <EventDialog
-        form={form} onForm={setForm} isNew={!original} readOnly={original ? !original.mine : false}
-        calendars={calendars} persons={persons} busy={busy} error={error} onSave={save} onClose={onClose}
+        form={form} onForm={setForm} isNew={!original} readOnly={original ? !original.mine || fromSubscription : false} fromSubscription={fromSubscription}
+        calendars={calendars.filter((c) => !isSubscription(c) || c.id === original?.calendar_id)} persons={persons} busy={busy} error={error} onSave={save} onClose={onClose}
         onDelete={original ? remove : undefined}
         onRestore={original?.moved ? () => run(() => familieApi.restoreOccurrence(original.id, key)) : undefined}
       />

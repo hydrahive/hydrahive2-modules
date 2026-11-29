@@ -30,6 +30,17 @@ export interface CalendarInfo {
   last_error: string | null
 }
 
+/** Antwort von „Jetzt abholen“. */
+export interface RefreshResult {
+  ok: boolean
+  error: string | null
+  neu?: number
+  aktualisiert?: number
+  entfernt?: number
+  fehler_anzahl?: number
+  calendar?: CalendarInfo | null
+}
+
 export interface EventPerson {
   id: number
   name: string

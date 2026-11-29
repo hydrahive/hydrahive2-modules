@@ -129,7 +129,7 @@ export function FamiliePage() {
           calendars={calendars} persons={base.persons} mePersonId={base.me?.person?.id ?? null}
           onClose={() => setEditor(null)} onChanged={(n) => { setNotice(n ?? null); reloadEvents() }} />
       )}
-      {setup && <SetupPanel persons={base.persons} calendars={calendars} onChanged={reloadAll} onClose={() => setSetup(false)} />}
+      {setup && <SetupPanel persons={base.persons} calendars={calendars} timeZone={tz} onChanged={reloadAll} onClose={() => setSetup(false)} />}
     </CockpitShell>
   )
 }
