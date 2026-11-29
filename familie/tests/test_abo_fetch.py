@@ -372,3 +372,70 @@ def test_abo_events_cannot_be_overwritten_by_local_upload(client, admin_headers,
     r = client.post(f"{PREFIX}/calendars/{abo_id}/import", headers=admin_headers,
                     files={"file": ("x.ics", cal("a"), "text/calendar")})
     assert r.status_code == 409 and r.json()["detail"]["code"] == "subscription_read_only"
+
+
+# ── Kleinkram 1: leerer, aber gültiger Feed löscht nichts ─────────────────────────────────────────────────────
+
+def _count(cid):
+    from hydrahive.db.connection import db
+
+    with db() as conn:
+        return conn.execute("SELECT COUNT(*) FROM module_familie_events WHERE calendar_id = ?", (cid,)).fetchone()[0]
+
+
+def test_empty_feed_keeps_existing_events_and_shows_error(client, admin_headers, abo_id, http) -> None:
+    http.handler = ok(cal("a", "b", "c"))
+    first = refresh(client, admin_headers, abo_id).json()
+    assert first["ok"] is True
+    stand = calendar(client, admin_headers, abo_id)["last_fetch"]
+    assert stand and _count(abo_id) == 3
+    http.handler = ok(cal())                                           # gültiger Kalender ohne einen Termin
+    j = refresh(client, admin_headers, abo_id).json()
+    assert j["ok"] is False and j["error"] == "empty_source"
+    assert titles(abo_id) == ["a", "b", "c"]                           # nichts gelöscht
+    c = calendar(client, admin_headers, abo_id)
+    assert c["last_error"] == "empty_source" and c["last_fetch"] == stand       # Stand NICHT erneuert
+    http.handler = ok(cal("a", "b", "c"))                              # danach wieder ein normaler Feed → sauber
+    j = refresh(client, admin_headers, abo_id).json()
+    assert j["ok"] is True and j["error"] is None
+    c = calendar(client, admin_headers, abo_id)
+    assert c["last_error"] is None and c["last_fetch"] and titles(abo_id) == ["a", "b", "c"]
+
+
+def test_empty_feed_without_existing_events_is_a_normal_success(client, admin_headers, abo_id, http) -> None:
+    http.handler = ok(cal())
+    j = refresh(client, admin_headers, abo_id).json()
+    assert j["ok"] is True and j["error"] is None and j["entfernt"] == 0
+    assert calendar(client, admin_headers, abo_id)["last_fetch"]
+
+
+def test_feed_with_only_cancelled_or_broken_events_is_not_treated_as_empty(client, admin_headers, abo_id, http) -> None:
+    """Nur „leer“ ist verdächtig. Ein Feed mit abgesagten Terminen (oder kaputten MIT UID) bleibt maßgeblich."""
+    http.handler = ok(cal("a", "b"))
+    refresh(client, admin_headers, abo_id)
+    cancelled = "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261201T100000Z\r\nSUMMARY:x\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\n"
+    http.handler = ok(cal(extra=cancelled))
+    j = refresh(client, admin_headers, abo_id).json()
+    assert j["ok"] is True and titles(abo_id) == []                    # Quelle sagt ausdrücklich: abgesagt, b fehlt
+
+
+def test_feed_with_only_broken_events_without_uid_keeps_existing(client, admin_headers, abo_id, http) -> None:
+    # Review 1136527c: ohne lesbare UID weiß der Abgleich nicht, was weg ist – also nichts löschen.
+    http.handler = ok(cal("a", "b"))
+    refresh(client, admin_headers, abo_id)
+    broken = "BEGIN:VEVENT\r\nDTSTART:20261201T100000Z\r\nSUMMARY:x\r\nEND:VEVENT\r\n"
+    http.handler = ok(cal(extra=broken))
+    j = refresh(client, admin_headers, abo_id).json()
+    assert j["ok"] is False and j["error"] == "empty_source"
+    assert sorted(titles(abo_id)) == ["a", "b"]
+
+
+def test_gegenprobe_without_guard_empty_feed_wipes_everything(client, admin_headers, abo_id, http, monkeypatch) -> None:
+    from backend import abo
+
+    http.handler = ok(cal("a", "b", "c"))
+    refresh(client, admin_headers, abo_id)
+    monkeypatch.setattr(abo, "_is_empty", lambda parsed: False)
+    http.handler = ok(cal())
+    j = refresh(client, admin_headers, abo_id).json()
+    assert j["ok"] is True and titles(abo_id) == []                    # ohne Schutz: alles gelöscht
