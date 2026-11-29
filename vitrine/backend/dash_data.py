@@ -105,10 +105,13 @@ class Builder:
         with self._lock:
             self._cache.pop(name, None)
 
-    def get(self) -> dict:
+    def get(self, hidden: frozenset[str] = frozenset()) -> dict:
+        """Abgeschaltete Bereiche werden gar nicht erst geholt (`None`), damit z. B. Familien-Termine nach dem Ausschalten
+        im Cockpit auch nicht mehr im JSON stehen (Security-Review 31b57578). „holiday“ ist kein schaltbarer Bereich."""
         with self._lock:
             now, extra = self._clock(), set()
-            out = {name: self._area(name, now, extra) for name in AREAS}
+            out = {name: (None if name in hidden and name != "holiday" else self._area(name, now, extra))
+                   for name in AREAS}
         out["updated"] = time.strftime("%H:%M:%S")
         return out
 
@@ -129,6 +132,6 @@ def build(data_dir, cfg: dict, *, return_seconds: int = 120) -> dict:
     if b is None:
         _builders.clear()
         b = _builders[key] = Builder(default_sources(data_dir, cfg), secrets=_hh_secrets(cfg.get("tasks_user") or "till"))
-    out = b.get()
+    out = b.get(frozenset(cfg.get("hidden") or ()))
     out["layout"] = {**{k: cfg[k] for k in LAYOUT_KEYS if k in cfg}, "return_seconds": int(return_seconds)}
     return out

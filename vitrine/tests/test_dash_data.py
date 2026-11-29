@@ -148,3 +148,15 @@ def test_meldungen_hoechstens_n_aus_einstellung(tmp_path):
         inbox.post(tmp_path, f"m{i}", now=1000.0 + i)
     r = ds.messages(tmp_path, now=1010.0, new_max=2)
     assert len(r["new"]) == 2 and r["new_count"] == 6
+
+
+def test_abgeschalteter_bereich_wird_nicht_geholt():
+    """Security-Review 31b57578: „Familie“ im Cockpit aus → keine Termine mehr im JSON, die Quelle wird nicht aufgerufen."""
+    calls = []
+    sources = {"familie": lambda: calls.append(1) or {"today": [{"title": "Kino"}], "tomorrow": [], "more": {}},
+               "holiday": lambda: "Advent"}
+    b = dd.Builder(sources, secrets=lambda: set(), redact=lambda s: s, clock=lambda: 0.0)
+    r = b.get(frozenset({"familie", "holiday"}))
+    assert r["familie"] is None and calls == [] and "Kino" not in repr(r)
+    assert r["holiday"] == "Advent"                       # Feiertag ist kein schaltbarer Bereich
+    assert b.get()["familie"]["today"][0]["title"] == "Kino"
