@@ -5,7 +5,9 @@ import { api } from "@/shared/api-client"
 import { AdminAction, AdminConfirmDialog, AdminDialog, AdminField, adminInputClass } from "@/features/cockpit/admin/ui"
 import { errorCode, errorMessage, familieApi } from "./api"
 import { ColorDots } from "./ColorDots"
+import { isSubscription } from "./abo"
 import { PALETTE } from "./EventDialog"
+import { SubscriptionSection } from "./SubscriptionSection"
 import type { CalendarInfo, Person } from "./types"
 
 interface UserRow { user_id: string; username: string; role: string }
@@ -13,6 +15,8 @@ interface UserRow { user_id: string; username: string; role: string }
 interface Props {
   persons: Person[]
   calendars: CalendarInfo[]
+  /** Zeitzone der Familie für den „Stand“ der Abos. */
+  timeZone?: string
   onChanged: () => void
   onClose: () => void
 }
@@ -22,7 +26,7 @@ type Pending = { kind: "person"; item: Person } | { kind: "calendar"; item: Cale
 const colorInput = "h-9 w-10 shrink-0 cursor-pointer rounded-[4px] border border-s-rand bg-s-tief p-0.5"
 
 /** „Familie einrichten“: Personen (Name, Farbe, Konto) und Kalender. Nur für Admins sichtbar. */
-export function SetupPanel({ persons, calendars, onChanged, onClose }: Props) {
+export function SetupPanel({ persons, calendars, timeZone, onChanged, onClose }: Props) {
   const { t } = useTranslation("familie")
   const [users, setUsers] = useState<UserRow[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -94,7 +98,7 @@ export function SetupPanel({ persons, calendars, onChanged, onClose }: Props) {
         <h3 className={section}>{t("setup.calendars")}</h3>
         <p className="mb-3 text-xs text-[#9aa7bc]">{t("setup.calendarsHint")}</p>
         <ul className="mb-3 space-y-2">
-          {calendars.map((c) => (
+          {calendars.filter((c) => !isSubscription(c)).map((c) => (
             <li key={c.id} className="flex items-center gap-2 rounded-[4px] border border-s-rand bg-s-innen p-2">
               <input type="color" value={c.color} disabled={busy} aria-label={t("setup.color")} className={colorInput}
                 onChange={(e) => run(() => familieApi.updateCalendar(c.id, { color: e.target.value }))} />
@@ -117,6 +121,9 @@ export function SetupPanel({ persons, calendars, onChanged, onClose }: Props) {
           </div>
           <div className="mt-2"><ColorDots value={newCalendar.color} colors={PALETTE} label={t("setup.color")} onChange={(color) => setNewCalendar({ ...newCalendar, color })} /></div>
         </div>
+
+        <SubscriptionSection subscriptions={calendars.filter(isSubscription)} calendarCount={calendars.length} timeZone={timeZone}
+          onChanged={onChanged} onRemove={(c) => setPending({ kind: "calendar", item: c })} />
 
         {error && <p role="alert" className="mt-4 rounded-[4px] border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
       </AdminDialog>

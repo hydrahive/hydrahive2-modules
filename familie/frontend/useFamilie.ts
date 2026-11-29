@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { errorCode, familieApi } from "./api"
-import { effectiveView, parseDay, rangeFor } from "./dates"
+import { addDays, effectiveView, iso, parseDay, rangeFor } from "./dates"
 import type { CalendarInfo, FamilyEvent, Me, Person, ViewMode } from "./types"
 
 export type Problem = "none" | "failed" | "vault" | "notLinked"
@@ -55,4 +55,18 @@ export function useEvents(mode: ViewMode, anchor: Date, width: number, enabled: 
     return () => { live = false }
   }, [range.von, range.bis, enabled, tick])
   return { events, truncated, problem, view, from: parseDay(range.von), to: parseDay(range.bis), reload: () => setTick((n) => n + 1) }
+}
+
+/** Termine von heute und morgen für die Kachel „Heute“. Eigener kleiner Abruf, weil der sichtbare Zeitraum den heutigen Tag nicht immer enthält. */
+export function useTodayEvents(todayKey: string, enabled: boolean, tick: number): FamilyEvent[] {
+  const [events, setEvents] = useState<FamilyEvent[]>([])
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    familieApi.events(todayKey, iso(addDays(parseDay(todayKey), 2)))
+      .then((r) => { if (live) setEvents(r.events) })
+      .catch(() => { if (live) setEvents([]) })      // die Kachel ist eine Zugabe: Fehler zeigt der Kalender selbst
+    return () => { live = false }
+  }, [todayKey, enabled, tick])
+  return events
 }

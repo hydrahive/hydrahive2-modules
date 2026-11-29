@@ -1,9 +1,9 @@
 {
   "id": "familie",
   "name": "Familie",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "vault": true,
-  "description": "Gemeinsames Dach für die Familie: Personen mit Farbe, Kalender und Termine mit Serien und Sichtbarkeit. Teil 3: Kalender-Oberfläche (Monat, Woche, Tag, Liste).",
+  "description": "Gemeinsames Dach für die Familie: Personen mit Farbe, Kalender und Termine mit Serien und Sichtbarkeit, Kachel „Heute“, ICS-Import und -Export sowie abonnierte Kalender (Google, Apple) nur lesend.",
   "icon": "CalendarHeart",
   "nav_group": "working",
   "permissions": [],
