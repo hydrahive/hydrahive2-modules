@@ -65,6 +65,11 @@ describe("Monatsansicht", () => {
       calendars={cals} onOpen={noop} onNewOn={noop} onOpenDay={noop} />)
     expect(o).toContain("border-left-color:#ff0000")
   })
+  it("lange Titel brechen im Monat auf zwei Zeilen um statt abgeschnitten zu werden", () => {
+    expect(out).toContain("line-clamp-2")
+    const grid = html(<TimeGridView mode="week" anchor={new Date(2026, 11, 7)} events={five} calendars={cals} onOpen={noop} onNewAt={noop} />)
+    expect(grid).not.toContain("line-clamp-2")
+  })
 })
 
 describe("Woche und Tag", () => {

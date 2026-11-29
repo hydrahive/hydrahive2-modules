@@ -46,7 +46,7 @@ export function MonthView({ anchor, events, calendars, onOpen, onNewOn, onOpenDa
                     {cell.date.getDate()}
                   </button>
                   {shown.map((e) => (
-                    <EventChip key={`${e.id}-${e.occurrence_key ?? ""}`} event={e} color={eventColor(e, calendars)} onOpen={onOpen} />
+                    <EventChip key={`${e.id}-${e.occurrence_key ?? ""}`} event={e} color={eventColor(e, calendars)} onOpen={onOpen} wrap />
                   ))}
                   {more > 0 && (
                     <button
