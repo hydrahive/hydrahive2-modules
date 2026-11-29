@@ -1,5 +1,5 @@
 /** Anordnung der Statuszentrale (S4) – gleiche Prüfung wie renderer/dash_layout.py (Server und Dienst). */
-export const AREAS = ["messages", "home", "hydra", "tasks", "github", "machine", "mining"] as const
+export const AREAS = ["messages", "home", "familie", "hydra", "tasks", "github", "machine", "mining"] as const
 export type AreaId = (typeof AREAS)[number]
 
 export interface DashboardCfg {
@@ -19,7 +19,7 @@ export interface DashboardCfg {
   bluetooth_enabled: boolean
 }
 
-export const DEFAULT_PAGES: Record<AreaId, number> = { messages: 1, home: 1, hydra: 1, tasks: 2, github: 2, machine: 2, mining: 2 }
+export const DEFAULT_PAGES: Record<AreaId, number> = { messages: 1, home: 1, familie: 1, hydra: 1, tasks: 2, github: 2, machine: 2, mining: 2 }
 
 export const DEFAULT_DASHBOARD: DashboardCfg = {
   tasks_user: "till", github_project: "Hydrahive DEV",

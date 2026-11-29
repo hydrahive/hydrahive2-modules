@@ -33,6 +33,10 @@ button{font-size:48px;padding:24px 60px;border-radius:20px;border:3px solid #69d
 .mkopf{display:flex;justify-content:space-between;align-items:center;gap:18px}
 .mtitel{font-size:36px;font-weight:bold}
 .mtext{font-size:32px;color:#d6deeb;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fam-tag{font-size:32px;color:#9fb0c8;margin:8px 0 2px;text-transform:uppercase;letter-spacing:2px}
+.fam{display:flex;align-items:center;gap:16px;font-size:34px;margin:4px 0;white-space:nowrap;overflow:hidden}
+.fam .zeit{flex:none;min-width:150px;color:#b7c2d6}.fam .titel{overflow:hidden;text-overflow:ellipsis}
+.fam .punkte{flex:none;display:flex;gap:6px}.fam .punkt{width:22px;height:22px;border-radius:50%;border:2px solid #0b1220}
 .meldung button{font-size:32px;padding:12px 30px;border-width:2px;flex:none}
 </style>
 <div id="kopf"><div id="uhr"></div><div id="datum"></div><div id="feiertag"></div></div>
@@ -42,6 +46,7 @@ button{font-size:48px;padding:24px 60px;border-radius:20px;border:3px solid #69d
 <section id="b-messages"><h2 id="m-kopf">Neu</h2><div id="m-neu"></div><div class="klein" id="m-mehr"></div>
   <div id="m-verlauf-box"><h2>Verlauf (24 h)</h2><div id="m-verlauf"></div></div></section>
 <section id="b-home"><h2>Zuhause</h2><div id="z-list"></div></section>
+<section id="b-familie"><h2>Familie</h2><div id="f-list"></div></section>
 <section id="b-hydra"><h2>Hydra</h2><div class="reihe"><span class="zahl" id="h-agents"></span><span class="klein">Agenten laufen</span>
   <span class="zahl" id="h-errors"></span><span class="klein">Fehler (1 h)</span><span class="klein" id="h-service"></span></div>
   <div id="h-list"></div></section>
@@ -143,8 +148,32 @@ function render(d) {
     $("r-mining").textContent = inMachine && d.mining ? "Mining " + eur(d.mining) + " €/Tag   " + rigs(d.mining) : "";
   }
   if (area("home", d.home)) renderHome(d.home);
+  if (area("familie", d.familie)) renderFamilie(d.familie);
   $("stand").textContent = "Stand " + d.updated;
   arrange(lay);
+}
+// Familie: nur Uhrzeit/ganztägig, Titel und Farbpunkte (der Server liefert nichts anderes). Farben nur als #rrggbb übernehmen.
+const HEX = /^#[0-9a-fA-F]{6}$/;
+function renderFamilie(f) {
+  const el = $("f-list"); el.replaceChildren();
+  for (const [key, name] of [["today", "Heute"], ["tomorrow", "Morgen"]]) {
+    const items = f[key] || [];
+    const tag = document.createElement("div"); tag.className = "fam-tag"; tag.textContent = name; el.appendChild(tag);
+    if (!items.length) { line(el, key === "today" ? "Heute ist nichts geplant" : "Morgen ist nichts geplant", "aus"); continue; }
+    for (const it of items) {
+      const row = document.createElement("div"); row.className = "fam";
+      const z = document.createElement("span"); z.className = "zeit"; z.textContent = it.all_day ? "ganztägig" : it.time;
+      const p = document.createElement("span"); p.className = "punkte";
+      for (const c of it.colors || []) {
+        if (!HEX.test(c)) continue;
+        const dot = document.createElement("span"); dot.className = "punkt"; dot.style.background = c; p.appendChild(dot);
+      }
+      const t = document.createElement("span"); t.className = "titel"; t.textContent = it.title;
+      row.append(z, p, t); el.appendChild(row);
+    }
+    const mehr = (f.more || {})[key] || 0;
+    if (mehr > 0) line(el, "+ " + mehr + " weitere", "aus");
+  }
 }
 function renderHome(h) {
   const el = $("z-list"); el.replaceChildren();

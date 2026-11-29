@@ -58,7 +58,7 @@ PAGES = {"messages": 1, "home": 1, "hydra": 1, "tasks": 2, "github": 2, "machine
 
 
 def _full(**layout):
-    lay = {"order": ["messages", "home", "hydra", "tasks", "github", "machine", "mining"], "hidden": [],
+    lay = {"order": ["messages", "home", "familie", "hydra", "tasks", "github", "machine", "mining"], "hidden": [],
            "messages_max": 3, "mining_in_machine": True, "pages": dict(PAGES), "return_seconds": 120,
            "chat_enabled": False, "bluetooth_enabled": False}   # S5 prüft nur die Seiten; Chat (S6)/Bluetooth (S7) eigen
     lay.update(layout)

@@ -10,8 +10,8 @@ import time
 from typing import Any, Callable
 
 log = logging.getLogger(__name__)
-AREAS = ("messages", "home", "hydra", "tasks", "machine", "mining", "github", "holiday")
-TTL = {"github": 60.0, "home": 60.0}
+AREAS = ("messages", "home", "familie", "hydra", "tasks", "machine", "mining", "github", "holiday")
+TTL = {"github": 60.0, "home": 60.0, "familie": 30.0}
 LAYOUT_KEYS = ("order", "hidden", "messages_max", "mining_in_machine", "pages", "chat_enabled", "bluetooth_enabled")
 TTL_DEFAULT = 5.0
 
@@ -34,10 +34,10 @@ def github_source(cfg: dict) -> Callable[[], dict]:
 
 
 def default_sources(data_dir, cfg: dict) -> dict[str, Callable[[], Any]]:
-    from . import dash_home, dash_sources as ds
+    from . import dash_familie, dash_home, dash_sources as ds
     user = cfg.get("tasks_user") or "till"
     return {"messages": lambda: ds.messages(data_dir, new_max=int(cfg.get("messages_max") or ds.NEW_MAX)),
-            "home": lambda: dash_home.home(user, rooms=list(cfg.get("home_rooms") or [])), "hydra": ds.hydra,
+            "home": lambda: dash_home.home(user, rooms=list(cfg.get("home_rooms") or [])), "familie": dash_familie.familie, "hydra": ds.hydra,
             "tasks": lambda: ds.tasks(user), "machine": ds.machine,
             "mining": ds.mining, "github": github_source(cfg), "holiday": lambda: _holiday(data_dir)}
 

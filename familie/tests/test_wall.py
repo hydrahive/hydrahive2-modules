@@ -160,3 +160,26 @@ def test_max_per_day_and_title_shortened(client, mama_headers, family) -> None:
 def test_no_family_settings_defaults_to_berlin_and_empty_is_fine(client) -> None:
     data = wall.wall_today(MONTAG)
     assert data["today"] == [] and data["tomorrow"] == [] and data["timezone"] == "Europe/Berlin"
+
+
+def test_found_by_kernel_loader_name_and_callable_like_the_vitrine_does(client, mama_headers, family, monkeypatch) -> None:
+    """So findet die Vitrine das Modul (`vitrine/backend/dash_familie.py`): Kern-Loader registriert `hhmod_familie`,
+    `hhmod_familie.wall.wall_today` ist ohne Anmeldung aufrufbar und liefert dasselbe wie die Funktion hier."""
+    import importlib
+    import sys
+
+    from conftest import MODULE_DIR
+    from hydrahive.modules.loader import _import_backend
+
+    for name in [n for n in sys.modules if n == "hhmod_familie" or n.startswith("hhmod_familie.")]:
+        monkeypatch.delitem(sys.modules, name)
+    try:
+        _import_backend(MODULE_DIR, "familie")
+        assert sys.modules.get("hhmod_familie") is not None
+        fn = importlib.import_module("hhmod_familie.wall").wall_today
+        _make(client, mama_headers, family, "Zahnarzt", visibility="private")
+        _make(client, mama_headers, family, "Fest", visibility="all")
+        assert _titles(fn(MONTAG)) == ["Fest"]
+    finally:
+        for name in [n for n in sys.modules if n == "hhmod_familie" or n.startswith("hhmod_familie.")]:
+            sys.modules.pop(name, None)

@@ -4,7 +4,7 @@ from __future__ import annotations
 from backend import dash_data as dd
 
 SECRET = "geheim-token-123456"
-KEYS = {"messages", "home", "hydra", "tasks", "machine", "mining", "github", "holiday", "updated"}
+KEYS = {"messages", "home", "familie", "hydra", "tasks", "machine", "mining", "github", "holiday", "updated"}
 
 
 class Src:
@@ -43,7 +43,7 @@ def _build(src, now=1000.0):
 
 
 def test_schema_vollstaendig_auch_wenn_alles_fehlt():
-    src = Src(**{k: OSError("weg") for k in ("messages", "home", "hydra", "tasks", "machine", "mining", "github", "holiday")})
+    src = Src(**{k: OSError("weg") for k in ("messages", "home", "familie", "hydra", "tasks", "machine", "mining", "github", "holiday")})
     r = _build(src).get()
     assert set(r) == KEYS and all(r[k] is None for k in KEYS - {"updated"})
 

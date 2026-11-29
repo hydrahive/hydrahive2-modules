@@ -12,7 +12,7 @@ S2 = {"tasks_user": "till", "github_project": "Hydrahive DEV", "github_repos": [
 
 def test_standard():
     d = dl.normalize({})
-    assert d["order"] == ["messages", "home", "hydra", "tasks", "github", "machine", "mining"]
+    assert d["order"] == ["messages", "home", "familie", "hydra", "tasks", "github", "machine", "mining"]
     assert d["hidden"] == [] and d["messages_max"] == 3 and d["home_rooms"] == [] and d["mining_in_machine"] is True
     assert d["tasks_user"] == "till" and d["github_project"] == "Hydrahive DEV"
 
@@ -68,7 +68,7 @@ def test_schema_prueft_gleich():
 
 def test_seiten_voreinstellung():
     d = dl.normalize({})
-    assert d["pages"] == {"messages": 1, "home": 1, "hydra": 1, "tasks": 2, "github": 2, "machine": 2, "mining": 2}
+    assert d["pages"] == {"messages": 1, "home": 1, "familie": 1, "hydra": 1, "tasks": 2, "github": 2, "machine": 2, "mining": 2}
 
 
 def test_seiten_teilweise_wird_ergaenzt():
