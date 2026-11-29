@@ -109,10 +109,24 @@ async def fetch_ics(url: str) -> bytes:
         raise FetchError("timeout") from None
 
 
+EMPTY_SOURCE = "empty_source"
+
+
+def _is_empty(parsed) -> bool:
+    """Die Quelle enthält gar keinen Termin (auch keinen kaputten oder abgesagten): ein gültiger, aber leerer Feed."""
+    return not parsed.uids and not parsed.events and not parsed.skipped and parsed.error_count == 0
+
+
 def _store(calendar_id: int, parsed) -> dict:
-    """Upsert und Entfernen verschwundener UIDs in einer Transaktion."""
+    """Upsert und Entfernen verschwundener UIDs in einer Transaktion.
+
+    Ein leerer, aber gültiger Feed bei vorhandenem Bestand löscht nichts (Google liefert bei Störungen manchmal leer):
+    Ergebnis `{"empty_source": True}`, der Aufrufer meldet `empty_source` am Kalender und setzt `last_fetch` nicht."""
     user = f"abo:{calendar_id}"
     with db(immediate=True) as conn:
+        if _is_empty(parsed) and conn.execute(
+                "SELECT COUNT(*) FROM module_familie_events WHERE calendar_id = ?", (calendar_id,)).fetchone()[0] > 0:
+            return {"empty_source": True}
         counts = ics_import.import_events(conn, calendar_id, user, parsed, visibility="all")
         entfernt = 0
         for row in conn.execute("SELECT id, uid FROM module_familie_events WHERE calendar_id = ? "
@@ -173,6 +187,9 @@ async def _refresh_locked(calendar_id: int) -> dict:
         await asyncio.to_thread(_mark, calendar_id, ok=False, error="internal_error")
         return {"ok": False, "error": "internal_error"}
     counts = await asyncio.to_thread(_store, calendar_id, parsed)
+    if counts.get("empty_source"):                           # Bestand bleibt, Fehler sichtbar, kein neuer „Stand“
+        await asyncio.to_thread(_mark, calendar_id, ok=False, error=EMPTY_SOURCE)
+        return {"ok": False, "error": EMPTY_SOURCE}
     partial = f"partial_errors:{parsed.error_count}" if parsed.error_count else None   # Regel 9: sichtbar am Kalender
     await asyncio.to_thread(_mark, calendar_id, ok=True, error=partial)
     return {"ok": True, "error": partial, **counts, "fehler": parsed.errors, "fehler_anzahl": parsed.error_count,
