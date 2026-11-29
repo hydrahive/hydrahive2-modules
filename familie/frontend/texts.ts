@@ -100,6 +100,27 @@ const de = {
     },
   },
 
+  transfer: {
+    exportOne: "„{{name}}“ als Datei (.ics) laden",
+    exportAll: "Alle Kalender als .ics laden",
+    importInto: "Datei (.ics) in „{{name}}“ einlesen",
+    exported: "Die Datei familie.ics wurde geladen. Du kannst sie in Apple Kalender oder Google Kalender importieren.",
+    done: "Eingelesen: {{neu}} neu, {{aktualisiert}} aktualisiert, {{uebersprungen}} übersprungen.",
+    unreadable: "{{n}} Termine in der Datei konnten nicht gelesen werden.",
+    failed: "Das hat nicht geklappt.",
+    warn: {
+      tz_unknown: "Unbekannte Zeitzonen wurden durch die Zeitzone der Familie ersetzt.",
+      rrule_unsupported: "Manche Wiederholungen werden nicht unterstützt und als Einzeltermin übernommen.",
+      rrule_count_capped: "Sehr lange Wiederholungen wurden auf 1000 Termine gekürzt.",
+      rdate_ignored: "Zusätzliche Wiederholungstage (RDATE) wurden ignoriert.",
+      utc_series: "Serien in UTC-Zeit können sich bei der Sommerzeit um eine Stunde verschieben.",
+      fields_truncated: "Sehr lange Titel, Orte oder Notizen wurden gekürzt.",
+      end_before_start: "Termine, die vor ihrem Beginn enden, wurden auf Beginn gesetzt.",
+      exception_without_series: "Einzeltermine ohne zugehörige Serie wurden übersprungen.",
+      other: "Außerdem gab es weitere Hinweise.",
+    },
+  },
+
   tile: {
     title: "Heute und morgen",
     today: "Heute",
@@ -326,6 +347,27 @@ const en: Texts = {
       calendar_not_found: "This calendar no longer exists.",
       calendar_not_subscription: "This is not a subscribed calendar.",
       nicht_verknuepft: "You are not part of the family yet.",
+    },
+  },
+
+  transfer: {
+    exportOne: "Download “{{name}}” as a file (.ics)",
+    exportAll: "Download all calendars as .ics",
+    importInto: "Read a file (.ics) into “{{name}}”",
+    exported: "The file familie.ics was downloaded. You can import it into Apple Calendar or Google Calendar.",
+    done: "Imported: {{neu}} new, {{aktualisiert}} updated, {{uebersprungen}} skipped.",
+    unreadable: "{{n}} events in the file could not be read.",
+    failed: "That did not work.",
+    warn: {
+      tz_unknown: "Unknown time zones were replaced by the family's time zone.",
+      rrule_unsupported: "Some repeat rules are not supported and were imported as single events.",
+      rrule_count_capped: "Very long repeat rules were cut to 1000 events.",
+      rdate_ignored: "Extra repeat days (RDATE) were ignored.",
+      utc_series: "Series in UTC time can shift by one hour at daylight saving changes.",
+      fields_truncated: "Very long titles, places or notes were shortened.",
+      end_before_start: "Events ending before they start were set to their start.",
+      exception_without_series: "Single events without a matching series were skipped.",
+      other: "There were further notes as well.",
     },
   },
 

@@ -41,6 +41,16 @@ export interface RefreshResult {
   calendar?: CalendarInfo | null
 }
 
+/** Antwort von „Datei importieren“. */
+export interface ImportResult {
+  neu: number
+  aktualisiert: number
+  uebersprungen: number
+  fehler: string[]
+  fehler_anzahl: number
+  warnungen: string[]
+}
+
 export interface EventPerson {
   id: number
   name: string

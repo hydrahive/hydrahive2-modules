@@ -4,6 +4,8 @@ import { AdminAction } from "@/features/cockpit/admin/ui"
 import { CockpitShell } from "@/features/cockpit/CockpitShell"
 import { CockpitTopbar } from "@/features/cockpit/CockpitTopbar"
 import { EmptyState } from "@/shared/EmptyState"
+import { requestErrorText } from "./abo"
+import { errorCode, errorMessage } from "./api"
 import { AgendaView } from "./AgendaView"
 import { CalendarToolbar } from "./CalendarToolbar"
 import { familyNow, iso, shift } from "./dates"
@@ -14,7 +16,8 @@ import { SetupPanel } from "./SetupPanel"
 import { Sidebar } from "./Sidebar"
 import { TimeGridView } from "./TimeGridView"
 import { TodayTile } from "./TodayTile"
-import type { ViewMode } from "./types"
+import { downloadCalendar, importCalendarFile, importMessage } from "./transfer"
+import type { CalendarInfo, ViewMode } from "./types"
 import { useBase, useEvents, useTodayEvents, useWidth } from "./useFamilie"
 import leerBild from "./assets/leer.webp"
 
@@ -31,6 +34,7 @@ export function FamiliePage() {
   const [setup, setSetup] = useState(false)
   const [sideOpen, setSideOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [transferBusy, setTransferBusy] = useState(false)
 
   const isAdmin = base.me?.is_admin === true
   const linked = base.me?.linked === true
@@ -54,6 +58,20 @@ export function FamiliePage() {
   const todayEvents = useTodayEvents(todayKey, linked && base.problem === "none" && !base.loading && base.calendars.length > 0, todayTick)
   const reloadEvents = () => { ev.reload(); setTodayTick((n) => n + 1) }
   const reloadAll = () => { base.reload(); reloadEvents() }
+
+  /** Export und Import: Meldung oben auf der Seite, Fehler mit verständlichem Text. */
+  const transfer = async (job: () => Promise<string | undefined>) => {
+    setTransferBusy(true); setNotice(null)
+    try { setNotice((await job()) ?? null) } catch (e) {
+      setNotice(requestErrorText(errorCode(e), t) ?? (errorMessage(e) || t("transfer.failed")))
+    } finally { setTransferBusy(false) }
+  }
+  const exportCalendar = (c: CalendarInfo | null) => void transfer(async () => { await downloadCalendar(c?.id ?? null, c?.name ?? null); return t("transfer.exported") })
+  const importFile = (c: CalendarInfo, file: File) => void transfer(async () => {
+    const result = await importCalendarFile(c.id, file)
+    reloadEvents()
+    return importMessage(result, t)
+  })
   const newOn = (day: string, time?: string, allDay?: boolean) => setEditor({ kind: "new", day, time, allDay })
   const openDay = (day: string) => { setAnchor(new Date(`${day}T12:00:00`)); setMode("day") }
   const calendars = base.calendars
@@ -78,7 +96,8 @@ export function FamiliePage() {
       <div className="flex min-h-0 flex-1">
         <aside className={`${sideOpen ? "block" : "hidden"} absolute inset-y-0 left-0 z-20 w-64 border-r border-s-rand bg-s-box lg:static lg:block lg:w-60 lg:shrink-0`}>
           <Sidebar calendars={calendars} persons={base.persons} hidden={hiddenIds} personIds={personIds} isAdmin={isAdmin}
-            onToggleCalendar={toggleCalendar} onPersons={setPersonIds} onSetup={() => { setSetup(true); setSideOpen(false) }} />
+            onToggleCalendar={toggleCalendar} onPersons={setPersonIds} onSetup={() => { setSetup(true); setSideOpen(false) }}
+            onExport={exportCalendar} onImport={importFile} transferBusy={transferBusy} />
         </aside>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <CalendarToolbar mode={ev.view} anchor={anchor} narrow={narrow} onMode={setMode}
