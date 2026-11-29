@@ -39,6 +39,12 @@ Auf schmalen Bildschirmen (Handy) erscheint statt des Monats die Liste.
 des Termins (ohne eigene Farbe in der Farbe der ersten Person). Ein Klick öffnet den Termin. Sind es mehr als vier Termine an einem Tag, führt **+ N weitere** zur Tagesansicht. Bleibt die Seite über Mitternacht
 offen, springt die Kachel von selbst auf den neuen Tag; die Seite prüft das jede Minute.
 
+### Familie an der Wand (Vitrine)
+Ist auch das Modul **Vitrine** da, zeigt deren Statuszentrale am Gehäuse einen Bereich **Familie**: die Termine von heute und
+morgen, aber nur die mit der Sichtbarkeit **Alle**, mit Uhrzeit (oder „ganztägig“), Titel und den Farben der Beteiligten.
+Ort, Notiz, Kalendernamen und Namen erscheinen dort nie, private und „Nur Beteiligte“-Termine auch nicht als „belegt“.
+Weil die Wand ohne Anmeldung läuft, fragt sie nicht nach der PIN; deshalb gilt für sie nur diese freigegebene Auswahl.
+
 ### Termine eintragen
 **Termin** öffnet den Dialog. Ein Klick auf einen freien Tag im Monat oder auf eine Uhrzeit in Woche und Tag
 geht auch. Du trägst **Titel**, **Von** und **Bis** ein oder schaltest **Ganztägig** ein, dazu den **Ort**.
@@ -120,4 +126,4 @@ Was nicht geht:
 - Löscht ein Admin einen Kalender, in dem Termine anderer liegen, lehnt HydraHive das ab. Erst räumen die
   Besitzer ihre Termine auf.
 
-*Stand: Familie 0.7.4, 29.11.2026*
+*Stand: Familie 0.7.5, 29.11.2026*
