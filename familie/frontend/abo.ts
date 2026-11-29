@@ -4,14 +4,14 @@
 /** Codes, die `last_error` und die Antwort von „Jetzt abholen“ tragen (Server: backend/abo.py, ics_parse.py). */
 export const FETCH_ERRORS = [
   "url_blocked", "ics_invalid", "ics_nesting", "ics_too_many_events", "ics_too_large", "too_large", "parse_timeout", "timeout",
-  "network_error", "redirect_not_https", "redirect_invalid", "too_many_redirects", "internal_error", "already_running",
+  "network_error", "redirect_not_https", "redirect_invalid", "too_many_redirects", "internal_error", "already_running", "empty_source",
 ] as const
 
 /** Codes beim Anlegen/Ändern eines Abos und beim Hochladen einer Datei (HTTP-Fehler mit `detail.code`). */
 export const REQUEST_ERRORS = [
   "url_not_https", "url_blocked", "url_invalid", "url_not_allowed", "admin_only", "subscription_read_only",
   "ics_too_large", "ics_invalid", "ics_nesting", "ics_too_many_events", "parse_timeout", "length_required", "file_missing",
-  "calendar_not_found", "calendar_not_subscription", "nicht_verknuepft", "calendar_has_foreign_events",
+  "calendar_not_found", "calendar_not_subscription", "nicht_verknuepft", "calendar_has_foreign_events", "user_not_found", "person_not_found",
 ] as const
 
 type Translate = (key: string, options?: Record<string, unknown>) => string

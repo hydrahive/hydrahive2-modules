@@ -43,6 +43,11 @@ export function familyNow(timeZone: string | undefined, now: Date = new Date()):
   }
 }
 
+/** Hat in der Familien-Zeitzone ein neuer Tag begonnen, seit `todayKey` bestimmt wurde? (Reine Funktion für den Minutentakt der Seite.) */
+export function dayChanged(todayKey: string, timeZone: string | undefined, now: Date = new Date()): boolean {
+  return iso(familyNow(timeZone, now)) !== todayKey
+}
+
 export function sameDay(a: Date, b: Date): boolean {
   return iso(a) === iso(b)
 }

@@ -68,10 +68,10 @@ export function SubscriptionSection({ subscriptions, calendarCount, timeZone, on
                   <Rss size={13} className="shrink-0 text-[#9aa7bc]" aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#e8eef8]">{c.name}</span>
                   {hostOf(c.url) && <span className="hidden max-w-40 truncate text-[11px] text-[#9aa7bc] sm:inline">{hostOf(c.url)}</span>}
-                  <AdminAction disabled={disabled} onClick={() => void refresh(c.id)} aria-label={t("abo.refresh")} title={t("abo.refresh")}>
+                  <AdminAction disabled={disabled} onClick={() => void refresh(c.id)} aria-label={t("abo.refreshOne", { name: c.name })} title={t("abo.refreshOne", { name: c.name })}>
                     <RefreshCw size={13} className={busyId === c.id ? "animate-spin" : ""} />{t("abo.refresh")}
                   </AdminAction>
-                  <AdminAction tone="danger" disabled={disabled} onClick={() => onRemove(c)} aria-label={t("setup.remove")} title={t("setup.remove")}>
+                  <AdminAction tone="danger" disabled={disabled} onClick={() => onRemove(c)} aria-label={t("setup.removeOne", { name: c.name })} title={t("setup.removeOne", { name: c.name })}>
                     <Trash2 size={13} />
                   </AdminAction>
                 </div>

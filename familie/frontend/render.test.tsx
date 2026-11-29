@@ -200,9 +200,10 @@ describe("Tastatur", () => {
 })
 
 describe("Kachel „Heute“", () => {
+  const onDay = vi.fn()
   const today = new Date(2026, 11, 7)
   const tile = (events: FamilyEvent[], lng: "de" | "en" = "de") =>
-    html(<TodayTile today={today} events={events} calendars={cals} onOpen={noop} />, lng)
+    html(<TodayTile today={today} events={events} calendars={cals} onOpen={noop} onOpenDay={onDay} />, lng)
   it("zeigt Heute und Morgen mit Terminen, Uhrzeit und Farbpunkt der ersten Person", () => {
     const o = tile([
       ev(1, { title: "Augenarzt", persons: [{ id: 1, name: "Mia", color: "#f472b6" }] }),
@@ -237,6 +238,13 @@ describe("Kachel „Heute“", () => {
     const o = tile(six)
     expect(o).toContain("+ 2 weitere")
     expect(o).not.toContain("Termin 5<")
+  })
+  it("„+ N weitere“ ist ein Knopf mit Namen (öffnet den Tag), sonst kein zusätzlicher Knopf", () => {
+    const six = [1, 2, 3, 4, 5, 6].map((i) => ev(i, { start_local: `2026-12-07T0${i}:00`, end_local: `2026-12-07T0${i}:30` }))
+    const o = tile(six)
+    expect(o).toMatch(/<button[^>]*title="Tag öffnen"[^>]*>\s*\+ 2 weitere\s*<\/button>/)
+    expect((o.match(/<button/g) ?? []).length).toBe(5)         // vier Termine + „weitere“
+    expect((tile([ev(1)]).match(/<button/g) ?? []).length).toBe(1)  // Gegenprobe: ohne Überhang kein „weitere“-Knopf
   })
   it("jeder Termin ist ein Knopf (Klick öffnet ihn)", () => {
     expect((tile([ev(1)]).match(/<button/g) ?? []).length).toBe(1)

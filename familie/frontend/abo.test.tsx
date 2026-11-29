@@ -128,7 +128,7 @@ describe("Seitenleiste und Termin", () => {
       onToggleCalendar={noop} onPersons={noop} onSetup={noop} />)
     expect(o).toContain("lucide-rss")
     expect((o.match(/lucide-rss/g) ?? []).length).toBe(1)
-    expect(o).toContain('aria-label="Abonnierter Kalender, nur lesend"')
+    expect(o).toContain('<span class="sr-only">Abonnierter Kalender, nur lesend</span>')     // Text statt aria-label am SVG
   })
   const dialog = (readOnly: boolean, fromSubscription: boolean, lng: "de" | "en" = "de") =>
     html(<EventDialog form={blankForm("2026-12-07", { calendarId: 2 })} onForm={noop} isNew={false} readOnly={readOnly} fromSubscription={fromSubscription}
@@ -171,12 +171,13 @@ describe("Nur Abo-Kalender", () => {
 
 describe("Hinweis für Mitglieder ohne Kalender", () => {
   it("verknüpft, aber kein Kalender: nicht „gehörst nicht zur Familie“ (Review 40bf1c16)", async () => {
-    const { memberNoticeKeys } = await import("./FamiliePage")
+    const { memberNoticeKeys } = await import("./notices")
     const t = (k: string) => (texts.de as unknown as Record<string, string>)[k] ?? k
-    const linked = memberNoticeKeys(true, t)
+    const linked = memberNoticeKeys(t)
     expect(linked.title).toBe(texts.de.setupFirstTitle)
     expect(linked.hint).toContain("schon zur Familie")
-    expect(memberNoticeKeys(false, t).title).toBe(texts.de.notLinkedTitle)
+    expect(linked.title).not.toBe(texts.de.notLinkedTitle)       // Gegenprobe: nie der „nicht verknüpft“-Text
+    expect(linked.hint).not.toBe(texts.de.notLinkedHint)
     expect(texts.en.noCalendarMemberHint.length).toBeGreaterThan(20)
   })
 })

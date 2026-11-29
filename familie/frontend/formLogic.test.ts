@@ -144,6 +144,17 @@ describe("Zeitraster-Anordnung", () => {
     expect(clipToDay(ev({ start_local: "2026-12-07T22:00", end_local: "2026-12-08T02:00" }), "2026-12-07")).toEqual({ start: 1320, end: 1440 })
     expect(clipToDay(ev({ start_local: "2026-12-07T22:00", end_local: "2026-12-08T02:00" }), "2026-12-08")).toEqual({ start: 0, end: 120 })
   })
+  it("Termin bis genau 00:00 des Folgetags belegt den Folgetag nicht (wie eventDays)", () => {
+    const e = ev({ start_local: "2026-12-07T22:00", end_local: "2026-12-08T00:00" })
+    expect(clipToDay(e, "2026-12-07")).toEqual({ start: 1320, end: 1440 })
+    expect(clipToDay(e, "2026-12-08")).toEqual({ start: 0, end: 0 })
+    expect(placeEvents([e], "2026-12-08")).toEqual([])
+    expect(placeEvents([e], "2026-12-07").length).toBe(1)
+    // Gegenprobe: ein Termin bis 00:30 gehört am Folgetag weiter dazu
+    expect(clipToDay(ev({ start_local: "2026-12-07T22:00", end_local: "2026-12-08T00:30" }), "2026-12-08")).toEqual({ start: 0, end: 30 })
+    // Gegenprobe: ein Termin, der um 00:00 beginnt und endet, behält seinen Mindestblock
+    expect(clipToDay(ev({ start_local: "2026-12-08T00:00", end_local: "2026-12-08T00:00" }), "2026-12-08")).toEqual({ start: 0, end: 30 })
+  })
   it("überschneidende Termine stehen nebeneinander, getrennte nicht", () => {
     const a = ev({ id: 1, start_local: "2026-12-07T09:00", end_local: "2026-12-07T11:00" })
     const b = ev({ id: 2, start_local: "2026-12-07T10:00", end_local: "2026-12-07T12:00" })

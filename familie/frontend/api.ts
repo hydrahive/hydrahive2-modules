@@ -23,7 +23,7 @@ export const familieApi = {
   calendars: () => api.get<CalendarInfo[]>(`${BASE}/calendars`),
   createCalendar: (body: { name: string; color: string; kind?: "local" | "subscription"; url?: string }) =>
     api.post<CalendarInfo>(`${BASE}/calendars`, body),
-  updateCalendar: (id: number, body: { name?: string; color?: string; sichtbar?: boolean; url?: string }) =>
+  updateCalendar: (id: number, body: { name?: string; color?: string; sichtbar?: boolean }) =>
     api.put<CalendarInfo>(`${BASE}/calendars/${id}`, body),
   /** Abo jetzt abholen (nur Admins). Fehler beim Abholen kommen als `ok: false, error: <Code>`, nicht als HTTP-Fehler. */
   refreshCalendar: (id: number) => api.post<RefreshResult>(`${BASE}/calendars/${id}/refresh`, {}),
