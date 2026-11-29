@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { AdminAction } from "@/features/cockpit/admin/ui"
 import { CockpitShell } from "@/features/cockpit/CockpitShell"
@@ -8,7 +8,7 @@ import { hasLocalCalendar, requestErrorText } from "./abo"
 import { errorCode, errorMessage } from "./api"
 import { AgendaView } from "./AgendaView"
 import { CalendarToolbar } from "./CalendarToolbar"
-import { familyNow, iso, shift } from "./dates"
+import { familyNow, iso, parseDay, shift } from "./dates"
 import { EventEditor, type EditorRequest } from "./EventEditor"
 import { filterEvents, loadHidden, saveHidden } from "./filters"
 import { MonthView } from "./MonthView"
@@ -18,7 +18,7 @@ import { TimeGridView } from "./TimeGridView"
 import { TodayTile } from "./TodayTile"
 import { downloadCalendar, exportFileName, importCalendarFile, importMessage } from "./transfer"
 import type { CalendarInfo, ViewMode } from "./types"
-import { useBase, useEvents, useTodayEvents, useWidth } from "./useFamilie"
+import { useBase, useEvents, useTodayEvents, useTodayKey, useWidth } from "./useFamilie"
 import leerBild from "./assets/leer.webp"
 
 /** Hinweis für Nicht-Admins ohne Kalender bzw. ohne Verknüpfung (verknüpft ≠ „gehörst nicht zur Familie“, Review 40bf1c16). */
@@ -57,8 +57,15 @@ export function FamiliePage() {
   }
 
   const tz = base.me?.timezone
-  const today = familyNow(tz)
-  const todayKey = iso(today)
+  const todayKey = useTodayKey(tz)                    // Minutentakt: nach Mitternacht gilt der neue Tag
+  const today = useMemo(() => parseDay(todayKey), [todayKey])
+  // Stand die Ansicht auf „heute“, wandert sie mit in den neuen Tag (Wand-Modus); sonst bleibt der gewählte Tag.
+  const lastToday = useRef(todayKey)
+  useEffect(() => {
+    const before = lastToday.current
+    lastToday.current = todayKey
+    if (before !== todayKey) setAnchor((a) => (iso(a) === before ? parseDay(todayKey) : a))
+  }, [todayKey])
   const [todayTick, setTodayTick] = useState(0)
   const todayEvents = useTodayEvents(todayKey, linked && base.problem === "none" && !base.loading && base.calendars.length > 0, todayTick)
   const reloadEvents = () => { ev.reload(); setTodayTick((n) => n + 1) }
@@ -90,7 +97,7 @@ export function FamiliePage() {
   if (base.problem === "vault" || ev.problem === "vault") {
     body = <Notice title={t("vaultTitle")} hint={t("vaultHint")} action={t("retry")} onAction={reloadAll} />
   } else if (base.problem === "failed") {
-    body = <Notice title={t("error")} action={t("retry")} onAction={base.reload} />
+    body = <Notice title={t("error")} action={t("retry")} onAction={reloadAll} />
   } else if (base.problem === "notLinked" || (base.me && !linked && !isAdmin)) {
     body = <Notice title={t("notLinkedTitle")} hint={t("notLinkedHint")} />
   } else if (!base.me || base.loading) {
@@ -113,7 +120,7 @@ export function FamiliePage() {
             onShift={(dir) => setAnchor(shift(ev.view, anchor, dir))} onToday={() => setAnchor(familyNow(tz))}
             onNew={() => newOn(iso(anchor) > todayKey || ev.view === "day" ? iso(anchor) : todayKey)} onToggleSide={() => setSideOpen(!sideOpen)} />
           <TodayTile today={today} events={filterEvents(todayEvents, hiddenIds, personIds)} calendars={calendars}
-            onOpen={(e) => setEditor({ kind: "open", event: e })} />
+            onOpen={(e) => setEditor({ kind: "open", event: e })} onOpenDay={openDay} />
           {ev.problem === "failed" && <p role="alert" className="border-b border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{t("loadError")}</p>}
           {notice && (
             <div role="status" className="flex items-center gap-3 border-b border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">

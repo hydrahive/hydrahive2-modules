@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  addMonths, effectiveView, eventColor, eventDays, eventsOnDay, familyNow, iso, monthGrid, plusHour, rangeFor, shift,
+  addMonths, dayChanged, effectiveView, eventColor, eventDays, eventsOnDay, familyNow, iso, monthGrid, plusHour, rangeFor, shift,
   splitVisible, weekStart,
 } from "./dates"
 import { buildRule, dayCodeOf, NO_REPEAT, parseRule, type RepeatChoice } from "./recurrence"
@@ -200,5 +200,18 @@ describe("Heute in der Zeitzone der Familie", () => {
     const instant = new Date(Date.UTC(2026, 11, 7, 12, 0))
     expect(familyNow(undefined, instant)).toBe(instant)
     expect(familyNow("Mond/Krater", instant)).toBe(instant)
+  })
+})
+
+describe("Tageswechsel (Minutentakt der Seite)", () => {
+  it("gleicher Tag: nein; nach Mitternacht: ja", () => {
+    expect(dayChanged("2026-12-07", "Europe/Berlin", new Date("2026-12-07T22:59:00Z"))).toBe(false)  // 23:59 Berlin
+    expect(dayChanged("2026-12-07", "Europe/Berlin", new Date("2026-12-07T23:00:00Z"))).toBe(true)   // 00:00 Berlin
+    expect(dayChanged("2026-12-08", "Europe/Berlin", new Date("2026-12-07T23:00:00Z"))).toBe(false)
+  })
+  it("zählt die Zeitzone der Familie, nicht die des Browsers", () => {
+    const now = new Date("2026-12-07T23:30:00Z")       // Berlin 00:30 am 8., New York 18:30 am 7.
+    expect(dayChanged("2026-12-07", "America/New_York", now)).toBe(false)
+    expect(dayChanged("2026-12-07", "Europe/Berlin", now)).toBe(true)
   })
 })

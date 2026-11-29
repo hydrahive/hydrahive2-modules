@@ -11,6 +11,8 @@ interface Props {
   events: FamilyEvent[]
   calendars: CalendarInfo[]
   onOpen: (e: FamilyEvent) => void
+  /** „+ N weitere“: den Tag in der Tagesansicht öffnen (`JJJJ-MM-TT`). */
+  onOpenDay: (day: string) => void
 }
 
 const MAX_PER_DAY = 4
@@ -18,12 +20,12 @@ const MAX_PER_DAY = 4
 const timeText = (e: FamilyEvent, allDay: string) => (e.all_day ? allDay : e.start_local!.slice(11, 16))
 
 /** Kachel „Heute“: die Termine von heute und morgen, je Termin ein Farbpunkt der ersten Person. Klick öffnet den Termin. */
-export function TodayTile({ today, events, calendars, onOpen }: Props) {
+export function TodayTile({ today, events, calendars, onOpen, onOpenDay }: Props) {
   const { t, i18n } = useTranslation("familie")
   const days = useMemo(() => [0, 1].map((n) => {
     const date = addDays(today, n)
     const key = iso(date)
-    return { n, date, items: eventsOnDay(events, key) }
+    return { n, date, key, items: eventsOnDay(events, key) }
   }), [today, events])
 
   return (
@@ -33,7 +35,7 @@ export function TodayTile({ today, events, calendars, onOpen }: Props) {
         <h2 className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9aa7bc]">{t("tile.title")}</h2>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {days.map(({ n, date, items }) => (
+        {days.map(({ n, date, key, items }) => (
           <div key={n} className="min-w-0">
             <h3 className={`mb-1 text-xs font-black ${n === 0 ? "text-[#69d7ff]" : "text-[#e8eef8]"}`}>
               {n === 0 ? t("tile.today") : t("tile.tomorrow")}
@@ -54,7 +56,14 @@ export function TodayTile({ today, events, calendars, onOpen }: Props) {
                     </button>
                   </li>
                 ))}
-                {items.length > MAX_PER_DAY && <li className="px-1.5 text-[11px] text-[#9aa7bc]">{t("moreEvents", { n: items.length - MAX_PER_DAY })}</li>}
+                {items.length > MAX_PER_DAY && (
+                  <li>
+                    <button type="button" onClick={() => onOpenDay(key)} title={t("openDay")}
+                      className="rounded-[4px] px-1.5 py-0.5 text-[11px] font-bold text-[#69d7ff] hover:bg-s-hebung hover:text-[#8fe3ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]/45">
+                      {t("moreEvents", { n: items.length - MAX_PER_DAY })}
+                    </button>
+                  </li>
+                )}
               </ul>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { errorCode, familieApi } from "./api"
-import { addDays, effectiveView, iso, parseDay, rangeFor } from "./dates"
+import { addDays, dayChanged, effectiveView, familyNow, iso, parseDay, rangeFor } from "./dates"
 import type { CalendarInfo, FamilyEvent, Me, Person, ViewMode } from "./types"
 
 export type Problem = "none" | "failed" | "vault" | "notLinked"
@@ -69,4 +69,24 @@ export function useTodayEvents(todayKey: string, enabled: boolean, tick: number)
     return () => { live = false }
   }, [todayKey, enabled, tick])
   return events
+}
+
+/** Länge des Takts, mit dem die Seite prüft, ob ein neuer Tag begonnen hat. */
+export const DAY_CHECK_MS = 60_000
+
+/**
+ * „Heute“ als `JJJJ-MM-TT` in der Zeitzone der Familie. Prüft jede Minute (und beim Zurückkehren in den Tab, falls der Rechner schlief),
+ * damit die Seite nach Mitternacht den neuen Tag zeigt, auch wenn sie offen bleibt (Wand-Modus).
+ */
+export function useTodayKey(timeZone: string | undefined): string {
+  const [key, setKey] = useState(() => iso(familyNow(timeZone)))
+  useEffect(() => {
+    const check = () => setKey((k) => (dayChanged(k, timeZone) ? iso(familyNow(timeZone)) : k))
+    check()                                   // auch gleich: die Zeitzone kommt erst nach dem Laden
+    const timer = setInterval(check, DAY_CHECK_MS)
+    const onVisible = () => { if (document.visibilityState === "visible") check() }
+    document.addEventListener("visibilitychange", onVisible)
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible) }
+  }, [timeZone])
+  return key
 }
