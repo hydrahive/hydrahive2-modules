@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 
 vi.mock("@/features/vault/vaultStore", () => ({ useVaultStore: { getState: () => ({ token: null, setToken: () => {}, requestUnlock: () => {} }) } }))
 
-import { FETCH_ERRORS, REQUEST_ERRORS, fetchErrorText, fetchStamp, hostOf, requestErrorText } from "./abo"
+import { FETCH_ERRORS, REQUEST_ERRORS, fetchErrorText, fetchStamp, hasLocalCalendar, hostOf, requestErrorText } from "./abo"
 import { EventDialog } from "./EventDialog"
 import { blankForm } from "./eventForm"
 import { Sidebar } from "./Sidebar"
@@ -152,5 +152,19 @@ describe("Seitenleiste und Termin", () => {
     const o = dialog(true, false)
     expect(o).toContain("Nur wer den Termin angelegt hat")
     expect(o).not.toContain("Kommt aus einem Abo")
+  })
+})
+
+describe("Nur Abo-Kalender", () => {
+  it("ohne eigenen Kalender gibt es keinen Ort für neue Termine (Review 5b22886e)", () => {
+    expect(hasLocalCalendar([{ kind: "subscription" }])).toBe(false)
+    expect(hasLocalCalendar([])).toBe(false)
+    expect(hasLocalCalendar([{ kind: "subscription" }, { kind: "local" }])).toBe(true)
+  })
+  it("Hinweistexte de/en vorhanden", () => {
+    for (const k of ["noLocalCalendar", "noLocalCalendarAdmin"] as const) {
+      expect(texts.de[k].length).toBeGreaterThan(20)
+      expect(texts.en[k].length).toBeGreaterThan(20)
+    }
   })
 })

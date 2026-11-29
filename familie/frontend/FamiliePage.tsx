@@ -4,7 +4,7 @@ import { AdminAction } from "@/features/cockpit/admin/ui"
 import { CockpitShell } from "@/features/cockpit/CockpitShell"
 import { CockpitTopbar } from "@/features/cockpit/CockpitTopbar"
 import { EmptyState } from "@/shared/EmptyState"
-import { requestErrorText } from "./abo"
+import { hasLocalCalendar, requestErrorText } from "./abo"
 import { errorCode, errorMessage } from "./api"
 import { AgendaView } from "./AgendaView"
 import { CalendarToolbar } from "./CalendarToolbar"
@@ -16,7 +16,7 @@ import { SetupPanel } from "./SetupPanel"
 import { Sidebar } from "./Sidebar"
 import { TimeGridView } from "./TimeGridView"
 import { TodayTile } from "./TodayTile"
-import { downloadCalendar, importCalendarFile, importMessage } from "./transfer"
+import { downloadCalendar, exportFileName, importCalendarFile, importMessage } from "./transfer"
 import type { CalendarInfo, ViewMode } from "./types"
 import { useBase, useEvents, useTodayEvents, useWidth } from "./useFamilie"
 import leerBild from "./assets/leer.webp"
@@ -66,13 +66,17 @@ export function FamiliePage() {
       setNotice(requestErrorText(errorCode(e), t) ?? (errorMessage(e) || t("transfer.failed")))
     } finally { setTransferBusy(false) }
   }
-  const exportCalendar = (c: CalendarInfo | null) => void transfer(async () => { await downloadCalendar(c?.id ?? null, c?.name ?? null); return t("transfer.exported") })
+  const exportCalendar = (c: CalendarInfo | null) => void transfer(async () => { await downloadCalendar(c?.id ?? null, c?.name ?? null); return t("transfer.exported", { file: exportFileName(c?.name ?? null) }) })
   const importFile = (c: CalendarInfo, file: File) => void transfer(async () => {
     const result = await importCalendarFile(c.id, file)
     reloadEvents()
     return importMessage(result, t)
   })
-  const newOn = (day: string, time?: string, allDay?: boolean) => setEditor({ kind: "new", day, time, allDay })
+  const newOn = (day: string, time?: string, allDay?: boolean) => {
+    // Nur Abos (z. B. Schulferien): Termine gehören in einen eigenen Kalender – sagen, statt einen leeren Dialog zu öffnen.
+    if (!hasLocalCalendar(base.calendars)) { setNotice(t(isAdmin ? "noLocalCalendarAdmin" : "noLocalCalendar")); return }
+    setEditor({ kind: "new", day, time, allDay })
+  }
   const openDay = (day: string) => { setAnchor(new Date(`${day}T12:00:00`)); setMode("day") }
   const calendars = base.calendars
   const noCalendars = !base.loading && base.problem === "none" && calendars.length === 0

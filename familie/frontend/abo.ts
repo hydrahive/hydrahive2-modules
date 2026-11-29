@@ -51,3 +51,6 @@ export function fetchStamp(value: string | null, lang: string, timeZone?: string
 
 /** Nur lokale Kalender nehmen Termine an; Abos sind nur lesend. */
 export const isSubscription = (c: { kind: string }) => c.kind === "subscription"
+
+/** Gibt es einen eigenen (lokalen) Kalender? Nur dort lassen sich Termine anlegen. */
+export const hasLocalCalendar = (calendars: { kind: string }[]) => calendars.some((c) => !isSubscription(c))

@@ -91,6 +91,9 @@ describe("Export per fetch + Blob, ohne Token in der Adresse", () => {
   })
   it("Dateiname ist immer harmlos", () => {
     expect(exportFileName("../../etc/passwd")).toBe("etc-passwd.ics")
+    // Review 5b22886e: die Meldung nennt die echte Datei
+    expect(tOf("de")("transfer.exported", { file: exportFileName("Arzt") })).toContain("Arzt.ics")
+    expect(tOf("en")("transfer.exported", { file: exportFileName(null) })).toContain("familie.ics")
     expect(exportFileName("日本語")).toBe("familie.ics")
     expect(exportFileName("a".repeat(200)).length).toBeLessThanOrEqual(64)
   })
@@ -139,6 +142,10 @@ describe("Import", () => {
         expect(m.length, w).toBeGreaterThan(plain.length + 10)
       }
       expect(importMessage(result({ warnungen: ["erfunden"] }), t)).not.toContain("erfunden")
+      // Review 5b22886e: unlesbare stecken schon in „übersprungen“ – nicht doppelt zählen
+      const mixed = importMessage(result({ uebersprungen: 4, fehler_anzahl: 4 }), t)
+      expect(mixed).toMatch(lng === "de" ? /0 übersprungen/ : /0 skipped/)
+      expect(mixed).toContain("4")
     })
   }
   it("jeder Warncode des Servers hat einen Text in de und en", () => {

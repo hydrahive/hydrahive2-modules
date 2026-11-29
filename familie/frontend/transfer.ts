@@ -92,7 +92,9 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /** Ergebnis eines Imports als Meldung: Zahlen, dann Teilfehler, dann Warnungen. */
 export function importMessage(r: ImportResult, t: Translate): string {
-  const parts = [t("transfer.done", { neu: r.neu, aktualisiert: r.aktualisiert, uebersprungen: r.uebersprungen })]
+  // `uebersprungen` enthält die unlesbaren schon (Server); hier getrennt zeigen, sonst klingt es nach doppelt so vielen.
+  const skipped = Math.max(0, r.uebersprungen - r.fehler_anzahl)
+  const parts = [t("transfer.done", { neu: r.neu, aktualisiert: r.aktualisiert, uebersprungen: skipped })]
   if (r.fehler_anzahl > 0) parts.push(t("transfer.unreadable", { n: r.fehler_anzahl }))
   const known = r.warnungen.filter((w): w is (typeof IMPORT_WARNINGS)[number] => (IMPORT_WARNINGS as readonly string[]).includes(w))
   for (const w of known) parts.push(t(`transfer.warn.${w}`))
