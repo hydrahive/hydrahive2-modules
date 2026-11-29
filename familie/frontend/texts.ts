@@ -45,6 +45,10 @@ const de = {
   firstEvent: "Ersten Termin anlegen",
   truncated: "Es gibt mehr Termine, als angezeigt werden können. Wähle einen kürzeren Zeitraum.",
   loadError: "Termine konnten nicht geladen werden.",
+  vaultTitle: "Der Tresor ist gesperrt",
+  vaultHint: "Entsperre den Tresor, dann erscheinen die Termine.",
+  adminNotLinkedTitle: "Du bist noch keiner Person zugeordnet",
+  adminNotLinkedHint: "Lege dich unter „Familie einrichten“ als Person an und wähle dein Konto. Erst dann siehst du Termine.",
 
   side: {
     calendars: "Kalender",
@@ -90,6 +94,10 @@ const de = {
     saveFailed: "Der Termin konnte nicht gespeichert werden.",
     more: "Mehr Einstellungen",
     less: "Weniger Einstellungen",
+    deleteTitle: "Termin löschen",
+    deleteConfirm: "Termin „{{title}}“ wirklich löschen?",
+    readOnly: "Nur wer den Termin angelegt hat, kann ihn ändern.",
+    restore: "Wieder einsetzen",
   },
 
   repeat: {
@@ -130,6 +138,7 @@ const de = {
     only: "Nur dieser Termin",
     onlyHint: "Die anderen Termine der Serie bleiben, wie sie sind.",
     onlyDeleteHint: "Dieser Tag fällt aus, die Serie läuft weiter.",
+    onlyDisabled: "Du hast Personen, Kalender, Sichtbarkeit oder Wiederholung geändert. Das gilt nur für die ganze Serie.",
     all: "Ganze Serie",
     allHint: "Alle Termine der Serie ändern sich.",
     allDeleteHint: "Alle Termine der Serie werden gelöscht.",
@@ -208,6 +217,10 @@ const en: Texts = {
   firstEvent: "Add first event",
   truncated: "There are more events than can be shown. Choose a shorter period.",
   loadError: "Events could not be loaded.",
+  vaultTitle: "The vault is locked",
+  vaultHint: "Unlock the vault and the events will appear.",
+  adminNotLinkedTitle: "You are not assigned to a person yet",
+  adminNotLinkedHint: "Add yourself as a person under “Set up family” and choose your account. Only then you will see events.",
 
   side: {
     calendars: "Calendars",
@@ -253,6 +266,10 @@ const en: Texts = {
     saveFailed: "The event could not be saved.",
     more: "More settings",
     less: "Fewer settings",
+    deleteTitle: "Delete event",
+    deleteConfirm: "Really delete event “{{title}}”?",
+    readOnly: "Only the person who created the event can change it.",
+    restore: "Restore",
   },
 
   repeat: {
@@ -293,6 +310,7 @@ const en: Texts = {
     only: "Only this event",
     onlyHint: "The other events of the series stay as they are.",
     onlyDeleteHint: "This day is skipped, the series goes on.",
+    onlyDisabled: "You changed people, calendar, visibility or repeat. That only applies to the whole series.",
     all: "Whole series",
     allHint: "All events of the series change.",
     allDeleteHint: "All events of the series are deleted.",

@@ -122,3 +122,50 @@ export function toOccurrenceBody(f: EventForm, orig: FamilyEvent): Record<string
   }
   return body
 }
+
+const wall = (text: string) => Date.UTC(+text.slice(0, 4), +text.slice(5, 7) - 1, +text.slice(8, 10),
+  text.length > 10 ? +text.slice(11, 13) : 0, text.length > 10 ? +text.slice(14, 16) : 0)
+const wallText = (ms: number, withTime: boolean) => {
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, "0")
+  const day = `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`
+  return withTime ? `${day}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` : day
+}
+
+/**
+ * „Ganze Serie“ bei geänderter Zeit: Das Formular zeigt ein Vorkommen, geändert werden muss der Stammtermin.
+ * Die Verschiebung des Beginns gegenüber dem Vorkommen wird auf den Stammtermin übertragen, die Dauer kommt aus dem Formular.
+ * Gibt nichts zurück, wenn sich die Zeit nicht geändert hat.
+ */
+export function seriesTimeBody(f: EventForm, occ: FamilyEvent, master: FamilyEvent): Record<string, unknown> {
+  const o = formFromEvent(occ)
+  const unchanged = f.allDay === o.allDay && f.startDate === o.startDate && f.endDate === o.endDate &&
+    (f.allDay || (f.startTime === o.startTime && f.endTime === o.endTime))
+  if (unchanged) return {}
+  const m = formFromEvent(master)
+  if (f.allDay) {
+    const delta = wall(f.startDate) - wall(o.startDate)
+    const start = o.allDay ? wall(m.startDate) + delta : wall(f.startDate)
+    return { all_day: true, start_date: wallText(start, false), end_date: wallText(start + (wall(f.endDate) - wall(f.startDate)), false),
+      start_local: null, end_local: null }
+  }
+  const stamp = (d: string, t: string) => wall(`${d}T${t}`)
+  const delta = stamp(f.startDate, f.startTime) - stamp(o.startDate, o.startTime)
+  const start = !o.allDay ? stamp(m.startDate, m.startTime) + delta : stamp(f.startDate, f.startTime)
+  const end = start + (stamp(f.endDate, f.endTime) - stamp(f.startDate, f.startTime))
+  return { all_day: false, start_local: wallText(start, true), end_local: wallText(end, true), start_date: null, end_date: null }
+}
+
+/** Hat jemand Felder geändert, die nur für die ganze Serie gelten (Personen, Kalender, Sichtbarkeit, Wiederholung)? */
+export function seriesFieldsChanged(f: EventForm, occ: FamilyEvent): boolean {
+  const o = formFromEvent(occ)
+  return !sameIds(f.personIds, o.personIds) || f.calendarId !== o.calendarId || f.visibility !== o.visibility ||
+    buildRule(f.repeat) !== (occ.rrule ?? null)
+}
+
+/** Update-Body für die ganze Serie: wie `toUpdateBody`, aber Zeit auf den Stammtermin übertragen. */
+export function toSeriesBody(f: EventForm, occ: FamilyEvent, master: FamilyEvent): Record<string, unknown> {
+  const body = toUpdateBody(f, occ)
+  for (const k of ["all_day", "start_date", "end_date", "start_local", "end_local"]) delete body[k]
+  return { ...body, ...seriesTimeBody(f, occ, master) }
+}

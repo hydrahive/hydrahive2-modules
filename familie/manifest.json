@@ -1,9 +1,9 @@
 {
   "id": "familie",
   "name": "Familie",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "vault": true,
-  "description": "Gemeinsames Dach für die Familie: Personen mit Farbe, später Kalender und Termine. Teil 1: Grundgerüst, Personen und Kalender-Verwaltung.",
+  "description": "Gemeinsames Dach für die Familie: Personen mit Farbe, Kalender und Termine mit Serien und Sichtbarkeit. Teil 3: Kalender-Oberfläche (Monat, Woche, Tag, Liste).",
   "icon": "CalendarHeart",
   "nav_group": "working",
   "permissions": [],

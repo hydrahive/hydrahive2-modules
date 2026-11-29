@@ -15,8 +15,6 @@ interface Props {
   form: EventForm
   onForm: (f: EventForm) => void
   isNew: boolean
-  /** „Nur dieser Termin“ einer Serie: Personen, Kalender, Sichtbarkeit und Wiederholung gehören der Serie. */
-  occurrenceOnly: boolean
   readOnly: boolean
   calendars: CalendarInfo[]
   persons: Person[]
@@ -24,20 +22,22 @@ interface Props {
   error: string | null
   onSave: () => void
   onDelete?: () => void
+  /** Verschobenen Termin einer Serie auf den Serien-Platz zurücksetzen. */
+  onRestore?: () => void
   onClose: () => void
 }
 
-export function EventDialog({ form, onForm, isNew, occurrenceOnly, readOnly, calendars, persons, busy, error, onSave, onDelete, onClose }: Props) {
+export function EventDialog({ form, onForm, isNew, readOnly, calendars, persons, busy, error, onSave, onDelete, onRestore, onClose }: Props) {
   const { t } = useTranslation("familie")
   const [more, setMore] = useState(!isNew)
   const set = (patch: Partial<EventForm>) => onForm({ ...form, ...patch })
   const problem = validateForm(form)
   const shownError = error ?? (problem && form.title !== "" ? t(`dialog.${problem}`) : null)
   const dis = readOnly || busy
-  const seriesFields = !occurrenceOnly
 
   const footer = (
     <>
+      {onRestore && !readOnly && <AdminAction onClick={onRestore} disabled={busy}>{t("dialog.restore")}</AdminAction>}
       {onDelete && !readOnly && (
         <AdminAction tone="danger" onClick={onDelete} disabled={busy} className="mr-auto"><Trash2 size={13} />{t("dialog.delete")}</AdminAction>
       )}
@@ -63,9 +63,7 @@ export function EventDialog({ form, onForm, isNew, occurrenceOnly, readOnly, cal
           />
         </AdminField>
 
-        {!occurrenceOnly || !form.allDay ? (
-          <AdminToggle label={t("dialog.allDay")} checked={form.allDay} disabled={dis || occurrenceOnly} onChange={(e) => set({ allDay: e.target.checked })} />
-        ) : null}
+        <AdminToggle label={t("dialog.allDay")} checked={form.allDay} disabled={dis} onChange={(e) => set({ allDay: e.target.checked })} />
 
         <div className="grid grid-cols-2 gap-3">
           <AdminField label={form.allDay ? t("dialog.from") : `${t("dialog.from")} · ${t("dialog.date")}`}>
@@ -94,26 +92,22 @@ export function EventDialog({ form, onForm, isNew, occurrenceOnly, readOnly, cal
           <input className={adminInputClass} value={form.location} disabled={dis} maxLength={300} onChange={(e) => set({ location: e.target.value })} />
         </AdminField>
 
-        {seriesFields && (
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#9aa7bc]">{t("dialog.people")}</p>
-            {persons.length === 0 ? <p className="text-xs text-[#9aa7bc]">{t("dialog.noPeople")}</p> : (
-              <fieldset disabled={dis} className="disabled:opacity-60">
-                <PersonChips persons={persons} selected={form.personIds} onChange={(personIds) => set({ personIds })} />
-              </fieldset>
-            )}
-            <p className="mt-1.5 text-[11px] text-[#9aa7bc]">{t("dialog.peopleHint")}</p>
-          </div>
-        )}
-
-        {seriesFields && (
-          <div>
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#9aa7bc]">{t("dialog.repeat")}</p>
+        <div>
+          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#9aa7bc]">{t("dialog.people")}</p>
+          {persons.length === 0 ? <p className="text-xs text-[#9aa7bc]">{t("dialog.noPeople")}</p> : (
             <fieldset disabled={dis} className="disabled:opacity-60">
-              <RepeatPicker value={form.repeat} startDay={dayCodeOf(form.startDate)} onChange={(repeat) => set({ repeat })} />
+              <PersonChips persons={persons} selected={form.personIds} onChange={(personIds) => set({ personIds })} />
             </fieldset>
-          </div>
-        )}
+          )}
+          <p className="mt-1.5 text-[11px] text-[#9aa7bc]">{t("dialog.peopleHint")}</p>
+        </div>
+
+        <div>
+          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#9aa7bc]">{t("dialog.repeat")}</p>
+          <fieldset disabled={dis} className="disabled:opacity-60">
+            <RepeatPicker value={form.repeat} startDay={dayCodeOf(form.startDate)} onChange={(repeat) => set({ repeat })} />
+          </fieldset>
+        </div>
 
         <button type="button" onClick={() => setMore(!more)} aria-expanded={more}
           className="flex items-center gap-1 text-xs font-bold text-[#69d7ff] hover:text-[#8fe3ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]/45">
@@ -122,14 +116,12 @@ export function EventDialog({ form, onForm, isNew, occurrenceOnly, readOnly, cal
 
         {more && (
           <div className="space-y-4">
-            {seriesFields && (
-              <AdminField label={t("dialog.calendar")}>
-                <select className={adminInputClass} value={form.calendarId ?? ""} disabled={dis}
-                  onChange={(e) => set({ calendarId: e.target.value ? Number(e.target.value) : null })}>
-                  {calendars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </AdminField>
-            )}
+            <AdminField label={t("dialog.calendar")}>
+              <select className={adminInputClass} value={form.calendarId ?? ""} disabled={dis}
+                onChange={(e) => set({ calendarId: e.target.value ? Number(e.target.value) : null })}>
+                {calendars.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </AdminField>
             <div>
               <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#9aa7bc]">{t("dialog.color")}</p>
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("dialog.color")}>
@@ -148,20 +140,19 @@ export function EventDialog({ form, onForm, isNew, occurrenceOnly, readOnly, cal
               </div>
               <p className="mt-1.5 text-[11px] text-[#9aa7bc]">{t("dialog.colorAutoHint")}</p>
             </div>
-            {seriesFields && (
-              <div>
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#9aa7bc]">{t("dialog.visibility")}</p>
-                <fieldset disabled={dis} className="disabled:opacity-60">
-                  <VisibilityPicker value={form.visibility} onChange={(visibility) => set({ visibility })} />
-                </fieldset>
-              </div>
-            )}
+            <div>
+              <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#9aa7bc]">{t("dialog.visibility")}</p>
+              <fieldset disabled={dis} className="disabled:opacity-60">
+                <VisibilityPicker value={form.visibility} onChange={(visibility) => set({ visibility })} />
+              </fieldset>
+            </div>
             <AdminField label={t("dialog.note")}>
               <textarea className={`${adminInputClass} min-h-20 resize-y`} value={form.note} disabled={dis} maxLength={5000} onChange={(e) => set({ note: e.target.value })} />
             </AdminField>
           </div>
         )}
 
+        {readOnly && <p className="rounded-[4px] border border-s-rand bg-s-innen px-3 py-2 text-xs text-[#9aa7bc]">{t("dialog.readOnly")}</p>}
         {shownError && <p role="alert" className="rounded-[4px] border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{shownError}</p>}
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>
