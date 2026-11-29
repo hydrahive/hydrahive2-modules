@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Response, status
 
-from . import calendars, events, events_query, persons
+from . import calendars, events, events_query, ics_export, persons
 from .access import Principal
 from .models import CalendarCreate, CalendarUpdate, EventIn, EventUpdate, OccurrenceUpdate, PersonCreate, PersonUpdate
 
@@ -106,3 +106,9 @@ def restore_occurrence(event_id: int, key: str, principal: Principal) -> Respons
     """Absage/Verschiebung eines Vorkommens zurücknehmen."""
     events.restore_occurrence(event_id, key, principal)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/export.ics")
+def export_ics(principal: Principal, calendar_id: int | None = None) -> Response:
+    """Termine als .ics-Datei (Apple/Google-Import): ein Kalender oder alle; nur was der Nutzer sehen darf."""
+    return ics_export.export_ics(principal, calendar_id)
