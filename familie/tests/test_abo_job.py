@@ -11,6 +11,10 @@ class _Ctx:
         self.jobs: list[tuple] = []
         self.routers: list = []
         self.migrations: list = []
+        self.tools: list = []
+
+    def register_tool(self, t) -> None:
+        self.tools.append(t)
 
     def register_router(self, r) -> None:
         self.routers.append(r)
