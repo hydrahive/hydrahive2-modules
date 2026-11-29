@@ -12,7 +12,7 @@ vi.mock("@/features/vault/vaultStore", () => ({
 
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import { Sidebar } from "./Sidebar"
-import { IMPORT_WARNINGS, MAX_ICS_BYTES, downloadCalendar, exportFileName, exportPath, fetchIcs, importCalendarFile, importMessage } from "./transfer"
+import { IMPORT_ERROR_REASONS, IMPORT_WARNINGS, MAX_ICS_BYTES, downloadCalendar, exportFileName, exportPath, fetchIcs, importCalendarFile, importMessage } from "./transfer"
 import { texts } from "./texts"
 import type { CalendarInfo, ImportResult } from "./types"
 
@@ -148,6 +148,28 @@ describe("Import", () => {
       expect(mixed).toContain("4")
     })
   }
+  it("unlesbare Termine: die ersten 3 mit Klartext-Grund, nie roh; ohne Liste nur die Zahl", () => {
+    const t = tOf("de")
+    const lines = ["Termin 2: datum_ungueltig", "Termin 5: uid_fehlt", "Termin 6: ungueltig", "Termin 9: dtstart_fehlt"]
+    const m = importMessage(result({ fehler_anzahl: 4, uebersprungen: 4, fehler: lines }), t)
+    expect(m).toContain("Termin 2 (Datum ungültig)")
+    expect(m).toContain("Termin 5 (Kennung fehlt)")
+    expect(m).toContain("Termin 6 (nicht lesbar)")
+    expect(m).not.toContain("Termin 9")                                // nur die ersten drei
+    expect(m).toContain("…")                                           // und der Hinweis, dass es mehr gibt
+    expect(m).not.toMatch(/datum_ungueltig|uid_fehlt|transfer\./)
+    // Gegenprobe: ohne `fehler` bleibt es bei der Zahl; unbekanntes Format wird nicht angezeigt
+    expect(importMessage(result({ fehler_anzahl: 4, fehler: [] }), t)).not.toContain("Zum Beispiel")
+    expect(importMessage(result({ fehler_anzahl: 1, fehler: ["<script>alert(1)</script>"] }), t)).not.toContain("script")
+    expect(importMessage(result({ fehler_anzahl: 1, fehler: ["Termin 3: etwas_neues"] }), t)).toContain("Termin 3 (nicht lesbar)")
+    expect(importMessage(result({ fehler_anzahl: 0, fehler: lines }), t)).not.toContain("Termin 2")
+  })
+  it("jeder Fehlergrund des Servers hat einen Text in de und en", () => {
+    for (const r of IMPORT_ERROR_REASONS) {
+      expect(Object.keys(texts.de.transfer.errReason), r).toContain(r)
+      expect(Object.keys(texts.en.transfer.errReason), r).toContain(r)
+    }
+  })
   it("jeder Warncode des Servers hat einen Text in de und en", () => {
     for (const w of IMPORT_WARNINGS) {
       expect(Object.keys(texts.de.transfer.warn), w).toContain(w)

@@ -36,7 +36,8 @@ Auf schmalen Bildschirmen (Handy) erscheint statt des Monats die Liste.
 
 ### Heute und morgen
 Über dem Kalender zeigt die Kachel **Heute und morgen** die Termine der nächsten zwei Tage, jeweils in der Farbe
-des Termins (ohne eigene Farbe in der Farbe der ersten Person). Ein Klick öffnet den Termin.
+des Termins (ohne eigene Farbe in der Farbe der ersten Person). Ein Klick öffnet den Termin. Sind es mehr als vier Termine an einem Tag, führt **+ N weitere** zur Tagesansicht. Bleibt die Seite über Mitternacht
+offen, springt die Kachel von selbst auf den neuen Tag; die Seite prüft das jede Minute.
 
 ### Termine eintragen
 **Termin** öffnet den Dialog. Ein Klick auf einen freien Tag im Monat oder auf eine Uhrzeit in Woche und Tag
@@ -119,4 +120,4 @@ Was nicht geht:
 - Löscht ein Admin einen Kalender, in dem Termine anderer liegen, lehnt HydraHive das ab. Erst räumen die
   Besitzer ihre Termine auf.
 
-*Stand: Familie 0.7.2, 29.11.2026*
+*Stand: Familie 0.7.3, 29.11.2026*

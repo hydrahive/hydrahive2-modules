@@ -38,7 +38,6 @@ export interface RefreshResult {
   aktualisiert?: number
   entfernt?: number
   fehler_anzahl?: number
-  calendar?: CalendarInfo | null
 }
 
 /** Antwort von „Datei importieren“. */
@@ -46,6 +45,7 @@ export interface ImportResult {
   neu: number
   aktualisiert: number
   uebersprungen: number
+  /** Die ersten unlesbaren Termine als „Termin N: <Code>“ (Server: ics_parse.py, höchstens 50). */
   fehler: string[]
   fehler_anzahl: number
   warnungen: string[]

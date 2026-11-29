@@ -59,6 +59,7 @@ export const de = {
     url: "Adresse des Kalenders",
     add: "Abonnieren",
     refresh: "Jetzt abholen",
+    refreshOne: "„{{name}}“ jetzt abholen",
     listLabel: "Abonnierte Kalender",
     stand: "Stand: {{when}}",
     never: "Noch nicht abgeholt",
@@ -101,6 +102,8 @@ export const de = {
       calendar_not_subscription: "Das ist kein abonnierter Kalender.",
       nicht_verknuepft: "Du gehörst noch nicht zur Familie.",
       calendar_has_foreign_events: "In diesem Kalender stehen Termine anderer Personen. Sie müssen ihre Termine erst selbst löschen oder verschieben.",
+      user_not_found: "Dieses HydraHive-Konto gibt es nicht (mehr).",
+      person_not_found: "Diese Person gibt es nicht (mehr). Bitte die Seite neu laden.",
     },
   },
 
@@ -111,6 +114,16 @@ export const de = {
     exported: "Die Datei {{file}} wurde geladen. Du kannst sie in Apple Kalender oder Google Kalender importieren.",
     done: "Eingelesen: {{neu}} neu, {{aktualisiert}} aktualisiert, {{uebersprungen}} übersprungen.",
     unreadable: "{{n}} Termine in der Datei konnten nicht gelesen werden.",
+    errExamples: "Zum Beispiel:",
+    errLine: "Termin {{n}} ({{reason}})",
+    errReason: {
+      datum_ausser_bereich: "Datum außerhalb des erlaubten Bereichs",
+      datum_ungueltig: "Datum ungültig",
+      exdate_zu_viele: "zu viele Ausnahmetage",
+      dtstart_fehlt: "Beginn fehlt",
+      uid_fehlt: "Kennung fehlt",
+      ungueltig: "nicht lesbar",
+    },
     failed: "Das hat nicht geklappt.",
     warn: {
       tz_unknown: "Unbekannte Zeitzonen wurden durch die Zeitzone der Familie ersetzt.",
@@ -123,6 +136,18 @@ export const de = {
       exception_without_series: "Einzeltermine ohne zugehörige Serie wurden übersprungen.",
       other: "Außerdem gab es weitere Hinweise.",
     },
+  },
+
+  colorName: {
+    sky: "Hellblau",
+    green: "Grün",
+    yellow: "Gelb",
+    orange: "Orange",
+    red: "Rot",
+    pink: "Rosa",
+    teal: "Türkis",
+    lime: "Hellgrün",
+    gray: "Grau",
   },
 
   tile: {
@@ -243,6 +268,7 @@ export const de = {
     calendarsHint: "Zum Beispiel „Familie“, „Arzt“ oder „Schule“.",
     addCalendar: "Kalender hinzufügen",
     remove: "Entfernen",
+    removeOne: "„{{name}}“ entfernen",
     removePersonConfirm: "Person „{{name}}“ wirklich entfernen?",
     removeCalendarConfirm: "Kalender „{{name}}“ mit allen Terminen wirklich löschen?",
     accountTaken: "Dieses Konto gehört schon zu einer anderen Person.",

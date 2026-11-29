@@ -61,6 +61,7 @@ export const en: Texts = {
     url: "Calendar address",
     add: "Subscribe",
     refresh: "Fetch now",
+    refreshOne: "Fetch “{{name}}” now",
     listLabel: "Subscribed calendars",
     stand: "As of: {{when}}",
     never: "Not fetched yet",
@@ -103,6 +104,8 @@ export const en: Texts = {
       calendar_not_subscription: "This is not a subscribed calendar.",
       nicht_verknuepft: "You are not part of the family yet.",
       calendar_has_foreign_events: "This calendar contains events of other people. They have to delete or move their events first.",
+      user_not_found: "This HydraHive account does not exist (any more).",
+      person_not_found: "This person does not exist (any more). Please reload the page.",
     },
   },
 
@@ -113,6 +116,16 @@ export const en: Texts = {
     exported: "The file {{file}} was downloaded. You can import it into Apple Calendar or Google Calendar.",
     done: "Imported: {{neu}} new, {{aktualisiert}} updated, {{uebersprungen}} skipped.",
     unreadable: "{{n}} events in the file could not be read.",
+    errExamples: "For example:",
+    errLine: "event {{n}} ({{reason}})",
+    errReason: {
+      datum_ausser_bereich: "date out of the allowed range",
+      datum_ungueltig: "invalid date",
+      exdate_zu_viele: "too many excluded days",
+      dtstart_fehlt: "start missing",
+      uid_fehlt: "identifier missing",
+      ungueltig: "unreadable",
+    },
     failed: "That did not work.",
     warn: {
       tz_unknown: "Unknown time zones were replaced by the family's time zone.",
@@ -125,6 +138,18 @@ export const en: Texts = {
       exception_without_series: "Single events without a matching series were skipped.",
       other: "There were further notes as well.",
     },
+  },
+
+  colorName: {
+    sky: "Light blue",
+    green: "Green",
+    yellow: "Yellow",
+    orange: "Orange",
+    red: "Red",
+    pink: "Pink",
+    teal: "Teal",
+    lime: "Lime",
+    gray: "Gray",
   },
 
   tile: {
@@ -245,6 +270,7 @@ export const en: Texts = {
     calendarsHint: "For example “Family”, “Doctor” or “School”.",
     addCalendar: "Add calendar",
     remove: "Remove",
+    removeOne: "Remove “{{name}}”",
     removePersonConfirm: "Really remove person “{{name}}”?",
     removeCalendarConfirm: "Really delete calendar “{{name}}” with all its events?",
     accountTaken: "This account already belongs to another person.",

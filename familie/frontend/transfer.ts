@@ -90,12 +90,30 @@ export const IMPORT_WARNINGS = [
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
+/** Gründe, die der Server für einen unlesbaren Termin nennt (backend/ics_parse.py `_Skip`), sonst „ungueltig“. */
+export const IMPORT_ERROR_REASONS = ["datum_ausser_bereich", "datum_ungueltig", "exdate_zu_viele", "dtstart_fehlt", "uid_fehlt", "ungueltig"] as const
+
+/** So viele unlesbare Termine nennt die Meldung beim Namen; mehr wäre eine Wand aus Text. */
+export const SHOWN_IMPORT_ERRORS = 3
+
+/** „Termin 4: datum_ungueltig“ → „Termin 4: Datum ungültig“; Unbekanntes wird nie roh gezeigt, sondern allgemein beschrieben. */
+export function importErrorText(line: string, t: Translate): string | null {
+  const m = /^Termin (\d{1,6}): ([a-z_]{1,40})$/.exec(line)
+  if (!m) return null
+  const reason = (IMPORT_ERROR_REASONS as readonly string[]).includes(m[2]) ? m[2] : "ungueltig"
+  return t("transfer.errLine", { n: Number(m[1]), reason: t(`transfer.errReason.${reason}`) })
+}
+
 /** Ergebnis eines Imports als Meldung: Zahlen, dann Teilfehler, dann Warnungen. */
 export function importMessage(r: ImportResult, t: Translate): string {
   // `uebersprungen` enthält die unlesbaren schon (Server); hier getrennt zeigen, sonst klingt es nach doppelt so vielen.
   const skipped = Math.max(0, r.uebersprungen - r.fehler_anzahl)
   const parts = [t("transfer.done", { neu: r.neu, aktualisiert: r.aktualisiert, uebersprungen: skipped })]
-  if (r.fehler_anzahl > 0) parts.push(t("transfer.unreadable", { n: r.fehler_anzahl }))
+  if (r.fehler_anzahl > 0) {
+    parts.push(t("transfer.unreadable", { n: r.fehler_anzahl }))
+    const lines = (r.fehler ?? []).map((l) => importErrorText(l, t)).filter((x): x is string => x !== null).slice(0, SHOWN_IMPORT_ERRORS)
+    if (lines.length > 0) parts.push(`${t("transfer.errExamples")} ${lines.join("; ")}${r.fehler_anzahl > lines.length ? " …" : ""}`)
+  }
   const known = r.warnungen.filter((w): w is (typeof IMPORT_WARNINGS)[number] => (IMPORT_WARNINGS as readonly string[]).includes(w))
   for (const w of known) parts.push(t(`transfer.warn.${w}`))
   if (r.warnungen.length > known.length) parts.push(t("transfer.warn.other"))
