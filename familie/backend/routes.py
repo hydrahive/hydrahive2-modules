@@ -121,6 +121,7 @@ async def import_ics(calendar_id: int, principal: Principal, request: Request) -
     Bewusst ohne `File(...)`: FastAPI würde den ganzen Multipart-Body vor dem Handler puffern. Erst die Größe aus
     `Content-Length` prüfen, dann lesen (Security-Review 5720e333).
     """
+    ics_import.precheck(calendar_id, principal)          # Rechte vor dem Auslesen des Formulars
     file = await ics_import.upload_from(request)
     try:
         return await ics_import.import_ics(calendar_id, file, principal)

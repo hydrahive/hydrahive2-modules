@@ -22,7 +22,12 @@ MAX_SPAN_DAYS = 800
 
 
 def visible_sql(user_id: str) -> tuple[str, tuple]:
-    """SQL-Bedingung auf dem Stammtermin `e`: darf `user_id` ihn sehen?"""
+    """SQL-Bedingung auf dem Stammtermin `e`: darf `user_id` ihn sehen?
+
+    Achtung: `created_by_user_id` ist nicht immer eine Nutzer-ID. Termine eines Abo-Kalenders tragen `abo:<kalender_id>`
+    (siehe `abo._store`). Dieser Wert gehört keinem Konto und darf NIE als Nutzer-ID interpretiert werden (kein
+    `get_by_id`, kein Nutzer-Lookup, keine Anzeige als Person). Hier ist er unkritisch: Er wird nur als Text verglichen,
+    und Abo-Termine sind ohnehin `visibility = 'all'`."""
     return (
         "(e.created_by_user_id = ? OR e.visibility = 'all' OR (e.visibility = 'participants' AND EXISTS ("
         "SELECT 1 FROM module_familie_event_persons ep JOIN module_familie_persons p ON p.id = ep.person_id "

@@ -61,7 +61,12 @@ def http_error(e: IcsError):
 
 
 async def parse_async(data: bytes, family_tz: str) -> ParseResult:
-    """Regel 2: Parsen im Thread, mit Zeitlimit (der Parser prüft zusätzlich selbst eine Frist)."""
+    """Regel 2: Parsen im Thread, mit Zeitlimit (der Parser prüft zusätzlich selbst eine Frist).
+
+    Achtung: `wait_for` bricht nur das WARTEN ab. Ein Thread lässt sich in Python nicht abschießen; läuft das Parsen
+    über die Frist hinaus, arbeitet der Parser-Thread im Hintergrund weiter, bis er selbst fertig ist oder seine eigene
+    Frist (`ics_parse.PARSE_SECONDS`) merkt. Begrenzt ist das durch die Eingabe: höchstens 5 MB, höchstens 10 000
+    Termine, geprüfte Verschachtelungstiefe. Ein Ergebnis nach Ablauf wird verworfen."""
     try:
         return await asyncio.wait_for(asyncio.to_thread(ics_parse.parse_ics, data, family_tz), ics_parse.PARSE_SECONDS)
     except asyncio.TimeoutError:
@@ -107,10 +112,29 @@ def _update_master(conn: sqlite3.Connection, row_id: int, p: ParsedEvent) -> Non
     )
 
 
+_EXC_COLS = ("recurrence_id", "cancelled", "all_day", "start_utc", "end_utc", "start_date", "end_date", "title",
+             "location", "note")
+
+
+def _exception_signatures(conn: sqlite3.Connection, parent_id: int) -> set[tuple]:
+    """Inhalt der Ausnahmen einer Serie (ohne Zeilen-Id), zum Vergleich vor und nach einem Re-Import.
+
+    Bei Absagen zählt nur, welches Vorkommen ausfällt: Die Oberfläche speichert sie ohne Ort/Notiz, der Re-Import über
+    EXDATE mit den Werten der Serie – sonst meldete ein unveränderter Rundlauf einen Verlust (Review 1136527c)."""
+    rows = conn.execute(f"SELECT {','.join(_EXC_COLS)} FROM module_familie_events WHERE recurrence_parent_id = ?",
+                        (parent_id,)).fetchall()
+    return {(r["recurrence_id"], 1) if r["cancelled"] else tuple(r[c] for c in _EXC_COLS) for r in rows}
+
+
 def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, parsed: ParseResult, *,
                   visibility: str = "participants") -> dict:
-    """Schreibt die gelesenen Termine; `conn` ist eine offene (immediate) Transaktion."""
+    """Schreibt die gelesenen Termine; `conn` ist eine offene (immediate) Transaktion.
+
+    `exceptions_dropped`: Zahl der Ausnahmen einer schon vorhandenen eigenen Serie (in der Oberfläche verschobene oder
+    abgesagte Vorkommen), die der Re-Import nicht wieder herstellt, weil die Datei sie anders oder gar nicht enthält.
+    Ein unveränderter Rundlauf meldet 0."""
     neu = aktualisiert = 0
+    before: dict[int, set[tuple]] = {}
     uebersprungen = parsed.skipped                              # z. B. abgesagte Einzeltermine
     masters: dict[str, sqlite3.Row] = {}
     notes: list[str] = []
@@ -128,6 +152,7 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
         else:
             rid = row["id"]
             _update_master(conn, rid, p)
+            before[rid] = _exception_signatures(conn, rid)
             conn.execute("DELETE FROM module_familie_events WHERE recurrence_parent_id = ?", (rid,))
             aktualisiert += 1
         masters[p.uid] = conn.execute("SELECT * FROM module_familie_events WHERE id = ?", (rid,)).fetchone()
@@ -152,16 +177,26 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
         _insert(conn, calendar_id, user_id, p, rrule=None, parent=master["id"], key=key, cancelled=p.cancelled,
                 visibility=visibility)
         neu += 1
-    return {"neu": neu, "aktualisiert": aktualisiert, "uebersprungen": uebersprungen, "notes": notes}
+    dropped = sum(len(old - _exception_signatures(conn, rid)) for rid, old in before.items())
+    return {"neu": neu, "aktualisiert": aktualisiert, "uebersprungen": uebersprungen, "notes": notes,
+            "exceptions_dropped": dropped}
+
+
+def precheck(calendar_id: int, principal: AuthPrincipal) -> str:
+    """Mitgliedschaft und Kalender prüfen (403/404/409) und die Zeitzone der Familie liefern.
+
+    Läuft VOR jedem Lesen der Datei (die Route ruft es schon vor dem Auslesen des Formulars): Wer nicht dazugehört oder
+    einen Abo-/fremden Kalender nennt, bringt den Server nicht dazu, bis zu 5 MB zu lesen und zu parsen."""
+    with db() as conn:
+        require_member(conn, principal)
+        _check_calendar(conn, calendar_id)
+        return family_tzid(conn)
 
 
 async def import_ics(calendar_id: int, file: UploadFile, principal: AuthPrincipal) -> dict:
+    family_tz = precheck(calendar_id, principal)
     try:
         data = await read_limited(file)
-        with db() as conn:                                     # Rechte und Kalender vor dem Parsen prüfen
-            require_member(conn, principal)
-            _check_calendar(conn, calendar_id)
-            family_tz = family_tzid(conn)
         parsed = await parse_async(data, family_tz)
     except IcsError as e:
         raise http_error(e) from None
@@ -177,5 +212,5 @@ async def import_ics(calendar_id: int, file: UploadFile, principal: AuthPrincipa
     return {
         "neu": counts["neu"], "aktualisiert": counts["aktualisiert"],
         "uebersprungen": counts["uebersprungen"] + parsed.error_count, "fehler": parsed.errors,
-        "fehler_anzahl": parsed.error_count, "warnungen": warnings,
+        "fehler_anzahl": parsed.error_count, "warnungen": warnings, "exceptions_dropped": counts["exceptions_dropped"],
     }
