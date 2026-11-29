@@ -21,6 +21,11 @@ import type { CalendarInfo, ViewMode } from "./types"
 import { useBase, useEvents, useTodayEvents, useWidth } from "./useFamilie"
 import leerBild from "./assets/leer.webp"
 
+/** Hinweis für Nicht-Admins ohne Kalender bzw. ohne Verknüpfung (verknüpft ≠ „gehörst nicht zur Familie“, Review 40bf1c16). */
+export function memberNoticeKeys(linked: boolean, t: (k: string) => string): { title: string; hint: string } {
+  return linked ? { title: t("setupFirstTitle"), hint: t("noCalendarMemberHint") } : { title: t("notLinkedTitle"), hint: t("notLinkedHint") }
+}
+
 /** Familien-Kalender: Monat, Woche, Tag und Liste mit Seitenleiste, Termin-Dialog und Einrichtung für Admins. */
 export function FamiliePage() {
   const { t } = useTranslation("familie")
@@ -94,7 +99,7 @@ export function FamiliePage() {
     body = isAdmin
       ? <Notice title={linked ? t("setupFirstTitle") : t("adminNotLinkedTitle")} hint={linked ? t("setupFirstHint") : t("adminNotLinkedHint")}
           action={t("setupFirstButton")} onAction={() => setSetup(true)} />
-      : <Notice title={t("notLinkedTitle")} hint={t("notLinkedHint")} />
+      : <Notice {...memberNoticeKeys(linked, t)} />
   } else {
     body = (
       <div className="flex min-h-0 flex-1">

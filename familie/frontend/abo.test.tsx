@@ -168,3 +168,15 @@ describe("Nur Abo-Kalender", () => {
     }
   })
 })
+
+describe("Hinweis für Mitglieder ohne Kalender", () => {
+  it("verknüpft, aber kein Kalender: nicht „gehörst nicht zur Familie“ (Review 40bf1c16)", async () => {
+    const { memberNoticeKeys } = await import("./FamiliePage")
+    const t = (k: string) => (texts.de as unknown as Record<string, string>)[k] ?? k
+    const linked = memberNoticeKeys(true, t)
+    expect(linked.title).toBe(texts.de.setupFirstTitle)
+    expect(linked.hint).toContain("schon zur Familie")
+    expect(memberNoticeKeys(false, t).title).toBe(texts.de.notLinkedTitle)
+    expect(texts.en.noCalendarMemberHint.length).toBeGreaterThan(20)
+  })
+})

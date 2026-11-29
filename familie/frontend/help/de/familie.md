@@ -119,4 +119,4 @@ Was nicht geht:
 - Löscht ein Admin einen Kalender, in dem Termine anderer liegen, lehnt HydraHive das ab. Erst räumen die
   Besitzer ihre Termine auf.
 
-*Stand: Familie 0.7.1, 29.11.2026*
+*Stand: Familie 0.7.2, 29.11.2026*
