@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, File, Response, UploadFile, status
 
-from . import calendars, events, events_query, ics_export, persons
+from . import calendars, events, events_query, ics_export, ics_import, persons
 from .access import Principal
 from .models import CalendarCreate, CalendarUpdate, EventIn, EventUpdate, OccurrenceUpdate, PersonCreate, PersonUpdate
 
@@ -112,3 +112,9 @@ def restore_occurrence(event_id: int, key: str, principal: Principal) -> Respons
 def export_ics(principal: Principal, calendar_id: int | None = None) -> Response:
     """Termine als .ics-Datei (Apple/Google-Import): ein Kalender oder alle; nur was der Nutzer sehen darf."""
     return ics_export.export_ics(principal, calendar_id)
+
+
+@router.post("/calendars/{calendar_id}/import")
+async def import_ics(calendar_id: int, principal: Principal, file: UploadFile = File(...)) -> dict:
+    """.ics-Datei (höchstens 5 MB) in einen lokalen Kalender einlesen; zweiter Import aktualisiert statt zu verdoppeln."""
+    return await ics_import.import_ics(calendar_id, file, principal)
