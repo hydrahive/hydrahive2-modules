@@ -113,8 +113,12 @@ EMPTY_SOURCE = "empty_source"
 
 
 def _is_empty(parsed) -> bool:
-    """Die Quelle enthält gar keinen Termin (auch keinen kaputten oder abgesagten): ein gültiger, aber leerer Feed."""
-    return not parsed.uids and not parsed.events and not parsed.skipped and parsed.error_count == 0
+    """Die Quelle liefert keine einzige lesbare Termin-Kennung und nichts Abgesagtes: verdächtig leer.
+
+    Auch ein Feed, der nur kaputte Termine OHNE UID enthält, zählt so (Review 1136527c): Ohne gelesene UID kann der
+    Abgleich nicht wissen, was verschwunden ist, und würde sonst den ganzen Bestand löschen. Abgesagte Termine laufen über
+    `skipped` und bleiben maßgeblich."""
+    return not parsed.uids and not parsed.events and not parsed.skipped
 
 
 def _store(calendar_id: int, parsed) -> dict:

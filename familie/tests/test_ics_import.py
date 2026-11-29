@@ -217,6 +217,17 @@ def test_reimport_of_unchanged_roundtrip_reports_zero(client, mama_headers, fam)
     assert j["aktualisiert"] == 1 and j["exceptions_dropped"] == 0                # alles kommt aus der Datei wieder
 
 
+def test_roundtrip_with_ui_cancellation_and_location_reports_zero(client, mama_headers, fam) -> None:
+    # Review 1136527c: Absage in der Oberfläche (ohne Ort/Notiz) → Export → Re-Import (EXDATE mit Ort der Serie) = kein Verlust.
+    with_loc = SERIES.replace("SUMMARY:Chor\r\n", "SUMMARY:Chor\r\nLOCATION:Kirche\r\nDESCRIPTION:Notiz\r\n")
+    upload(client, mama_headers, fam, cal(with_loc))
+    sid = _series_id(fam)
+    assert client.post(f"{PREFIX}/events/{sid}/occurrences/2026-12-03T10:00:00/cancel", headers=mama_headers).status_code < 300
+    data = client.get(f"{PREFIX}/export.ics", headers=mama_headers, params={"calendar_id": fam}).content
+    j = upload(client, mama_headers, fam, data).json()
+    assert j["aktualisiert"] == 1 and j["exceptions_dropped"] == 0
+
+
 def test_reimport_counts_only_what_is_really_lost(client, mama_headers, fam) -> None:
     ex = ("UID:s\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261202T100000\r\nDTSTART;TZID=Europe/Berlin:20261202T150000\r\n"
           "DTEND;TZID=Europe/Berlin:20261202T160000\r\nSUMMARY:Chor\r\n")

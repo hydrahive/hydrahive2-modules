@@ -117,10 +117,13 @@ _EXC_COLS = ("recurrence_id", "cancelled", "all_day", "start_utc", "end_utc", "s
 
 
 def _exception_signatures(conn: sqlite3.Connection, parent_id: int) -> set[tuple]:
-    """Inhalt der Ausnahmen einer Serie (ohne Zeilen-Id), zum Vergleich vor und nach einem Re-Import."""
+    """Inhalt der Ausnahmen einer Serie (ohne Zeilen-Id), zum Vergleich vor und nach einem Re-Import.
+
+    Bei Absagen zählt nur, welches Vorkommen ausfällt: Die Oberfläche speichert sie ohne Ort/Notiz, der Re-Import über
+    EXDATE mit den Werten der Serie – sonst meldete ein unveränderter Rundlauf einen Verlust (Review 1136527c)."""
     rows = conn.execute(f"SELECT {','.join(_EXC_COLS)} FROM module_familie_events WHERE recurrence_parent_id = ?",
                         (parent_id,)).fetchall()
-    return {tuple(r[c] for c in _EXC_COLS) for r in rows}
+    return {(r["recurrence_id"], 1) if r["cancelled"] else tuple(r[c] for c in _EXC_COLS) for r in rows}
 
 
 def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, parsed: ParseResult, *,

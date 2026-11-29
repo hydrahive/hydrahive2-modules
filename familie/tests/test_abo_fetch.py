@@ -410,13 +410,24 @@ def test_empty_feed_without_existing_events_is_a_normal_success(client, admin_he
 
 
 def test_feed_with_only_cancelled_or_broken_events_is_not_treated_as_empty(client, admin_headers, abo_id, http) -> None:
-    """Nur „leer“ ist verdächtig. Ein Feed, der Termine enthält (auch abgesagte/kaputte), bleibt maßgeblich bzw. schützt den Bestand."""
+    """Nur „leer“ ist verdächtig. Ein Feed mit abgesagten Terminen (oder kaputten MIT UID) bleibt maßgeblich."""
     http.handler = ok(cal("a", "b"))
     refresh(client, admin_headers, abo_id)
     cancelled = "BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261201T100000Z\r\nSUMMARY:x\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\n"
     http.handler = ok(cal(extra=cancelled))
     j = refresh(client, admin_headers, abo_id).json()
     assert j["ok"] is True and titles(abo_id) == []                    # Quelle sagt ausdrücklich: abgesagt, b fehlt
+
+
+def test_feed_with_only_broken_events_without_uid_keeps_existing(client, admin_headers, abo_id, http) -> None:
+    # Review 1136527c: ohne lesbare UID weiß der Abgleich nicht, was weg ist – also nichts löschen.
+    http.handler = ok(cal("a", "b"))
+    refresh(client, admin_headers, abo_id)
+    broken = "BEGIN:VEVENT\r\nDTSTART:20261201T100000Z\r\nSUMMARY:x\r\nEND:VEVENT\r\n"
+    http.handler = ok(cal(extra=broken))
+    j = refresh(client, admin_headers, abo_id).json()
+    assert j["ok"] is False and j["error"] == "empty_source"
+    assert sorted(titles(abo_id)) == ["a", "b"]
 
 
 def test_gegenprobe_without_guard_empty_feed_wipes_everything(client, admin_headers, abo_id, http, monkeypatch) -> None:
