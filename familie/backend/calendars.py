@@ -12,10 +12,13 @@ from .access import require_admin, require_member_or_admin
 from .models import CalendarCreate, CalendarUpdate
 
 
-def _out(row: sqlite3.Row) -> dict:
+def _out(row: sqlite3.Row, principal: AuthPrincipal) -> dict:
+    """Die Abo-Adresse ist bei Google/Apple ein Geheimnis (Token im Pfad): nur Admins sehen sie
+    (Security-Review d09d1415). Andere erfahren nur, dass es ein Abo ist."""
     return {
         "id": row["id"], "name": row["name"], "color": row["color"], "sichtbar": bool(row["sichtbar"]),
-        "kind": row["kind"], "url": row["url"], "last_fetch": row["last_fetch"], "last_error": row["last_error"],
+        "kind": row["kind"], "url": row["url"] if principal.role == "admin" else None,
+        "last_fetch": row["last_fetch"], "last_error": row["last_error"],
     }
 
 
@@ -23,7 +26,7 @@ def list_calendars(principal: AuthPrincipal) -> list[dict]:
     with db() as conn:
         require_member_or_admin(conn, principal)
         rows = conn.execute("SELECT * FROM module_familie_calendars ORDER BY name, id").fetchall()
-    return [_out(r) for r in rows]
+    return [_out(r, principal) for r in rows]
 
 
 def create_calendar(body: CalendarCreate, principal: AuthPrincipal) -> dict:
@@ -41,7 +44,7 @@ def create_calendar(body: CalendarCreate, principal: AuthPrincipal) -> dict:
             (body.name.strip(), body.color, int(body.sichtbar), body.kind, url),
         )
         row = conn.execute("SELECT * FROM module_familie_calendars WHERE id = ?", (cur.lastrowid,)).fetchone()
-    return _out(row)
+    return _out(row, principal)
 
 
 def update_calendar(calendar_id: int, body: CalendarUpdate, principal: AuthPrincipal) -> dict:
@@ -63,7 +66,7 @@ def update_calendar(calendar_id: int, body: CalendarUpdate, principal: AuthPrinc
              None if url else row["last_error"], calendar_id),
         )
         row = conn.execute("SELECT * FROM module_familie_calendars WHERE id = ?", (calendar_id,)).fetchone()
-    return _out(row)
+    return _out(row, principal)
 
 
 def delete_calendar(calendar_id: int, principal: AuthPrincipal) -> None:

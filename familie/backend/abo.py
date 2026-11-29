@@ -21,7 +21,7 @@ import urllib.parse
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import status
+from fastapi import HTTPException, status
 from hydrahive.api.middleware.auth import AuthPrincipal
 from hydrahive.api.middleware.errors import coded
 from hydrahive.db.connection import db
@@ -39,7 +39,7 @@ HTTP_TIMEOUT = 15.0            # je Verbindung/Lesen
 TOTAL_SECONDS = 45.0           # Gesamtfrist für Holen inkl. Weiterleitungen
 MAX_REDIRECTS = 3
 INTERVAL_SECONDS = 30 * 60
-_LOCKS: dict[int, asyncio.Lock] = {}
+_RUNNING: set[int] = set()
 _HEADERS = {"Accept": "text/calendar, text/plain;q=0.5, */*;q=0.1", "User-Agent": "HydraHive-Familie/1"}
 
 
@@ -94,7 +94,11 @@ async def _download(url: str) -> bytes:
         parsed = urllib.parse.urlparse(target or "")
         if parsed.scheme.lower() != "https" or parsed.username or parsed.password:
             raise FetchError("redirect_not_https")
-        url = target  # type: ignore[assignment]
+        try:                                     # gleiche Regeln wie beim Speichern: Länge, Port, Host (Review d09d1415)
+            url = normalize_url(target or "")
+        except HTTPException as e:
+            code = e.detail.get("code") if isinstance(e.detail, dict) else None
+            raise FetchError("url_blocked" if code == "url_blocked" else "redirect_invalid") from None
     raise FetchError("too_many_redirects")
 
 
@@ -131,40 +135,48 @@ def _mark(calendar_id: int, *, ok: bool, error: str | None) -> None:
 
 async def refresh_calendar(calendar_id: int) -> dict:
     """Holt einen Abo-Kalender. Wirft nichts über das Netz: Fehler landen als Code am Kalender und in der Antwort."""
-    lock = _LOCKS.setdefault(calendar_id, asyncio.Lock())
-    if lock.locked():
+    # Prüfen und Belegen ohne await dazwischen: im Event-Loop atomar, ein zweiter Klick bekommt sofort
+    # already_running statt hinterher noch einmal zu holen (Review d09d1415).
+    if calendar_id in _RUNNING:
         return {"ok": False, "error": "already_running"}
-    async with lock:
-        with db() as conn:
-            row = conn.execute("SELECT * FROM module_familie_calendars WHERE id = ?", (calendar_id,)).fetchone()
-            family_tz = family_tzid(conn)
-        if row is None:
-            raise coded(status.HTTP_404_NOT_FOUND, "calendar_not_found")
-        if row["kind"] != "subscription":
-            raise coded(status.HTTP_409_CONFLICT, "calendar_not_subscription")
-        try:
-            url = normalize_url(row["url"])                      # auch gespeicherte Adressen noch einmal prüfen
-        except Exception:
-            await asyncio.to_thread(_mark, calendar_id, ok=False, error="url_blocked")
-            return {"ok": False, "error": "url_blocked"}
-        try:
-            data = await fetch_ics(url)
-            parsed = await ics_import.parse_async(data, family_tz)
-        except FetchError as e:
-            await asyncio.to_thread(_mark, calendar_id, ok=False, error=e.code)
-            return {"ok": False, "error": e.code}
-        except IcsError as e:
-            await asyncio.to_thread(_mark, calendar_id, ok=False, error=e.code)
-            return {"ok": False, "error": e.code}
-        except Exception:
-            log.exception("Abo %s: unerwarteter Fehler", calendar_id)
-            await asyncio.to_thread(_mark, calendar_id, ok=False, error="internal_error")
-            return {"ok": False, "error": "internal_error"}
-        counts = await asyncio.to_thread(_store, calendar_id, parsed)
-        partial = f"partial_errors:{parsed.error_count}" if parsed.error_count else None   # Regel 9: sichtbar am Kalender
-        await asyncio.to_thread(_mark, calendar_id, ok=True, error=partial)
-        return {"ok": True, "error": partial, **counts, "fehler": parsed.errors, "fehler_anzahl": parsed.error_count,
-                "warnungen": parsed.warnings}
+    _RUNNING.add(calendar_id)
+    try:
+        return await _refresh_locked(calendar_id)
+    finally:
+        _RUNNING.discard(calendar_id)              # nichts bleibt liegen, auch nicht für gelöschte Kalender
+
+
+async def _refresh_locked(calendar_id: int) -> dict:
+    with db() as conn:
+        row = conn.execute("SELECT * FROM module_familie_calendars WHERE id = ?", (calendar_id,)).fetchone()
+        family_tz = family_tzid(conn)
+    if row is None:
+        raise coded(status.HTTP_404_NOT_FOUND, "calendar_not_found")
+    if row["kind"] != "subscription":
+        raise coded(status.HTTP_409_CONFLICT, "calendar_not_subscription")
+    try:
+        url = normalize_url(row["url"])                      # auch gespeicherte Adressen noch einmal prüfen
+    except Exception:
+        await asyncio.to_thread(_mark, calendar_id, ok=False, error="url_blocked")
+        return {"ok": False, "error": "url_blocked"}
+    try:
+        data = await fetch_ics(url)
+        parsed = await ics_import.parse_async(data, family_tz)
+    except FetchError as e:
+        await asyncio.to_thread(_mark, calendar_id, ok=False, error=e.code)
+        return {"ok": False, "error": e.code}
+    except IcsError as e:
+        await asyncio.to_thread(_mark, calendar_id, ok=False, error=e.code)
+        return {"ok": False, "error": e.code}
+    except Exception:
+        log.exception("Abo %s: unerwarteter Fehler", calendar_id)
+        await asyncio.to_thread(_mark, calendar_id, ok=False, error="internal_error")
+        return {"ok": False, "error": "internal_error"}
+    counts = await asyncio.to_thread(_store, calendar_id, parsed)
+    partial = f"partial_errors:{parsed.error_count}" if parsed.error_count else None   # Regel 9: sichtbar am Kalender
+    await asyncio.to_thread(_mark, calendar_id, ok=True, error=partial)
+    return {"ok": True, "error": partial, **counts, "fehler": parsed.errors, "fehler_anzahl": parsed.error_count,
+            "warnungen": parsed.warnings}
 
 
 async def refresh_route(calendar_id: int, principal: AuthPrincipal) -> dict:

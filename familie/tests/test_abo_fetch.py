@@ -273,6 +273,43 @@ def test_redirect_to_http_or_metadata_blocked(client, admin_headers, abo_id, htt
         assert refresh(client, admin_headers, abo_id).json()["error"] == code, target
 
 
+def test_overlong_redirect_target_rejected(client, admin_headers, abo_id, http) -> None:
+    async def h(request):
+        return httpx.Response(302, headers={"location": "https://93.184.216.34/" + "a" * 3000})
+
+    http.handler = h
+    assert refresh(client, admin_headers, abo_id).json()["error"] == "redirect_invalid"
+    assert http.calls == [URL]
+
+
+def test_second_refresh_while_running_is_refused_and_nothing_lingers(monkeypatch, abo_id) -> None:
+    import asyncio
+
+    from backend import abo
+
+    gate = asyncio.Event()
+
+    async def slow(cid):
+        await gate.wait()
+        return {"ok": True}
+
+    monkeypatch.setattr(abo, "_refresh_locked", slow)
+
+    async def run():
+        first = asyncio.create_task(abo.refresh_calendar(abo_id))
+        await asyncio.sleep(0)
+        try:                                             # ohne Sperre würde der zweite Aufruf warten statt ablehnen
+            second = await asyncio.wait_for(abo.refresh_calendar(abo_id), 2)
+        except asyncio.TimeoutError:
+            second = "wartet"
+        gate.set()
+        return await first, second
+
+    first, second = asyncio.run(run())
+    assert first == {"ok": True} and second == {"ok": False, "error": "already_running"}
+    assert abo._RUNNING == set()
+
+
 def test_public_redirect_followed_but_limited(client, admin_headers, abo_id, http) -> None:
     async def good(request):
         if request.url.path == "/cal.ics":
@@ -290,7 +327,7 @@ def test_public_redirect_followed_but_limited(client, admin_headers, abo_id, htt
 
 
 def test_gegenprobe_redirect_check_off_would_follow_internal(client, admin_headers, abo_id, http, monkeypatch) -> None:
-    """Ohne Host-Prüfung bei jedem Sprung käme die Antwort der internen Adresse durch."""
+    """Ohne Host-Prüfung bei jedem Sprung (Client und normalize_url des Ziels) käme die interne Antwort durch."""
     from backend import abo
 
     seen = []
@@ -306,6 +343,8 @@ def test_gegenprobe_redirect_check_off_would_follow_internal(client, admin_heade
         return httpx.AsyncClient(transport=httpx.MockTransport(go), follow_redirects=False)
 
     monkeypatch.setattr(abo, "safe_async_client", lax)
+    real_normalize = abo.normalize_url
+    monkeypatch.setattr(abo, "normalize_url", lambda u: u if "127.0.0.1" in u else real_normalize(u))
     assert refresh(client, admin_headers, abo_id).json()["ok"] is True and "https://127.0.0.1/secret.ics" in seen
 
 

@@ -23,6 +23,17 @@ def test_admin_creates_subscription(client, admin_headers, fam) -> None:
     assert r.json()["kind"] == "subscription" and r.json()["url"] == GOOD and r.json()["last_error"] is None
 
 
+def test_secret_url_only_for_admins(client, admin_headers, mama_headers, fam) -> None:
+    # Security-Review d09d1415: Googles „geheime Adresse“ ist ein Zugangs-Token – Mitglieder bekommen sie nie.
+    secret = "https://calendar.google.com/calendar/ical/x%40gmail.com/private-TOKEN123/basic.ics"
+    cid = _abo(client, admin_headers, secret).json()["id"]
+    mine = [c for c in client.get(f"{PREFIX}/calendars", headers=mama_headers).json() if c["id"] == cid]
+    assert mine and mine[0]["kind"] == "subscription" and mine[0]["url"] is None
+    assert "TOKEN123" not in client.get(f"{PREFIX}/calendars", headers=mama_headers).text
+    adm = [c for c in client.get(f"{PREFIX}/calendars", headers=admin_headers).json() if c["id"] == cid]
+    assert adm[0]["url"] == secret
+
+
 def test_non_admin_cannot_create_or_change_subscription(client, admin_headers, mama_headers, fam) -> None:
     r = _abo(client, mama_headers, GOOD)
     assert r.status_code == 403 and r.json()["detail"]["code"] == "admin_only"
