@@ -99,6 +99,7 @@ export const de = {
       calendar_not_found: "Diesen Kalender gibt es nicht mehr.",
       calendar_not_subscription: "Das ist kein abonnierter Kalender.",
       nicht_verknuepft: "Du gehörst noch nicht zur Familie.",
+      calendar_has_foreign_events: "In diesem Kalender stehen Termine anderer Personen. Sie müssen ihre Termine erst selbst löschen oder verschieben.",
     },
   },
 

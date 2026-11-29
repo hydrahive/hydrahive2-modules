@@ -5,7 +5,7 @@ import { api } from "@/shared/api-client"
 import { AdminAction, AdminConfirmDialog, AdminDialog, AdminField, adminInputClass } from "@/features/cockpit/admin/ui"
 import { errorCode, errorMessage, familieApi } from "./api"
 import { ColorDots } from "./ColorDots"
-import { isSubscription } from "./abo"
+import { isSubscription, requestErrorText } from "./abo"
 import { PALETTE } from "./EventDialog"
 import { SubscriptionSection } from "./SubscriptionSection"
 import type { CalendarInfo, Person } from "./types"
@@ -40,7 +40,10 @@ export function SetupPanel({ persons, calendars, timeZone, onChanged, onClose }:
   const run = async (job: () => Promise<unknown>) => {
     setBusy(true); setError(null)
     try { await job(); onChanged() } catch (e) {
-      setError(errorCode(e) === "user_already_linked" ? t("setup.accountTaken") : errorMessage(e) || t("setup.saveFailed"))
+      const code = errorCode(e)
+      // Bekannte Codes als Klartext (z. B. calendar_has_foreign_events), nie der rohe Code (Review 3a263a79).
+      setError(code === "user_already_linked" ? t("setup.accountTaken")
+        : requestErrorText(code, t) ?? (errorMessage(e) || t("setup.saveFailed")))
     } finally { setBusy(false) }
   }
 

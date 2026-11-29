@@ -101,6 +101,7 @@ export const en: Texts = {
       calendar_not_found: "This calendar no longer exists.",
       calendar_not_subscription: "This is not a subscribed calendar.",
       nicht_verknuepft: "You are not part of the family yet.",
+      calendar_has_foreign_events: "This calendar contains events of other people. They have to delete or move their events first.",
     },
   },
 
