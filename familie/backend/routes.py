@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Response, UploadFile, status
+from fastapi import APIRouter, Request, Response, status
 
 from . import calendars, events, events_query, ics_export, ics_import, persons
 from .access import Principal
@@ -115,6 +115,14 @@ def export_ics(principal: Principal, calendar_id: int | None = None) -> Response
 
 
 @router.post("/calendars/{calendar_id}/import")
-async def import_ics(calendar_id: int, principal: Principal, file: UploadFile = File(...)) -> dict:
-    """.ics-Datei (höchstens 5 MB) in einen lokalen Kalender einlesen; zweiter Import aktualisiert statt zu verdoppeln."""
-    return await ics_import.import_ics(calendar_id, file, principal)
+async def import_ics(calendar_id: int, principal: Principal, request: Request) -> dict:
+    """.ics-Datei (höchstens 5 MB) in einen lokalen Kalender einlesen; zweiter Import aktualisiert statt zu verdoppeln.
+
+    Bewusst ohne `File(...)`: FastAPI würde den ganzen Multipart-Body vor dem Handler puffern. Erst die Größe aus
+    `Content-Length` prüfen, dann lesen (Security-Review 5720e333).
+    """
+    file = await ics_import.upload_from(request)
+    try:
+        return await ics_import.import_ics(calendar_id, file, principal)
+    finally:
+        await file.close()

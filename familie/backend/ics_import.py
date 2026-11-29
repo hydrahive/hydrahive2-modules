@@ -14,7 +14,8 @@ import asyncio
 import sqlite3
 from datetime import datetime
 
-from fastapi import UploadFile, status
+from fastapi import Request, UploadFile, status
+from starlette.datastructures import UploadFile as StarletteUpload
 from hydrahive.api.middleware.auth import AuthPrincipal
 from hydrahive.api.middleware.errors import coded
 from hydrahive.db.connection import db
@@ -27,6 +28,25 @@ from .timeutil import family_tzid, get_tz
 
 _STATUS = {"ics_too_large": 413, "parse_timeout": 408}
 _COLS = ("title", "location", "note", "all_day", "start_date", "end_date", "start_utc", "end_utc", "tzid")
+
+
+# Datei plus Multipart-Rahmen; mehr nimmt der Endpunkt gar nicht erst an.
+MAX_BODY = ics_parse.MAX_BYTES + 64 * 1024
+
+
+async def upload_from(request: Request) -> StarletteUpload:
+    """Feld `file` aus dem Multipart-Body – erst nach der Größenprüfung über `Content-Length` (ohne Angabe: 411)."""
+    raw = request.headers.get("content-length")
+    if raw is None or not raw.isdigit():
+        raise coded(status.HTTP_411_LENGTH_REQUIRED, "length_required")
+    if int(raw) > MAX_BODY:
+        raise coded(413, "ics_too_large")
+    form = await request.form(max_files=1, max_fields=5)
+    file = form.get("file")
+    if not isinstance(file, StarletteUpload):        # request.form() liefert die Starlette-Klasse
+        await form.close()
+        raise coded(status.HTTP_400_BAD_REQUEST, "file_missing")
+    return file
 
 
 async def read_limited(file: UploadFile) -> bytes:
@@ -93,6 +113,7 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
     uebersprungen = parsed.skipped                              # z. B. abgesagte Einzeltermine
     masters: dict[str, sqlite3.Row] = {}
     notes: list[str] = []
+    foreign: set[str] = set()                                  # fremde UIDs: weder zählen noch melden (kein Orakel)
     for p in (e for e in parsed.events if e.rid is None):
         row = conn.execute(
             "SELECT * FROM module_familie_events WHERE calendar_id = ? AND uid = ? AND recurrence_id IS NULL",
@@ -100,8 +121,8 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
         if row is None:
             rid = _insert(conn, calendar_id, user_id, p, rrule=p.rrule)
             neu += 1
-        elif row["created_by_user_id"] != user_id:          # fremder Termin: nie überschreiben (auch nicht lesen)
-            uebersprungen += 1
+        elif row["created_by_user_id"] != user_id:          # fremder Termin: nie überschreiben, nie verraten
+            foreign.add(p.uid)                                 # (Security-Review 5720e333: Zähler wäre ein UID-Orakel)
             continue
         else:
             rid = row["id"]
@@ -116,6 +137,8 @@ def import_events(conn: sqlite3.Connection, calendar_id: int, user_id: str, pars
                                 (rid, key)).fetchone() is None:
                     _insert(conn, calendar_id, user_id, p, rrule=None, parent=rid, key=key, cancelled=True)
     for p in (e for e in parsed.events if e.rid is not None):
+        if p.uid in foreign:
+            continue
         master = masters.get(p.uid)
         if master is None or not master["rrule"]:
             uebersprungen += 1                                 # Ausnahme ohne Serie (oder zu fremder Serie)

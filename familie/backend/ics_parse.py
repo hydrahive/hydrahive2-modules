@@ -35,6 +35,11 @@ _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _BLOCK = re.compile(r"^(BEGIN|END):([A-Za-z0-9-]*)", re.MULTILINE | re.IGNORECASE)
 
 
+def one_line_breaks(text: str) -> str:
+    """CRLF und einzelnes CR → LF. Das LF maskiert icalendar beim Schreiben als `\\n`, ein CR nicht."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 class IcsError(Exception):
     """Die ganze Quelle ist unbrauchbar; `code` ist ein fester Fehlercode."""
 
@@ -112,7 +117,8 @@ def _prepare(data: bytes) -> str:
 
 def _clean(value, limit: int, result: ParseResult) -> str:
     """Regel 7: nur Text, Steuerzeichen raus, gekürzt. HTML bleibt Text (die Oberfläche rendert es nie als HTML)."""
-    text = _CTRL.sub("", str(value)) if value is not None else ""
+    # Einzelnes CR übersteht das ICS-Escaping und wäre im Export ein Zeilenende (Security-Review 5720e333).
+    text = _CTRL.sub("", one_line_breaks(str(value))) if value is not None else ""
     text = text.strip()
     if len(text) > limit:
         result.warn("fields_truncated")
@@ -255,7 +261,7 @@ def _times(sub, ctx: _Ctx, rrule: str | None) -> dict:
 
 def _uid(sub, result: ParseResult) -> str:
     raw = sub.get("UID")
-    text = _CTRL.sub("", str(raw)).strip() if raw is not None else ""
+    text = _CTRL.sub("", str(raw)).replace("\r", "").replace("\n", "").strip() if raw is not None else ""
     if not text:
         raise _Skip("uid_fehlt")
     if len(text) > UID_MAX:                          # Kürzen würde kollidieren: stabiler Hash statt Abschneiden

@@ -20,6 +20,7 @@ from icalendar import Calendar, Event, vRecur
 from . import recurrence as rec
 from .access import require_member
 from .events_query import visible_sql
+from .ics_parse import one_line_breaks
 from .timeutil import get_tz, parse_day, utc_aware
 
 FILENAME = "familie.ics"
@@ -62,13 +63,13 @@ def _key_value(key: str, row: sqlite3.Row):
 
 def _base(row: sqlite3.Row) -> Event:
     ev = Event()
-    ev.add("uid", row["uid"])
+    ev.add("uid", row["uid"].replace("\r", "").replace("\n", ""))
     ev.add("dtstamp", _stamp(row))
-    ev.add("summary", row["title"])
+    ev.add("summary", one_line_breaks(row["title"]))       # kein rohes CR in der Datei (Security-Review 5720e333)
     if row["location"]:
-        ev.add("location", row["location"])
+        ev.add("location", one_line_breaks(row["location"]))
     if row["note"]:
-        ev.add("description", row["note"])
+        ev.add("description", one_line_breaks(row["note"]))
     return ev
 
 
