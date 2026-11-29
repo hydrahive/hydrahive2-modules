@@ -45,9 +45,13 @@ class PersonUpdate(BaseModel):
 
 
 class CalendarCreate(BaseModel):
+    """Lokaler Kalender, oder `kind="subscription"` mit `url` (nur Admins): Abo einer iCal-Adresse, nur lesend."""
+
     name: str = Field(min_length=1, max_length=80)
     color: str = "#69d7ff"
     sichtbar: bool = True
+    kind: Literal["local", "subscription"] = "local"
+    url: Optional[str] = Field(default=None, max_length=2048)
 
     _c = field_validator("color")(_color)
 
@@ -56,6 +60,7 @@ class CalendarUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     color: Optional[str] = None
     sichtbar: Optional[bool] = None
+    url: Optional[str] = Field(default=None, max_length=2048)       # nur Abo-Kalender, nur Admins
 
     @field_validator("color")
     @classmethod
