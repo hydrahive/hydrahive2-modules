@@ -116,8 +116,10 @@ def update_event(event_id: int, body: EventUpdate, principal: AuthPrincipal) -> 
             rrule = _rule_text(body.rrule)
         color = None if body.clear_color else data.get("color", row["color"])
         # Zeit oder Wiederholung geändert: die Ausnahmen gehörten zu den alten Vorkommen und gelten nicht mehr.
+        dropped = 0
         if timing or rrule != row["rrule"]:
-            conn.execute("DELETE FROM module_familie_events WHERE recurrence_parent_id = ?", (event_id,))
+            dropped = conn.execute("DELETE FROM module_familie_events WHERE recurrence_parent_id = ?",
+                                   (event_id,)).rowcount
         conn.execute(
             "UPDATE module_familie_events SET calendar_id=?, title=?, start_utc=?, end_utc=?, all_day=?, start_date=?, "
             f"end_date=?, tzid=?, location=?, note=?, color=?, visibility=?, rrule=?, updated_at={_NOW} WHERE id=?",
@@ -128,7 +130,8 @@ def update_event(event_id: int, body: EventUpdate, principal: AuthPrincipal) -> 
         )
         if body.person_ids is not None:
             _set_persons(conn, event_id, _check_persons(conn, body.person_ids))
-        return _out(conn, event_id, principal.user_id)
+        # Die Oberfläche warnt damit, dass verschobene oder abgesagte Einzeltermine der Serie weg sind (Review bf630da8).
+        return {**_out(conn, event_id, principal.user_id), "exceptions_dropped": dropped}
 
 
 def delete_event(event_id: int, principal: AuthPrincipal) -> None:

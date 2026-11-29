@@ -200,6 +200,19 @@ def test_cancel_one_occurrence(client, admin_headers, family) -> None:
     assert len(_list(client, admin_headers, "2026-12-07", "2026-12-08")) == 1        # Serie lebt
 
 
+def test_changing_series_time_reports_dropped_exceptions(client, admin_headers, family) -> None:
+    """Review bf630da8 (sollte): Wer die Serie verschiebt, erfährt, dass Einzeländerungen weg sind."""
+    ev = _make(client, admin_headers, family, start_local="2026-12-07T16:00", end_local="2026-12-07T17:00",
+               rrule="FREQ=WEEKLY;COUNT=3")
+    key = _list(client, admin_headers, "2026-12-14", "2026-12-15")[0]["occurrence_key"]
+    client.post(f"{PREFIX}/events/{ev['id']}/occurrences/{key}/cancel", headers=admin_headers)
+    r = client.put(f"{PREFIX}/events/{ev['id']}", headers=admin_headers, json={"title": "nur Titel"})
+    assert r.json()["exceptions_dropped"] == 0
+    r = client.put(f"{PREFIX}/events/{ev['id']}", headers=admin_headers,
+                   json={"start_local": "2026-12-07T17:00", "end_local": "2026-12-07T18:00"})
+    assert r.status_code == 200 and r.json()["exceptions_dropped"] == 1
+
+
 def test_occurrence_checks(client, admin_headers, mama_headers, family) -> None:
     single = _make(client, admin_headers, family, title="Einmalig")
     ser = _make(client, admin_headers, family, title="Serie", start_local="2026-12-07T16:00",

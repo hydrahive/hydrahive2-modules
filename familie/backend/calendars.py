@@ -54,6 +54,13 @@ def update_calendar(calendar_id: int, body: CalendarUpdate, principal: AuthPrinc
 def delete_calendar(calendar_id: int, principal: AuthPrincipal) -> None:
     with db(immediate=True) as conn:
         require_member_or_admin(conn, principal)
+        # Löschen kaskadiert auf die Termine. Fremde Termine (auch private, die der Löschende nie sehen durfte)
+        # dürfen dabei nicht verschwinden (Review bf630da8): dann 409, erst die Besitzer räumen auf.
+        foreign = conn.execute(
+            "SELECT COUNT(*) FROM module_familie_events WHERE calendar_id = ? AND created_by_user_id != ?",
+            (calendar_id, principal.user_id)).fetchone()[0]
+        if foreign:
+            raise coded(status.HTTP_409_CONFLICT, "calendar_has_foreign_events")
         cur = conn.execute("DELETE FROM module_familie_calendars WHERE id = ?", (calendar_id,))
         if cur.rowcount == 0:
             raise coded(status.HTTP_404_NOT_FOUND, "calendar_not_found")

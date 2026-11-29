@@ -138,40 +138,62 @@ def test_events_need_login(client) -> None:
     assert client.get(f"{PREFIX}/events", params={"von": "2026-12-01", "bis": "2026-12-02"}).status_code == 401
 
 
-# --- Security-Review 503d0981 (sollte): private Termine verwaisen nicht ---------------------------------------
+# --- Security-Review bf630da8 (muss): privat bleibt privat – auch beim Trennen, Umhängen und Löschen ----------
+# Private Termine hängen am Konto (created_by_user_id). Verwaltungsaktionen eines Admins geben sie nie frei.
 
-def test_unlink_hands_private_events_to_the_person(client, mama_headers, admin_headers, family) -> None:
-    """Konto wird getrennt: Mamas privater Termin wird „Nur Beteiligte“ mit Mama – nicht verwaist, nicht öffentlich."""
-    _make(client, mama_headers, family, "Geschenk", "private")
-    r = client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"unlink": True})
+def test_admin_unlink_and_relink_to_other_account_does_not_reveal_private(client, mama_headers, admin_headers,
+                                                                          family, fremd_headers) -> None:
+    """PoC aus dem Review: Mamas Person trennen und an ein fremdes Konto hängen → das fremde Konto sieht nichts."""
+    _make(client, mama_headers, family, "Onkologe", "private")
+    assert client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"unlink": True}).status_code == 200
+    r = client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"user_id": USERS["fremd"][0]})
     assert r.status_code == 200, r.text
-    assert _titles(client, headers("opa")) == []                       # weiterhin nicht für alle
-    assert _titles(client, admin_headers) == []                        # auch nicht für den Admin
+    assert _titles(client, fremd_headers) == []
+    assert _titles(client, admin_headers) == []
 
 
-def test_unlink_then_relink_owner_sees_event_again(client, mama_headers, admin_headers, family) -> None:
-    eid = _make(client, mama_headers, family, "Geschenk", "private")
+def test_admin_deleting_person_does_not_reveal_private(client, mama_headers, admin_headers, family) -> None:
+    """PoC aus dem Review: Mamas Person löschen → weder Admin noch Familie sehen den privaten Termin."""
+    _make(client, mama_headers, family, "Onkologe", "private")
+    assert client.delete(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers).status_code == 204
+    assert _titles(client, admin_headers) == []
+    assert _titles(client, headers("opa")) == []
+
+
+def test_relinking_the_same_account_brings_private_events_back(client, mama_headers, admin_headers, family) -> None:
+    eid = _make(client, mama_headers, family, "Onkologe", "private")
     client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"unlink": True})
     client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"user_id": USERS["mama"][0]})
-    assert _titles(client, mama_headers) == ["Geschenk"]
-    assert client.get(f"{PREFIX}/events/{eid}", headers=mama_headers).json()["visibility"] == "participants"
+    assert _titles(client, mama_headers) == ["Onkologe"]
+    assert client.get(f"{PREFIX}/events/{eid}", headers=mama_headers).json()["visibility"] == "private"
 
 
-def test_deleting_person_makes_private_events_findable(client, mama_headers, admin_headers, family) -> None:
-    """Person gelöscht: der private Termin wird „Alle“, damit die Familie ihn findet und aufräumen kann."""
-    _make(client, mama_headers, family, "Geschenk", "private")
-    assert client.delete(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers).status_code == 204
-    assert _titles(client, headers("opa")) == ["Geschenk"]
+def test_gegenprobe_opening_private_on_delete_would_leak(client, mama_headers, admin_headers, family) -> None:
+    """Gegenprobe: würde Löschen die Termine öffnen (frühere Fassung), sähe der Admin „Onkologe“."""
+    from hydrahive.db.connection import db
 
-
-def test_gegenprobe_without_handover_private_event_is_orphaned(client, mama_headers, admin_headers, family,
-                                                               monkeypatch) -> None:
-    from backend import persons
-
-    monkeypatch.setattr(persons, "_hand_over_private", lambda *a, **k: None)
-    _make(client, mama_headers, family, "Geschenk", "private")
+    _make(client, mama_headers, family, "Onkologe", "private")
     client.delete(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers)
-    assert _titles(client, headers("opa")) == []                       # ohne Übergabe: verwaist, für niemanden
+    with db() as conn:
+        conn.execute("UPDATE module_familie_events SET visibility = 'all' WHERE title = 'Onkologe'")
+    assert _titles(client, admin_headers) == ["Onkologe"]
+
+
+# --- Security-Review bf630da8 (sollte): Kalender löschen vernichtet keine fremden Termine ----------------------
+
+def test_member_cannot_delete_calendar_with_foreign_events(client, mama_headers, family) -> None:
+    _make(client, mama_headers, family, "Onkologe", "private")
+    r = client.delete(f"{PREFIX}/calendars/{family['cal']}", headers=headers("opa"))
+    assert r.status_code == 409 and "calendar_has_foreign_events" in r.text
+    assert _titles(client, mama_headers) == ["Onkologe"]
+
+
+def test_owner_can_delete_calendar_with_only_own_events(client, mama_headers, admin_headers, family) -> None:
+    cal = client.post(f"{PREFIX}/calendars", headers=admin_headers, json={"name": "Mamas"}).json()["id"]
+    r = client.post(f"{PREFIX}/events", headers=mama_headers, json={
+        "calendar_id": cal, "title": "Eigen", "start_local": "2026-12-01T10:00", "end_local": "2026-12-01T11:00"})
+    assert r.status_code == 201
+    assert client.delete(f"{PREFIX}/calendars/{cal}", headers=mama_headers).status_code == 204
 
 
 # --- Security-Review 503d0981 (sollte): nur bekannte Zeitzonen -------------------------------------------------
