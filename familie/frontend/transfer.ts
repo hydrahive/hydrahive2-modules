@@ -114,6 +114,7 @@ export function importMessage(r: ImportResult, t: Translate): string {
     const lines = (r.fehler ?? []).map((l) => importErrorText(l, t)).filter((x): x is string => x !== null).slice(0, SHOWN_IMPORT_ERRORS)
     if (lines.length > 0) parts.push(`${t("transfer.errExamples")} ${lines.join("; ")}${r.fehler_anzahl > lines.length ? " …" : ""}`)
   }
+  if ((r.exceptions_dropped ?? 0) > 0) parts.push(t("transfer.exceptionsDropped", { n: r.exceptions_dropped }))
   const known = r.warnungen.filter((w): w is (typeof IMPORT_WARNINGS)[number] => (IMPORT_WARNINGS as readonly string[]).includes(w))
   for (const w of known) parts.push(t(`transfer.warn.${w}`))
   if (r.warnungen.length > known.length) parts.push(t("transfer.warn.other"))

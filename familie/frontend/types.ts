@@ -49,6 +49,8 @@ export interface ImportResult {
   fehler: string[]
   fehler_anzahl: number
   warnungen: string[]
+  /** Re-Import einer eigenen Serie: verworfene verschobene oder abgesagte Einzeltermine (Server, ältere Antworten ohne). */
+  exceptions_dropped?: number
 }
 
 export interface EventPerson {

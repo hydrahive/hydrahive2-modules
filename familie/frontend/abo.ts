@@ -4,7 +4,7 @@
 /** Codes, die `last_error` und die Antwort von „Jetzt abholen“ tragen (Server: backend/abo.py, ics_parse.py). */
 export const FETCH_ERRORS = [
   "url_blocked", "ics_invalid", "ics_nesting", "ics_too_many_events", "ics_too_large", "too_large", "parse_timeout", "timeout",
-  "network_error", "redirect_not_https", "redirect_invalid", "too_many_redirects", "internal_error", "already_running",
+  "network_error", "redirect_not_https", "redirect_invalid", "too_many_redirects", "internal_error", "already_running", "empty_source",
 ] as const
 
 /** Codes beim Anlegen/Ändern eines Abos und beim Hochladen einer Datei (HTTP-Fehler mit `detail.code`). */

@@ -83,6 +83,7 @@ export const de = {
       too_many_redirects: "Die Adresse leitet zu oft weiter.",
       internal_error: "Ein interner Fehler ist aufgetreten. Bitte später noch einmal versuchen.",
       already_running: "Der Kalender wird gerade abgeholt.",
+      empty_source: "Der Kalender kam leer an. Die bisherigen Termine bleiben stehen, beim nächsten Abholen wird es erneut versucht.",
     },
     req: {
       url_not_https: "Nur Adressen mit https:// sind erlaubt (webcal:// wird umgewandelt).",
@@ -114,6 +115,7 @@ export const de = {
     exported: "Die Datei {{file}} wurde geladen. Du kannst sie in Apple Kalender oder Google Kalender importieren.",
     done: "Eingelesen: {{neu}} neu, {{aktualisiert}} aktualisiert, {{uebersprungen}} übersprungen.",
     unreadable: "{{n}} Termine in der Datei konnten nicht gelesen werden.",
+    exceptionsDropped: "{{n}} verschobene oder abgesagte Einzeltermine aus früheren Änderungen gelten nicht mehr (die Datei hat die Serie ersetzt).",
     errExamples: "Zum Beispiel:",
     errLine: "Termin {{n}} ({{reason}})",
     errReason: {

@@ -85,6 +85,7 @@ export const en: Texts = {
       too_many_redirects: "The address redirects too often.",
       internal_error: "An internal error occurred. Please try again later.",
       already_running: "The calendar is being fetched right now.",
+      empty_source: "The calendar arrived empty. The existing events stay, the next fetch will try again.",
     },
     req: {
       url_not_https: "Only addresses starting with https:// are allowed (webcal:// is converted).",
@@ -116,6 +117,7 @@ export const en: Texts = {
     exported: "The file {{file}} was downloaded. You can import it into Apple Calendar or Google Calendar.",
     done: "Imported: {{neu}} new, {{aktualisiert}} updated, {{uebersprungen}} skipped.",
     unreadable: "{{n}} events in the file could not be read.",
+    exceptionsDropped: "{{n}} moved or cancelled single events from earlier changes no longer apply (the file replaced the series).",
     errExamples: "For example:",
     errLine: "event {{n}} ({{reason}})",
     errReason: {

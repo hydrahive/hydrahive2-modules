@@ -143,6 +143,9 @@ describe("Import", () => {
       }
       expect(importMessage(result({ warnungen: ["erfunden"] }), t)).not.toContain("erfunden")
       // Review 5b22886e: unlesbare stecken schon in „übersprungen“ – nicht doppelt zählen
+      // Backend #496: Re-Import einer Serie meldet verworfene Einzeltermine
+      expect(importMessage(result({ exceptions_dropped: 2 }), t)).toMatch(lng === "de" ? /2 verschobene/ : /2 moved/)
+      expect(importMessage(result(), t)).not.toMatch(/verschobene|moved/)
       const mixed = importMessage(result({ uebersprungen: 4, fehler_anzahl: 4 }), t)
       expect(mixed).toMatch(lng === "de" ? /0 übersprungen/ : /0 skipped/)
       expect(mixed).toContain("4")
