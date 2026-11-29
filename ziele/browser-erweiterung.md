@@ -1,6 +1,6 @@
 # Zieldokument: HydraHive-Browser-Erweiterung (Chrome)
 
-> **Status:** Entscheidungen F1–F8 von Till am 29.11.2026 bestätigt („passt“). Bauherren-Prüfung 92e2557d eingearbeitet. Freigabe zum Bauen steht noch aus.
+> **Status:** Entscheidungen F1–F8 von Till am 29.11.2026 bestätigt („passt“). Bauherren-Prüfung 92e2557d eingearbeitet. Design von Till am 29.11.2026 freigegeben (Bau etappenweise, Plan je Etappe folgt).
 > **Auslöser:** Till, 29.11.2026 abends (Task d0185f5f). Weg A gewählt („ja a passt“).
 
 ## 1. Absicht und Warum
