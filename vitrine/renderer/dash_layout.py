@@ -8,11 +8,11 @@ from __future__ import annotations
 import copy
 import re
 
-AREAS = ("messages", "home", "hydra", "tasks", "github", "machine", "mining")
+AREAS = ("messages", "home", "familie", "hydra", "tasks", "github", "machine", "mining")
 MESSAGES_MAX = (1, 5)
 MAX_ROOMS, ROOM_LEN = 20, 60
 PAGES = (1, 3)
-DEFAULT_PAGES = {"messages": 1, "home": 1, "hydra": 1, "tasks": 2, "github": 2, "machine": 2, "mining": 2}   # S5
+DEFAULT_PAGES = {"messages": 1, "home": 1, "familie": 1, "hydra": 1, "tasks": 2, "github": 2, "machine": 2, "mining": 2}   # S5
 _USER = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
 _REPO = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 _ROOM = re.compile(r"^[^<>&\"\x00-\x1f]{1,%d}$" % ROOM_LEN)

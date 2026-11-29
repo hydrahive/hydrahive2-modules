@@ -36,7 +36,7 @@ const byId = {};
 const document = { body: new El("body"), getElementById(id) { return byId[id] || (byId[id] = new El("div", id)); },
                    createElement(t) { return new El(t); }, addEventListener() {} };
 const window = { innerHeight: 1920 };
-const AREA_IDS = ["messages", "home", "hydra", "tasks", "github", "machine", "mining"];
+const AREA_IDS = ["messages", "home", "familie", "hydra", "tasks", "github", "machine", "mining"];
 const main = document.getElementById("bereiche");
 for (const a of AREA_IDS) { const e = document.getElementById("b-" + a); e.tag = "section"; e.parent = main; main.children.push(e); }
 const calls = [];
@@ -63,6 +63,8 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
                order: main.children.map((c) => c.id.slice(2)),
                shown: main.children.filter((c) => c.style.display !== "none").map((c) => c.id.slice(2)),
                home: document.getElementById("z-list").textContent, homeRows: document.getElementById("z-list").children.map((c) => c.className),
+               fam: document.getElementById("f-list").textContent, famRows: document.getElementById("f-list").children.map((c) => c.className),
+               famDots: document.getElementById("f-list").children.flatMap((r) => r.children.flatMap((c) => c.children.map((d) => d.style.background))),
                machine: document.getElementById("r-werte").textContent, rmining: document.getElementById("r-mining").textContent,
                full: document.getElementById("zu-voll").textContent};
   const before = calls.length;
@@ -76,9 +78,9 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 
 def _data(new, new_count, history, **over):
-    d = {"messages": {"new": new, "new_count": new_count, "history": history}, "home": None, "hydra": None, "tasks": None,
+    d = {"messages": {"new": new, "new_count": new_count, "history": history}, "home": None, "familie": None, "hydra": None, "tasks": None,
          "machine": None, "mining": None, "github": None, "holiday": None, "updated": "12:00:00",
-         "layout": {"order": ["messages", "home", "hydra", "tasks", "github", "machine", "mining"], "hidden": [],
+         "layout": {"order": ["messages", "home", "familie", "hydra", "tasks", "github", "machine", "mining"], "hidden": [],
                     "messages_max": 3, "mining_in_machine": True}}
     d.update(over)
     return d
@@ -123,7 +125,7 @@ HOME = {"rooms": [{"room": "Wohnzimmer", "temp": "22,4 °C", "hum": "53 %", "bat
 
 
 def test_reihenfolge_und_ausgeblendet():
-    lay = {"order": ["home", "machine", "messages", "hydra", "tasks", "github", "mining"], "hidden": ["github"],
+    lay = {"order": ["home", "machine", "messages", "familie", "hydra", "tasks", "github", "mining"], "hidden": ["github"],
            "messages_max": 3, "mining_in_machine": True}
     r = _run(_data([_m(1)], 1, [], home=HOME, machine=MACHINE, mining=MINING, hydra=None, layout=lay,
                    github={"prs": [], "error": None}))                     # Daten da – nur die Einstellung blendet aus
@@ -133,7 +135,7 @@ def test_reihenfolge_und_ausgeblendet():
 
 
 def test_mining_eigener_bereich():
-    lay = {"order": ["messages", "home", "hydra", "tasks", "github", "machine", "mining"], "hidden": [],
+    lay = {"order": ["messages", "home", "familie", "hydra", "tasks", "github", "machine", "mining"], "hidden": [],
            "messages_max": 3, "mining_in_machine": False}
     r = _run(_data([_m(1)], 1, [], machine=MACHINE, mining=MINING, layout=lay))
     assert "mining" in r["shown"] and r["rmining"] == "" and "Last 0.5" in r["machine"]
@@ -161,3 +163,30 @@ def test_zu_voll_blendet_von_unten_aus():
     assert r["shown"][:2] == ["messages", "home"]
     assert r["full"].endswith("ausgeblendet (zu voll)") and r["full"][0].isdigit()
     assert len(r["shown"]) < 6
+
+
+FAMILIE = {"today": [{"all_day": True, "time": None, "title": "Ferientag", "colors": []},
+                     {"all_day": False, "time": "10:00", "title": "Augenarzt", "colors": ["#ff8800", "#22aa66", "javascript:alert(1)"]}],
+           "tomorrow": [], "more": {"today": 2, "tomorrow": 0}}
+
+
+def test_familie_zeilen_uhrzeit_titel_farbpunkte():
+    r = _run(_data([_m(1)], 1, [], familie=FAMILIE))
+    assert "Heute" in r["fam"] and "Morgen" in r["fam"] and "ganztägig" in r["fam"] and "10:00" in r["fam"] and "Augenarzt" in r["fam"]
+    assert "Heute ist nichts" not in r["fam"] and "Morgen ist nichts geplant" in r["fam"] and "+ 2 weitere" in r["fam"]
+    assert r["famDots"] == ["#ff8800", "#22aa66"], "nur #rrggbb wird zum Farbpunkt, alles andere fällt weg"
+
+
+def test_familie_ohne_daten_ist_ausgeblendet():
+    r = _run(_data([_m(1)], 1, [], familie=None, layout={"order": ["messages", "familie"], "hidden": [], "messages_max": 3}))
+    assert "familie" not in r["shown"]
+    r = _run(_data([_m(1)], 1, [], familie=FAMILIE, layout={"order": ["messages", "familie"], "hidden": [], "messages_max": 3}))
+    assert "familie" in r["shown"]
+    r = _run(_data([_m(1)], 1, [], familie=FAMILIE, layout={"order": ["messages", "familie"], "hidden": ["familie"], "messages_max": 3}))
+    assert "familie" not in r["shown"], "ausschaltbar wie die anderen Bereiche"
+
+
+def test_familie_auf_seite_aus_einstellung():
+    lay = {"order": ["messages", "familie"], "hidden": [], "messages_max": 3, "pages": {"messages": 1, "familie": 2}}
+    r = _run(_data([_m(1)], 1, [], familie=FAMILIE, layout=lay))
+    assert r["shown"] == ["messages"], "Seite 1 zeigt Familie nicht, wenn sie auf Seite 2 liegt"

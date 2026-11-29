@@ -97,6 +97,7 @@ def test_daten_echter_zusammenbau_ohne_module_bereich_null(client, key, data, mo
     monkeypatch.setattr(dash_github, "_urllib_fetch", lambda *a: calls.append(a) or (500, None))
     r = client.get(f"{D}/data", params={"k": key}).json()
     assert r["tasks"] is None and r["mining"] is None and r["machine"] is not None
+    assert "familie" in r and r["familie"] is None           # Familie nicht geladen → Bereich null, Route antwortet trotzdem
     assert r["github"]["error"] == "Kein GitHub-Zugang" and calls == []
     dash_data._builders.clear()
 

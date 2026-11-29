@@ -69,12 +69,16 @@ Butler-Flows erscheinen hier von selbst.
 Bewegt jemand die Maus am Gehäuse-Bildschirm, wechselt das Display vom Video zur Statuszentrale. Mit
 **Zurück zum Video** oder nach der eingestellten Ruhezeit kommt das Video zurück. Unter **Statuszentrale anpassen**
 legst du fest, was sie zeigt:
-- Bereiche **Meldungen**, **Zuhause**, **Hydra**, **Aufgaben**, **Rechner**, **Mining** und ein Bereich mit
+- Bereiche **Meldungen**, **Zuhause**, **Familie**, **Hydra**, **Aufgaben**, **Rechner**, **Mining** und ein Bereich mit
   offenen Pull-Requests auf GitHub. Jeden Bereich kannst du ausblenden, mit **Nach oben**/**Nach unten**
   verschieben und unter **Auf welcher Seite** auf Seite 1, 2 oder 3 legen.
 - Je Bereich gibt es Feineinstellungen, etwa **Unter „Neu“ voll anzeigen (1–5)**, die Räume bei **Zuhause**
   (Favoriten aus dem Home-Assistant-Modul), **Aufgaben von (Nutzer)**, **GitHub-Zugang aus Projekt** mit
   höchstens 5 Repos, oder bei Mining **In der Zeile „Rechner“ zeigen (spart Platz)**.
+- **Familie** zeigt die Termine von heute und morgen aus dem Modul Familie, nur die mit der Sichtbarkeit **Alle**: Uhrzeit
+  (oder „ganztägig“), Titel und die Farben der Beteiligten. Ort, Notiz, Kalendernamen und Namen von Personen stehen nie
+  dort, und private oder „Nur Beteiligte“-Termine erscheinen auch nicht als „belegt“. Die Seite zeigt das ohne
+  PIN-Abfrage, weil die Statuszentrale ohne Anmeldung läuft. Ohne das Modul Familie bleibt der Bereich leer und verschwindet.
 - **Chat am Gehäuse**: eine eigene Seite. Mit einer Bluetooth-Tastatur einfach lostippen, es antwortet der Buddy
   des Nutzers, der bei **Aufgaben von (Nutzer)** eingetragen ist.
 - **Bluetooth am Gehäuse**: eine eigene Seite zum Suchen und Koppeln von Geräten. Entfernen geht nur im Cockpit.
@@ -171,4 +175,4 @@ schalten. Einblendungen sind reiner Text. Zu lange Texte werden mit „…“ ge
 - „Die Einstellungen der Vitrine konnten nicht geladen werden.“: Die Seite hat keine Verbindung zum Modul.
   Seite neu laden.
 
-*Stand: Vitrine 0.18.2, 25.11.2026*
+*Stand: Vitrine 0.18.4, 29.11.2026*

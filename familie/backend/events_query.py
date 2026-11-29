@@ -120,34 +120,42 @@ def list_events(principal: AuthPrincipal, von: str, bis: str, calendar_id: int |
                 person_id: int | None = None) -> dict:
     with db() as conn:
         require_member(conn, principal)
-        ftz, w0, w1 = parse_window(conn, von, bis)
-        v_utc, b_utc = to_utc_text(w0, ftz), to_utc_text(w1, ftz)
         clause, params = visible_sql(principal.user_id)
-        sql = (
-            "SELECT e.*, c.color AS cal_color FROM module_familie_events e "
-            "JOIN module_familie_calendars c ON c.id = e.calendar_id "
-            f"WHERE e.recurrence_parent_id IS NULL AND {clause} AND ("
-            "  (e.rrule IS NOT NULL AND ((e.all_day = 0 AND e.start_utc < ?) OR (e.all_day = 1 AND e.start_date <= ?)))"
-            "  OR (e.rrule IS NULL AND ((e.all_day = 0 AND e.start_utc < ? AND e.end_utc >= ?)"
-            "      OR (e.all_day = 1 AND e.start_date <= ? AND e.end_date >= ?))))"
-        )
-        args: list = [*params, b_utc, w1.date().isoformat(), b_utc, v_utc, w1.date().isoformat(), w0.date().isoformat()]
-        if calendar_id is not None:
-            sql += " AND e.calendar_id = ?"
-            args.append(calendar_id)
-        if person_id is not None:
-            sql += " AND EXISTS (SELECT 1 FROM module_familie_event_persons x WHERE x.event_id = e.id AND x.person_id = ?)"
-            args.append(person_id)
-        masters = conn.execute(sql, args).fetchall()
-        ids = [m["id"] for m in masters]
-        persons = persons_of(conn, ids)
-        exceptions: dict[int, dict[str, sqlite3.Row]] = {i: {} for i in ids}
-        if ids:
-            marks = ",".join("?" * len(ids))
-            for x in conn.execute(
-                f"SELECT * FROM module_familie_events WHERE recurrence_parent_id IN ({marks})", ids
-            ):
-                exceptions[x["recurrence_parent_id"]][x["recurrence_id"]] = x
+        return events_in_window(conn, von, bis, clause, params, principal.user_id, calendar_id, person_id)
+
+
+def events_in_window(conn: sqlite3.Connection, von: str, bis: str, clause: str, params: tuple, user_id: str,
+                     calendar_id: int | None = None, person_id: int | None = None) -> dict:
+    """Termine im Fenster [von, bis), Serien aufgelöst, Ausnahmen beachtet. Wer sie sehen darf, bestimmt allein `clause`
+    (SQL auf dem Stammtermin `e`, siehe `visible_sql`); die Prüfung auf Mitgliedschaft macht der Aufrufer. Gemeinsamer Weg für
+    die Oberfläche (`list_events`) und die Wand der Vitrine (`wall.py`, fester Filter auf „Alle“)."""
+    ftz, w0, w1 = parse_window(conn, von, bis)
+    v_utc, b_utc = to_utc_text(w0, ftz), to_utc_text(w1, ftz)
+    sql = (
+        "SELECT e.*, c.color AS cal_color FROM module_familie_events e "
+        "JOIN module_familie_calendars c ON c.id = e.calendar_id "
+        f"WHERE e.recurrence_parent_id IS NULL AND {clause} AND ("
+        "  (e.rrule IS NOT NULL AND ((e.all_day = 0 AND e.start_utc < ?) OR (e.all_day = 1 AND e.start_date <= ?)))"
+        "  OR (e.rrule IS NULL AND ((e.all_day = 0 AND e.start_utc < ? AND e.end_utc >= ?)"
+        "      OR (e.all_day = 1 AND e.start_date <= ? AND e.end_date >= ?))))"
+    )
+    args: list = [*params, b_utc, w1.date().isoformat(), b_utc, v_utc, w1.date().isoformat(), w0.date().isoformat()]
+    if calendar_id is not None:
+        sql += " AND e.calendar_id = ?"
+        args.append(calendar_id)
+    if person_id is not None:
+        sql += " AND EXISTS (SELECT 1 FROM module_familie_event_persons x WHERE x.event_id = e.id AND x.person_id = ?)"
+        args.append(person_id)
+    masters = conn.execute(sql, args).fetchall()
+    ids = [m["id"] for m in masters]
+    persons = persons_of(conn, ids)
+    exceptions: dict[int, dict[str, sqlite3.Row]] = {i: {} for i in ids}
+    if ids:
+        marks = ",".join("?" * len(ids))
+        for x in conn.execute(
+            f"SELECT * FROM module_familie_events WHERE recurrence_parent_id IN ({marks})", ids
+        ):
+            exceptions[x["recurrence_parent_id"]][x["recurrence_id"]] = x
 
     items: list[tuple[str, dict]] = []
     truncated = False
@@ -157,7 +165,7 @@ def list_events(principal: AuthPrincipal, von: str, bis: str, calendar_id: int |
         def add(times: dict, key: str | None = None, changed: dict | None = None) -> None:
             first = times["start_date"] + "T00:00:00" if times["all_day"] else \
                 to_wall(times["start_utc"], ftz).isoformat(timespec="seconds")
-            items.append((first, event_out(m, pe, m["cal_color"], principal.user_id, times=times,
+            items.append((first, event_out(m, pe, m["cal_color"], user_id, times=times,
                                            occurrence_key=key, changed=changed)))
 
         if m["rrule"] is None:

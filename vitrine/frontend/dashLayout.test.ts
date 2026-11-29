@@ -32,7 +32,7 @@ describe("Anordnung der Statuszentrale", () => {
   })
 
   it("Seiten: Voreinstellung, Ergänzung, Prüfung", () => {
-    expect(normalizeDashboard({}).pages).toEqual({ messages: 1, home: 1, hydra: 1, tasks: 2, github: 2, machine: 2, mining: 2 })
+    expect(normalizeDashboard({}).pages).toEqual({ messages: 1, home: 1, familie: 1, hydra: 1, tasks: 2, github: 2, machine: 2, mining: 2 })
     expect(normalizeDashboard({ pages: { home: 3 } as never }).pages.home).toBe(3)
     expect(normalizeDashboard({ pages: { home: 3 } as never }).pages.messages).toBe(1)
     const ok = normalizeDashboard({})
@@ -44,10 +44,10 @@ describe("Anordnung der Statuszentrale", () => {
   })
 
   it("Cockpit-Liste nach Seite, Pfeile innerhalb der Seite", () => {
-    const d = normalizeDashboard({ order: ["machine", "messages", "tasks", "home", "hydra", "github", "mining"] })
-    expect(byPage(d)).toEqual(["messages", "home", "hydra", "machine", "tasks", "github", "mining"])
+    const d = normalizeDashboard({ order: ["machine", "messages", "tasks", "home", "familie", "hydra", "github", "mining"] })
+    expect(byPage(d)).toEqual(["messages", "home", "familie", "hydra", "machine", "tasks", "github", "mining"])
     const up = moveInPage(d, "home", -1)
-    expect(byPage({ ...d, order: up })).toEqual(["home", "messages", "hydra", "machine", "tasks", "github", "mining"])
+    expect(byPage({ ...d, order: up })).toEqual(["home", "messages", "familie", "hydra", "machine", "tasks", "github", "mining"])
     expect(moveInPage(d, "messages", -1)).toBe(d.order)
     expect(moveInPage(d, "hydra", 1)).toBe(d.order)
     expect(moveInPage(d, "machine", -1)).toBe(d.order)
@@ -76,4 +76,20 @@ describe("Anordnung der Statuszentrale", () => {
   })
 
   it("liest Repos", () => { expect(parseRepos(" a/b,\nc/d ")).toEqual(["a/b", "c/d"]) })
+})
+
+describe("Bereich Familie (Etappe 2a)", () => {
+  it("ist ein Bereich, steht auf Seite 1 voreingestellt und lässt sich ausschalten und verschieben", () => {
+    expect(AREAS).toContain("familie")
+    const d = normalizeDashboard({})
+    expect(d.pages.familie).toBe(1)
+    expect(d.order).toContain("familie")
+    expect(layoutErrors({ ...d, hidden: ["familie"], pages: { ...d.pages, familie: 3 } })).toEqual([])
+    expect(layoutErrors({ ...d, pages: { ...d.pages, familie: 4 } })).toEqual(["pages"])
+  })
+  it("alte gespeicherte Einstellung ohne Familie bekommt den Bereich hinten angehängt", () => {
+    const old = normalizeDashboard({ order: ["messages", "home", "hydra", "tasks", "github", "machine", "mining"] })
+    expect(old.order[old.order.length - 1]).toBe("familie")
+    expect(old.pages.familie).toBe(1)
+  })
 })

@@ -10,8 +10,8 @@ import time
 from typing import Any, Callable
 
 log = logging.getLogger(__name__)
-AREAS = ("messages", "home", "hydra", "tasks", "machine", "mining", "github", "holiday")
-TTL = {"github": 60.0, "home": 60.0}
+AREAS = ("messages", "home", "familie", "hydra", "tasks", "machine", "mining", "github", "holiday")
+TTL = {"github": 60.0, "home": 60.0, "familie": 30.0}
 LAYOUT_KEYS = ("order", "hidden", "messages_max", "mining_in_machine", "pages", "chat_enabled", "bluetooth_enabled")
 TTL_DEFAULT = 5.0
 
@@ -34,10 +34,10 @@ def github_source(cfg: dict) -> Callable[[], dict]:
 
 
 def default_sources(data_dir, cfg: dict) -> dict[str, Callable[[], Any]]:
-    from . import dash_home, dash_sources as ds
+    from . import dash_familie, dash_home, dash_sources as ds
     user = cfg.get("tasks_user") or "till"
     return {"messages": lambda: ds.messages(data_dir, new_max=int(cfg.get("messages_max") or ds.NEW_MAX)),
-            "home": lambda: dash_home.home(user, rooms=list(cfg.get("home_rooms") or [])), "hydra": ds.hydra,
+            "home": lambda: dash_home.home(user, rooms=list(cfg.get("home_rooms") or [])), "familie": dash_familie.familie, "hydra": ds.hydra,
             "tasks": lambda: ds.tasks(user), "machine": ds.machine,
             "mining": ds.mining, "github": github_source(cfg), "holiday": lambda: _holiday(data_dir)}
 
@@ -105,10 +105,13 @@ class Builder:
         with self._lock:
             self._cache.pop(name, None)
 
-    def get(self) -> dict:
+    def get(self, hidden: frozenset[str] = frozenset()) -> dict:
+        """Abgeschaltete Bereiche werden gar nicht erst geholt (`None`), damit z. B. Familien-Termine nach dem Ausschalten
+        im Cockpit auch nicht mehr im JSON stehen (Security-Review 31b57578). „holiday“ ist kein schaltbarer Bereich."""
         with self._lock:
             now, extra = self._clock(), set()
-            out = {name: self._area(name, now, extra) for name in AREAS}
+            out = {name: (None if name in hidden and name != "holiday" else self._area(name, now, extra))
+                   for name in AREAS}
         out["updated"] = time.strftime("%H:%M:%S")
         return out
 
@@ -129,6 +132,6 @@ def build(data_dir, cfg: dict, *, return_seconds: int = 120) -> dict:
     if b is None:
         _builders.clear()
         b = _builders[key] = Builder(default_sources(data_dir, cfg), secrets=_hh_secrets(cfg.get("tasks_user") or "till"))
-    out = b.get()
+    out = b.get(frozenset(cfg.get("hidden") or ()))
     out["layout"] = {**{k: cfg[k] for k in LAYOUT_KEYS if k in cfg}, "return_seconds": int(return_seconds)}
     return out
