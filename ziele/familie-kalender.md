@@ -114,6 +114,25 @@ System (Kachelbild, Leer-Zustände).
 - Kleine PRs: erst die Kern-PRs (Abhängigkeit, Kachel), dann Modul-Grundgerüst, dann Kalender-Oberfläche, dann Import/Export,
   dann Abos, dann Werkzeuge, Hilfe und Bilder.
 
+## Fremde .ics-Dateien sicher einlesen (Security-Review bee20e09, 29.11.)
+
+`icalendar` begrenzt selbst nichts. Für Datei-Import **und** Abholen gilt:
+1. **Größe vor dem Parsen:** Download mit `safe_async_client` streamen und bei mehr als 5 MB abbrechen, Upload-Limit
+   am Endpunkt. Erste Zeile muss `BEGIN:VCALENDAR` sein.
+2. **Zeitlimits getrennt:** HTTP-Timeout und das Parsen in `asyncio.to_thread` mit `wait_for` (z. B. 20 s).
+3. **Verschachtelung:** nur direkte `VEVENT`-Kinder von `VCALENDAR` verarbeiten (`cal.subcomponents`), tiefere
+   Schachtelung verwerfen (Grundlage von CVE-2026-55099).
+4. **Keine `==`/`in`-Vergleiche auf Komponenten.** Dedup nur über `UID` (+ `RECURRENCE-ID`) als Strings.
+5. **Anzahl:** höchstens 10 000 Termine je Quelle, sonst sichtbarer Fehler „zu groß“.
+6. **Wiederholungen:** nur fensterweise expandieren (`between()`), Obergrenze je Serie, `FREQ` unter `DAILY`
+   ablehnen, `INTERVAL=0` ablehnen, `COUNT` kappen, `EXDATE`/`RDATE` zählen.
+7. **Feldlängen** kürzen (Titel, Ort, Notiz), `ATTACH`/`URL` nie nachladen, HTML nie rendern.
+8. **Zeitzonen:** `TZID` nur gegen `zoneinfo.available_timezones()` auflösen, sonst Familien-Zeitzone + Warnung.
+   Googles `X-WR-TIMEZONE` mit Floating-Zeiten behandeln. Keine `VTIMEZONE`-Blöcke übernehmen.
+9. **Fehler isolieren:** jedes `VEVENT` einzeln, kaputte zählen und am Kalender anzeigen.
+10. **Abo-Termine nur lesend**, Dedup je `(kalender_id, uid)`, eigene Termine nie überschreiben.
+11. **Tests mit Gegenprobe:** Tiefe-26-Fixture abgelehnt oder < 1 s, 6-MB-Fixture abgelehnt, `FREQ=SECONDLY` begrenzt.
+
 ## Ansätze (entschieden)
 
 - **A) Ein großes neues Familienmodul**, das Patientenakte und Haushaltsbuch ersetzt. Am meisten Aufwand und das
