@@ -151,10 +151,10 @@ def _run(args: dict, ctx: ToolContext) -> ToolResult:
     except ValidationError as exc:
         return ToolResult.fail("Angaben ungültig: " + "; ".join(str(e["msg"]) for e in exc.errors()))
     label = {"all": "für alle sichtbar", "participants": "nur für Beteiligte sichtbar", "private": "privat"}[out["visibility"]]
-    who = ", ".join(p["name"] for p in out["persons"]) or "niemand"
+    who = ", ".join(" ".join(p["name"].split()) for p in out["persons"]) or "niemand"
     when = (f"{out['start_date']} ganztägig" if out["all_day"] else f"{out['start_local'].replace('T', ' ')} – "
             f"{out['end_local'].replace('T', ' ')}")
-    return ToolResult.ok(f"Termin angelegt: {out['title']} | {when} | Personen: {who} | {label}",
+    return ToolResult.ok(f"Termin angelegt: {' '.join(out['title'].split())} | {when} | Personen: {who} | {label}",
                          event_id=out["id"], visibility=out["visibility"])
 
 
