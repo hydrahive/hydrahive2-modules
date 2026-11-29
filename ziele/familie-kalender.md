@@ -152,8 +152,10 @@ CalDAV und Google (Etappe 2)**. Etappe 1 braucht keine Zugangsdaten und deckt de
   *Entscheidung Buddy:* Der Datei-Export (.ics zum Herunterladen) bleibt, weil Till anfangs Export wollte und eine
   Datei herunterzuladen nichts an Google oder Apple sendet.
 - **Familie mit PIN (29.11.):** Das Manifest bekommt `"vault": true` wie Haushaltsbuch und Patientenakte. Die
-  Oberfläche fragt nach der PIN (`423 vault_locked`, Ablauf wie dort). Agenten-Werkzeuge laufen nach
-  `docs/specs/vault.md` §4.1 ohne PIN, die Sichtbarkeitsregeln gelten für sie trotzdem.
+  Oberfläche fragt nach der PIN (`423 vault_locked`, Ablauf wie dort). Für Agenten-Werkzeuge gilt die
+  Kern-Regel aus `vault-agenten` (#748/#749, 22.11.), die §4.1 von `docs/specs/vault.md` abgelöst hat: Sie stehen als
+  `sensitive_tools` im Manifest, liefern also nur bei entsperrtem Vault Daten und nie über Kanäle (WhatsApp & Co.).
+  Die Sichtbarkeitsregeln gelten zusätzlich. *Korrektur Buddy 29.11. bei F9.*
 
 - Weg B, Kalender und Termine zuerst, Import und Export für Apple und Google.
 - Die Oberfläche passt zum HydraHive-Design, mit Bildern wie im übrigen System.
