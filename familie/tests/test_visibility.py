@@ -136,3 +136,59 @@ def test_unlinked_user_cannot_use_any_event_route(client, mama_headers, family) 
 
 def test_events_need_login(client) -> None:
     assert client.get(f"{PREFIX}/events", params={"von": "2026-12-01", "bis": "2026-12-02"}).status_code == 401
+
+
+# --- Security-Review 503d0981 (sollte): private Termine verwaisen nicht ---------------------------------------
+
+def test_unlink_hands_private_events_to_the_person(client, mama_headers, admin_headers, family) -> None:
+    """Konto wird getrennt: Mamas privater Termin wird „Nur Beteiligte“ mit Mama – nicht verwaist, nicht öffentlich."""
+    _make(client, mama_headers, family, "Geschenk", "private")
+    r = client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"unlink": True})
+    assert r.status_code == 200, r.text
+    assert _titles(client, headers("opa")) == []                       # weiterhin nicht für alle
+    assert _titles(client, admin_headers) == []                        # auch nicht für den Admin
+
+
+def test_unlink_then_relink_owner_sees_event_again(client, mama_headers, admin_headers, family) -> None:
+    eid = _make(client, mama_headers, family, "Geschenk", "private")
+    client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"unlink": True})
+    client.put(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers, json={"user_id": USERS["mama"][0]})
+    assert _titles(client, mama_headers) == ["Geschenk"]
+    assert client.get(f"{PREFIX}/events/{eid}", headers=mama_headers).json()["visibility"] == "participants"
+
+
+def test_deleting_person_makes_private_events_findable(client, mama_headers, admin_headers, family) -> None:
+    """Person gelöscht: der private Termin wird „Alle“, damit die Familie ihn findet und aufräumen kann."""
+    _make(client, mama_headers, family, "Geschenk", "private")
+    assert client.delete(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers).status_code == 204
+    assert _titles(client, headers("opa")) == ["Geschenk"]
+
+
+def test_gegenprobe_without_handover_private_event_is_orphaned(client, mama_headers, admin_headers, family,
+                                                               monkeypatch) -> None:
+    from backend import persons
+
+    monkeypatch.setattr(persons, "_hand_over_private", lambda *a, **k: None)
+    _make(client, mama_headers, family, "Geschenk", "private")
+    client.delete(f"{PREFIX}/persons/{family['mama']}", headers=admin_headers)
+    assert _titles(client, headers("opa")) == []                       # ohne Übergabe: verwaist, für niemanden
+
+
+# --- Security-Review 503d0981 (sollte): nur bekannte Zeitzonen -------------------------------------------------
+
+# „posixrules“ und „right/…“ lädt zoneinfo zwar, sie stehen aber nicht in available_timezones() – genau die fängt
+# erst die neue Prüfung ab (Gegenprobe rot); die übrigen lehnt ZoneInfo ohnehin ab.
+@pytest.mark.parametrize("tzid", ["posixrules", "right/Europe/Berlin", "../../etc/passwd", "Mars/Olympus",
+                                  "Europe/Berlin\n", ""])
+def test_unknown_tzid_is_rejected(client, mama_headers, family, tzid) -> None:
+    r = client.post(f"{PREFIX}/events", headers=mama_headers, json={
+        "calendar_id": family["cal"], "title": "x", "start_local": "2026-12-01T10:00", "end_local": "2026-12-01T11:00",
+        "tzid": tzid or "Nirgendwo/Nix"})
+    assert r.status_code == 400 and "tzid_invalid" in r.text
+
+
+def test_known_tzid_is_accepted(client, mama_headers, family) -> None:
+    r = client.post(f"{PREFIX}/events", headers=mama_headers, json={
+        "calendar_id": family["cal"], "title": "x", "start_local": "2026-12-01T10:00", "end_local": "2026-12-01T11:00",
+        "tzid": "America/New_York"})
+    assert r.status_code == 201, r.text

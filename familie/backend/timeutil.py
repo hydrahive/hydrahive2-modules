@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, datetime, timezone
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 from fastapi import status
 from hydrahive.api.middleware.errors import coded
@@ -12,9 +13,18 @@ DEFAULT_TZ = "Europe/Berlin"
 _UTC_FMT = "%Y-%m-%dT%H:%M:%SZ"
 
 
+@lru_cache(maxsize=1)
+def _known_zones() -> frozenset[str]:
+    return frozenset(available_timezones())
+
+
 def get_tz(name: str | None) -> ZoneInfo:
+    """Nur bekannte IANA-Zonen (Security-Review 503d0981) – keine Pfade, keine Fantasie-Namen aus fremden Quellen."""
+    name = name or DEFAULT_TZ
+    if name not in _known_zones():
+        raise coded(status.HTTP_400_BAD_REQUEST, "tzid_invalid")
     try:
-        return ZoneInfo(name or DEFAULT_TZ)
+        return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError, OSError):
         raise coded(status.HTTP_400_BAD_REQUEST, "tzid_invalid") from None
 
@@ -58,6 +68,7 @@ def resolve_times(
 ) -> dict:
     """Spalten für Beginn und Ende. Ganztägig: Datum von/bis (letzter Tag einschließlich). Sonst: Wandzeit in `tzid`."""
     if all_day:
+        get_tz(tzid)                                   # auch ganztägig nur bekannte Zonen speichern
         if start_local or end_local:
             raise coded(status.HTTP_400_BAD_REQUEST, "time_conflict")
         if not start_date or not end_date:
