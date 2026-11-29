@@ -11,6 +11,7 @@ export const de = {
   setupFirstTitle: "Die Familie ist noch nicht eingerichtet",
   setupFirstHint: "Lege zuerst die Personen und einen Kalender an. Danach trägst du Termine ein.",
   setupFirstButton: "Familie einrichten",
+  noCalendarMemberHint: "Du gehörst schon zur Familie, es gibt aber noch keinen Kalender. Bitte einen Admin, einen anzulegen.",
   noLocalCalendar: "Es gibt nur abonnierte Kalender, dort kann man nichts eintragen. Bitte einen Admin, einen eigenen Kalender anzulegen.",
   noLocalCalendarAdmin: "Es gibt nur abonnierte Kalender, dort kann man nichts eintragen. Lege unter „Familie einrichten“ einen eigenen Kalender an.",
 

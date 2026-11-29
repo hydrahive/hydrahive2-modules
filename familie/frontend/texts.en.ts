@@ -13,6 +13,7 @@ export const en: Texts = {
   setupFirstTitle: "The family is not set up yet",
   setupFirstHint: "Add the people and a calendar first. Then you can enter events.",
   setupFirstButton: "Set up family",
+  noCalendarMemberHint: "You are part of the family, but there is no calendar yet. Please ask an admin to add one.",
   noLocalCalendar: "There are only subscribed calendars, which are read-only. Ask an admin to add a calendar of your own.",
   noLocalCalendarAdmin: "There are only subscribed calendars, which are read-only. Add a calendar of your own under “Set up family”.",
 
