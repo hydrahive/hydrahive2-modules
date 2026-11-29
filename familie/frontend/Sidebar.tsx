@@ -45,7 +45,7 @@ export function Sidebar({ calendars, persons, hidden, personIds, isAdmin, onTogg
                   >
                     <span className="h-3 w-3 shrink-0 rounded-[3px] border-2" style={{ borderColor: c.color, backgroundColor: off ? "transparent" : c.color }} />
                     <span className={`min-w-0 flex-1 truncate font-semibold ${off ? "text-[#6f7d94] line-through" : "text-[#e8eef8]"}`}>{c.name}</span>
-                    {isSubscription(c) && <Rss size={12} className="shrink-0 text-[#9aa7bc]" aria-label={t("abo.symbolLabel")} />}
+                    {isSubscription(c) && <><Rss size={12} className="shrink-0 text-[#9aa7bc]" aria-hidden /><span className="sr-only">{t("abo.symbolLabel")}</span></>}
                     {off ? <EyeOff size={14} className="shrink-0 text-[#6f7d94]" /> : <Eye size={14} className="shrink-0 text-[#9aa7bc]" />}
                   </button>
                   {onExport && !isSubscription(c) && (

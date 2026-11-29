@@ -2,6 +2,7 @@ import { useState } from "react"
 import { CalendarDays, Check, ChevronDown, ChevronUp, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { AdminAction, AdminDialog, AdminField, AdminToggle, adminInputClass } from "@/features/cockpit/admin/ui"
+import { colorLabel } from "./colors"
 import { moveStart, validateForm, type EventForm } from "./eventForm"
 import { dayCodeOf } from "./recurrence"
 import { PersonChips } from "./PersonChips"
@@ -133,7 +134,7 @@ export function EventDialog({ form, onForm, isNew, readOnly, fromSubscription = 
                   {t("dialog.colorAuto")}
                 </button>
                 {PALETTE.map((c) => (
-                  <button key={c} type="button" aria-label={c} aria-pressed={form.color === c} disabled={dis} onClick={() => set({ color: c })}
+                  <button key={c} type="button" aria-label={colorLabel(c, t)} aria-pressed={form.color === c} disabled={dis} onClick={() => set({ color: c })}
                     className={`grid h-7 w-7 place-items-center rounded-full border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]/45 ${form.color === c ? "border-[#e8eef8]" : "border-transparent"}`}
                     style={{ backgroundColor: c }}>
                     {form.color === c && <Check size={13} strokeWidth={4} className="text-[#07121c]" />}

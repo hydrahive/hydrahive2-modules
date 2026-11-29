@@ -11,7 +11,7 @@ export const FETCH_ERRORS = [
 export const REQUEST_ERRORS = [
   "url_not_https", "url_blocked", "url_invalid", "url_not_allowed", "admin_only", "subscription_read_only",
   "ics_too_large", "ics_invalid", "ics_nesting", "ics_too_many_events", "parse_timeout", "length_required", "file_missing",
-  "calendar_not_found", "calendar_not_subscription", "nicht_verknuepft", "calendar_has_foreign_events",
+  "calendar_not_found", "calendar_not_subscription", "nicht_verknuepft", "calendar_has_foreign_events", "user_not_found", "person_not_found",
 ] as const
 
 type Translate = (key: string, options?: Record<string, unknown>) => string

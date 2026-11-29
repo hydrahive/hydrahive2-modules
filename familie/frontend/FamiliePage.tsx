@@ -11,6 +11,7 @@ import { CalendarToolbar } from "./CalendarToolbar"
 import { familyNow, iso, parseDay, shift } from "./dates"
 import { EventEditor, type EditorRequest } from "./EventEditor"
 import { filterEvents, loadHidden, saveHidden } from "./filters"
+import { memberNoticeKeys } from "./notices"
 import { MonthView } from "./MonthView"
 import { SetupPanel } from "./SetupPanel"
 import { Sidebar } from "./Sidebar"
@@ -20,11 +21,6 @@ import { downloadCalendar, exportFileName, importCalendarFile, importMessage } f
 import type { CalendarInfo, ViewMode } from "./types"
 import { useBase, useEvents, useTodayEvents, useTodayKey, useWidth } from "./useFamilie"
 import leerBild from "./assets/leer.webp"
-
-/** Hinweis für Nicht-Admins ohne Kalender bzw. ohne Verknüpfung (verknüpft ≠ „gehörst nicht zur Familie“, Review 40bf1c16). */
-export function memberNoticeKeys(linked: boolean, t: (k: string) => string): { title: string; hint: string } {
-  return linked ? { title: t("setupFirstTitle"), hint: t("noCalendarMemberHint") } : { title: t("notLinkedTitle"), hint: t("notLinkedHint") }
-}
 
 /** Familien-Kalender: Monat, Woche, Tag und Liste mit Seitenleiste, Termin-Dialog und Einrichtung für Admins. */
 export function FamiliePage() {
@@ -103,10 +99,11 @@ export function FamiliePage() {
   } else if (!base.me || base.loading) {
     body = <p className="py-10 text-center text-sm text-[#9aa7bc]">{t("loading")}</p>
   } else if (!linked || noCalendars) {
+    // Hier sind Nicht-Admins immer verknüpft: der Zweig davor fängt „nicht verknüpft“ ab. Admins ohne Verknüpfung sehen die Einrichtung.
     body = isAdmin
       ? <Notice title={linked ? t("setupFirstTitle") : t("adminNotLinkedTitle")} hint={linked ? t("setupFirstHint") : t("adminNotLinkedHint")}
           action={t("setupFirstButton")} onAction={() => setSetup(true)} />
-      : <Notice {...memberNoticeKeys(linked, t)} />
+      : <Notice {...memberNoticeKeys(t)} />
   } else {
     body = (
       <div className="flex min-h-0 flex-1">
