@@ -39,9 +39,7 @@ System (Kachelbild, Leer-Zustände).
      Google Kalender importieren.
    - **Import einer .ics-Datei.** Doppelte Termine (gleiche UID) werden beim zweiten Import nicht verdoppelt,
      sondern aktualisiert.
-   - **Abo-Link (ICS-Feed) zum Abonnieren:** eine geheime, widerrufbare Adresse pro Kalender, die Apple und
-     Google abonnieren können. So erscheinen Familientermine automatisch auf dem Handy, nur lesend.
-   - **Fremden Kalender abonnieren:** eine ICS-Adresse eintragen (z. B. Google „geheime Adresse im iCal-Format“,
+   - **Kalender von Google und Apple abholen (Abo):** eine ICS-Adresse eintragen (z. B. Google „geheime Adresse im iCal-Format“,
      Apple „öffentlicher Kalender“, Schulferien, Müllabfuhr). HydraHive holt sie regelmäßig (Job) und zeigt sie
      nur lesend an.
 7. **Agenten-Werkzeuge:** `familie_termine_lesen` (Zeitraum, Person) und `familie_termin_anlegen`. Damit kann
@@ -54,8 +52,9 @@ System (Kachelbild, Leer-Zustände).
 
 ## Nicht-Ziele (Etappe 1)
 
-- **Kein zweiseitiger Abgleich** mit Google oder iCloud (OAuth, CalDAV). Das ist Etappe 2, siehe unten.
-  Import, Export und Abos decken den Anfang ab und brauchen keine Zugangsdaten bei Google oder Apple.
+- **Nichts wird an Google oder Apple gesendet** (kein Abo-Link, kein Hochladen, kein zweiseitiger Abgleich).
+- Kein Abholen über OAuth oder CalDAV in Etappe 1. Abgeholt wird über die iCal-Adressen, die Google („Geheime
+  Adresse im iCal-Format“) und Apple („Öffentlicher Kalender“) selbst anbieten. Das braucht keine Zugangsdaten.
 - Keine Kontakte, kein Einkauf, keine Aufgaben, keine Gesundheit in dieser Etappe.
 - Keine Umbauten an Patientenakte und Haushaltsbuch. Die Personenliste wird später mit deren Personen verknüpft.
 - Keine Push-Benachrichtigungen. Erinnerungen laufen in Etappe 1 über den Butler (Zeitplan), nicht über einen
@@ -89,17 +88,30 @@ System (Kachelbild, Leer-Zustände).
   **`icalendar`** und Wiederholungen mit **`python-dateutil`** (ist schon installiert). `icalendar` kommt als
   Kern-Abhängigkeit in `core/pyproject.toml`, mit Deckel auf die nächste Major-Version wie die übrigen Pakete
   und Begründung im Kommentar. Das ist ein **eigener kleiner Kern-PR vor** dem Modul.
-- **Abo-Link (ICS-Feed):** eigener Router ohne Login (`register_device_router`), geschützt nur durch ein
-  geheimes Token pro Kalender (mindestens 32 Zeichen, zufällig), das sich neu erzeugen lässt (der alte Link ist
-  dann sofort ungültig). Der Feed enthält **keine privaten Termine** und keine „Nur Beteiligte“-Termine.
 - **Fremde Abos holen:** Job alle 30 Minuten, nur `https://`, Zeitlimit, Größenlimit 5 MB, kein Abruf von
   privaten Netzadressen (Schutz vor SSRF), Fehler werden am Abo angezeigt statt still verschluckt.
-- **Oberfläche:** nur Kern-Bausteine (`@/shared/ui`, Cockpit-Dialoge, `EmptyState`) und Cockpit-Farben. Der
+- **Oberfläche:** nur Kern-Bausteine (`@/shared/ui`, Cockpit-Dialoge `@/features/cockpit/admin/ui/AdminDialog`,
+  `EmptyState` aus `@/shared/EmptyState`) und Cockpit-Farben. Der
   Test „Alter Look entfernt“ (Muster `example/frontend/altlook.test.ts`) gilt auch hier. Deutsche und englische
   Texte in `i18n`. Auf schmalen Bildschirmen wird die Monatsansicht zur Liste.
-- **Bilder** nach Hydra-Vorlage (5 Köpfe, 4 Beine, keine Arme). Buddy erzeugt und prüft sie, der Agent baut sie
-  ein (`frontend/public/...` des Moduls bzw. die Kachel im Kern nach bestehendem Muster).
-- Kleine PRs: erst Kern-Abhängigkeit, dann Modul-Grundgerüst, dann Kalender-Oberfläche, dann Import/Export,
+- **Bilder** nach Hydra-Vorlage (5 Köpfe, 4 Beine, keine Arme). Buddy erzeugt und prüft sie. Das Leer-Bild liegt
+  im Modul unter `familie/frontend/assets/leer.webp` (wie bei 10 anderen Modulen). Kachelbilder sind eine feste
+  Kern-Liste (`frontend/src/shared/brand/tileArt.ts`, `frontend/public/kacheln/`). Für `familie.webp` gibt es
+  deshalb einen **zweiten kleinen Kern-PR** (Bild plus Eintrag `"/familie"`). *Entscheidung Buddy:* Till will
+  Bilder wie im übrigen System, und der PR ist eine Zeile plus Bild. Einen Mechanismus für Modul-Kachelbilder
+  bauen wir nicht.
+- **Bereich:** `area: "zuhause"` steht an `nav[]` in `frontend/index.tsx` (Muster `haushaltsbuch/frontend/index.tsx`),
+  nicht im Manifest.
+- **Agenten-Werkzeuge:** `ToolContext.user_id` ist der **Benutzername** (`runner.py`, Sessions). Die Werkzeuge
+  rechnen ihn über `get_by_username` in die feste Nutzer-ID um und prüfen dann dieselben Regeln wie die Oberfläche.
+  Ein Nutzer, der nicht mit einer Person verknüpft ist, bekommt auch über Werkzeuge nichts zu sehen und kann nichts
+  anlegen. *Entscheidung Buddy:* Ein vom Agenten angelegter Termin gilt als vom Sitzungsbesitzer angelegt und
+  bekommt standardmäßig **Nur Beteiligte** (beteiligt sind die genannten Personen und der Sitzungsbesitzer). Nur wenn
+  der Nutzer es ausdrücklich sagt, setzt der Agent „Alle“ oder „Privat“. So landet ein Arzttermin nie aus Versehen
+  bei allen.
+- **SSRF-Schutz** für fremde Abos über den Kern-Baustein `hydrahive.net.ssrf` (`validate_outbound_url`,
+  `safe_async_client`). Größen- und Zeitlimit setzt das Modul.
+- Kleine PRs: erst die Kern-PRs (Abhängigkeit, Kachel), dann Modul-Grundgerüst, dann Kalender-Oberfläche, dann Import/Export,
   dann Abos, dann Werkzeuge, Hilfe und Bilder.
 
 ## Ansätze (entschieden)
@@ -116,6 +128,14 @@ CalDAV und Google (Etappe 2)**. Etappe 1 braucht keine Zugangsdaten und deckt de
 
 ## Was Till entschieden hat
 
+- **Nur abholen, nichts senden (29.11.):** HydraHive holt Termine von Google und Apple, schickt aber nichts dorthin.
+  Es gibt keinen Abo-Link und keinen Rückweg. Der frühere Punkt F7 (Abo-Link) entfällt. Auch Etappe 2 holt nur ab.
+  *Entscheidung Buddy:* Der Datei-Export (.ics zum Herunterladen) bleibt, weil Till anfangs Export wollte und eine
+  Datei herunterzuladen nichts an Google oder Apple sendet.
+- **Familie mit PIN (29.11.):** Das Manifest bekommt `"vault": true` wie Haushaltsbuch und Patientenakte. Die
+  Oberfläche fragt nach der PIN (`423 vault_locked`, Ablauf wie dort). Agenten-Werkzeuge laufen nach
+  `docs/specs/vault.md` §4.1 ohne PIN, die Sichtbarkeitsregeln gelten für sie trotzdem.
+
 - Weg B, Kalender und Termine zuerst, Import und Export für Apple und Google.
 - Die Oberfläche passt zum HydraHive-Design, mit Bildern wie im übrigen System.
 - Viel von Yuvomi abschauen.
@@ -130,17 +150,18 @@ CalDAV und Google (Etappe 2)**. Etappe 1 braucht keine Zugangsdaten und deckt de
 
 ## Etappe 2 (nicht jetzt, nur zur Einordnung)
 
-Zweiseitiger Abgleich: Google (OAuth nach dem Muster `api/routes/llm_oauth.py`, URL öffnen und Rückgabe-URL
-einfügen) und Apple/iCloud über CalDAV mit App-Passwort. Regel „Quelle gewinnt“, Kopie in HydraHive (Weg C aus
-dem Kalender-Brainstorming vom 02.10.). Danach: Kontakte, Erinnerungen über eine zentrale Tabelle, Familien-
+Abholen auch privater Kalender ohne geteilte Adresse: Google (OAuth, nur Lesen, Muster `api/routes/llm_oauth.py`)
+und Apple/iCloud über CalDAV mit App-Passwort, **nur lesend**, ohne Rückweg (Till 29.11.: nichts senden). Danach: Kontakte, Erinnerungen über eine zentrale Tabelle, Familien-
 Startseite mit Kacheln aus Patientenakte und Haushaltsbuch, Wand-Modus für die Vitrine.
 
 ## Abnahme-Punkte
 
+- **K2** Kern: Kachelbild `familie.webp` in `frontend/public/kacheln/` und Eintrag `"/familie"` in
+  `frontend/src/shared/brand/tileArt.ts`. Bild nach Hydra-Vorlage geprüft.
 - **K1** Kern: `icalendar` als Abhängigkeit in `core/pyproject.toml` mit Deckel und Begründung, Import-Test
   grün, CI grün.
 - **F1** Modul `familie` lässt sich installieren, erscheint unter „Zuhause & Privat“ als **Familie**, Migrationen
-  laufen. Ein nicht verknüpfter Nutzer sieht den Hinweis statt Daten.
+  laufen, `"vault": true` (Oberfläche fragt nach der PIN). Ein nicht verknüpfter Nutzer sieht den Hinweis statt Daten.
 - **F2** Personen: Admin legt Personen mit Name und Farbe an, optional mit Konto verknüpft. Personen ohne Konto
   sind möglich. Test für die Rechte (Nicht-Admin darf keine Personen anlegen).
 - **F3** Termine: anlegen, ändern, löschen. Ganztägig, mehrere Personen, Wiederholung mit Ausnahmen
@@ -152,9 +173,7 @@ Startseite mit Kacheln aus Patientenakte und Haushaltsbuch, Wand-Modus für die 
   i18n de und en.
 - **F6** ICS-Export (Datei) und ICS-Import (Datei) mit Rundlauf-Test: exportieren, importieren, gleiche Termine,
   keine Doppelten beim zweiten Import, Zeiten über Sommerzeit hinweg korrekt.
-- **F7** Abo-Link: geheimer Feed pro Kalender, ohne private und Nur-Beteiligte-Termine, neu erzeugbar (alter
-  Link ungültig). Test mit Gegenprobe.
-- **F8** Fremdes Abo: ICS-Adresse eintragen, Job holt sie, nur https, Größen- und Zeitlimit, keine privaten
+- **F8** Abholen von Google und Apple: ICS-Adresse eintragen (auch `webcal://`, wird zu `https://`), Job holt sie, nur https, Größen- und Zeitlimit, keine privaten
   Netzadressen. Fehler sichtbar am Abo. Tests inklusive SSRF-Gegenprobe.
 - **F9** Agenten-Werkzeuge `familie_termine_lesen` und `familie_termin_anlegen` beachten die Sichtbarkeit. Test.
 - **F10** Hilfe-Seite nach `ziele/hilfe-aktuell.md` mit Shot-Anweisungen. Kachel „Heute“. Kachelbild und
