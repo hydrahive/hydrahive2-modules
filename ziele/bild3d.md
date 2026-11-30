@@ -1,7 +1,7 @@
 # Zieldokument: Modul „Bild-zu-3D“ (`bild3d`)
 
-> **Status:** ENTWURF (Buddy, 30.11.2026). Till: „fangen an das Modul so weit zu bauen, wie es geht“ und „nur lokale Lösungen,
-> keine Provider“. Gebaut wird zuerst, was ohne GPU prüfbar ist (E1); E2 braucht den GPU-Rechner.
+> **Status:** ENTWURF (Buddy, 30.11.2026, nachgeführt nach Bauherren-Prüfung ae1c02a2). Till: „fangen an das Modul so weit zu bauen,
+> wie es geht“, „nur lokale Lösungen, keine Provider“. Gebaut wird zuerst, was ohne GPU prüfbar ist (E1); E2 braucht den GPU-Rechner.
 > **Repo:** `hydrahive2-modules/bild3d/`. **Auslöser:** Projekt-Agent „SHIP IT ADVENTURE EVENT“ (Diorama, Abgabe Mi 02.12. 23:59)
 > braucht ein Bild-zu-3D-Werkzeug. Task `aa3f0dfb`.
 
@@ -33,11 +33,28 @@ Hintergrund entfernen (macht der Agent mit `generate_image(transparent)`).
   Gebaut sind Bild und Video (`llm/video_backends/_comfyui.py`, `_runner.py`, vier Abläufe). **3D fehlt.**
 - **Module** laden Werkzeuge über `ctx.register_tool`, Migrationen über `ctx.register_migrations`, Hintergrundarbeit über
   `ctx.register_job` (periodisch, vom Rahmen überwacht). Ein Werkzeug bekommt `ToolContext` mit `workspace` und `user_id`.
-- **Pilot-Rechner:** Workstation mit RTX 5060 Ti (16 GB). Der Hauptserver `.4` hat nur eine 5-GB-Karte, die der Agenten-Shell
-  verborgen ist; dort läuft 3D nicht. Ob die Runtime auf der Workstation oder auf `.2` heute läuft, ist **nicht bestätigt**.
-- three.js 0.184.0 liegt unter `frontend/node_modules/three`. **Wichtig:** `three.module.js` lädt `three.core.js` nach,
-  beides muss mit (steht nicht in der Wunschliste des Agenten); die Beispiele importieren `"three"` und brauchen eine importmap.
-- `gltfpack` (Meshopt, vereinfachen, Texturen) ließ sich per npm holen. Kein `numpy`, `trimesh` oder `torch` im Server-venv.
+- **GPU-Rechner (gemessen 30.11., nur gelesen):** `.2` (hydrahive-master) und `.197` (tills-master-wks) haben beide eine **RTX 5060 Ti
+  (16,3 GB, je etwa 13 GiB frei)**, die Runtime ist installiert (ComfyUI 0.21.1, torch 2.11+cu128, Container `hydra-comfyui`, nur
+  localhost). `.2` hat 1,3 TB frei, `.197` 209 GB. Der Hauptserver `.4` hat nur eine 5-GB-Karte, die der Agenten-Shell verborgen
+  ist; dort läuft 3D nicht. **Zugang des Buddys:** `.2` über `hhadmin` (Gruppe docker), `.197` über `hydra` (kein Zugriff auf
+  `/var/lib/hydrahive2/local-media/models`, daher eigener Arbeitsordner).
+- **Vorhandene 3D-Knoten in ComfyUI 0.21.1 (gemessen auf beiden Rechnern):** `EmptyLatentHunyuan3Dv2`, `Hunyuan3Dv2Conditioning`,
+  `Hunyuan3Dv2ConditioningMultiView`, `VAEDecodeHunyuan3D`, `VoxelToMesh`, `VoxelToMeshBasic`, `SaveGLB`. Sie erzeugen nur die
+  **Form**; ein lokaler Textur-Knoten fehlt (nur Anbieter-Knoten, nicht erlaubt). **Es liegt auf keinem Rechner ein 3D-Modell**
+  (nur SDXL, Flux-2-klein, Wan 2.1) und nur der ComfyUI-Manager als Custom-Knoten.
+- **Modell-Lizenzen (am Hugging-Face-Eintrag gelesen, keine Rechtsberatung):** TRELLIS.2-4B: MIT, ungesperrt, etwa 15,1 GiB, Form
+  und Textur. Step1X-3D: Apache-2.0. **Hunyuan3D 2.0 (4,6 GiB je Modell):** Tencent-Lizenz **„nicht in EU, UK, Südkorea“** (auch
+  für Ausgaben, Abschnitt 5c), Ausgabe darf kein anderes KI-Modell verbessern (5b). Stable Fast 3D: gesperrt (Zustimmung nötig).
+  Der Server steht in der EU: Hunyuan nur als Rückfall und nur mit ausdrücklicher Freigabe (Till hat die Klausel gelesen,
+  30.11., „beides ja“).
+- **three.js:** auf `main` keine direkte Abhängigkeit mehr (nur über `react-force-graph-3d`), das Lockfile pinnt 0.184.0 mit Prüfsumme.
+  `three.module.js` lädt `three.core.js` nach (muss mit); die Beispiele importieren `"three"` und brauchen eine importmap.
+- **Pfad-Helfer:** `safe_path` im Kern folgt Symlinks (prüft nur das Ziel). Das Modul braucht eine **eigene** Prüfung (Pfad auflösen,
+  gegen den Workspace vergleichen, Symlinks ablehnen). *(Aussage der Bauherren-Prüfung, noch nicht selbst gegen den Helfer geprobt.)*
+- **Rahmen-Grenzen (Bauherren-Prüfung):** `default_agent_tools` gilt nur für Master; ein Projekt-Agent kann Werkzeuge über
+  `configure_specialist` an Spezialisten weitergeben; eine harte Sperre „nie Spezialisten“ gibt es nicht. Der Kern kennt nur die
+  Kategorien `image` und `video` (`_base.py`), `fetch_output` macht aus allem außer Bildern MP4, `run_local_media` hat 300 s
+  Zeitlimit, der Media-Worker-Vertrag der Spec ist nicht gebaut. Jobs (`register_job`) sind asyncio-Tasks in einem Prozess.
 
 ## 4. Ansatz (Entscheidung, zur Prüfung)
 **Weg A (gewählt): Auftrag im Modul, Berechnung per ComfyUI auf dem GPU-Rechner, Nachbearbeitung auf dem Server in
@@ -68,39 +85,66 @@ Server (keine GPU dort); Nachbearbeitung mit `trimesh` (nicht installiert, nur f
 ### 4.4 Werkzeuge für Agenten
 `image_to_3d`, `image_to_3d_status` (auch Liste und Abbruch), `web3d_vendor` (kopiert die benötigten three.js-Dateien samt
 `three.core.js`, Draco-Decoder und Meshopt-Decoder nach `<workspace>/<ziel>/vendor/three/` und schreibt eine importmap-Vorlage).
-Sichtbar für den Buddy und für Projekt-Agenten (ein Schalter, keine Werkzeug-Liste); nie für Spezialisten.
+Sichtbarkeit (Entscheidung Till 30.11.: „Spezialisten können auch“): weiche Variante – Bereich über `agent_areas` mit einem Schalter im
+Agenten-Editor, Standard **aus**, `default_agent_tools` für den Buddy; Spezialisten und Projekt-Agenten dürfen es, wenn der Besitzer es
+einschaltet. Eine harte Sperre nach Agententyp gibt es nicht und ist nicht Teil dieses Auftrags. Wer es nutzen darf (Capability):
+**nur Admins** (`admin_only`), weil die GPU geteilt und knapp ist; Till kann es später öffnen.
 
 ### 4.5 Backend (E2)
-ComfyUI-Ablauf für TRELLIS.2 (später Hunyuan3D 2.1 als Alternative) in `workflows/`, Platzhalter für Bild und Seed,
-Ausgabeknoten `SaveGLB`. Zugriff über die gekoppelte Runtime (`api_base` aus der Konfiguration, nie aus dem Auftrag).
-**Zu messen auf der Karte:** VRAM-Bedarf, Dauer je Modell, ob der Ablauf mit der installierten ComfyUI-Version läuft, wie ComfyUI
-eine GLB im Verlauf meldet, Achsenlage der Ausgabe. Bis dahin gelten die Zahlen aus der Websuche als unbestätigt
-(TRELLIS.2: genannt „mindestens 12 GB“ und „Ampere oder neuer“ – nicht geprüft).
+**Modellwahl (Entscheidung Buddy nach Lizenzprüfung, Till zugestimmt):** **TRELLIS.2 zuerst** (MIT, Form und Textur in einem Lauf).
+**Hunyuan3D 2.0 nur als Rückfall** (Form, Textur dann aus dem Eingabebild projiziert), wegen der EU-Klausel nur nach Till-Freigabe
+(erteilt am 30.11.). Probe auf **`.2`** (mehr Platz) in einem **eigenen Container** mit eigenem Arbeitsordner (`/home/hhadmin/3d-probe/`);
+der laufende `hydra-comfyui` wird nicht angefasst, nicht neu gestartet und bekommt keine Dateien. Die Probe teilt sich die GPU mit
+ihm (etwa 13 GiB frei): vor dem Start messen, danach Container und eigene Dateien wieder entfernen.
+**Backend-Schnittstelle (Entscheidung Buddy):** das Modul bringt einen **eigenen dünnen ComfyUI-Client** mit und liest nur
+`api_base` aus der Runtime-Konfiguration (nie aus dem Auftrag). Der Kern bekommt keine Kategorie `3d` in diesem Auftrag; ein späterer
+Umbau auf den Kern-Runner ist möglich. Ablauf in `workflows/`, Platzhalter für Bild und Seed, Ausgabe `SaveGLB`.
+**Zu messen auf der Karte:** VRAM-Bedarf, Dauer, ob die CUDA-Teile des TRELLIS-Knotens auf der Blackwell-Karte laufen, wie ComfyUI eine
+GLB im Verlauf meldet, Achsenlage der Ausgabe. Zahlen aus der Websuche (TRELLIS.2 „mindestens 12 GB“, „Ampere oder neuer“) sind
+**unbestätigt**, bis gemessen.
+
+### 4.6 Abhängigkeiten im Modul (Entscheidung Buddy)
+- `gltfpack` wird **mitgeliefert** (npm-Paket, JS und WASM, MIT; Aufruf mit `node`). Fehlt `node`, ist das ein klarer Fehler
+  `bild3d_node_missing`, kein stiller Verzicht auf die Verkleinerung.
+- three.js wird als **feste Kopie** im Modul mitgeliefert (`vendor/three/`, 0.184.0, mit Prüfsummen, inklusive `three.core.js`,
+  Draco- und Meshopt-Decoder); `web3d_vendor` kopiert aus dieser Kopie, nicht aus `node_modules` des Kerns.
+- Modell-Lizenz wird **vor jedem Laden** angezeigt (Name, Gebiet, Größe); ohne Bestätigung wird nichts geladen.
+- Sperre: **ein laufender 3D-Auftrag** (nur im Modul). Bild- und Videojobs auf derselben Karte sind dadurch **nicht** abgestimmt
+  und können den Lauf verdrängen; das steht im Hilfe-Artikel.
 
 ## 5. Was entschieden ist / Was offen ist
-**Entschieden (Till):** nur lokal, kein Anbieter; Modul im Hub-Repo; heute so weit bauen wie möglich.
-**Offen (ändert den Plan):**
-- Läuft die Local Media Runtime auf der Workstation (`.197`) oder `.2`? (Till kann auf `.2` installieren; Zugang zur
-  Workstation fehlt gerade – Passwort vergessen.) → bestimmt, wo E2 geprüft wird.
-- Reicht TRELLIS.2 allein, oder soll Hunyuan3D 2.1 von Anfang an dabei sein? (Empfehlung: erst TRELLIS.2.)
-- Soll ein Modell nach der Messung auf der Karte als „Standard“ im Cockpit auswählbar sein?
+**Entschieden (Till, 30.11.):** nur lokal, kein Anbieter; Modul im Hub-Repo; heute so weit bauen wie möglich; Spezialisten dürfen das
+Werkzeug (weiche Variante); Modell auf den GPU-Rechnern laden ist freigegeben; TRELLIS.2 in einem getrennten Container probieren ist
+erlaubt; Hunyuan3D trotz EU-Klausel als Rückfall ist freigegeben. Nach dem Lesen der Lizenz: erst TRELLIS.2.
+**Entschieden (Buddy, am Code belegt):** eigener ComfyUI-Client im Modul (kein Kern-PR vorab), `gltfpack` und three.js mitgeliefert,
+Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Tests mit Node/Chromium laufen lokal und werden in der CI
+übersprungen, wenn Node oder Chromium fehlt (P4 und P5 belegt die CI dann **nicht**; der PR sagt das offen).
+**Offen (ändert nichts am Bau von E1):**
+- Reicht TRELLIS.2 auf der Karte (Blackwell, 16 GB, geteilt)? Wird in E2 gemessen; Rückfall Hunyuan plus Farbtextur aus dem Bild.
+- Soll ein Modell nach der Messung als „Standard“ im Cockpit auswählbar sein? (E3)
+- Zugang `.197`: Modell-Ordner nur für den Dienst lesbar; Probe dort nur mit eigenem Arbeitsordner.
 
 ## 6. Etappen
 1. **E1 (ohne GPU, heute):** Auftrag und Zustand, Werkzeuge, Nachbearbeitung samt `gltfpack`, `web3d_vendor`, ein **Fake-Backend**
    für Tests, Hilfe-Artikel.
-2. **E2 (braucht GPU-Rechner):** ComfyUI-Backend und TRELLIS.2-Ablauf, Messungen, echter Lauf bis zur `.glb` im Viewer.
+2. **E2 (braucht GPU-Rechner, Probe auf `.2`):** ComfyUI-Backend und TRELLIS.2-Ablauf, Messungen, echter Lauf bis zur `.glb` im Viewer.
 3. **E3:** mehrere Ansichten, Hunyuan3D-Alternative, Vorschau und Auftragsliste in der Oberfläche.
 
 ## 7. Abnahme-Punkte
 **E1**
 - **P1** `image_to_3d` antwortet sofort mit Auftrags-ID; `image_to_3d_status` zeigt die Zustände; ein Auftrag überlebt einen
   Neustart (Test mit Gegenprobe).
-- **P2** Pfad außerhalb des Workspace, `..` und Symlink werden abgelehnt (Tests je Fall); zu großes oder falsches Bild ebenso.
+- **P2** Pfad außerhalb des Workspace, `..`, Symlink auf Datei und auf Ordner werden abgelehnt (Tests je Fall, **eigene** Prüfung im Modul,
+  nicht `safe_path`); zu großes oder falsches Bild ebenso.
 - **P3** Nachbearbeitung: Testmodell landet mit Unterkante bei Y=0, Mitte bei X/Z=0, Höhe = `height_m` (Messung am Ergebnis).
 - **P4** Dreieckszahl nach der Nachbearbeitung ≤ Ziel (Toleranz 5 %); Textur bleibt eingebettet; PBR-Material bleibt erhalten.
+  *(Läuft lokal mit `node`; in der CI übersprungen, wenn `node` fehlt – der PR sagt das offen.)*
 - **P5** Ergebnis ist ein gültiges GLB (Kopf, Chunks), kleiner als die Rohdatei, und lädt in three.js (Playwright-Test).
-- **P6** Ohne Backend: Fehler `bild3d_no_backend`, kein Netzaufruf nach außen (Test).
-- **P7** `web3d_vendor` kopiert genau die Dateien der Liste inklusive `three.core.js`; Prüfsummen gleich der Quelle.
+- **P6** Ohne Backend: Fehler `bild3d_no_backend`, kein Netzaufruf nach außen (Test). Ohne `node`: Fehler `bild3d_node_missing`.
+- **P6a** Sichtbarkeit: Werkzeuge nur mit eingeschaltetem Schalter im Agenten-Editor; Capability `admin_only` (Test mit Gegenprobe: Nicht-Admin
+  bekommt Verweigerung).
+- **P7** `web3d_vendor` kopiert genau die Dateien der Liste inklusive `three.core.js` aus der **mitgelieferten** Kopie `vendor/three/`;
+  Prüfsummen gleich der Liste im Modul; eine Seite mit importmap lädt `GLTFLoader` im Browser ohne Netz (Test).
 - **P8** Auftrag über 600 s blockiert nichts; Abbruch und Zeitlimit wirken.
 - **P9** Hilfe-Artikel nach `ziele/hilfe-aktuell.md`.
 
