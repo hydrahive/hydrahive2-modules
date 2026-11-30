@@ -194,6 +194,11 @@
       "id": "tvwerkstatt",
       "name": "TV-Werkstatt",
       "path": "tvwerkstatt"
+    },
+    {
+      "id": "bild3d",
+      "name": "3D-Werkstatt",
+      "path": "bild3d"
     }
   ]
 }
