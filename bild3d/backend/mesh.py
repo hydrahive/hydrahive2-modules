@@ -31,6 +31,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import color
 from .errors import Bild3dError
 from .post import MAX_GLB_BYTES, check_glb
 
@@ -305,8 +306,13 @@ def _read_output(work: Path) -> bytes:
 
 # ---------- Hauptfunktion ----------
 
-async def process(raw: bytes, *, max_triangles: int, height_m: float, timeout_s: float) -> tuple[bytes, dict]:
-    """Rohes GLB nachbearbeiten. Rückgabe: (neues GLB, Messwerte). Fehler sind `Bild3dError`."""
+async def process(raw: bytes, *, max_triangles: int, height_m: float, timeout_s: float,
+                  image: bytes | None = None) -> tuple[bytes, dict]:
+    """Rohes GLB nachbearbeiten. Rückgabe: (neues GLB, Messwerte). Fehler sind `Bild3dError`.
+
+    Mit `image` (Bytes des Eingabebilds) bekommt das Modell vor dem Vereinfachen Farbe (`color.apply`: Projektion von vorn,
+    eingebettete Textur). Ohne `image`, oder wenn das Modell die Projektion nicht zulässt, bleibt es grau (kein Fehler).
+    """
     if not isinstance(max_triangles, int) or isinstance(max_triangles, bool) or not MIN_TRIANGLES <= max_triangles <= MAX_TRIANGLES:
         raise Bild3dError("bild3d_bad_input", f"max_triangles muss zwischen {MIN_TRIANGLES} und {MAX_TRIANGLES} liegen")
     if not isinstance(height_m, (int, float)) or isinstance(height_m, bool) or not 0 < height_m <= 1000 or not math.isfinite(height_m):
@@ -331,6 +337,17 @@ async def process(raw: bytes, *, max_triangles: int, height_m: float, timeout_s:
     if not node:
         raise Bild3dError("bild3d_node_missing")
     verify_gltfpack()
+
+    raw_in = len(raw)
+    paint = {"textured": False, "reason": "kein Eingabebild"}
+    if image is not None:
+        try:
+            doc_raw, bin_raw = read_glb(raw)
+            new_bin, paint = await asyncio.to_thread(color.apply, doc_raw, bin_raw, image)
+            if paint["textured"]:
+                raw = write_glb(doc_raw, new_bin)           # UV und Textur sitzen im Roh-Mesh; gltfpack nimmt sie mit
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError, RecursionError):
+            paint = {"textured": False, "reason": "Farbe nicht möglich (Aufbau des Modells)"}
 
     limit = max_triangles * TOLERANCE
     common = ["-cc", "-gn", str(CREASE_DEG)]
@@ -370,10 +387,11 @@ async def process(raw: bytes, *, max_triangles: int, height_m: float, timeout_s:
     result = write_glb(pdoc, pbin)
     check_glb(result)
     stats = {
-        "triangles_in": tri_in, "triangles_out": tri_out, "bytes_in": len(raw), "bytes_out": len(result),
+        "triangles_in": tri_in, "triangles_out": tri_out, "bytes_in": raw_in, "bytes_out": len(result),
         "box_in": {"min": box_in[0], "max": box_in[1]}, "box": info["box"], "height_m": float(height_m),
         "scale": info["scale"], "translation": info["translation"], "normals": "vorhanden" if _has_normals(doc) else "gltfpack",
         "gltfpack_version": GLTFPACK_VERSION, "gltfpack_args": attempts[-1], "attempts": len(attempts),
         "duration_s": round(time.monotonic() - started, 2),
+        "textured": bool(paint["textured"]), "texture_px": paint.get("texture_px"), "color_reason": paint.get("reason", ""),
     }
     return result, stats

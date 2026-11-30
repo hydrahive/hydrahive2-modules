@@ -25,7 +25,7 @@ _GLB_MAGIC, _JSON_CHUNK = 0x46546C67, 0x4E4F534A
 _NAME = re.compile(r"[^a-z0-9_-]+")
 
 
-_STAT_KEYS = ("triangles_in", "triangles_out", "bytes_in", "bytes_out", "box", "height_m", "scale", "translation")
+_STAT_KEYS = ("triangles_in", "triangles_out", "bytes_in", "bytes_out", "box", "height_m", "scale", "translation", "textured", "texture_px")
 
 
 def _stats_for_json(stats: dict) -> dict:

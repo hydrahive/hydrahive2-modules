@@ -533,7 +533,8 @@ def test_nachbearbeitung_bekommt_werte_aus_dem_auftrag_und_das_zeitlimit(workspa
                        views_json="[]", prompt="", max_triangles=7000, height_m=1.7, quality="fast", name="x", timeout_s=1800)
     ticks(4)
     assert store.get(jid)["state"] == "done"
-    assert seen == {"max_triangles": 7000, "height_m": 1.7, "timeout_s": engine.MESH_TIMEOUT}
+    image = seen.pop("image")                                            # das Eingabebild wird für die Farbe mitgegeben
+    assert image[:4] == b"\x89PNG" and seen == {"max_triangles": 7000, "height_m": 1.7, "timeout_s": engine.MESH_TIMEOUT}
     assert engine.MESH_TIMEOUT == 120.0
 
 

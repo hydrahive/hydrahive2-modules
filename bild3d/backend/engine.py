@@ -11,7 +11,7 @@ Ablauf je Auftrag:  queued → running → post → done | failed | cancelled
   nächsten Tick mit `bild3d_interrupted` beendet (lieber neu starten als zweimal rechnen).
 - **Fortschritt:** `poll` je Tick. Ein Fehler oder Zeitüberschreitung beim Abfragen zählt (`poll_failures`); erst nach
   `MAX_POLL_FAILURES` hintereinander gilt das Backend als verloren. Das Backend kennt die Referenz nicht mehr → sofort verloren.
-- **Fertig:** rohes GLB holen → `post` → `mesh.process` (Nachbearbeitung) → `post.finalize` (legt `<workspace>/models/<name>.glb`
+- **Fertig:** rohes GLB holen → `post` → `mesh.process` (Farbe aus dem Eingabebild, vereinfachen, ausrichten) → `post.finalize` (legt `<workspace>/models/<name>.glb`
   und `.json` ab) → `done`.
   Ein Neustart in `post` holt das Ergebnis einfach noch einmal.
 - **Zeitlimit:** `timeout_s` (Standard 30 min) ab dem Start. Danach `failed` mit `bild3d_timeout` und `backend.cancel`.
@@ -132,8 +132,14 @@ async def _finish(job: dict, backend: Backend) -> None:
     try:
         # Nachbearbeitung vor dem Ablegen: vereinfachen, ausrichten, verkleinern. Jeder Fehler (`bild3d_node_missing`,
         # `bild3d_timeout`, kaputtes GLB …) beendet den Auftrag als `failed` mit Code; ein rohes GLB wird nie abgelegt.
+        # Das Eingabebild noch einmal sicher lesen (eigene Pfadprüfung, keine Links): daraus kommt die Farbe. Ist es nicht
+        # mehr lesbar (gelöscht, ersetzt), bleibt das Modell grau – das ist kein Grund, den Auftrag scheitern zu lassen.
+        try:
+            image = (await asyncio.to_thread(images.load_image, Path(job["workspace"]), job["image"])).data
+        except Bild3dError:
+            image = None
         glb, stats = await mesh.process(glb, max_triangles=job["max_triangles"], height_m=job["height_m"],
-                                        timeout_s=MESH_TIMEOUT)
+                                        timeout_s=MESH_TIMEOUT, image=image)
         glb_rel, json_rel = await asyncio.wait_for(asyncio.to_thread(post.finalize, job, glb, stats), timeout=POST_TIMEOUT)
     except Bild3dError as err:
         _fail(jid, ("post",), err.code, err.detail)
