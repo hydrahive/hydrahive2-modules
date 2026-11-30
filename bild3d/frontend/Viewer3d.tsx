@@ -5,6 +5,10 @@ interface Props {
   url: string
 }
 
+interface Disposable { dispose(): void }
+/** Was beim Aufräumen von einem Mesh gebraucht wird (three ist ohne Typen eingebunden, siehe three-shim.d.ts). */
+interface MeshLike { isMesh?: boolean; geometry: Disposable; material: Disposable & { map?: Disposable | null } }
+
 /**
  * Fertiges Modell drehbar ansehen: three.js, GLTFLoader, MeshoptDecoder (die Modelle sind mit EXT_meshopt_compression
  * verkleinert) und OrbitControls. three wird erst beim Öffnen geladen, die Seite selbst bleibt klein.
@@ -69,13 +73,11 @@ export function Viewer3d({ url }: Props) {
           cancelAnimationFrame(frame)
           window.removeEventListener("resize", onResize)
           controls.dispose()
-          scene.traverse((o) => {
-            const m = o as import("three").Mesh
-            if (m.isMesh) {
-              m.geometry.dispose()
-              const mat = m.material as import("three").MeshStandardMaterial
-              mat.map?.dispose()
-              mat.dispose()
+          scene.traverse((o: MeshLike) => {
+            if (o.isMesh) {
+              o.geometry.dispose()
+              o.material.map?.dispose()
+              o.material.dispose()
             }
           })
           renderer.dispose()
