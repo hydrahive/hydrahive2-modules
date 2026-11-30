@@ -68,6 +68,16 @@ def active() -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+def cancelled_pending() -> list[dict[str, Any]]:
+    """Abgebrochene Aufträge, deren Backend noch nicht benachrichtigt wurde (`backend_ref` gesetzt)."""
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM module_bild3d_jobs WHERE state = 'cancelled' AND backend_ref IS NOT NULL AND backend_ref != '' "
+            "ORDER BY updated_at, id",
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def count_active_for(user_id: str) -> int:
     marks = ",".join("?" * len(ACTIVE))
     with db() as conn:
