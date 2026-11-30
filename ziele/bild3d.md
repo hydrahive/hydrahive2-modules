@@ -106,8 +106,15 @@ Ursprung. Form geschlossen und sauber. Folgerung: Normalen, Vereinfachung, Ausri
 Das Modell bleibt in `/home/hhadmin/3d-probe/` liegen (Till 30.11.). `hydra-comfyui` wurde nicht angefasst.
 **Backend-Schnittstelle (Entscheidung Buddy):** eigener dünner ComfyUI-Client im Modul, liest nur `api_base` aus der
 Runtime-Konfiguration (nie aus dem Auftrag). Ablauf als Datei in `workflows/`, Platzhalter für Bild und Seed.
-**Offen:** Wie erreicht das Modul ComfyUI? Die Runtime hört nur auf `127.0.0.1` des GPU-Rechners (gemessen). Entweder das
-Modul läuft auf dem GPU-Rechner, oder eine gesicherte Verbindung wird freigegeben – Entscheidung Till.
+**Wege zum Backend (Entscheidung Till 30.11.: „auf der .2 und auf der .4, flexibel, Verbindung über Föderation“):**
+- **Lokal:** Läuft das Modul auf dem GPU-Rechner (`.2`), spricht es direkt mit dem eigenen ComfyUI (`127.0.0.1`).
+- **Föderation:** Läuft es auf einem Server ohne GPU (`.4`), schickt es den Auftrag über die Server-Kopplung an einen gekoppelten
+  Partner mit GPU, der Partner rechnet mit seinem eigenen Modul, das Ergebnis kommt zurück. Das Modul wählt den Weg selbst.
+- **Gemessen (Code `main` 4dabf72a, DB der `.4`):** Die Kopplung überträgt heute nur Text (`MAX_TEXT = 200 000`), keine Dateien;
+  die `.4` ist nur mit dem Hub gekoppelt, nicht direkt mit der `.2`. Daher braucht der Föderations-Weg eine **allgemeine
+  Kern-Erweiterung „Dateien für Module über die Föderation“** (signiert, Größenlimit, eigenes Zieldokument) und eine direkte
+  Kopplung `.4` ↔ `.2` (macht Till).
+- Die Backend-Schnittstelle im Modul ist von Anfang an austauschbar (lokal / Föderation / Fake für Tests).
 
 ### 4.6 Abhängigkeiten im Modul (Entscheidung Buddy)
 - `gltfpack` wird **mitgeliefert** (npm-Paket, JS und WASM, MIT; Aufruf mit `node`). Fehlt `node`, ist das ein klarer Fehler
@@ -126,7 +133,6 @@ erlaubt; Hunyuan3D trotz EU-Klausel freigegeben. TRELLIS.2 gestrichen (Konto nö
 Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Tests mit Node/Chromium laufen lokal und werden in der CI
 übersprungen, wenn Node oder Chromium fehlt (P4 und P5 belegt die CI dann **nicht**; der PR sagt das offen).
 **Offen (ändert nichts am Bau von E1):**
-- Weg vom Server zu ComfyUI (siehe 4.5).
 - Für E4: Druckermodell, Anschluss (LAN/Cloud) und Slicer – erst wenn der Drucker da ist.
 - Soll ein Modell nach der Messung als „Standard“ im Cockpit auswählbar sein? (E3)
 - Zugang `.197`: Modell-Ordner nur für den Dienst lesbar; Probe dort nur mit eigenem Arbeitsordner.
@@ -136,6 +142,7 @@ Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Te
    für Tests, Hilfe-Artikel.
 2. **E2 (GPU-Rechner):** ComfyUI-Backend mit dem gemessenen Hunyuan-2.1-Ablauf, Farbe aus dem Eingabebild, echter Lauf bis zur
    `.glb` im Viewer.
+2b. **E2b:** Föderations-Weg (nach der Kern-Erweiterung, eigener Task; das Diorama hängt nicht davon ab).
 3. **E3:** Oberfläche „3D-Werkstatt“ (Bild wählen, Fortschritt, 3D-Ansicht, Galerie, Herunterladen); später mehrere Ansichten.
 4. **E4 (wenn der Drucker da ist):** Druck-Ausgabe – geschlossene Form prüfen, Maße in Millimetern, Export STL/3MF, Anbindung an
    den Bambu-Lab-Drucker. Eigenes Zieldokument, sobald Modell und Anschluss bekannt sind.
