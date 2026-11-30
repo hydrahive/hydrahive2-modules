@@ -1,6 +1,6 @@
 # Zieldokument: Modul „Bild-zu-3D“ (`bild3d`)
 
-> **Status:** ENTWURF (Buddy, 30.11.2026, nachgeführt nach Bauherren-Prüfung ae1c02a2). Till: „fangen an das Modul so weit zu bauen,
+> **Status:** FREIGEGEBEN (Till, 30.11.2026, „ok los“; nachgeführt nach der Probe auf `.2`). Anzeigename **„3D-Werkstatt“**. Till: „fangen an das Modul so weit zu bauen,
 > wie es geht“, „nur lokale Lösungen, keine Provider“. Gebaut wird zuerst, was ohne GPU prüfbar ist (E1); E2 braucht den GPU-Rechner.
 > **Repo:** `hydrahive2-modules/bild3d/`. **Auslöser:** Projekt-Agent „SHIP IT ADVENTURE EVENT“ (Diorama, Abgabe Mi 02.12. 23:59)
 > braucht ein Bild-zu-3D-Werkzeug. Task `aa3f0dfb`.
@@ -14,10 +14,12 @@ three.js-Szene stellen lässt. Heute gibt es lokal nur Bild und Video (Local Med
 - Werkzeug `image_to_3d` (Bildpfad, optional Prompt und weitere Ansichten) → Auftrag; `image_to_3d_status` → Stand und Ergebnis.
 - Ergebnis: `.glb` mit eingebetteter Textur (PBR, wenn das Modell sie liefert), Y-Achse oben, Ursprung unten in der Mitte,
   einheitlicher Maßstab, vorgebbare Dreieckszahl (10 bis 30 Tausend), klein genug für eine Webseite.
+- Oberfläche für Menschen: Bild wählen, „In 3D umwandeln“, Fortschritt, Modell zum Drehen ansehen, Galerie, Herunterladen.
+- Grundlage für 3D-Druck (Till 30.11.: Bambu-Lab-Drucker kommt nächste Woche) – eigene Etappe E4, siehe 6.
 - three.js lokal als Dateien für Agenten (kein Download nötig).
 - Ein Rückfall ohne GPU: klarer Fehler, nie ein Anbieter.
 
-**Nicht-Ziele (diese Etappen):** Auto-Rigging, Sound-Effekt-Modell, GPU für die Agenten-Shell, Text-zu-3D ohne Bild,
+**Nicht-Ziele (diese Etappen):** Druck-Export und Druckeranbindung vor E4, Auto-Rigging, Sound-Effekt-Modell, GPU für die Agenten-Shell, Text-zu-3D ohne Bild,
 Hintergrund entfernen (macht der Agent mit `generate_image(transparent)`).
 
 **Anti-Ziele (wäre ein Fehlschlag, obwohl es läuft)**
@@ -42,8 +44,8 @@ Hintergrund entfernen (macht der Agent mit `generate_image(transparent)`).
   `Hunyuan3Dv2ConditioningMultiView`, `VAEDecodeHunyuan3D`, `VoxelToMesh`, `VoxelToMeshBasic`, `SaveGLB`. Sie erzeugen nur die
   **Form**; ein lokaler Textur-Knoten fehlt (nur Anbieter-Knoten, nicht erlaubt). **Es liegt auf keinem Rechner ein 3D-Modell**
   (nur SDXL, Flux-2-klein, Wan 2.1) und nur der ComfyUI-Manager als Custom-Knoten.
-- **Modell-Lizenzen (am Hugging-Face-Eintrag gelesen, keine Rechtsberatung):** TRELLIS.2-4B: MIT, ungesperrt, etwa 15,1 GiB, Form
-  und Textur. Step1X-3D: Apache-2.0. **Hunyuan3D 2.0 (4,6 GiB je Modell):** Tencent-Lizenz **„nicht in EU, UK, Südkorea“** (auch
+- **Modell-Lizenzen (am Hugging-Face-Eintrag gelesen, keine Rechtsberatung):** TRELLIS.2-4B: MIT, etwa 15,1 GiB, Form
+  und Textur, **braucht aber DINOv3 (`gated: manual`, Konto nötig) → gestrichen (Till: keine Konten)**. Step1X-3D: Apache-2.0. **Hunyuan3D 2.0 (4,6 GiB je Modell):** Tencent-Lizenz **„nicht in EU, UK, Südkorea“** (auch
   für Ausgaben, Abschnitt 5c), Ausgabe darf kein anderes KI-Modell verbessern (5b). Stable Fast 3D: gesperrt (Zustimmung nötig).
   Der Server steht in der EU: Hunyuan nur als Rückfall und nur mit ausdrücklicher Freigabe (Till hat die Klausel gelesen,
   30.11., „beides ja“).
@@ -90,18 +92,22 @@ Agenten-Editor, Standard **aus**, `default_agent_tools` für den Buddy; Speziali
 einschaltet. Eine harte Sperre nach Agententyp gibt es nicht und ist nicht Teil dieses Auftrags. Wer es nutzen darf (Capability):
 **nur Admins** (`admin_only`), weil die GPU geteilt und knapp ist; Till kann es später öffnen.
 
-### 4.5 Backend (E2)
-**Modellwahl (Entscheidung Buddy nach Lizenzprüfung, Till zugestimmt):** **TRELLIS.2 zuerst** (MIT, Form und Textur in einem Lauf).
-**Hunyuan3D 2.0 nur als Rückfall** (Form, Textur dann aus dem Eingabebild projiziert), wegen der EU-Klausel nur nach Till-Freigabe
-(erteilt am 30.11.). Probe auf **`.2`** (mehr Platz) in einem **eigenen Container** mit eigenem Arbeitsordner (`/home/hhadmin/3d-probe/`);
-der laufende `hydra-comfyui` wird nicht angefasst, nicht neu gestartet und bekommt keine Dateien. Die Probe teilt sich die GPU mit
-ihm (etwa 13 GiB frei): vor dem Start messen, danach Container und eigene Dateien wieder entfernen.
-**Backend-Schnittstelle (Entscheidung Buddy):** das Modul bringt einen **eigenen dünnen ComfyUI-Client** mit und liest nur
-`api_base` aus der Runtime-Konfiguration (nie aus dem Auftrag). Der Kern bekommt keine Kategorie `3d` in diesem Auftrag; ein späterer
-Umbau auf den Kern-Runner ist möglich. Ablauf in `workflows/`, Platzhalter für Bild und Seed, Ausgabe `SaveGLB`.
-**Zu messen auf der Karte:** VRAM-Bedarf, Dauer, ob die CUDA-Teile des TRELLIS-Knotens auf der Blackwell-Karte laufen, wie ComfyUI eine
-GLB im Verlauf meldet, Achsenlage der Ausgabe. Zahlen aus der Websuche (TRELLIS.2 „mindestens 12 GB“, „Ampere oder neuer“) sind
-**unbestätigt**, bis gemessen.
+### 4.5 Backend (E2) – gemessen 30.11. auf `.2`
+**Modell (Entscheidung Till 30.11.): Hunyuan3D 2.1**, Datei `hunyuan_3d_v2.1.safetensors` aus `Comfy-Org/hunyuan3D_2.1_repackaged`
+(7 365 943 290 Byte, sha256 `5f21e98a6cb99b13b5e224abaee33929570fff7af2b6a0060001559a04ba9d72`, ungesperrt, Tencent-Lizenz
+„nicht in EU/UK/Südkorea“ – von Till gelesen und freigegeben). Nur **eingebaute** ComfyUI-Knoten, kein Fremdcode.
+**Ablauf (läuft):** `ImageOnlyCheckpointLoader` → `ModelSamplingAuraFlow` (shift 1) → `CLIPVisionEncode` (center) →
+`Hunyuan3Dv2Conditioning` → `EmptyLatentHunyuan3Dv2` (4096) → `KSampler` (30 Schritte, cfg 5, euler/normal) →
+`VAEDecodeHunyuan3D` (8000, 256) → `VoxelToMesh` (surface net, 0.6) → `SaveGLB`.
+**Messung (Probe-Container `probe3d`, Port 8189, Testbild aus der ComfyUI-Vorlage):** 55 s, VRAM-Spitze 10,5 GiB gesamt,
+GLB 7,3 MB, **410 598 Dreiecke, nur `POSITION`** (keine Normalen, kein UV, kein Material), Box etwa 1,5 × 2,0 × 1,0, Mitte im
+Ursprung. Form geschlossen und sauber. Folgerung: Normalen, Vereinfachung, Ausrichtung und **Farbe** macht das Modul selbst
+(Projektion des Eingabebilds von vorn; Rückseite nur angenähert – das steht im Hilfe-Artikel).
+Das Modell bleibt in `/home/hhadmin/3d-probe/` liegen (Till 30.11.). `hydra-comfyui` wurde nicht angefasst.
+**Backend-Schnittstelle (Entscheidung Buddy):** eigener dünner ComfyUI-Client im Modul, liest nur `api_base` aus der
+Runtime-Konfiguration (nie aus dem Auftrag). Ablauf als Datei in `workflows/`, Platzhalter für Bild und Seed.
+**Offen:** Wie erreicht das Modul ComfyUI? Die Runtime hört nur auf `127.0.0.1` des GPU-Rechners (gemessen). Entweder das
+Modul läuft auf dem GPU-Rechner, oder eine gesicherte Verbindung wird freigegeben – Entscheidung Till.
 
 ### 4.6 Abhängigkeiten im Modul (Entscheidung Buddy)
 - `gltfpack` wird **mitgeliefert** (npm-Paket, JS und WASM, MIT; Aufruf mit `node`). Fehlt `node`, ist das ein klarer Fehler
@@ -115,20 +121,24 @@ GLB im Verlauf meldet, Achsenlage der Ausgabe. Zahlen aus der Websuche (TRELLIS.
 ## 5. Was entschieden ist / Was offen ist
 **Entschieden (Till, 30.11.):** nur lokal, kein Anbieter; Modul im Hub-Repo; heute so weit bauen wie möglich; Spezialisten dürfen das
 Werkzeug (weiche Variante); Modell auf den GPU-Rechnern laden ist freigegeben; TRELLIS.2 in einem getrennten Container probieren ist
-erlaubt; Hunyuan3D trotz EU-Klausel als Rückfall ist freigegeben. Nach dem Lesen der Lizenz: erst TRELLIS.2.
+erlaubt; Hunyuan3D trotz EU-Klausel freigegeben. TRELLIS.2 gestrichen (Konto nötig). Modell darf auf `.2` liegen bleiben.
 **Entschieden (Buddy, am Code belegt):** eigener ComfyUI-Client im Modul (kein Kern-PR vorab), `gltfpack` und three.js mitgeliefert,
 Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Tests mit Node/Chromium laufen lokal und werden in der CI
 übersprungen, wenn Node oder Chromium fehlt (P4 und P5 belegt die CI dann **nicht**; der PR sagt das offen).
 **Offen (ändert nichts am Bau von E1):**
-- Reicht TRELLIS.2 auf der Karte (Blackwell, 16 GB, geteilt)? Wird in E2 gemessen; Rückfall Hunyuan plus Farbtextur aus dem Bild.
+- Weg vom Server zu ComfyUI (siehe 4.5).
+- Für E4: Druckermodell, Anschluss (LAN/Cloud) und Slicer – erst wenn der Drucker da ist.
 - Soll ein Modell nach der Messung als „Standard“ im Cockpit auswählbar sein? (E3)
 - Zugang `.197`: Modell-Ordner nur für den Dienst lesbar; Probe dort nur mit eigenem Arbeitsordner.
 
 ## 6. Etappen
 1. **E1 (ohne GPU, heute):** Auftrag und Zustand, Werkzeuge, Nachbearbeitung samt `gltfpack`, `web3d_vendor`, ein **Fake-Backend**
    für Tests, Hilfe-Artikel.
-2. **E2 (braucht GPU-Rechner, Probe auf `.2`):** ComfyUI-Backend und TRELLIS.2-Ablauf, Messungen, echter Lauf bis zur `.glb` im Viewer.
-3. **E3:** mehrere Ansichten, Hunyuan3D-Alternative, Vorschau und Auftragsliste in der Oberfläche.
+2. **E2 (GPU-Rechner):** ComfyUI-Backend mit dem gemessenen Hunyuan-2.1-Ablauf, Farbe aus dem Eingabebild, echter Lauf bis zur
+   `.glb` im Viewer.
+3. **E3:** Oberfläche „3D-Werkstatt“ (Bild wählen, Fortschritt, 3D-Ansicht, Galerie, Herunterladen); später mehrere Ansichten.
+4. **E4 (wenn der Drucker da ist):** Druck-Ausgabe – geschlossene Form prüfen, Maße in Millimetern, Export STL/3MF, Anbindung an
+   den Bambu-Lab-Drucker. Eigenes Zieldokument, sobald Modell und Anschluss bekannt sind.
 
 ## 7. Abnahme-Punkte
 **E1**
@@ -149,7 +159,7 @@ Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Te
 - **P9** Hilfe-Artikel nach `ziele/hilfe-aktuell.md`.
 
 **E2**
-- **P10** Ein echtes Bild wird auf dem GPU-Rechner zu einer `.glb`, im Viewer angesehen (Screenshot), mit gemessener Dauer und
+- **P10** Ein echtes Bild wird mit dem Ablauf aus 4.5 auf dem GPU-Rechner zu einer **farbigen** `.glb`, im Viewer angesehen (Screenshot), mit gemessener Dauer und
   gemessenem VRAM im Bericht.
 - **P11** Das Modell lädt nur nach Bestätigung von Größe und Lizenz; ein Ausfall des Rechners ist ein verständlicher Fehler.
 
