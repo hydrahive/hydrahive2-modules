@@ -116,10 +116,11 @@ Die Seite muss über einen Webserver geöffnet werden, nicht direkt als Datei. D
 - **Modell und Lizenz.** Vorgesehen ist Hunyuan3D 2.1. Seine Lizenz (Tencent) gilt **nicht in der EU, in Großbritannien und in
   Südkorea**, auch nicht für die erzeugten Modelle. Die Nutzung geschieht auf eigene Verantwortung; das ist keine Rechtsberatung.
   Es wird kein Modell ohne Bestätigung von Größe und Lizenz geladen.
-- **Farbe ist eine Näherung.** Das Modell selbst liefert nur die Form. Die Farbe kommt aus dem Eingabebild, das von vorn auf das
-  Modell projiziert wird. Von vorn sieht das Modell dem Bild sehr ähnlich. Von der Seite und von hinten ist die Farbe nur
-  geschätzt: Flächen, die schräg zur Kamera stehen, wirken in Streifen gezogen, und die Rückseite zeigt dieselbe Farbverteilung
-  wie die Vorderseite. Hilfreich ist ein Bild, auf dem das Objekt frei steht und gut zu sehen ist.
+- **Farbe ist eine Näherung.** Das Modell selbst liefert nur die Form. Die Farbe kommt aus dem Eingabebild, das von vorn auf die
+  nach vorn gerichteten Flächen projiziert wird. Von vorn sieht das Modell dem Bild sehr ähnlich. Die Seiten und die Rückseite
+  bekommen **eine ruhige Grundfarbe**, die aus dem Objekt im Bild berechnet wird (Mittelton der Objektfarben, etwas dunkler);
+  ein gespiegeltes Vorderbild gibt es dort nicht mehr. Der Übergang zur Seite ist eine harte Kante, Details auf der Rückseite
+  fehlen. Hilfreich ist ein Bild, auf dem das Objekt frei steht und gut zu sehen ist.
 - **Noch nicht vorhanden:** eine Seite in der Oberfläche mit 3D-Ansicht und Galerie, und der Druck-Export.
 - **Geteilte Grafikkarte.** Die Sperre „ein Auftrag“ gilt nur innerhalb der 3D-Werkstatt. Bild- und Videoaufträge auf derselben
   Karte sind nicht abgestimmt und können einen 3D-Lauf verdrängen.
