@@ -1,8 +1,8 @@
 """Ergebnis ablegen: `<workspace>/models/<name>.glb` plus `<name>.json`.
 
-E1a prüft das rohe GLB nur auf Kopf und Größe und legt es unverändert ab. Die eigentliche Nachbearbeitung (Ausrichten,
-Vereinfachen mit `gltfpack`, Verkleinern) ist Etappe E1b; dort wird `finalize` erweitert. Der Fehlercode `bild3d_node_missing`
-ist dafür schon vorgesehen (`errors.py`), wird in E1a aber nirgends ausgelöst.
+`finalize` bekommt das GLB, das `mesh.process` (Vereinfachen, Ausrichten, Verkleinern) schon nachbearbeitet hat, und dessen
+Messwerte (`stats`). Es prüft den Kopf noch einmal und legt GLB und JSON ab. Ohne `stats` (nur für Aufrufer, die nichts
+nachbearbeitet haben) steht `postprocessed: false` in der JSON.
 
 Geschrieben wird mit `O_EXCL` (nie über eine vorhandene Datei, nie durch einen Link) in den Ordner `models`, der selbst kein
 Symlink sein darf (`paths.models_dir`).
@@ -23,6 +23,16 @@ from .paths import models_dir
 MAX_GLB_BYTES = 200 * 1024 * 1024
 _GLB_MAGIC, _JSON_CHUNK = 0x46546C67, 0x4E4F534A
 _NAME = re.compile(r"[^a-z0-9_-]+")
+
+
+_STAT_KEYS = ("triangles_in", "triangles_out", "bytes_in", "bytes_out", "box", "height_m", "scale", "translation")
+
+
+def _stats_for_json(stats: dict) -> dict:
+    """Nur die Messwerte aus der Nachbearbeitung, die in die JSON gehören (keine Argumentlisten, keine Pfade)."""
+    out = {k: stats[k] for k in _STAT_KEYS if k in stats}
+    out["postprocess_s"] = stats.get("duration_s")
+    return out
 
 
 def safe_name(image_rel: str) -> str:
@@ -55,8 +65,8 @@ def _create_exclusive(directory: Path, filename: str) -> int:
     return os.open(directory / filename, flags, 0o644)
 
 
-def finalize(job: dict, glb: bytes) -> tuple[str, str]:
-    """Rohes GLB prüfen und ablegen. Gibt (glb, json) als Pfade relativ zum Workspace zurück."""
+def finalize(job: dict, glb: bytes, stats: dict | None = None) -> tuple[str, str]:
+    """GLB prüfen und ablegen. Gibt (glb, json) als Pfade relativ zum Workspace zurück."""
     check_glb(glb)
     workspace = Path(job["workspace"])
     folder = models_dir(workspace)
@@ -78,10 +88,13 @@ def finalize(job: dict, glb: bytes) -> tuple[str, str]:
         info = {
             "job_id": job["id"], "source": job["image"], "backend": job["backend"], "quality": job["quality"],
             "max_triangles": job["max_triangles"], "height_m": job["height_m"], "bytes": len(glb),
-            "postprocessed": False,                       # E1b: Ausrichten, Vereinfachen, Verkleinern
             "duration_s": round(max(0.0, clock.now() - (job.get("started_at") or job["created_at"])), 1),
             "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(clock.now())),
+            "postprocessed": stats is not None,
         }
+        if stats is not None:
+            info.update(_stats_for_json(stats))
+            info["bytes"] = len(glb)
         fd2 = _create_exclusive(folder, f"{name}.json")
         with os.fdopen(fd2, "w", encoding="utf-8") as handle:
             json.dump(info, handle, ensure_ascii=False, indent=2)

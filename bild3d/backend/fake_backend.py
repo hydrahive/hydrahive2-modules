@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import struct
 
 from .backends import Backend, BackendStatus, JobSpec
@@ -27,6 +28,43 @@ def tiny_glb() -> bytes:
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     body = struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(positions), 0x004E4942) + positions
+    return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
+
+
+def sphere_glb(rings: int = 40, segments: int = 60, *, radii=(0.5, 1.5, 0.5), offset=(3.0, 7.0, -2.0)) -> bytes:
+    """Ellipsoid mit Indizes und nur `POSITION` (wie die Rohausgabe des echten Modells), Mitte bei `offset`: weit weg vom
+    Boden und vom Ursprung, mit vielen Dreiecken (`2 * rings * segments`) – damit die Nachbearbeitung etwas zu tun hat."""
+    pos: list[float] = []
+    for r in range(rings + 1):
+        phi = math.pi * r / rings
+        for s in range(segments + 1):
+            theta = 2 * math.pi * s / segments
+            pos += [offset[0] + radii[0] * math.sin(phi) * math.cos(theta), offset[1] + radii[1] * math.cos(phi),
+                    offset[2] + radii[2] * math.sin(phi) * math.sin(theta)]
+    idx: list[int] = []
+    for r in range(rings):
+        for s in range(segments):
+            a, b = r * (segments + 1) + s, (r + 1) * (segments + 1) + s
+            idx += [a, b, a + 1, a + 1, b, b + 1]
+    pos_bytes = struct.pack(f"<{len(pos)}f", *pos)
+    idx_bytes = struct.pack(f"<{len(idx)}I", *idx)
+    doc = {
+        "asset": {"version": "2.0", "generator": "bild3d-fake"},
+        "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1, "mode": 4}]}],
+        "buffers": [{"byteLength": len(pos_bytes) + len(idx_bytes)}],
+        "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(pos_bytes), "target": 34962},
+                        {"buffer": 0, "byteOffset": len(pos_bytes), "byteLength": len(idx_bytes), "target": 34963}],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": len(pos) // 3, "type": "VEC3",
+             "min": [min(pos[i::3]) for i in range(3)], "max": [max(pos[i::3]) for i in range(3)]},
+            {"bufferView": 1, "componentType": 5125, "count": len(idx), "type": "SCALAR"},
+        ],
+    }
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    body = (struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(pos_bytes) + len(idx_bytes), 0x004E4942)
+            + pos_bytes + idx_bytes)
     return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
 
 

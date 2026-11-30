@@ -11,7 +11,8 @@ Ablauf je Auftrag:  queued → running → post → done | failed | cancelled
   nächsten Tick mit `bild3d_interrupted` beendet (lieber neu starten als zweimal rechnen).
 - **Fortschritt:** `poll` je Tick. Ein Fehler oder Zeitüberschreitung beim Abfragen zählt (`poll_failures`); erst nach
   `MAX_POLL_FAILURES` hintereinander gilt das Backend als verloren. Das Backend kennt die Referenz nicht mehr → sofort verloren.
-- **Fertig:** rohes GLB holen → `post` → `post.finalize` (legt `<workspace>/models/<name>.glb` und `.json` ab) → `done`.
+- **Fertig:** rohes GLB holen → `post` → `mesh.process` (Nachbearbeitung) → `post.finalize` (legt `<workspace>/models/<name>.glb`
+  und `.json` ab) → `done`.
   Ein Neustart in `post` holt das Ergebnis einfach noch einmal.
 - **Zeitlimit:** `timeout_s` (Standard 30 min) ab dem Start. Danach `failed` mit `bild3d_timeout` und `backend.cancel`.
 - **Abbruch:** setzt ein Werkzeug den Zustand auf `cancelled`, ruft der nächste Tick `backend.cancel` und löscht die Referenz.
@@ -29,7 +30,7 @@ import logging
 import re
 from pathlib import Path
 
-from . import backends, clock, images, post, store
+from . import backends, clock, images, mesh, post, store
 from .backends import Backend, JobSpec
 from .errors import Bild3dError
 
@@ -38,6 +39,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_TIMEOUT_S = 1800            # Zeitlimit je Auftrag (30 min), ab dem Start
 BACKEND_CALL_TIMEOUT = 30.0         # Sekunden je Aufruf an das Backend
 POST_TIMEOUT = 120.0                # Sekunden für Ablegen des Ergebnisses
+MESH_TIMEOUT = 120.0                # Sekunden für die Nachbearbeitung (`mesh.process`, gltfpack)
 MAX_POLL_FAILURES = 5               # Abfragen in Folge, die scheitern, bevor das Backend als verloren gilt
 _SAFE_DETAIL = re.compile(r"[^A-Za-z0-9_.:-]+")
 
@@ -122,7 +124,11 @@ async def _finish(job: dict, backend: Backend) -> None:
         _fail(jid, ("post",), "bild3d_backend_lost", "Ergebnis nicht abholbar")
         return
     try:
-        glb_rel, json_rel = await asyncio.wait_for(asyncio.to_thread(post.finalize, job, glb), timeout=POST_TIMEOUT)
+        # Nachbearbeitung vor dem Ablegen: vereinfachen, ausrichten, verkleinern. Jeder Fehler (`bild3d_node_missing`,
+        # `bild3d_timeout`, kaputtes GLB …) beendet den Auftrag als `failed` mit Code; ein rohes GLB wird nie abgelegt.
+        glb, stats = await mesh.process(glb, max_triangles=job["max_triangles"], height_m=job["height_m"],
+                                        timeout_s=MESH_TIMEOUT)
+        glb_rel, json_rel = await asyncio.wait_for(asyncio.to_thread(post.finalize, job, glb, stats), timeout=POST_TIMEOUT)
     except Bild3dError as err:
         _fail(jid, ("post",), err.code, err.detail)
         return

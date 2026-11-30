@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import time
 
 import pytest
 
 from backend import backends, engine, store
-from backend.fake_backend import FakeBackend, tiny_glb
+from backend.errors import Bild3dError
+from backend.fake_backend import FakeBackend, sphere_glb, tiny_glb
 
 OWNER = ("user-test", "tester")
 
@@ -55,9 +57,11 @@ def test_lebenslauf_queued_bis_done_mit_ergebnisdateien(workspace, fake):
     done = store.get(jid)
     assert done["state"] == "done" and done["progress"] == 1.0 and done["error_code"] is None
     assert done["result_glb"] == "models/bild.glb" and done["result_json"] == "models/bild.json"
-    assert (workspace / "models" / "bild.glb").read_bytes() == tiny_glb()
+    raw = (workspace / "models" / "bild.glb").read_bytes()
+    assert raw != tiny_glb() and raw[:4] == b"glTF"                      # nachbearbeitet, nicht das rohe Fake-GLB
     info = json.loads((workspace / "models" / "bild.json").read_text())
     assert info["job_id"] == jid and info["source"] == "bild.png" and info["backend"] == "fake"
+    assert info["postprocessed"] is True
     assert done["finished_at"] is not None
 
 
@@ -239,8 +243,8 @@ def test_abbruch_waehrend_des_ablegens_hinterlaesst_keine_dateien(workspace, fak
 
     real = post.finalize
 
-    def finalize_then_cancel(job, glb):
-        out = real(job, glb)
+    def finalize_then_cancel(job, glb, stats=None):
+        out = real(job, glb, stats)
         store.cas(job["id"], ("post",), state="cancelled", finished_at=1.0)
         return out
 
@@ -452,3 +456,109 @@ def test_register_haengt_migration_job_und_beide_werkzeuge_ein():
     assert [(n, f) for n, f, _ in ctx.jobs] == [("tick", engine.tick)] or [n for n, _, _ in ctx.jobs] == ["tick"]
     assert all(interval > 0 for _, _, interval in ctx.jobs)
     assert sorted(t.name for t in ctx.tools) == ["image_to_3d", "image_to_3d_status"]
+
+
+# --- Nachbearbeitung im Zustand post (E1d) -----------------------------------------------------------------------------
+
+def _measure(glb: bytes):
+    from backend import mesh
+
+    doc, _ = mesh.read_glb(glb)
+    lo, hi = mesh.world_box(doc)
+    return mesh.count_triangles(doc), lo, hi
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node fehlt – gltfpack läuft nicht, Test übersprungen")
+def test_p4_lebenslauf_endet_mit_nachbearbeitetem_glb(workspace):
+    raw = sphere_glb(60, 100)                                            # 12 000 Dreiecke, Mitte weit weg vom Boden
+    backends.set_backend(FakeBackend(steps=2, glb=raw))
+    jid = store.create(user_id=OWNER[0], username=OWNER[1], workspace=str(workspace), backend="fake", image="bild.png",
+                       views_json="[]", prompt="", max_triangles=3000, height_m=2.0, quality="fast", name="kugel",
+                       timeout_s=1800)
+    tri_raw, lo_raw, _ = _measure(raw)
+    assert tri_raw == 12000 and lo_raw[1] > 5
+    ticks(4)
+    job = store.get(jid)
+    assert job["state"] == "done", job["error_text"]
+    out = (workspace / "models" / "kugel.glb").read_bytes()
+    tri, lo, hi = _measure(out)
+    assert tri <= 3000 * 1.05                                            # P4: Dreieckszahl ≤ Ziel + 5 %
+    assert lo[1] == pytest.approx(0.0, abs=1e-4) and hi[1] - lo[1] == pytest.approx(2.0, abs=1e-3)   # P3: Boden, Höhe
+    assert (lo[0] + hi[0]) / 2 == pytest.approx(0.0, abs=1e-4) and (lo[2] + hi[2]) / 2 == pytest.approx(0.0, abs=1e-4)
+    assert len(out) < len(raw)
+    info = json.loads((workspace / "models" / "kugel.json").read_text())
+    assert info["postprocessed"] is True and info["triangles_in"] == 12000 and info["triangles_out"] == tri
+    assert info["bytes_in"] == len(raw) and info["bytes_out"] == len(out) == info["bytes"] and info["height_m"] == 2.0
+    assert info["scale"] > 0 and info["box"]["min"][1] == pytest.approx(0.0, abs=1e-4)
+    assert "gltfpack_args" not in info and str(workspace) not in json.dumps(info)
+
+
+def test_nachbearbeitung_ohne_node_beendet_den_auftrag_mit_node_missing(workspace, fake, monkeypatch):
+    from backend import mesh
+
+    monkeypatch.setattr(mesh, "find_node", lambda: None)
+    jid = make_job(workspace)
+    ticks(4)
+    job = store.get(jid)
+    assert job["state"] == "failed" and job["error_code"] == "bild3d_node_missing"
+    assert "Node.js" in job["error_text"]
+    assert not (workspace / "models").exists()                           # kein rohes GLB abgelegt
+
+
+def test_nachbearbeitung_zeitlimit_beendet_den_auftrag_mit_timeout(workspace, fake, monkeypatch):
+    from backend import mesh
+
+    async def slow(raw, **kwargs):
+        raise Bild3dError("bild3d_timeout", "Nachbearbeitung")
+
+    monkeypatch.setattr(mesh, "process", slow)
+    jid = make_job(workspace)
+    ticks(4)
+    assert store.get(jid)["state"] == "failed" and store.get(jid)["error_code"] == "bild3d_timeout"
+    assert not (workspace / "models").exists()
+
+
+def test_nachbearbeitung_bekommt_werte_aus_dem_auftrag_und_das_zeitlimit(workspace, fake, monkeypatch):
+    from backend import mesh
+
+    seen = {}
+
+    async def spy(raw, **kwargs):
+        seen.update(kwargs)
+        return raw, {"triangles_in": 1, "triangles_out": 1, "bytes_in": len(raw), "bytes_out": len(raw), "box": {},
+                     "height_m": kwargs["height_m"], "scale": 1.0, "translation": [0, 0, 0], "duration_s": 0.1}
+
+    monkeypatch.setattr(mesh, "process", spy)
+    jid = store.create(user_id=OWNER[0], username=OWNER[1], workspace=str(workspace), backend="fake", image="bild.png",
+                       views_json="[]", prompt="", max_triangles=7000, height_m=1.7, quality="fast", name="x", timeout_s=1800)
+    ticks(4)
+    assert store.get(jid)["state"] == "done"
+    assert seen == {"max_triangles": 7000, "height_m": 1.7, "timeout_s": engine.MESH_TIMEOUT}
+    assert engine.MESH_TIMEOUT == 120.0
+
+
+def test_kaputtes_glb_vom_backend_beendet_den_auftrag_mit_post_failed(workspace, monkeypatch):
+    backends.set_backend(FakeBackend(steps=2, glb=b"das ist kein glb"))
+    jid = make_job(workspace)
+    ticks(4)
+    job = store.get(jid)
+    assert job["state"] == "failed" and job["error_code"] == "bild3d_post_failed"
+    assert not (workspace / "models").exists()
+
+
+def test_nachbearbeitung_haengt_den_tick_nicht_auf(workspace, fake, monkeypatch):
+    """Die Nachbearbeitung läuft asynchron (Unterprozess): ein langsamer Lauf hält andere Aufträge und den Tick nicht auf."""
+    from backend import mesh
+
+    async def slow(raw, **kwargs):
+        await asyncio.sleep(0.3)
+        raise Bild3dError("bild3d_timeout", "Nachbearbeitung")
+
+    monkeypatch.setattr(mesh, "process", slow)
+    jid = make_job(workspace)
+    ticks(3)
+    other = make_job(workspace, name="zwei")
+    t0 = time.monotonic()
+    run(engine.tick())
+    assert time.monotonic() - t0 < 5 and state(other) in ("queued", "running")
+    assert state(jid) == "failed"
