@@ -1,0 +1,16 @@
+{
+  "name": "gltfpack",
+  "version": "1.3.0",
+  "license": "MIT",
+  "source": "npm gltfpack@1.3.0 (Tarball, unver\u00e4ndert)",
+  "algorithm": "sha256",
+  "files": {
+    "LICENSE.md": "f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26",
+    "README.md": "1ba79677e6cdecb7ab6accfbf6c365fd464a8a2e6e21d1664a3d8495aadad979",
+    "cli.js": "c7f3a81fa93a3609847fb75817e4777c339bd5f94963bdbb9aa224a6fdb038ce",
+    "library.js": "fdeee2ee7b3828939fc6d346b4f6452201e0c9cd0994e0dd743f2a4d86704ee9",
+    "library.wasm": "ddd1658ec64b95916dc2b8d5ecff906501c178b5aa2df2fbf22eb8ae5422a417",
+    "package.json": "c59c45cd8da55d0c03c988cef7a596a4e10739e9a2a49a0278b87ee67b0766a6",
+    "HERKUNFT.md": "3301ba4a98fe3c63e147d60265768620f9109d30be164838d1019988354030a9"
+  }
+}

@@ -1,0 +1,132 @@
+# 3D-Werkstatt – aus einem Bild ein 3D-Modell für deine Webseite
+
+Die 3D-Werkstatt lässt Agenten aus einem Bild ein 3D-Modell (eine `.glb`-Datei) im eigenen Workspace erzeugen. Das Modell steht
+auf dem Boden, hat eine Höhe in Metern und ist klein genug für eine Webseite. Ein Agent kann es ohne Nacharbeit in eine
+three.js-Szene stellen. Alles läuft lokal, kein Bild verlässt dein Netz und es wird kein Anbieter in der Cloud benutzt.
+
+**Wichtig vorab:** Das Modul ist in dieser Version nur die eine Hälfte. Verwaltung, Prüfung, Nachbearbeitung und die Werkzeuge
+sind fertig. Die Berechnung selbst übernimmt später ein Backend auf einem Rechner mit Grafikkarte; es ist noch **keins
+angeschlossen**. Solange das so ist, antwortet `image_to_3d` sofort mit dem Fehler `bild3d_no_backend`. Es gibt auch noch keine
+Seite in der Oberfläche; die 3D-Werkstatt bedienst du über Agenten.
+
+## So startest du
+
+1. Ein Admin installiert das Modul unter **Module** mit **Installieren**. Das Modul läuft nur dann sinnvoll, wenn auf dem Server
+   `node` (Node.js) installiert ist, weil damit die Modelle verkleinert werden.
+2. Die Werkzeuge dürfen zunächst nur Admins nutzen. Anderen Nutzern gibt ein Admin unter **Freigaben** die Funktion
+   **Agentenwerkzeuge der 3D-Werkstatt** frei.
+3. Schalte die Werkzeuge im Agenten ein: Öffne den Agenten, wähle den Reiter **Was darf der Agent?** und schalte den
+   Bereich **3D-Werkstatt** an. Standard ist aus. Das darf nur ein Admin.
+4. Frage den Agenten, ob er aus einem Bild im Workspace ein 3D-Modell machen kann. Er startet einen Auftrag und liest später
+   den Stand.
+
+## Mit Buddy und Agenten
+
+Der Bereich **3D-Werkstatt** enthält drei Werkzeuge. Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
+**und** sein Besitzer die Freigabe hat (Admin oder freigegeben). Beides ist nötig, auch für Admins.
+
+### `image_to_3d` – Auftrag starten
+
+Legt einen Auftrag an und antwortet **sofort** mit einer Auftrags-ID. Gerechnet wird im Hintergrund, nichts blockiert den
+Agenten. Eingaben:
+
+- `image` – Pfad zum Bild im Workspace (Pflicht). PNG, JPEG oder WebP, höchstens 20 MB und 8192 Pixel je Seite.
+- `prompt` – optional, eine kurze Beschreibung des Objekts (höchstens 2000 Zeichen).
+- `views` – optional, bis zu drei weitere Ansichten (hinten, links, rechts) als Pfade.
+- `max_triangles` – Ziel für die Zahl der Dreiecke, 1000 bis 100000, Standard 20000.
+- `height_m` – Höhe des Modells in Metern, Standard 1.0.
+- `quality` – `fast` (Standard) oder `good`.
+
+Erlaubt sind nur normale Dateien im **eigenen** Workspace. Pfade mit `..`, Pfade außerhalb und Symlinks (auch auf Ordner) werden
+abgelehnt. Pro Nutzer dürfen höchstens fünf Aufträge gleichzeitig warten oder laufen.
+
+### `image_to_3d_status` – Stand, Liste, Abbruch
+
+- Mit `job_id`: zeigt Zustand, Fortschritt, bei einem Fehler Code und Text, und bei einem fertigen Auftrag die Pfade des Ergebnisses.
+- Ohne `job_id`: zeigt die Liste deiner letzten 20 Aufträge in diesem Workspace.
+- Mit `action` = `cancel` und `job_id`: bricht einen wartenden oder laufenden Auftrag ab.
+
+Du siehst nur Aufträge aus deinem eigenen Workspace. Eine fremde oder unbekannte ID bekommt dieselbe Antwort.
+
+### `web3d_vendor` – three.js als Dateien
+
+Kopiert three.js (Version 0.184.0) samt `GLTFLoader` sowie Meshopt-, Draco- und KTX2-Decoder nach `<ziel>/vendor/three/`
+im Workspace und legt eine importmap-Vorlage dazu (`importmap.json` und `importmap.html`). Die Dateien liegen im Modul; dafür wird
+nichts aus dem Netz geladen, und eine Seite braucht danach kein Netz. `target` ist ein Ordner im eigenen Workspace, zum Beispiel
+`diorama`. Fehlende Ordner werden angelegt; `..` und Symlinks werden abgelehnt. Die Antwort enthält die Dateiliste, die Größe und
+eine kurze Anleitung zum Laden.
+
+## Wie ein Auftrag abläuft
+
+1. **wartet** – der Auftrag ist angelegt. Pro Backend läuft immer nur **ein** Auftrag, die anderen warten.
+2. **wird berechnet** – das Backend rechnet. Das Zeitlimit beträgt 30 Minuten ab dem Start.
+3. **wird abgelegt** – das rohe Modell wird nachbearbeitet und gespeichert.
+4. **fertig**, **fehlgeschlagen** oder **abgebrochen**.
+
+Der Zustand liegt in der Datenbank. Ein Neustart des Servers verliert keinen Auftrag; ein laufender wird danach einfach
+weiter abgefragt. Wurde er genau beim Übergeben unterbrochen, endet er mit einem Hinweis, dass er neu gestartet werden muss.
+
+## Das Ergebnis
+
+Ein fertiger Auftrag legt zwei Dateien im Ordner `models/` deines Workspace ab:
+
+- `models/<name>.glb` – das Modell. Der Name kommt vom Bild; gibt es ihn schon, hängt die Werkstatt `-2`, `-3` an.
+- `models/<name>.json` – Messwerte: Dreiecke vorher und nachher, Größe der Datei vorher und nachher, Maße (`box`), `height_m`,
+  Maßstab und Dauer der Nachbearbeitung. Dort steht `postprocessed: true`, und `textured: true` mit der Texturgröße (`texture_px`),
+  wenn das Modell Farbe bekommen hat.
+
+Die Nachbearbeitung macht aus der Rohausgabe ein Webmodell:
+
+- **Gefärbt:** Das Eingabebild wird von vorn auf das Modell gelegt und als Textur eingebettet (siehe unten bei „Gut zu wissen“,
+  wie gut das ist). Das geschieht vor dem Vereinfachen. Ist das Bild nicht mehr lesbar, bleibt das Modell grau.
+- **Vereinfacht** auf höchstens `max_triangles` (mit 5 % Toleranz).
+- **Ausgerichtet:** Y ist oben, die Unterkante liegt auf Y = 0, die Mitte liegt bei X = 0 und Z = 0, und die Höhe entspricht
+  `height_m` in Metern. Das steht als Verschiebung und Maßstab am Wurzelknoten; die Form selbst bleibt unverändert.
+- **Verkleinert:** Meshopt-Kompression. Fehlende Normalen werden ergänzt. Eine Textur und ein PBR-Material, falls das Modell sie
+  schon hat, bleiben erhalten.
+
+Ein echtes Roh-Modell mit rund 410 000 Dreiecken und 7,3 MB wurde so auf rund 20 000 Dreiecke und etwa 90 KB gebracht.
+
+## Das Modell in three.js laden
+
+Die Modelle nutzen `EXT_meshopt_compression`. Darum braucht der `GLTFLoader` den Meshopt-Decoder, sonst lädt das Modell nicht:
+
+1. Mit `web3d_vendor` three.js in den Ordner der Seite legen, zum Beispiel `diorama`.
+2. Den Inhalt von `diorama/vendor/three/importmap.html` in das `<head>` der Seite einfügen. Die Seite liegt in `diorama/`.
+3. Im Skript:
+
+```js
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+loader.load('../models/figur.glb', (gltf) => scene.add(gltf.scene));
+```
+
+Die Seite muss über einen Webserver geöffnet werden, nicht direkt als Datei. Der Pfad zum Modell richtet sich danach, wo die Seite liegt.
+
+## Gut zu wissen
+
+- **Es ist noch kein Backend angeschlossen.** Ohne Backend gibt `image_to_3d` sofort `bild3d_no_backend` zurück und legt keinen Auftrag
+  an. Geplant ist ein Backend mit ComfyUI auf einem Rechner mit Grafikkarte (16 GB Grafikspeicher); es kommt in einer späteren
+  Etappe. Wer es einrichtet, ist ein Admin.
+- **Nur lokal.** Es gibt nie einen Rückfall auf einen Anbieter in der Cloud. Bild und Prompt verlassen dein Netz nicht.
+- **Modell und Lizenz.** Vorgesehen ist Hunyuan3D 2.1. Seine Lizenz (Tencent) gilt **nicht in der EU, in Großbritannien und in
+  Südkorea**, auch nicht für die erzeugten Modelle. Die Nutzung geschieht auf eigene Verantwortung; das ist keine Rechtsberatung.
+  Es wird kein Modell ohne Bestätigung von Größe und Lizenz geladen.
+- **Farbe ist eine Näherung.** Das Modell selbst liefert nur die Form. Die Farbe kommt aus dem Eingabebild, das von vorn auf die
+  nach vorn gerichteten Flächen projiziert wird. Von vorn sieht das Modell dem Bild sehr ähnlich. Die Seiten und die Rückseite
+  bekommen **eine ruhige Grundfarbe**, die aus dem Objekt im Bild berechnet wird (Mittelton der Objektfarben, etwas dunkler);
+  ein gespiegeltes Vorderbild gibt es dort nicht mehr. Der Übergang zur Seite ist eine harte Kante, Details auf der Rückseite
+  fehlen. Hilfreich ist ein Bild, auf dem das Objekt frei steht und gut zu sehen ist.
+- **Noch nicht vorhanden:** eine Seite in der Oberfläche mit 3D-Ansicht und Galerie, und der Druck-Export.
+- **Geteilte Grafikkarte.** Die Sperre „ein Auftrag“ gilt nur innerhalb der 3D-Werkstatt. Bild- und Videoaufträge auf derselben
+  Karte sind nicht abgestimmt und können einen 3D-Lauf verdrängen.
+- **Typische Meldungen:** `bild3d_no_backend` (kein Backend), `bild3d_node_missing` (`node` fehlt auf dem Server, das Modell wird
+  nie unverkleinert abgelegt), `bild3d_bad_path` (Pfad nicht erlaubt), `bild3d_bad_image` (Bild zu groß, falsches Format oder
+  beschädigt), `bild3d_bad_input` (ungültige Eingabe), `bild3d_queue_full` (schon fünf Aufträge aktiv), `bild3d_timeout`
+  (Zeitlimit), `bild3d_forbidden` (keine Freigabe).
+
+*Stand: 3D-Werkstatt (bild3d) 0.1.0, 30.11.2026*

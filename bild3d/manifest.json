@@ -1,0 +1,38 @@
+{
+  "id": "bild3d",
+  "name": "3D-Werkstatt",
+  "version": "0.1.0",
+  "description": "Wandelt ein Bild in ein 3D-Modell (.glb) im Workspace um. Aufträge laufen im Hintergrund gegen ein austauschbares Backend; Etappe E1a: Auftragsverwaltung, Prüfung von Pfad und Bild, Fake-Backend für Tests.",
+  "icon": "Box",
+  "nav_group": "working",
+  "permissions": [],
+  "capabilities": [
+    {
+      "id": "module.bild3d",
+      "label": "3D-Werkstatt (Bild zu 3D-Modell)",
+      "default": "admin_only"
+    },
+    {
+      "id": "bild3d.agents",
+      "label": "Agentenwerkzeuge der 3D-Werkstatt",
+      "default": "admin_only",
+      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+    }
+  ],
+  "has_service": false,
+  "default_agent_tools": false,
+  "agent_areas": [
+    {
+      "id": "mesh_workshop",
+      "group": "creative",
+      "name": {"de": "3D-Werkstatt", "en": "3D workshop"},
+      "sentence": {
+        "de": "Aus einem Bild ein 3D-Modell erzeugen (läuft auf dem GPU-Rechner, nur lokal)",
+        "en": "Turn an image into a 3D model (runs on the GPU machine, local only)"
+      },
+      "marks": ["costly"],
+      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+    }
+  ],
+  "min_core_version": "2.0.0"
+}
