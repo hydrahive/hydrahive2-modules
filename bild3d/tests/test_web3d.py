@@ -178,11 +178,11 @@ def test_symlink_als_vorhandene_zieldatei_und_unterordner_abgelehnt(tmp_path):
         web3d.vendor_into(ws, "p")
     assert err.value.code == "bild3d_bad_path"
     assert victim.read_text() == "unberuehrt"
-    (dest / "three.core.js").unlink()
-    shutil.rmtree(dest)
-    (dest.parent / "examples").symlink_to(outside, target_is_directory=True)   # Link auf einen Unterordner
+    sub = ws / "q" / "vendor" / "three"                         # frischer Zielordner, nichts muss gelöscht werden
+    sub.mkdir(parents=True)
+    (sub / "examples").symlink_to(outside, target_is_directory=True)   # Link auf einen Unterordner
     with pytest.raises(Bild3dError):
-        web3d.vendor_into(ws, "p")
+        web3d.vendor_into(ws, "q")
     assert _files_under(outside) == ["victim.txt"]
 
 
