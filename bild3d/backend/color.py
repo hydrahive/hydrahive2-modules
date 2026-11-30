@@ -16,9 +16,19 @@ Ansatz – planare Projektion von vorn (Blick entlang −Z, Vorderseite bei +Z, 
    Das Mesh füllt damit genau den Bildausschnitt des Objekts.
 5. Material: `baseColorTexture`, `metallicFactor` 0, `roughnessFactor` 0,8; Textur als JPEG (Qualität 90) eingebettet.
 
-Ehrliche Grenzen: Die Rückseite bekommt dieselbe Projektion (von hinten gesehen gespiegelt), Flächen, die seitlich zur Kamera
-stehen, sind gestreckt, und alles, was vorn verdeckt ist, hat die Farbe der Verdeckung. Es ist eine Näherung, kein Backen von
-Farben für jede Ansicht.
+6. **Ruhige Rückseite:** Die Projektion gilt nur für Flächen, die nach vorn schauen. Pro Ecke wird aus der Geometrie eine
+   geglättete Normale berechnet (Flächennormalen, nach der Windung so gedreht, dass sie nach außen zeigen). Ein Dreieck gilt als
+   „vorn“, wenn der Mittelwert von `n_z` über seine drei Ecken mindestens `FRONT_MIN_NZ` ist (entspricht dem Gewicht
+   `clamp((n_z − a)/(b − a), 0, 1) ≥ 0,5` mit a = 0, b = 0,5). Alle anderen Dreiecke (Seiten, Rückseite) bekommen eine ruhige
+   **Grundfarbe**: Median der Objektpixel, leicht abgedunkelt (`BACK_DARKEN`). Sie liegt als einfarbiger Streifen unter dem Bild
+   in derselben Textur; Ecken, die sowohl vorn als auch hinten gebraucht werden, werden dupliziert. Entscheidung gegen
+   `COLOR_0`: Eine Vertex-Farbe kann das Bild nur abdunkeln, nicht gegen eine Grundfarbe mischen. Entscheidung gegen zwei
+   Primitives: `gltfpack` würde die Naht beim Vereinfachen aufreißen. Der Übergang ist deshalb eine harte Kante, ohne
+   weichen Verlauf – dafür glatt, weil die Normalen über die Nachbarn geglättet sind.
+
+Ehrliche Grenzen: Flächen, die vorn fast seitlich zur Kamera stehen, sind noch leicht gestreckt, und alles, was vorn verdeckt
+ist, hat die Farbe der Verdeckung. Die Rückseite ist eine einfarbige Näherung, kein Backen von Farben für jede Ansicht. Hat das
+Modell außer `POSITION` weitere Attribute oder keine Dreiecksliste, bleibt es bei der Projektion auf allen Flächen.
 
 Ein Modell, das schon `TEXCOORD_0` hat, bleibt unverändert. Ein Aufbau, den die Projektion nicht sicher versteht (Knoten mit
 Transformation, komprimierte oder quantisierte Positionen, mehrere Puffer), bekommt keine Farbe – `apply` meldet dann den Grund,
@@ -27,6 +37,7 @@ das Modell bleibt grau, es ist kein Fehler.
 from __future__ import annotations
 
 import io
+import math
 import statistics
 import struct
 
@@ -40,6 +51,10 @@ ALPHA_MIN = 16
 MIN_AREA, MAX_AREA = 0.02, 0.98   # Anteil der Bildfläche, in dem ein Objekt-Rechteck glaubhaft ist
 _FLOAT, _VEC3, _VEC2 = 5126, "VEC3", "VEC2"
 _ARRAY_MAX_BYTES = 256 * 1024 * 1024
+FRONT_MIN_NZ = 0.25           # mittleres n_z, ab dem ein Dreieck als „nach vorn gerichtet“ gilt (Gewicht-Mitte bei a=0, b=0,5)
+BACK_DARKEN = 0.88            # die Grundfarbe der Rückseite ist etwas dunkler als der Median der Objektpixel
+STRIP_MIN_PX = 16
+_INDEX_TYPES = {5121: ("B", 1), 5123: ("H", 2), 5125: ("I", 4)}
 
 
 def _bad(detail: str) -> Bild3dError:
@@ -135,8 +150,8 @@ def bleed(rgb, mask):
     return Image.composite(rgb, base, solid)                  # Objektpixel bleiben, wie sie sind
 
 
-def build_texture(image_bytes: bytes) -> tuple[bytes, tuple[int, int], tuple[int, int, int, int]]:
-    """(JPEG-Bytes, (Breite, Höhe), Objekt-Rechteck im Original) aus dem Eingabebild."""
+def _paint(image_bytes: bytes):
+    """(Textur als PIL-Bild nach bleed, Maske, Objekt-Rechteck im Original)."""
     from PIL import Image
 
     try:
@@ -158,10 +173,52 @@ def build_texture(image_bytes: bytes) -> tuple[bytes, tuple[int, int], tuple[int
         size = (max(1, round(tex.width * factor)), max(1, round(tex.height * factor)))
         tex = tex.resize(size, Image.LANCZOS)
         mask = mask.resize(size, Image.BILINEAR)
-    tex = bleed(tex, mask)
+    return tex, mask, rect
+
+
+def _jpeg(img) -> bytes:
     out = io.BytesIO()
-    tex.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True)
-    return out.getvalue(), tex.size, rect
+    img.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True)
+    return out.getvalue()
+
+
+def build_texture(image_bytes: bytes) -> tuple[bytes, tuple[int, int], tuple[int, int, int, int]]:
+    """(JPEG-Bytes, (Breite, Höhe), Objekt-Rechteck im Original) aus dem Eingabebild."""
+    tex, mask, rect = _paint(image_bytes)
+    tex = bleed(tex, mask)
+    return _jpeg(tex), tex.size, rect
+
+
+def back_color(tex, mask) -> tuple[int, int, int]:
+    """Ruhige Grundfarbe: Median je Kanal über die Objektpixel (Maske), mit `BACK_DARKEN` abgedunkelt."""
+    solid = mask.point(lambda a: 255 if a > 127 else 0)
+    if solid.getbbox() is None:
+        solid = None                                       # kein Objekt erkannt: alle Pixel
+    hist = tex.histogram(solid)
+    out = []
+    for c in range(3):
+        counts = hist[c * 256:(c + 1) * 256]
+        half, acc, med = sum(counts) / 2, 0, 128
+        for value, n in enumerate(counts):
+            acc += n
+            if acc >= half:
+                med = value
+                break
+        out.append(max(0, min(255, round(med * BACK_DARKEN))))
+    return out[0], out[1], out[2]
+
+
+def build_atlas(image_bytes: bytes) -> tuple[bytes, tuple[int, int], int, tuple[int, int, int]]:
+    """Textur mit Grundfarb-Streifen unter dem Bild: (JPEG, (Breite, Höhe gesamt), Streifenhöhe in px, Grundfarbe)."""
+    from PIL import Image
+
+    tex, mask, _rect = _paint(image_bytes)
+    base = back_color(tex, mask)
+    tex = bleed(tex, mask)
+    strip = max(STRIP_MIN_PX, tex.height // 16)
+    atlas = Image.new("RGB", (tex.width, tex.height + strip), base)
+    atlas.paste(tex, (0, 0))
+    return _jpeg(atlas), atlas.size, strip, base
 
 
 # ---------- UV auf das Roh-Mesh schreiben ----------
@@ -203,6 +260,87 @@ def _positions(doc: dict, binary: bytes, accessor_index: int) -> list[float] | N
     return out
 
 
+def _indices(doc: dict, binary: bytes, accessor_index: int) -> list[int] | None:
+    """Alle Indizes eines unkomprimierten SCALAR-Zugriffs (Ganzzahl) oder None, wenn der Aufbau nicht verstanden wird."""
+    accessors, views = doc.get("accessors", []), doc.get("bufferViews", [])
+    if not isinstance(accessor_index, int) or not 0 <= accessor_index < len(accessors):
+        return None
+    acc = accessors[accessor_index]
+    kind = _INDEX_TYPES.get(acc.get("componentType"))
+    view_index, count = acc.get("bufferView"), acc.get("count")
+    if kind is None or acc.get("type") != "SCALAR" or "sparse" in acc or not isinstance(count, int) or count < 3 or count % 3:
+        return None
+    if not isinstance(view_index, int) or not 0 <= view_index < len(views):
+        return None
+    view = views[view_index]
+    if view.get("buffer", 0) != 0 or "extensions" in view or view.get("byteStride") not in (None, kind[1]):
+        return None
+    start = int(view.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))
+    if start < 0 or start + count * kind[1] > len(binary) or count * 4 > _ARRAY_MAX_BYTES:
+        return None
+    return list(struct.unpack_from(f"<{count}{kind[0]}", binary, start))
+
+
+def front_mask(pos: list[float], idx: list[int]) -> list[bool]:
+    """Je Dreieck: schaut es nach vorn (+Z)? Roh-Meshes haben keine Normalen, sie werden hier aus der Geometrie berechnet.
+
+    Flächennormalen (Kreuzprodukt) werden je Ecke aufsummiert und normalisiert; ein Dreieck gilt als vorn, wenn der Mittelwert
+    von `n_z` über seine drei Ecken mindestens `FRONT_MIN_NZ` ist. Die Windung wird nicht angenommen, sondern am Vorzeichen
+    des Volumens gemessen: Ist es negativ, zeigen die Flächennormalen nach innen und werden umgedreht.
+    """
+    n = len(pos) // 3
+    nx, ny, nz = [0.0] * n, [0.0] * n, [0.0] * n
+    volume = 0.0
+    for t in range(0, len(idx), 3):
+        a, b, c = idx[t], idx[t + 1], idx[t + 2]
+        ax, ay, az = pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2]
+        bx, by, bz = pos[b * 3], pos[b * 3 + 1], pos[b * 3 + 2]
+        cx, cy, cz = pos[c * 3], pos[c * 3 + 1], pos[c * 3 + 2]
+        ux, uy, uz, vx, vy, vz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+        fx, fy, fz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        volume += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
+        nx[a] += fx
+        ny[a] += fy
+        nz[a] += fz
+        nx[b] += fx
+        ny[b] += fy
+        nz[b] += fz
+        nx[c] += fx
+        ny[c] += fy
+        nz[c] += fz
+    sign = -1.0 if volume < 0 else 1.0
+    vnz = [sign * z / (math.sqrt(x * x + y * y + z * z) or 1.0) for x, y, z in zip(nx, ny, nz)]
+    return [(vnz[idx[t]] + vnz[idx[t + 1]] + vnz[idx[t + 2]]) / 3.0 >= FRONT_MIN_NZ for t in range(0, len(idx), 3)]
+
+
+def split_front_back(pos: list[float], idx: list[int], front: list[bool]) -> tuple[list[float], list[int], list[bool]]:
+    """Ecken, die von Vorder- und Rückdreiecken geteilt werden, duplizieren (die Kopie bekommt die andere Klasse).
+
+    Gibt (Positionen, Indizes, je Ecke „Vorderseite“) zurück. Die Dreieckszahl ändert sich nicht; Positionen und Indizes
+    beginnen wie die Eingabe, Kopien hängen hinten an.
+    """
+    n = len(pos) // 3
+    owner = [-1] * n                       # 1 = Vorderseite, 0 = Rückseite, -1 = (noch) unbenutzt
+    alt = [-1] * n                         # Index der Kopie mit der anderen Klasse
+    new_pos = list(pos)
+    new_idx = list(idx)
+    copy_of: list[int] = []                # Original-Ecke je Kopie, in Anlegereihenfolge
+    for t, is_front in enumerate(front):
+        cls = 1 if is_front else 0
+        for k in (t * 3, t * 3 + 1, t * 3 + 2):
+            v = idx[k]
+            if owner[v] == -1:
+                owner[v] = cls
+            elif owner[v] != cls:
+                if alt[v] == -1:
+                    alt[v] = n + len(copy_of)
+                    copy_of.append(v)
+                    new_pos.extend(pos[v * 3:v * 3 + 3])
+                new_idx[k] = alt[v]
+    is_front_vertex = [o != 0 for o in owner] + [owner[v] == 0 for v in copy_of]
+    return new_pos, new_idx, is_front_vertex
+
+
 def _pad(data: bytes) -> bytes:
     return data + b"\x00" * (-len(data) % 4)
 
@@ -210,8 +348,9 @@ def _pad(data: bytes) -> bytes:
 def apply(doc: dict, binary: bytes | None, image_bytes: bytes) -> tuple[bytes, dict]:
     """Roh-Mesh (`doc`, `binary`) um UV, Textur und Material erweitern. Gibt (neuer BIN-Teil, Angaben) zurück.
 
-    `doc` wird verändert. Angaben: `{"textured": True, "texture_px": [b, h], "texture_bytes": n, "uv_box": …}` oder
-    `{"textured": False, "reason": "…"}` (dann bleibt `doc` unverändert und der BIN-Teil derselbe).
+    `doc` wird verändert. Angaben: `{"textured": True, "texture_px": [b, h], "texture_bytes": n, "uv_box": …, "back_color": [r, g, b],
+    "triangles_front": n, "triangles_back": n}` oder `{"textured": False, "reason": "…"}` (dann bleibt `doc` unverändert und der
+    BIN-Teil derselbe).
     """
     def skip(reason: str) -> tuple[bytes, dict]:
         return (binary or b""), {"textured": False, "reason": reason}
@@ -243,23 +382,60 @@ def apply(doc: dict, binary: bytes | None, image_bytes: bytes) -> tuple[bytes, d
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
     if not (x1 - x0 > 1e-9 and y1 - y0 > 1e-9):
         return skip("Modell ohne Breite oder Höhe")
-    texture, size, _rect = build_texture(image_bytes)
+    texture, size, strip, base = build_atlas(image_bytes)
+    img_h = size[1] - strip
+    v_scale = img_h / size[1]                                  # Bildanteil der Textur (oben); darunter der Grundfarb-Streifen
+    v_back = (img_h + strip / 2.0) / size[1]                   # Mitte des Streifens
 
     new = _pad(binary)
     views, accessors = doc.setdefault("bufferViews", []), doc.setdefault("accessors", [])
-    uv_accessor: dict[int, int] = {}
-    for index, pos in cache.items():
-        inv_w, inv_h = 1.0 / (x1 - x0), 1.0 / (y1 - y0)
-        uv: list[float] = []
-        for i in range(0, len(pos), 3):
-            uv.append((pos[i] - x0) * inv_w)
-            uv.append((y1 - pos[i + 1]) * inv_h)
-        data = struct.pack(f"<{len(uv)}f", *uv)
-        views.append({"buffer": 0, "byteOffset": len(new), "byteLength": len(data), "target": 34962})
-        accessors.append({"bufferView": len(views) - 1, "componentType": _FLOAT, "count": len(uv) // 2, "type": _VEC2,
-                          "min": [0.0, 0.0], "max": [1.0, 1.0]})
-        uv_accessor[index] = len(accessors) - 1
+
+    def add(data: bytes, target: int, accessor: dict) -> int:
+        nonlocal new
+        views.append({"buffer": 0, "byteOffset": len(new), "byteLength": len(data), "target": target})
+        accessors.append({"bufferView": len(views) - 1, **accessor})
         new += _pad(data)
+        return len(accessors) - 1
+
+    inv_w, inv_h = 1.0 / (x1 - x0), 1.0 / (y1 - y0)
+    n_front = n_back = 0
+    plain_uv: dict[int, int] = {}                              # Zugriffe ohne Aufteilung teilen sich ihre UV
+    for p in prims:
+        attrs = p["attributes"]
+        pos = cache[attrs["POSITION"]]
+        idx = _indices(doc, binary, p["indices"]) if "indices" in p and p.get("mode", 4) == 4 else None
+        if idx is not None and len(attrs) == 1 and max(idx) < len(pos) // 3:
+            front = front_mask(pos, idx)
+            pos, idx, vertex_front = split_front_back(pos, idx, front)
+            n_front += sum(front)
+            n_back += len(front) - sum(front)
+            lo = [min(pos[k::3]) for k in range(3)]
+            hi = [max(pos[k::3]) for k in range(3)]
+            attrs["POSITION"] = add(struct.pack(f"<{len(pos)}f", *pos), 34962,
+                                    {"componentType": _FLOAT, "count": len(pos) // 3, "type": _VEC3, "min": lo, "max": hi})
+            p["indices"] = add(struct.pack(f"<{len(idx)}I", *idx), 34963,
+                               {"componentType": 5125, "count": len(idx), "type": "SCALAR"})
+            uv: list[float] = []
+            for i, is_front in enumerate(vertex_front):
+                if is_front:
+                    uv.append((pos[i * 3] - x0) * inv_w)
+                    uv.append((y1 - pos[i * 3 + 1]) * inv_h * v_scale)
+                else:
+                    uv.extend((0.5, v_back))
+            attrs["TEXCOORD_0"] = add(struct.pack(f"<{len(uv)}f", *uv), 34962,
+                                      {"componentType": _FLOAT, "count": len(uv) // 2, "type": _VEC2,
+                                       "min": [min(uv[0::2]), min(uv[1::2])], "max": [max(uv[0::2]), max(uv[1::2])]})
+        else:                                                  # Aufbau nicht verstanden: Projektion auf allen Flächen wie bisher
+            index = attrs["POSITION"]
+            if index not in plain_uv:
+                uv = []
+                for i in range(0, len(pos), 3):
+                    uv.append((pos[i] - x0) * inv_w)
+                    uv.append((y1 - pos[i + 1]) * inv_h * v_scale)
+                plain_uv[index] = add(struct.pack(f"<{len(uv)}f", *uv), 34962,
+                                      {"componentType": _FLOAT, "count": len(uv) // 2, "type": _VEC2,
+                                       "min": [0.0, 0.0], "max": [1.0, v_scale]})
+            attrs["TEXCOORD_0"] = plain_uv[index]
     views.append({"buffer": 0, "byteOffset": len(new), "byteLength": len(texture)})
     new += _pad(texture)
     doc["images"] = [*doc.get("images", []), {"bufferView": len(views) - 1, "mimeType": "image/jpeg", "name": "farbe"}]
@@ -269,8 +445,8 @@ def apply(doc: dict, binary: bytes | None, image_bytes: bytes) -> tuple[bytes, d
     materials.append({"name": "farbe", "pbrMetallicRoughness": {
         "baseColorTexture": {"index": len(doc["textures"]) - 1}, "metallicFactor": 0.0, "roughnessFactor": ROUGHNESS}})
     for p in prims:
-        p["attributes"]["TEXCOORD_0"] = uv_accessor[p["attributes"]["POSITION"]]
         p.setdefault("material", len(materials) - 1)
     doc["buffers"][0]["byteLength"] = len(new)
     return new, {"textured": True, "texture_px": [size[0], size[1]], "texture_bytes": len(texture),
-                 "uv_box": {"x": [x0, x1], "y": [y0, y1]}}
+                 "uv_box": {"x": [x0, x1], "y": [y0, y1]}, "back_color": list(base), "strip_px": strip,
+                 "triangles_front": n_front, "triangles_back": n_back}

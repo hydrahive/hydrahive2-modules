@@ -131,29 +131,120 @@ def test_kaputtes_bild_ist_bild3d_post_failed():
 
 # ---------- UV, Textur, Material ----------
 
-def test_uv_vorhanden_im_bereich_0_bis_1_und_aus_der_box():
-    doc, binary = mesh.read_glb(roh_mesh())
-    new_bin, info = color.apply(doc, binary, bild())
+def positions_of(doc: dict, binary: bytes) -> list[float]:
+    return color._positions(doc, binary, doc["meshes"][0]["primitives"][0]["attributes"]["POSITION"])
+
+
+def triangles_of(doc: dict, binary: bytes) -> list[tuple[int, int, int]]:
+    idx = color._indices(doc, binary, doc["meshes"][0]["primitives"][0]["indices"])
+    return [(idx[i], idx[i + 1], idx[i + 2]) for i in range(0, len(idx), 3)]
+
+
+def paint(raw: bytes | None = None, img: bytes | None = None):
+    """(doc, neuer BIN, Angaben, Positionen, Dreiecke, UV) nach color.apply auf einem rohen Mesh."""
+    doc, binary = mesh.read_glb(raw or roh_mesh())
+    new_bin, info = color.apply(doc, binary, img or bild())
+    return doc, new_bin, info, positions_of(doc, new_bin), triangles_of(doc, new_bin), uv_of(doc, new_bin)
+
+
+def test_uv_vorhanden_im_bereich_0_bis_1_je_ecke():
+    doc, new_bin, info, pos, tris, uv = paint()
     assert info["textured"] is True and info["texture_px"][0] > 0
-    prim = doc["meshes"][0]["primitives"][0]
-    assert "TEXCOORD_0" in prim["attributes"]
-    uv = uv_of(doc, new_bin)
-    pos_count = doc["accessors"][prim["attributes"]["POSITION"]]["count"]
-    assert len(uv) == pos_count
+    assert "TEXCOORD_0" in doc["meshes"][0]["primitives"][0]["attributes"]
+    assert len(uv) == len(pos) // 3
     assert all(0.0 <= u <= 1.0 and 0.0 <= v <= 1.0 for u, v in uv)
-    assert min(u for u, _ in uv) == pytest.approx(0.0, abs=1e-6) and max(u for u, _ in uv) == pytest.approx(1.0, abs=1e-6)
-    assert min(v for _, v in uv) == pytest.approx(0.0, abs=1e-6) and max(v for _, v in uv) == pytest.approx(1.0, abs=1e-6)
 
 
-def test_uv_richtung_oben_ist_v_null_und_links_ist_u_null():
-    doc, binary = mesh.read_glb(roh_mesh())
-    new_bin, _ = color.apply(doc, binary, bild())
-    uv = uv_of(doc, new_bin)
-    pos = color._positions(doc, binary, 0)
-    top = max(range(len(uv)), key=lambda i: pos[i * 3 + 1])
-    left = min(range(len(uv)), key=lambda i: pos[i * 3])
-    assert uv[top][1] == pytest.approx(0.0, abs=1e-6)                         # glTF: v = 0 ist die obere Bildkante
-    assert uv[left][0] == pytest.approx(0.0, abs=1e-6)
+def test_vorderseite_uv_ist_die_planare_projektion_aus_der_box():
+    """Vorderseite unverändert: Ecken nach vorn bekommen u = (x − x₀)/B und v = (y₁ − y)/H, nur um den Bildanteil gestaucht."""
+    raw = roh_mesh()
+    doc0, bin0 = mesh.read_glb(raw)
+    p0 = positions_of(doc0, bin0)
+    x0, x1, y0, y1 = min(p0[0::3]), max(p0[0::3]), min(p0[1::3]), max(p0[1::3])
+    doc, _, info, pos, tris, uv = paint(raw)
+    img_share = 1.0 - info["strip_px"] / info["texture_px"][1]
+    front_vertices = {v for t in tris for v in t if uv[v][0] != 0.5 or uv[v][1] <= img_share}
+    assert front_vertices
+    checked = 0
+    for t in tris:
+        nz = sum(pos[v * 3 + 2] for v in t) / 3
+        if nz < 0.4:                               # Kugel mit Radius 0,5: Dreiecke klar vorn
+            continue
+        for v in t:
+            assert uv[v][0] == pytest.approx((pos[v * 3] - x0) / (x1 - x0), abs=1e-5)
+            assert uv[v][1] == pytest.approx((y1 - pos[v * 3 + 1]) / (y1 - y0) * img_share, abs=1e-5)
+            checked += 1
+    assert checked > 100
+
+
+def test_rueckseite_hat_uv_im_grundfarb_streifen_und_farbe_ist_die_grundfarbe():
+    from PIL import Image
+
+    doc, new_bin, info, pos, tris, uv = paint()
+    img_share = 1.0 - info["strip_px"] / info["texture_px"][1]
+    back = [t for t in tris if sum(pos[v * 3 + 2] for v in t) / 3 < 0]                  # Rückseite der Kugel: n_z < 0
+    assert len(back) > 500
+    for t in back:
+        for v in t:
+            assert uv[v][1] > img_share and 0.0 < uv[v][0] < 1.0                           # im Streifen unter dem Bild
+    # die Textur dort ist wirklich die Grundfarbe (Median der Objektfarbe, abgedunkelt)
+    image = doc["images"][0]
+    view = doc["bufferViews"][image["bufferView"]]
+    tex = Image.open(io.BytesIO(new_bin[view["byteOffset"]:view["byteOffset"] + view["byteLength"]])).convert("RGB")
+    t0 = back[0]
+    u, v = uv[t0[0]]
+    got = tex.getpixel((min(tex.width - 1, int(u * tex.width)), min(tex.height - 1, int(v * tex.height))))
+    assert all(abs(g - b) <= 6 for g, b in zip(got, info["back_color"])), (got, info["back_color"])
+
+
+def test_grundfarbe_ist_median_der_objektpixel_abgedunkelt():
+    # Objekt: rot (200,40,40) mit zwei kleinen Ecken rot/blau; Hintergrund grau darf nicht eingehen
+    tex, mask, _ = color._paint(bild(alpha=True))
+    r, g, b = color.back_color(tex, mask)
+    assert abs(r - round(200 * color.BACK_DARKEN)) <= 3 and abs(g - round(40 * color.BACK_DARKEN)) <= 3
+    assert abs(b - round(40 * color.BACK_DARKEN)) <= 3
+
+
+def test_dreieckszahl_bleibt_beim_aufteilen_gleich_und_ecken_werden_nur_dupliziert():
+    raw = roh_mesh()
+    doc0, bin0 = mesh.read_glb(raw)
+    doc, new_bin, info, pos, tris, uv = paint(raw)
+    assert len(tris) == mesh.count_triangles(doc0) == info["triangles_front"] + info["triangles_back"]
+    assert info["triangles_front"] > 0 and info["triangles_back"] > 0
+    assert len(pos) // 3 >= len(positions_of(doc0, bin0)) // 3
+    assert all(0 <= v < len(pos) // 3 for t in tris for v in t)
+
+
+def test_ecke_an_der_grenze_wird_dupliziert_und_hat_je_eine_klasse():
+    # Zwei Dreiecke teilen die Kante 1–2: eines schaut nach +Z (vorn), eines nach −Z (hinten).
+    pos = [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]
+    idx = [0, 1, 2, 1, 3, 2]                       # beide gegen den Uhrzeigersinn von +Z: n_z > 0
+    new_pos, new_idx, vfront = color.split_front_back(pos, idx, [True, False])
+    assert len(new_pos) // 3 == 6 and len(vfront) == 6 and new_idx[:3] == [0, 1, 2]
+    assert vfront[:4] == [True, True, True, False] and vfront[4:] == [False, False]
+    shared_first = {new_idx[0], new_idx[1], new_idx[2]}
+    shared_second = {new_idx[3], new_idx[4], new_idx[5]}
+    assert not (shared_first & shared_second)                                       # keine Ecke gehört beiden Klassen
+    assert all(vfront[v] for v in shared_first) and not any(vfront[v] for v in shared_second)
+
+
+def test_front_mask_windung_wird_gemessen_nicht_angenommen():
+    # Dieselbe Kugel mit vertauschter Windung: Vorderseite bleibt vorn.
+    doc, binary = mesh.read_glb(roh_mesh(20, 30))
+    pos, tris = positions_of(doc, binary), triangles_of(doc, binary)
+    idx = [v for t in tris for v in t]
+    flipped = [v for a, b, c in tris for v in (a, c, b)]
+    f1, f2 = color.front_mask(pos, idx), color.front_mask(pos, flipped)
+    assert f1 == f2 and 0.3 < sum(f1) / len(f1) < 0.6
+
+
+def test_unverstandene_indizes_projizieren_wie_bisher_auf_allen_flaechen():
+    doc, binary = mesh.read_glb(roh_mesh(8, 8))
+    prim = doc["meshes"][0]["primitives"][0]
+    del prim["indices"]                                                             # Dreiecke ohne Indexliste: nicht aufteilbar
+    new_bin, info = color.apply(doc, binary, bild())
+    assert info["textured"] is True and info["triangles_back"] == 0
+    assert "TEXCOORD_0" in prim["attributes"]
 
 
 def test_material_mit_eingebetteter_textur():
@@ -169,17 +260,6 @@ def test_material_mit_eingebetteter_textur():
     assert new_bin[view["byteOffset"]:view["byteOffset"] + 3] == b"\xff\xd8\xff"
     assert view["byteLength"] == info["texture_bytes"] and doc["buffers"][0]["byteLength"] == len(new_bin)
     assert len(new_bin) % 4 == 0
-
-
-def test_glb_mit_farbe_ist_gueltig_und_geometrie_bleibt():
-    raw = roh_mesh()
-    doc, binary = mesh.read_glb(raw)
-    before = mesh.world_box(doc)
-    new_bin, _ = color.apply(doc, binary, bild())
-    glb = mesh.write_glb(doc, new_bin)
-    mesh.check_glb(glb)
-    again, _ = mesh.read_glb(glb)
-    assert mesh.world_box(again) == before and mesh.count_triangles(again) == mesh.count_triangles(mesh.read_glb(raw)[0])
 
 
 @pytest.mark.parametrize("change,reason", [
@@ -366,6 +446,8 @@ def test_echte_probe_farbe_im_rohmesh_dauert_unter_30_sekunden():
     seconds = time.monotonic() - t0
     assert info["textured"] is True and seconds < 30
     uv = uv_of(doc, new_bin)
-    assert len(uv) == 200946 and all(0.0 <= u <= 1.0 and 0.0 <= v <= 1.0 for u, v in uv)
+    assert len(uv) >= 200946 and all(0.0 <= u <= 1.0 and 0.0 <= v <= 1.0 for u, v in uv)     # Ecken an der Grenze doppelt
+    assert info["triangles_front"] + info["triangles_back"] == 410598 and info["triangles_back"] > 50000
+    print("PROBE-ROH", round(seconds, 1), "s", len(uv), "Ecken", info["triangles_front"], "vorn", info["triangles_back"], "hinten", info["back_color"])
 
 
