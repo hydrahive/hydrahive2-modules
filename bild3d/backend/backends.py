@@ -2,11 +2,11 @@
 
 Ein Backend rechnet aus Bildern ein rohes GLB. Vorgesehen sind drei Wege, nur einer ist in E1a gebaut:
 
-- ``lokal``      ComfyUI auf dem eigenen GPU-Rechner (E2),
+- ``lokal``      ComfyUI auf dem eigenen GPU-Rechner (`comfyui_backend.py`, E2a),
 - ``federation`` Auftrag an einen gekoppelten Partner mit GPU (E2b),
 - ``fake``       deterministisches Fake-Backend für Tests (`fake_backend.py`).
 
-In E1a ist **kein** echtes Backend eingerichtet: `current()` liefert dann `None`, und `image_to_3d` antwortet mit dem Fehler
+Ist kein lokales ComfyUI eingetragen, liefert `current()` `None`, und `image_to_3d` antwortet mit dem Fehler
 `bild3d_no_backend`. Es gibt nie einen Rückfall auf einen Anbieter in der Cloud und keinen Netzaufruf nach außen.
 Das Fake-Backend wird nur von Tests über `set_backend()` eingesetzt; eine Einstellung, die es in Betrieb aktiviert, gibt es nicht.
 
@@ -67,8 +67,16 @@ _ACTIVE: Backend | None = None
 
 
 def current() -> Backend | None:
-    """Das eingerichtete Backend oder `None` (dann gilt `bild3d_no_backend`)."""
-    return _ACTIVE
+    """Das eingerichtete Backend oder `None` (dann gilt `bild3d_no_backend`).
+
+    Ein per `set_backend` gesetztes Backend (nur Tests) gewinnt. Sonst das lokale ComfyUI aus der Runtime-Konfiguration
+    (`comfyui_backend.configured_backend`), wenn dort eines mit lokaler Adresse eingetragen ist; sonst `None`.
+    """
+    if _ACTIVE is not None:
+        return _ACTIVE
+    from .comfyui_backend import configured_backend
+
+    return configured_backend()
 
 
 def set_backend(backend: Backend | None) -> None:

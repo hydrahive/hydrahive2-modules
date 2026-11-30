@@ -9,6 +9,15 @@ TEXTS: dict[str, str] = {
     "bild3d_node_missing": (
         "`node` fehlt auf diesem Server, deshalb kann das Modell nicht verkleinert werden. Ein Admin muss Node.js "
         "installieren. Ohne die Verkleinerung wird kein Modell abgelegt."),
+    "bild3d_model_missing": (
+        "Das 3D-Modell fehlt auf dem GPU-Rechner. Es wird nicht automatisch geladen: Ein Admin muss es erst nach "
+        "Bestätigung von Größe und Lizenz bereitstellen."),
+    "bild3d_backend_unreachable": (
+        "Der GPU-Rechner (ComfyUI) ist nicht erreichbar oder antwortet mit einem Fehler. Ein Admin muss prüfen, ob die "
+        "lokale Medien-Runtime läuft. Der Auftrag kann danach neu gestartet werden."),
+    "bild3d_backend_not_local": (
+        "Das eingetragene 3D-Backend ist nicht lokal (erlaubt ist nur http://127.0.0.1 oder http://localhost). "
+        "Ein Auftrag verlässt nie den eigenen Rechner."),
     "bild3d_bad_path": "Der Pfad ist nicht erlaubt. Erlaubt sind nur normale Dateien im eigenen Workspace, ohne `..` und ohne Symlinks.",
     "bild3d_bad_image": "Das Bild ist nicht brauchbar. Erlaubt sind PNG, JPEG und WebP bis 20 MB und 8192 Pixel je Seite.",
     "bild3d_bad_input": "Eine Eingabe ist ungültig.",

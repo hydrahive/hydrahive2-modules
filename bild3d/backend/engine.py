@@ -106,6 +106,9 @@ async def _start(job: dict, backend: Backend | None) -> None:
     except _Timeout:
         _fail(jid, ("running",), "bild3d_backend_lost", "Backend antwortet nicht")
         return
+    except Bild3dError as err:                                  # Backend nennt den Grund selbst (Modell fehlt, nicht erreichbar …)
+        _fail(jid, ("running",), err.code, err.detail)
+        return
     except Exception as exc:                                    # noqa: BLE001
         logger.warning("bild3d: Abgabe fehlgeschlagen (%s)", type(exc).__name__)
         _fail(jid, ("running",), "bild3d_backend_error", "Abgabe fehlgeschlagen")
@@ -119,6 +122,9 @@ async def _finish(job: dict, backend: Backend) -> None:
     jid, ref = job["id"], job["backend_ref"]
     try:
         glb = await _call(backend.fetch_result(ref))
+    except Bild3dError as err:
+        _fail(jid, ("post",), err.code, err.detail)
+        return
     except Exception as exc:                                    # noqa: BLE001
         logger.warning("bild3d: Ergebnis holen fehlgeschlagen (%s)", type(exc).__name__)
         _fail(jid, ("post",), "bild3d_backend_lost", "Ergebnis nicht abholbar")
