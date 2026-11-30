@@ -346,6 +346,8 @@ async def process(raw: bytes, *, max_triangles: int, height_m: float, timeout_s:
             new_bin, paint = await asyncio.to_thread(color.apply, doc_raw, bin_raw, image)
             if paint["textured"]:
                 raw = write_glb(doc_raw, new_bin)           # UV und Textur sitzen im Roh-Mesh; gltfpack nimmt sie mit
+        except Bild3dError as err:                          # Bild nicht lesbar: grau, kein Grund zum Scheitern
+            paint = {"textured": False, "reason": err.detail or "Farbe nicht möglich"}
         except (KeyError, TypeError, ValueError, IndexError, AttributeError, RecursionError):
             paint = {"textured": False, "reason": "Farbe nicht möglich (Aufbau des Modells)"}
 

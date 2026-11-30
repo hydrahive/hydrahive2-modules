@@ -72,10 +72,13 @@ Ein fertiger Auftrag legt zwei Dateien im Ordner `models/` deines Workspace ab:
 
 - `models/<name>.glb` – das Modell. Der Name kommt vom Bild; gibt es ihn schon, hängt die Werkstatt `-2`, `-3` an.
 - `models/<name>.json` – Messwerte: Dreiecke vorher und nachher, Größe der Datei vorher und nachher, Maße (`box`), `height_m`,
-  Maßstab und Dauer der Nachbearbeitung. Dort steht `postprocessed: true`.
+  Maßstab und Dauer der Nachbearbeitung. Dort steht `postprocessed: true`, und `textured: true` mit der Texturgröße (`texture_px`),
+  wenn das Modell Farbe bekommen hat.
 
 Die Nachbearbeitung macht aus der Rohausgabe ein Webmodell:
 
+- **Gefärbt:** Das Eingabebild wird von vorn auf das Modell gelegt und als Textur eingebettet (siehe unten bei „Gut zu wissen“,
+  wie gut das ist). Das geschieht vor dem Vereinfachen. Ist das Bild nicht mehr lesbar, bleibt das Modell grau.
 - **Vereinfacht** auf höchstens `max_triangles` (mit 5 % Toleranz).
 - **Ausgerichtet:** Y ist oben, die Unterkante liegt auf Y = 0, die Mitte liegt bei X = 0 und Z = 0, und die Höhe entspricht
   `height_m` in Metern. Das steht als Verschiebung und Maßstab am Wurzelknoten; die Form selbst bleibt unverändert.
@@ -113,8 +116,11 @@ Die Seite muss über einen Webserver geöffnet werden, nicht direkt als Datei. D
 - **Modell und Lizenz.** Vorgesehen ist Hunyuan3D 2.1. Seine Lizenz (Tencent) gilt **nicht in der EU, in Großbritannien und in
   Südkorea**, auch nicht für die erzeugten Modelle. Die Nutzung geschieht auf eigene Verantwortung; das ist keine Rechtsberatung.
   Es wird kein Modell ohne Bestätigung von Größe und Lizenz geladen.
-- **Noch nicht vorhanden:** Farbe und Textur aus dem Eingabebild (die Rohausgabe des vorgesehenen Modells enthält nur die Form),
-  eine Seite in der Oberfläche mit 3D-Ansicht und Galerie, und der Druck-Export. Wer es heute braucht, bekommt nur die Form.
+- **Farbe ist eine Näherung.** Das Modell selbst liefert nur die Form. Die Farbe kommt aus dem Eingabebild, das von vorn auf das
+  Modell projiziert wird. Von vorn sieht das Modell dem Bild sehr ähnlich. Von der Seite und von hinten ist die Farbe nur
+  geschätzt: Flächen, die schräg zur Kamera stehen, wirken in Streifen gezogen, und die Rückseite zeigt dieselbe Farbverteilung
+  wie die Vorderseite. Hilfreich ist ein Bild, auf dem das Objekt frei steht und gut zu sehen ist.
+- **Noch nicht vorhanden:** eine Seite in der Oberfläche mit 3D-Ansicht und Galerie, und der Druck-Export.
 - **Geteilte Grafikkarte.** Die Sperre „ein Auftrag“ gilt nur innerhalb der 3D-Werkstatt. Bild- und Videoaufträge auf derselben
   Karte sind nicht abgestimmt und können einen 3D-Lauf verdrängen.
 - **Typische Meldungen:** `bild3d_no_backend` (kein Backend), `bild3d_node_missing` (`node` fehlt auf dem Server, das Modell wird
