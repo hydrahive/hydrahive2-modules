@@ -299,3 +299,19 @@ def test_manifest_schuetzt_die_seite_mit_admin_only():
     cap = next(c for c in manifest["capabilities"] if c["id"] == "module.bild3d")
     assert cap["default"] == "admin_only"
     assert os.path.exists(MODULE_DIR / "frontend" / "index.tsx")
+
+
+# ---------- Hilfe (P9) und Menüpunkt ----------
+
+def test_p9_hilfe_beschreibt_die_seite_und_nicht_mehr_keine_seite():
+    text = (MODULE_DIR / "frontend" / "help" / "de" / "bild3d.md").read_text(encoding="utf-8")
+    assert "keine Seite in der Oberfläche" not in text and "noch keine\nSeite" not in text
+    assert "## Die Seite „3D-Werkstatt“" in text
+    for wort in ("Projekt", "Zustand", "Ansehen", "Herunterladen", "Abbrechen", "deine eigenen", "Medien", "image_to_3d"):
+        assert wort in text, wort
+
+
+def test_menuepunkt_ist_im_index_deklariert():
+    index = (MODULE_DIR / "frontend" / "index.tsx").read_text(encoding="utf-8")
+    assert 'path: "/bild3d"' in index and 'icon: "Box"' in index and 'group: "working"' in index and 'area: "medien"' in index
+    assert "roles: []" in index                              # Rechte kommen aus der Freigabe module.bild3d, nicht aus Rollen im Menü

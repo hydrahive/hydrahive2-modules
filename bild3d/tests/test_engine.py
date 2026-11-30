@@ -439,10 +439,13 @@ def test_register_haengt_migration_job_und_alle_werkzeuge_ein():
 
     class Ctx:
         def __init__(self):
-            self.migrations, self.jobs, self.tools = None, [], []
+            self.migrations, self.jobs, self.tools, self.routers = None, [], [], []
 
         def register_migrations(self, rel):
             self.migrations = rel
+
+        def register_router(self, router):
+            self.routers.append(router)
 
         def register_job(self, name, fn, interval_seconds, *, initial_delay_seconds=5.0):
             self.jobs.append((name, fn, interval_seconds))
@@ -456,6 +459,7 @@ def test_register_haengt_migration_job_und_alle_werkzeuge_ein():
     assert [(n, f) for n, f, _ in ctx.jobs] == [("tick", engine.tick)] or [n for n, _, _ in ctx.jobs] == ["tick"]
     assert all(interval > 0 for _, _, interval in ctx.jobs)
     assert sorted(t.name for t in ctx.tools) == ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+    assert len(ctx.routers) == 1                                  # E3: Routen für die Seite „3D-Werkstatt“
 
 
 # --- Nachbearbeitung im Zustand post (E1d) -----------------------------------------------------------------------------
