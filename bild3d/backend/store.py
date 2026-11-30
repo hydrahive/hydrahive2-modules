@@ -63,7 +63,7 @@ def active() -> list[dict[str, Any]]:
     marks = ",".join("?" * len(ACTIVE))
     with db() as conn:
         rows = conn.execute(
-            f"SELECT * FROM module_bild3d_jobs WHERE state IN ({marks}) ORDER BY created_at, id", ACTIVE,
+            f"SELECT * FROM module_bild3d_jobs WHERE state IN ({marks}) ORDER BY created_at, rowid", ACTIVE,  # rowid = Eintragsreihenfolge bei gleicher Zeit (FIFO)
         ).fetchall()
     return [dict(r) for r in rows]
 
