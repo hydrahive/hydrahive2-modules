@@ -6,7 +6,6 @@ Begründung übersprungen, wenn es sie nicht gibt.
 from __future__ import annotations
 
 import asyncio
-import functools
 import http.server
 import json
 import math

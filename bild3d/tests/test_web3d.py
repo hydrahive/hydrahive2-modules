@@ -9,7 +9,6 @@ import functools
 import hashlib
 import http.server
 import json
-import os
 import shutil
 import sys
 import threading
