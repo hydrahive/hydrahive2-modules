@@ -117,6 +117,17 @@ Server und kennt Tills Logins nicht. Viele Aufgaben scheitern daran, dass der Bu
 - Protokoll-Version wird beim Verbindungsaufbau ausgehandelt.
 - Projekt-Agent nur, wenn Nutzer des Laufs = Besitzer des Agenten = Besitzer des Schlüssels.
 
+### 5.5 Download der Erweiterung als ZIP (Till, 30.11.2026: „wir machen 1“)
+- Im Cockpit, **Profil → Browser koppeln**, gibt es den Knopf **Erweiterung herunterladen (ZIP)**, direkt über dem Kopplungs-Code,
+  mit einer Anleitung in drei Zeilen (entpacken, in Chrome unter „Erweiterungen“ den Entwicklermodus einschalten, „Entpackte
+  Erweiterung laden“).
+- Das ZIP wird **beim Abruf** aus dem Ordner `browser-extension/` der installierten Version gebaut (keine Datei im Repo, kein
+  Build-Schritt); es passt damit immer zum installierten Kern. **Nicht** ins ZIP: `tests/`, `package.json`, versteckte Dateien.
+  Das ZIP enthält keine Schlüssel und keine Servernamen.
+- Nur mit Login (Sitzung oder API-Key), wie die übrigen Downloads; nie mit einem Browser-Schlüssel `hhb_`.
+- Ein eigener Bereich „WKS-Tools“ ist **nicht** Teil dieser Etappe; er lohnt sich erst, wenn es mehr als einen Download gibt
+  (Task d0185f5f). Der Rechner-Client des Mining-Moduls (`mining/rig/install.sh`) ist ein eigener Weg und bleibt unberührt.
+
 ## 6. Was der Umsetzung überlassen bleibt
 
 - Ort im Repo (Vorschlag: eigenes Verzeichnis im Kern-Repo, z. B. `browser-extension/`, weil Kopplung und Werkzeuge im Kern
@@ -158,6 +169,12 @@ Server und kennt Tills Logins nicht. Viele Aufgaben scheitern daran, dass der Bu
 - **B11** Klicken/Tippen nur nach Bestätigung je Aktion im Popup (Test: ohne Bestätigung nicht ausgeführt; Bestätigung nur über den
   Browser-Schlüssel des Nutzers).
 - **B12** Projekt-Agent nur mit Schalter (Standard aus, nur Besitzer setzt ihn), wirkt ab dem nächsten Lauf.
+
+**Download (§5.5)**
+- **B14** Das ZIP enthält `manifest.json`, `popup.*`, `options.*`, `styles.css`, `src/` und `README.md`, aber weder `tests/` noch
+  `package.json`; das entpackte `manifest.json` ist byte-gleich zu dem auf dem Server (Test). Ohne Login 401, mit
+  Browser-Schlüssel `hhb_` 401, mit Login 200 `application/zip` mit Dateiname inklusive Version (Tests mit Gegenprobe).
+- **B15** Im Profil: Knopf mit Anleitung; Fehler beim Herunterladen sichtbar (nicht still).
 
 **Querschnitt**
 - **B13** Sicherheits-Review je Etappe; Hilfe-Artikel (Kern) nach `ziele/hilfe-aktuell.md`.
