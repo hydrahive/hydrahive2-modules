@@ -340,7 +340,8 @@ def test_reihenfolge_ist_die_des_anlegens(workspace, fake):
 
 def test_gegenprobe_ohne_sperre_wuerden_alle_gleichzeitig_laufen(workspace, fake, monkeypatch):
     """Zeigt, dass der Test oben die Sperre prüft: mit gefälschtem „kein Backend belegt“ starten beide."""
-    a, b = make_job(workspace, name="a"), make_job(workspace, name="b")
+    make_job(workspace, name="a")
+    make_job(workspace, name="b")
     real_active = store.active
     monkeypatch.setattr(engine.store, "active", lambda: [dict(j, backend="anderes") if j["state"] != "queued" else j for j in real_active()])
     ticks(2)
