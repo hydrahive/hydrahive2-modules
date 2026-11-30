@@ -1,0 +1,63 @@
+import { Bild3dPage } from "./Bild3dPage"
+
+export const routes = [{ path: "/bild3d", element: <Bild3dPage /> }]
+export const nav = [{ path: "/bild3d", icon: "Box", labelKey: "bild3d", group: "working", area: "medien", roles: [], cockpit: true }]
+
+export const i18n = {
+  de: { bild3d: {
+    "bild3d": "3D-Werkstatt",
+    "title": "3D-Werkstatt",
+    "project": "Projekt",
+    "select_project": "Projekt wählen",
+    "no_projects": "Keine Projekte",
+    "jobs": "Meine Aufträge",
+    "viewer": "3D-Ansicht",
+    "empty_title": "Noch keine 3D-Aufträge in diesem Projekt.",
+    "empty_hint": "Aufträge startet ein Agent mit image_to_3d. Sobald einer läuft oder fertig ist, erscheint er hier.",
+    "state_queued": "wartet",
+    "state_running": "wird berechnet",
+    "state_post": "wird abgelegt",
+    "state_done": "fertig",
+    "state_failed": "fehlgeschlagen",
+    "state_cancelled": "abgebrochen",
+    "error_unknown": "Der Auftrag ist fehlgeschlagen.",
+    "info": "{{triangles}} Dreiecke · {{size}} · {{color}}",
+    "color_yes": "mit Farbe",
+    "color_no": "grau",
+    "view": "Ansehen",
+    "download": "Herunterladen",
+    "cancel": "Abbrechen",
+    "viewer_empty": "Wähle einen fertigen Auftrag und klicke „Ansehen“, um das Modell zu drehen.",
+    "viewer_loading": "Modell wird geladen…",
+    "viewer_error": "Das Modell konnte nicht angezeigt werden. Prüfe, ob dein Browser WebGL kann.",
+    "viewer_hint": "Ziehen = drehen · Rad = zoomen · Rechtsklick = verschieben"
+  } },
+  en: { bild3d: {
+    "bild3d": "3D workshop",
+    "title": "3D workshop",
+    "project": "Project",
+    "select_project": "Select a project",
+    "no_projects": "No projects",
+    "jobs": "My jobs",
+    "viewer": "3D view",
+    "empty_title": "No 3D jobs in this project yet.",
+    "empty_hint": "An agent starts jobs with image_to_3d. As soon as one is running or done, it shows up here.",
+    "state_queued": "waiting",
+    "state_running": "calculating",
+    "state_post": "saving",
+    "state_done": "done",
+    "state_failed": "failed",
+    "state_cancelled": "cancelled",
+    "error_unknown": "The job failed.",
+    "info": "{{triangles}} triangles · {{size}} · {{color}}",
+    "color_yes": "coloured",
+    "color_no": "grey",
+    "view": "View",
+    "download": "Download",
+    "cancel": "Cancel",
+    "viewer_empty": "Pick a finished job and click “View” to rotate the model.",
+    "viewer_loading": "Loading model…",
+    "viewer_error": "The model could not be shown. Check that your browser supports WebGL.",
+    "viewer_hint": "Drag = rotate · wheel = zoom · right click = pan"
+  } },
+}
