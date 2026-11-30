@@ -172,3 +172,17 @@ Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Te
 
 **Querschnitt**
 - **P12** Reviewer und Sicherheits-Reviewer je Etappe (Pfade, Datei-Verarbeitung, Netz).
+
+## 8. Stand (01.12.2026, Buddy, belegt)
+- **PR #501** (Draft, CI grün, 256 Tests): E1 komplett (Aufträge, Werkzeuge `image_to_3d`, `image_to_3d_status`, `web3d_vendor`,
+  Pfad-/Bildprüfung, Nachbearbeitung mit gltfpack, three.js 0.184.0 im Modul, Hilfe), **E2a** (lokales ComfyUI-Backend, Ablauf
+  `workflows/hunyuan21.json`, `api_base` nur aus `llm.json` und nur localhost, `bild3d_model_missing` ohne Laden) und **Farbe**
+  (Projektion von vorn auf nach vorn gerichtete Flächen, Rückseite ruhige Grundfarbe).
+- **Echter Lauf** (Modul-Code gegen ComfyUI auf `.2`, Probe-Container): 46 s, 411 250 → 19 657 Dreiecke, ~90 KB ohne bzw.
+  ~240 KB mit Textur, steht auf dem Boden; Abbruch über `/interrupt` wirkt.
+- **Farbe, ehrlich:** vorne gut; Seiten mit harter Kante und gestreckten Resten; hinten ruhige Fläche. Für Dioramen mit Blick
+  von vorn brauchbar. Besser später über mehrere Ansichten oder die Blender-Erweiterung (Till baut sie).
+- **Kern-PR #857** gemergt (Modell-Katalog: Zusatzmodelle nach Bestätigung von Größe und Lizenz über den root-Ablauf; Hunyuan3D
+  2.1 erster Eintrag). Sicherheits-Review mit Auflagen umgesetzt; vorbestehender Befund F1 → eigener Task nach dem Wettbewerb.
+- **Offen:** Update auf `.2`, Modell im System-Fenster laden, Modul auf `.2` installieren, echter Lauf über das Werkzeug (P10);
+  E2b Föderations-Weg (braucht Kern „Dateien über Föderation“); E3 Oberfläche; E4 Druck.
