@@ -1,4 +1,5 @@
-"""Agentenwerkzeuge der 3D-Werkstatt: `image_to_3d` (Auftrag anlegen) und `image_to_3d_status` (Stand, Liste, Abbruch).
+"""Agentenwerkzeuge der 3D-Werkstatt: `image_to_3d` (Auftrag anlegen), `image_to_3d_status` (Stand, Liste, Abbruch) und
+`web3d_vendor` (three.js als Dateien in den Workspace legen, kein Download nötig).
 
 Beide Werkzeuge kehren sofort zurück: `image_to_3d` prüft nur Eingaben, Pfad und Bild und legt den Auftrag an; gerechnet wird
 im periodischen Job (`engine.tick`). Es gibt hier keinen Netzaufruf – ohne eingerichtetes Backend scheitert `image_to_3d`
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from hydrahive.tools.base import Tool, ToolContext, ToolResult
 
-from . import backends, clock, engine, images, post, store
+from . import backends, clock, engine, images, post, store, web3d
 from .errors import Bild3dError
 
 MIN_TRIANGLES, MAX_TRIANGLES, DEFAULT_TRIANGLES = 1000, 100_000, 20_000
@@ -244,4 +245,53 @@ IMAGE_TO_3D_STATUS = Tool(
     category="3d",
 )
 
-ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS)
+_LOAD_HINT = (
+    "So lädst du es: Lege die Seite in den Ordner `{target}/` und füge den Inhalt von `{html}` in ihr `<head>` ein (importmap). "
+    "Dann: `import * as THREE from 'three'; import {{ GLTFLoader }} from 'three/addons/loaders/GLTFLoader.js'; "
+    "import {{ MeshoptDecoder }} from 'three/addons/libs/meshopt_decoder.module.js';` und "
+    "`const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);` – ohne den Meshopt-Decoder lädt kein "
+    "Modell aus `image_to_3d`, weil diese GLBs `EXT_meshopt_compression` nutzen. Die Seite muss über einen Webserver "
+    "geöffnet werden (nicht per file://). three.js {version}; alles liegt lokal, es wird nichts aus dem Netz geladen."
+)
+
+
+def _vendor(args: dict, ctx: ToolContext) -> dict:
+    _require_allowed(ctx)
+    target = args.get("target")
+    if not isinstance(target, str) or not target.strip():
+        raise Bild3dError("bild3d_bad_input", "target (Ordner im Workspace, z. B. `diorama`) fehlt")
+    done = web3d.vendor_into(_workspace(ctx), target)
+    return {
+        "dir": done["dir"], "version": done["version"], "count": done["count"], "total_bytes": done["total_bytes"],
+        "files": [{"path": f["path"], "size": f["size"]} for f in done["files"]],
+        "importmap_json": done["importmap_json"], "importmap_html": done["importmap_html"], "importmap": done["importmap"],
+        "howto": _LOAD_HINT.format(target=done["target"], html=done["importmap_html"], version=done["version"]),
+    }
+
+
+async def _web3d_vendor(args: dict, ctx: ToolContext) -> ToolResult:
+    try:
+        return ToolResult.ok(await asyncio.to_thread(_vendor, args or {}, ctx))
+    except Bild3dError as err:
+        return _fail(err)
+
+
+WEB3D_VENDOR = Tool(
+    name="web3d_vendor",
+    description=(
+        "Kopiert three.js (feste, mitgelieferte Version samt GLTFLoader, Meshopt-, Draco- und KTX2-Decoder) nach "
+        "`<target>/vendor/three/` im Workspace und legt eine importmap-Vorlage dazu. Danach braucht eine Webseite keinen "
+        "Download und kein Netz. `target` ist ein Ordner im eigenen Workspace (z. B. `diorama`); fehlende Ordner werden "
+        "angelegt, Symlinks und `..` werden abgelehnt. Die Antwort enthält die Dateiliste und eine kurze Anleitung zum Laden."),
+    schema={
+        "type": "object",
+        "properties": {
+            "target": {"type": "string", "description": "Ordner relativ zum Workspace, in dem die Seite liegt, z. B. `diorama`."},
+        },
+        "required": ["target"],
+    },
+    execute=_web3d_vendor,
+    category="3d",
+)
+
+ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS, WEB3D_VENDOR)

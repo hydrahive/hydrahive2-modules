@@ -28,7 +28,7 @@ from hydrahive.runner.dispatcher import execute_tool
 from hydrahive.tools import REGISTRY, ToolContext, register_module_tools
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
-BOTH = ["image_to_3d", "image_to_3d_status"]
+ALL3 = ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
 
 
 def run(coro):
@@ -130,13 +130,14 @@ def ticks(n: int) -> None:
 
 # --- Registrierung ----------------------------------------------------------------------------------------------------
 
-def test_register_meldet_beide_werkzeuge_und_sie_passen_zum_manifest(registered):
-    assert sorted(t.name for t in registered.tools) == BOTH
+def test_register_meldet_alle_werkzeuge_und_sie_passen_zum_manifest(registered):
+    assert sorted(t.name for t in registered.tools) == ALL3
     manifest = ModuleManifest.load(MODULE_DIR / "manifest.json")
     capability = next(c for c in manifest.capabilities if c.id == "bild3d.agents")
-    assert sorted(capability.tools) == BOTH
-    assert sorted(manifest.agent_areas[0]["tools"]) == BOTH
+    assert sorted(capability.tools) == ALL3
+    assert sorted(manifest.agent_areas[0]["tools"]) == ALL3
     assert REGISTRY["image_to_3d"].module_id == "bild3d" and REGISTRY["image_to_3d_status"].module_id == "bild3d"
+    assert REGISTRY["web3d_vendor"].module_id == "bild3d"
     assert registered.migrations_rel == "migrations" and [j.name for j in registered.jobs] == ["tick"]
 
 
@@ -472,7 +473,7 @@ def test_p6a_manifest_deklariert_admin_only_und_bereich_standard_aus(registered,
     from hydrahive.agents._area_registry import all_areas
 
     area = next(a for a in all_areas("de") if a["id"] == "mesh_workshop")
-    assert area["source"] == "bild3d" and area["tools"] == BOTH
+    assert area["source"] == "bild3d" and area["tools"] == ALL3
     state = next(s for s in area_state.area_states({"tools": []}) if s["id"] == "mesh_workshop")
     assert state["state"] == "off"                                                  # Standard: aus
 
@@ -481,12 +482,12 @@ def test_p6a_ohne_eingeschalteten_bereich_sind_die_werkzeuge_nicht_sichtbar(regi
     agent = {"tools": ["file_read"]}
     assert effective_tool_names(agent, username=admin, project=None) == ["file_read"]      # auch für Admins: Schalter aus
     state = next(s for s in area_state.area_states(agent) if s["id"] == "mesh_workshop")
-    assert state["state"] == "off" and state["missing"] == BOTH
+    assert state["state"] == "off" and state["missing"] == ALL3
 
 
-def test_p6a_mit_eingeschaltetem_bereich_sieht_der_admin_beide_werkzeuge(registered, area_module, admin):
+def test_p6a_mit_eingeschaltetem_bereich_sieht_der_admin_alle_werkzeuge(registered, area_module, admin):
     agent_tools = area_state.toggle(["file_read"], "mesh_workshop", True)
-    assert agent_tools == ["file_read", *BOTH]
+    assert agent_tools == ["file_read", *ALL3]
     assert effective_tool_names({"tools": agent_tools}, username=admin, project=None) == agent_tools
     assert next(s for s in area_state.area_states({"tools": agent_tools}) if s["id"] == "mesh_workshop")["state"] == "on"
 
@@ -507,18 +508,19 @@ def _dispatch(name: str, args: dict, user: str, workspace: Path, allowed: list[s
 
 
 def test_p6a_dispatcher_fuehrt_das_werkzeug_fuer_den_admin_aus(registered, workspace, admin, fake):
-    result = _dispatch("image_to_3d", {"image": "bild.png"}, admin, workspace, BOTH)
+    result = _dispatch("image_to_3d", {"image": "bild.png"}, admin, workspace, ALL3)
     assert result.success, result.error
     assert store.get(result.output["job_id"])["state"] == "queued"
-    listing = _dispatch("image_to_3d_status", {}, admin, workspace, BOTH)
+    listing = _dispatch("image_to_3d_status", {}, admin, workspace, ALL3)
     assert listing.success and listing.output["count"] == 1
 
 
 def test_p6a_dispatcher_verweigert_dem_nicht_admin(registered, workspace, normal, fake):
-    for name, args in (("image_to_3d", {"image": "bild.png"}), ("image_to_3d_status", {})):
-        result = _dispatch(name, args, normal, workspace, BOTH)
+    for name, args in (("image_to_3d", {"image": "bild.png"}), ("image_to_3d_status", {}), ("web3d_vendor", {"target": "x"})):
+        result = _dispatch(name, args, normal, workspace, ALL3)
         assert not result.success and "Keine Freigabe" in (result.error or "") and "bild3d.agents" in result.error, name
     assert fake.submitted == [] and store.active() == []
+    assert not (workspace / "x").exists()                                # web3d_vendor hat nichts geschrieben
 
 
 def test_p6a_dispatcher_verweigert_ohne_werkzeug_in_der_erlaubnisliste(registered, workspace, admin, fake):
@@ -542,14 +544,86 @@ def test_p6a_freigabe_fuer_einen_nutzer_macht_ihn_zulaessig(registered, workspac
     user_id = users.get_by_username(normal)["user_id"]
     grants.grant("bild3d.agents", "user", user_id, "use", actor_id="test")
     try:
-        assert _dispatch("image_to_3d", {"image": "bild.png"}, normal, workspace, BOTH).success
+        assert _dispatch("image_to_3d", {"image": "bild.png"}, normal, workspace, ALL3).success
     finally:
         with db() as conn:
             conn.execute("DELETE FROM access_capability_grants WHERE capability = ? AND subject_id = ?",
                          ("bild3d.agents", user_id))
-    assert not _dispatch("image_to_3d", {"image": "bild.png"}, normal, workspace, BOTH).success
+    assert not _dispatch("image_to_3d", {"image": "bild.png"}, normal, workspace, ALL3).success
 
 
 def test_unbekannter_nutzer_wird_abgelehnt(workspace, fake):
     result = create("gibt-es-nicht", workspace)
     assert not result.success and result.metadata["code"] == "bild3d_user_unknown"
+
+
+# --- web3d_vendor (P7 am Agenten-Werkzeug) ----------------------------------------------------------------------------
+
+def vendor(user: str, workspace: Path, **args):
+    return run(tools.WEB3D_VENDOR.execute(args, ctx_for(user, workspace)))
+
+
+def test_p7_web3d_vendor_ueber_den_dispatcher_fuer_den_admin(registered, workspace, admin):
+    import hashlib
+    import json as _json
+
+    result = _dispatch("web3d_vendor", {"target": "diorama"}, admin, workspace, ALL3)
+    assert result.success, result.error
+    out = result.output
+    manifest = _json.loads((MODULE_DIR / "vendor" / "three" / "MANIFEST.json").read_text())
+    assert sorted(f["path"] for f in out["files"]) == sorted(manifest["files"])         # genau die Liste, mit three.core.js
+    assert "build/three.core.js" in {f["path"] for f in out["files"]} and out["count"] == len(manifest["files"])
+    assert out["dir"] == "diorama/vendor/three" and out["total_bytes"] == sum(f["size"] for f in out["files"])
+    for rel, digest in manifest["files"].items():                                        # Prüfsumme der Kopie im Workspace
+        assert hashlib.sha256((workspace / "diorama" / "vendor" / "three" / rel).read_bytes()).hexdigest() == digest
+    assert (workspace / "diorama" / "vendor" / "three" / "importmap.html").is_file()
+    assert out["importmap"]["imports"]["three"] == "./vendor/three/build/three.module.js"
+
+
+def test_p7_web3d_vendor_antwort_erklaert_das_laden_mit_meshopt(registered, workspace, admin):
+    howto = _dispatch("web3d_vendor", {"target": "diorama"}, admin, workspace, ALL3).output["howto"]
+    for needle in ("importmap", "GLTFLoader", "setMeshoptDecoder(MeshoptDecoder)", "EXT_meshopt_compression",
+                   "meshopt_decoder.module.js", "diorama/vendor/three/importmap.html", "0.184.0"):
+        assert needle in howto, needle
+
+
+def test_p7_web3d_vendor_verweigert_dem_nicht_admin(registered, workspace, normal):
+    result = _dispatch("web3d_vendor", {"target": "diorama"}, normal, workspace, ALL3)
+    assert not result.success and "Keine Freigabe" in result.error and "bild3d.agents" in result.error
+    assert not (workspace / "diorama").exists()
+
+
+def test_p7_web3d_vendor_zweite_schranke_fuer_nicht_admin(workspace, normal):
+    result = vendor(normal, workspace, target="diorama")
+    assert not result.success and result.metadata["code"] == "bild3d_forbidden"
+    assert not (workspace / "diorama").exists()
+
+
+def test_p7_web3d_vendor_lehnt_pfad_ausbruch_ab(registered, workspace, workspace2, admin, tmp_path):
+    (workspace / "echt").mkdir()
+    os.symlink(workspace2, workspace / "fremd-link")
+    os.symlink(workspace / "echt", workspace / "innen-link")
+    for target in ("..", "../draussen", "a/../../draussen", "/etc", str(workspace2), "fremd-link", "innen-link/x", ""):
+        result = _dispatch("web3d_vendor", {"target": target}, admin, workspace, ALL3)
+        assert not result.success and result.error.startswith(("bild3d_bad_path:", "bild3d_bad_input:")), target
+    assert not (workspace2 / "vendor").exists() and not list((workspace / "echt").iterdir())
+    assert not (workspace.parent / "draussen").exists()
+
+
+def test_p7_web3d_vendor_ohne_target_ist_bad_input(registered, workspace, admin):
+    result = _dispatch("web3d_vendor", {}, admin, workspace, ALL3)
+    assert not result.success and result.error.startswith("bild3d_bad_input:")
+    assert vendor(admin, workspace, target=5).metadata["code"] == "bild3d_bad_input"
+
+
+def test_p7_web3d_vendor_zweimal_aufrufen_geht(registered, workspace, admin):
+    assert _dispatch("web3d_vendor", {"target": "a/b"}, admin, workspace, ALL3).success
+    again = _dispatch("web3d_vendor", {"target": "a/b"}, admin, workspace, ALL3)
+    assert again.success and again.output["dir"] == "a/b/vendor/three"
+
+
+def test_p7_web3d_vendor_ohne_eingeschalteten_bereich_nicht_sichtbar(registered, area_module, admin):
+    agent = {"tools": ["file_read"]}
+    assert "web3d_vendor" not in effective_tool_names(agent, username=admin, project=None)
+    on = area_state.toggle(["file_read"], "mesh_workshop", True)
+    assert "web3d_vendor" in effective_tool_names({"tools": on}, username=admin, project=None)

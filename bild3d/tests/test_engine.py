@@ -434,7 +434,7 @@ def test_leerer_tick_ohne_auftraege_tut_nichts(fake):
     assert fake.polls == 0 and fake.submitted == []
 
 
-def test_register_haengt_migration_job_und_beide_werkzeuge_ein():
+def test_register_haengt_migration_job_und_alle_werkzeuge_ein():
     import backend
 
     class Ctx:
@@ -455,7 +455,7 @@ def test_register_haengt_migration_job_und_beide_werkzeuge_ein():
     assert ctx.migrations == "migrations"
     assert [(n, f) for n, f, _ in ctx.jobs] == [("tick", engine.tick)] or [n for n, _, _ in ctx.jobs] == ["tick"]
     assert all(interval > 0 for _, _, interval in ctx.jobs)
-    assert sorted(t.name for t in ctx.tools) == ["image_to_3d", "image_to_3d_status"]
+    assert sorted(t.name for t in ctx.tools) == ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
 
 
 # --- Nachbearbeitung im Zustand post (E1d) -----------------------------------------------------------------------------
