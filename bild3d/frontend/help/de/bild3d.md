@@ -6,8 +6,26 @@ three.js-Szene stellen. Alles läuft lokal, kein Bild verlässt dein Netz und es
 
 **Wichtig vorab:** Das Modul ist in dieser Version nur die eine Hälfte. Verwaltung, Prüfung, Nachbearbeitung und die Werkzeuge
 sind fertig. Die Berechnung selbst übernimmt später ein Backend auf einem Rechner mit Grafikkarte; es ist noch **keins
-angeschlossen**. Solange das so ist, antwortet `image_to_3d` sofort mit dem Fehler `bild3d_no_backend`. Es gibt auch noch keine
-Seite in der Oberfläche; die 3D-Werkstatt bedienst du über Agenten.
+angeschlossen**. Solange das so ist, antwortet `image_to_3d` sofort mit dem Fehler `bild3d_no_backend`. Aufträge startest du
+über Agenten; die Seite **3D-Werkstatt** im Menü zeigt sie dir und lässt dich fertige Modelle ansehen.
+
+## Die Seite „3D-Werkstatt“
+
+Du findest sie im Menü im Bereich **Medien** (nur für Admins, wie die Werkzeuge). Sie ist zum **Ansehen** da, nicht zum Anlegen:
+Ein Bild hochladen oder einen Auftrag starten kannst du hier nicht, das macht ein Agent mit `image_to_3d`.
+
+1. Wähle oben links dein **Projekt**. Die Seite zeigt nur **deine eigenen** Aufträge in diesem Projekt.
+2. Jeder Auftrag zeigt den Bildnamen und den **Zustand**: *wartet*, *wird berechnet*, *wird abgelegt*, *fertig*,
+   *fehlgeschlagen* oder *abgebrochen*. Läuft er, siehst du einen Fortschrittsbalken; die Liste aktualisiert sich dann alle
+   paar Sekunden von selbst. Ist er fehlgeschlagen, steht der Grund darunter.
+3. Bei einem fertigen Auftrag stehen Dreiecke, Dateigröße und ob das Modell **Farbe** hat. Klicke **Ansehen**: Das Modell
+   erscheint rechts in der **3D-Ansicht**. Mit gedrückter Maustaste drehst du es, mit dem Rad zoomst du, mit der rechten
+   Maustaste verschiebst du es.
+4. **Herunterladen** speichert die `.glb`-Datei. **Abbrechen** gibt es nur, solange ein Auftrag noch läuft oder wartet.
+5. Ist die Liste leer, steht dort ein Hinweis: Aufträge startet ein Agent mit `image_to_3d`.
+
+Wenn die 3D-Ansicht schwarz bleibt oder eine Meldung zeigt, unterstützt dein Browser vermutlich kein WebGL. Die Datei lässt
+sich trotzdem herunterladen.
 
 ## So startest du
 
@@ -121,7 +139,7 @@ Die Seite muss über einen Webserver geöffnet werden, nicht direkt als Datei. D
   bekommen **eine ruhige Grundfarbe**, die aus dem Objekt im Bild berechnet wird (Mittelton der Objektfarben, etwas dunkler);
   ein gespiegeltes Vorderbild gibt es dort nicht mehr. Der Übergang zur Seite ist eine harte Kante, Details auf der Rückseite
   fehlen. Hilfreich ist ein Bild, auf dem das Objekt frei steht und gut zu sehen ist.
-- **Noch nicht vorhanden:** eine Seite in der Oberfläche mit 3D-Ansicht und Galerie, und der Druck-Export.
+- **Noch nicht vorhanden:** Bild hochladen und „In 3D umwandeln“ auf der Seite (das startet nur ein Agent), eine Galerie über mehrere Projekte und der Druck-Export.
 - **Geteilte Grafikkarte.** Die Sperre „ein Auftrag“ gilt nur innerhalb der 3D-Werkstatt. Bild- und Videoaufträge auf derselben
   Karte sind nicht abgestimmt und können einen 3D-Lauf verdrängen.
 - **Typische Meldungen:** `bild3d_no_backend` (kein Backend), `bild3d_node_missing` (`node` fehlt auf dem Server, das Modell wird
