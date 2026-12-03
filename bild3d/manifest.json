@@ -16,7 +16,7 @@
       "id": "bild3d.agents",
       "label": "Agentenwerkzeuge der 3D-Werkstatt",
       "default": "admin_only",
-      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor", "print_colors"]
     }
   ],
   "has_service": false,
@@ -31,7 +31,7 @@
         "en": "Turn an image into a 3D model (runs on the GPU machine, local only)"
       },
       "marks": ["costly"],
-      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor", "print_colors"]
     }
   ],
   "min_core_version": "2.0.0"

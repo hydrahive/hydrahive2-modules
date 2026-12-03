@@ -1,8 +1,11 @@
-"""Agentenwerkzeuge der 3D-Werkstatt: `image_to_3d` (Auftrag anlegen), `image_to_3d_status` (Stand, Liste, Abbruch) und
-`web3d_vendor` (three.js als Dateien in den Workspace legen, kein Download nötig).
+"""Agentenwerkzeuge der 3D-Werkstatt: `image_to_3d` (Auftrag anlegen), `image_to_3d_status` (Stand, Liste, Abbruch),
+`web3d_vendor` (three.js als Dateien in den Workspace legen, kein Download nötig) und `print_colors` (S2a Teil 2:
+texturiertes GLB → Druckfarben-3MF + Vorschau, siehe `printcolor/pipeline.py`).
 
-Beide Werkzeuge kehren sofort zurück: `image_to_3d` prüft nur Eingaben, Pfad und Bild und legt den Auftrag an; gerechnet wird
-im periodischen Job (`engine.tick`). Es gibt hier keinen Netzaufruf – ohne eingerichtetes Backend scheitert `image_to_3d`
+`image_to_3d` und `print_colors` kehren sofort zurück bzw. laufen synchron in einem Thread: `image_to_3d` prüft nur
+Eingaben, Pfad und Bild und legt den Auftrag an; gerechnet wird im periodischen Job (`engine.tick`). `print_colors`
+rechnet (GLB entpacken, Clustern, 3MF schreiben) direkt in `asyncio.to_thread`, weil die Rechnung nur Sekunden dauert
+und keinen GPU-Rechner braucht. Es gibt hier keinen Netzaufruf – ohne eingerichtetes Backend scheitert `image_to_3d`
 sofort mit `bild3d_no_backend`.
 
 Sichtbarkeit und Rechte regelt der Kern, nicht dieses Modul: Der Bereich `mesh_workshop` (Schalter im Agenten-Editor) bestimmt,
@@ -17,12 +20,14 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import re
 from pathlib import Path
 
 from hydrahive.tools.base import Tool, ToolContext, ToolResult
 
 from . import backends, clock, engine, images, post, store, web3d
 from .errors import Bild3dError
+from .printcolor import pipeline as printcolor_pipeline
 
 MIN_TRIANGLES, MAX_TRIANGLES, DEFAULT_TRIANGLES = 1000, 100_000, 20_000
 DEFAULT_HEIGHT_M, MAX_HEIGHT_M = 1.0, 100.0
@@ -32,6 +37,11 @@ MAX_ACTIVE_PER_USER = 5
 LIST_LIMIT = 20
 QUALITIES = ("fast", "good")
 CAPABILITY = "bild3d.agents"
+
+MIN_PRINT_COLORS, MAX_PRINT_COLORS, DEFAULT_PRINT_COLORS = 1, 9, printcolor_pipeline.DEFAULT_COLORS
+MAX_PALETTE_COLORS = 9
+MIN_HEIGHT_MM, MAX_HEIGHT_MM = 1.0, MAX_HEIGHT_M * 1000.0
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 _STATE_TEXT = {
     "queued": "wartet",
@@ -294,4 +304,83 @@ WEB3D_VENDOR = Tool(
     category="3d",
 )
 
-ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS, WEB3D_VENDOR)
+def _palette(value: object) -> list[str] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list) or not value:
+        raise Bild3dError("bild3d_bad_input", "palette muss eine nicht-leere Liste von Hex-Farben sein")
+    if len(value) > MAX_PALETTE_COLORS:
+        raise Bild3dError("bild3d_bad_input", f"palette darf höchstens {MAX_PALETTE_COLORS} Farben enthalten")
+    out = []
+    for item in value:
+        if not isinstance(item, str) or not _HEX_RE.match(item):
+            raise Bild3dError("bild3d_bad_input", "jede Palettenfarbe muss `#rrggbb` sein")
+        out.append(item.lower())
+    return out
+
+
+def _positive_float(value: object, name: str, low: float, high: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise Bild3dError("bild3d_bad_input", f"{name} muss eine Zahl sein")
+    number = float(value)
+    if not math.isfinite(number) or not low <= number <= high:
+        raise Bild3dError("bild3d_bad_input", f"{name} muss zwischen {low:g} und {high:g} liegen")
+    return number
+
+
+def _print_colors(args: dict, ctx: ToolContext) -> dict:
+    _require_allowed(ctx)
+    model = args.get("model")
+    if not isinstance(model, str) or not model.strip():
+        raise Bild3dError("bild3d_bad_input", "model (Pfad zum GLB im Workspace) fehlt")
+    palette = _palette(args.get("palette"))
+    colors = _int_in_range(args.get("colors"), "colors", MIN_PRINT_COLORS, MAX_PRINT_COLORS, DEFAULT_PRINT_COLORS)
+    min_island_mm2 = None
+    if args.get("min_island_mm2") is not None:
+        min_island_mm2 = _positive_float(args.get("min_island_mm2"), "min_island_mm2", 0.0, 1_000_000.0)
+    height_mm = None
+    if args.get("height_mm") is not None:
+        height_mm = _positive_float(args.get("height_mm"), "height_mm", MIN_HEIGHT_MM, MAX_HEIGHT_MM)
+    workspace = _workspace(ctx)
+    result = printcolor_pipeline.run(workspace, model, colors=colors, palette=palette,
+                                      min_island_mm2=min_island_mm2, height_mm=height_mm)
+    return result
+
+
+async def _print_colors_tool(args: dict, ctx: ToolContext) -> ToolResult:
+    try:
+        return ToolResult.ok(await asyncio.to_thread(_print_colors, args or {}, ctx))
+    except Bild3dError as err:
+        return _fail(err)
+
+
+PRINT_COLORS = Tool(
+    name="print_colors",
+    description=(
+        "Zerlegt ein fertiges, texturiertes 3D-Modell (`.glb` im Workspace, z. B. aus `image_to_3d`) in Druckfarben: "
+        "je Farbe ein Teil in einem 3MF (`Metadata/model_settings.config` ordnet Teil 1..N den Extrudern zu) plus eine "
+        "Vorschau-GLB mit Flächenfarben. Farben entweder per `colors` (k-means, 1–9) oder per `palette` (eigene "
+        "Hex-Farben, höchstens 9) bestimmen; kleine Farbinseln werden automatisch an die Nachbarfarbe angehängt. "
+        "Bambu Studio übernimmt aus dem 3MF nur die Teil-Zuordnung, nicht die Filamentfarbe selbst – die stellt man "
+        "in Bambu Studio ein. Ergebnis liegt unter `models/<name>.colors.3mf`, `…colors.glb` und `…colors.json` im "
+        "Workspace."),
+    schema={
+        "type": "object",
+        "properties": {
+            "model": {"type": "string", "description": "Pfad zum texturierten GLB, relativ zum Workspace."},
+            "colors": {"type": "integer", "minimum": MIN_PRINT_COLORS, "maximum": MAX_PRINT_COLORS,
+                       "default": DEFAULT_PRINT_COLORS, "description": "Anzahl Druckfarben (k-means), wenn keine `palette` angegeben ist."},
+            "palette": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_PALETTE_COLORS,
+                        "description": "Optional: eigene Filamentfarben als Hex (`#rrggbb`, höchstens 9) statt `colors`."},
+            "min_island_mm2": {"type": "number", "exclusiveMinimum": 0,
+                                "description": "Optional: Schwelle für die Inselglättung in mm² (Standard: 0,2 % der Gesamtfläche)."},
+            "height_mm": {"type": "number", "minimum": MIN_HEIGHT_MM, "maximum": MAX_HEIGHT_MM,
+                          "description": "Optional: Höhe des Modells in mm (Standard: aus der `.json` des Modells oder 100 mm)."},
+        },
+        "required": ["model"],
+    },
+    execute=_print_colors_tool,
+    category="3d",
+)
+
+ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS, WEB3D_VENDOR, PRINT_COLORS)
