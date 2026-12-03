@@ -14,7 +14,10 @@ MQTT_USER = "bblp"
 
 
 def _name(printer_id: str) -> str:
-    return f"bild3d_printer_{printer_id}"
+    """Credential-Name: `bild3d_printer_<id ohne Bindestriche>`. `store.create()` erzeugt `printer_id` als
+    `uuid.uuid4()` (36 Zeichen inkl. 4 Bindestrichen) -- mit dem Präfix wären das 51 Zeichen, `NAME_RE` im
+    Kern-Credential-Store erlaubt aber nur 50 (`^[a-z0-9][a-z0-9_-]{0,49}$`). Ohne Bindestriche bleiben 47."""
+    return f"bild3d_printer_{printer_id.replace('-', '')}"
 
 
 def set_access_code(username: str, printer_id: str, host: str, access_code: str) -> tuple[bool, str]:
