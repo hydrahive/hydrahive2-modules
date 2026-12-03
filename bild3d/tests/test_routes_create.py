@@ -293,6 +293,7 @@ def test_bildliste_begrenzt_die_treffer(client, world, monkeypatch):
 
 # ---------- Manifest (Version) ----------
 
-def test_manifest_version_ist_0_3_0():
+def test_manifest_version_mindestens_0_3_0():
+    """S0 hob auf 0.3.0; spätere Etappen heben weiter (die CI prüft das Anheben selbst, check_version_bump.py)."""
     manifest = json.loads((MODULE_DIR / "manifest.json").read_text())
-    assert manifest["version"] == "0.3.0"
+    assert tuple(int(x) for x in manifest["version"].split(".")) >= (0, 3, 0)
