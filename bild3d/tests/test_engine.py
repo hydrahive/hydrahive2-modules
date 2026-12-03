@@ -464,7 +464,8 @@ def test_register_haengt_migration_job_und_alle_werkzeuge_ein():
     assert (tick_fn.__module__, tick_fn.__qualname__) == (engine.tick.__module__, engine.tick.__qualname__)
     assert all(interval > 0 for _, _, interval in ctx.jobs)
     assert sorted(t.name for t in ctx.tools) == [
-        "image_to_3d", "image_to_3d_status", "printer_list", "printer_status", "printer_upload", "web3d_vendor",
+        "image_to_3d", "image_to_3d_status", "print_colors", "printer_list", "printer_status", "printer_upload",
+        "web3d_vendor",
     ]
     assert len(ctx.routers) == 2                                  # E3 (3D-Werkstatt) + S4a (Drucker)
 

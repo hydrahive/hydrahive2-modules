@@ -51,7 +51,6 @@ def test_dns_name_der_auf_private_ip_zeigt_wird_akzeptiert(monkeypatch):
 
 
 def test_dns_fehler_wird_abgelehnt(monkeypatch):
-    import socket
 
     def fake_getaddrinfo(host, *a, **kw):
         raise OSError("no such host")

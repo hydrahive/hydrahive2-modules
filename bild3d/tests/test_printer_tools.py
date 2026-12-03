@@ -116,7 +116,7 @@ def test_printer_upload_laedt_hoch_ohne_zugangscode_ist_400(workspace, admin):
 
 
 def test_printer_upload_ruft_nur_ftps_upload_auf_nie_start_print(workspace, admin, monkeypatch):
-    from backend.printer import credentials, ftps
+    from backend.printer import credentials
 
     pid = make_printer(admin)
     monkeypatch.setattr(credentials, "get_access_code", lambda username, printer_id: "codiger-code")

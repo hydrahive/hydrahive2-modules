@@ -13,8 +13,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.printer import store as printer_store
-from conftest import TEST_ROOT, remove_test_tree
 from hydrahive.access import capabilities
 from hydrahive.api.middleware import users
 from hydrahive.modules.manifest import ModuleManifest
