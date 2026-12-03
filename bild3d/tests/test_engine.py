@@ -458,7 +458,7 @@ def test_register_haengt_migration_job_und_alle_werkzeuge_ein():
     assert ctx.migrations == "migrations"
     assert [(n, f) for n, f, _ in ctx.jobs] == [("tick", engine.tick)] or [n for n, _, _ in ctx.jobs] == ["tick"]
     assert all(interval > 0 for _, _, interval in ctx.jobs)
-    assert sorted(t.name for t in ctx.tools) == ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+    assert sorted(t.name for t in ctx.tools) == ["image_to_3d", "image_to_3d_status", "print_colors", "web3d_vendor"]
     assert len(ctx.routers) == 1                                  # E3: Routen für die Seite „3D-Werkstatt“
 
 
