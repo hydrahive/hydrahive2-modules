@@ -84,3 +84,20 @@ def fake_clock(monkeypatch):
     t = [1_000_000.0]
     monkeypatch.setattr(clock, "now", lambda: t[0])
     return t
+
+
+@pytest.fixture
+def bambu_device(tmp_path_factory):
+    """Fake-Bambu-Gerät (MQTT+TLS, FTPS implizit) auf 127.0.0.1 mit einem frischen, selbstsignierten
+    Zertifikat, in einem eigenen Thread/Loop (Testcode ruft weiter `asyncio.run()` je Aufruf wie bei
+    `fake_comfyui`). Überspringt den Test mit klarer Meldung, wenn weder `cryptography` noch `openssl` da sind."""
+    from fake_bambu_thread import CertUnavailable, FakeBambuThread
+
+    cert_dir = tmp_path_factory.mktemp("bambu-cert")
+    device = FakeBambuThread()
+    try:
+        device.start(cert_dir)
+    except CertUnavailable as exc:
+        pytest.skip(f"kein Zertifikat erzeugbar (cryptography/openssl fehlen): {exc}")
+    yield device
+    device.stop()

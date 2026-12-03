@@ -17,6 +17,12 @@
       "label": "Agentenwerkzeuge der 3D-Werkstatt",
       "default": "admin_only",
       "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+    },
+    {
+      "id": "bild3d.printer",
+      "label": "Agentenwerkzeuge des Druckers (nur lesen und vorbereiten, kein Druckstart)",
+      "default": "admin_only",
+      "tools": ["printer_list", "printer_status", "printer_upload"]
     }
   ],
   "has_service": false,
@@ -32,6 +38,16 @@
       },
       "marks": ["costly"],
       "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+    },
+    {
+      "id": "printer_workshop",
+      "group": "creative",
+      "name": {"de": "3D-Drucker (lesen)", "en": "3D printer (read-only)"},
+      "sentence": {
+        "de": "Drucker-Status lesen und Dateien hochladen (nur lokal, kein Druckstart durch den Agenten)",
+        "en": "Read printer status and upload files (local only, agent never starts a print)"
+      },
+      "tools": ["printer_list", "printer_status", "printer_upload"]
     }
   ],
   "min_core_version": "2.0.0"

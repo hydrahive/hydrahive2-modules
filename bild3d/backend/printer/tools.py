@@ -1,0 +1,155 @@
+"""Agentenwerkzeuge der Drucker-Anbindung: NUR lesend + vorbereitend (Zieldokument §4: „Agenten dürfen höchstens
+vorbereiten und Status lesen“).
+
+`printer_list`, `printer_status`: lesen.
+`printer_upload`: lädt eine Datei aus dem Workspace auf den Drucker hoch, startet aber NICHTS. Ein Werkzeug
+zum Druckstart gibt es absichtlich NICHT -- das geht nur über die Seite (`printer/routes.py` `start_print`)
+mit `confirm=true` durch einen Menschen.
+
+Freigabe über die eigene Capability `bild3d.printer` (admin_only, siehe `manifest.json`) -- getrennt von
+`bild3d.agents` (E1a), weil Drucker-Zugriff ein eigenes Risiko ist (Netz, Geheimnis, Hardware).
+"""
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+from hydrahive.tools.base import Tool, ToolContext, ToolResult
+
+from ..errors import Bild3dError
+from ..paths import resolve_inside
+from . import client, credentials, ftps, store
+
+CAPABILITY = "bild3d.printer"
+MAX_UPLOAD_BYTES = ftps.MAX_UPLOAD_BYTES
+
+
+def _fail(err: Bild3dError) -> ToolResult:
+    return ToolResult.fail(f"{err.code}: {err.text()}", code=err.code)
+
+
+def _require_allowed(ctx: ToolContext) -> str:
+    from hydrahive.access import check
+
+    user_id = check.user_id_for(ctx.user_id)
+    if not user_id:
+        raise Bild3dError("bild3d_user_unknown")
+    if not check.can_use_as(ctx.user_id, CAPABILITY):
+        raise Bild3dError("bild3d_forbidden")
+    return user_id
+
+
+def _list(ctx: ToolContext) -> dict:
+    user_id = _require_allowed(ctx)
+    printers = store.list_owned(user_id)
+    return {"printers": [{"id": p["id"], "name": p["name"], "host": p["host"], "model": p["model"],
+                           "last_seen_at": p["last_seen_at"]} for p in printers]}
+
+
+async def _printer_list(args: dict, ctx: ToolContext) -> ToolResult:
+    try:
+        return ToolResult.ok(await asyncio.to_thread(_list, ctx))
+    except Bild3dError as err:
+        return _fail(err)
+
+
+def _owned_or_fail(user_id: str, username: str, printer_id: str) -> dict:
+    printer = store.get_owned(user_id, printer_id)
+    if printer is None:
+        raise Bild3dError("bild3d_printer_not_found")
+    return printer
+
+
+def _status(args: dict, ctx: ToolContext) -> dict:
+    user_id = _require_allowed(ctx)
+    printer_id = (args.get("printer_id") or "").strip()
+    if not printer_id:
+        raise Bild3dError("bild3d_printer_bad_input", "printer_id fehlt")
+    printer = _owned_or_fail(user_id, ctx.user_id, printer_id)
+    if not printer.get("last_status_json"):
+        return {"id": printer_id, "status": None, "note": "noch kein Status eingetroffen (Poller läuft alle 30s)"}
+    import json
+    return {"id": printer_id, "status": client.summarize(json.loads(printer["last_status_json"])),
+            "last_seen_at": printer["last_seen_at"]}
+
+
+async def _printer_status(args: dict, ctx: ToolContext) -> ToolResult:
+    try:
+        return ToolResult.ok(await asyncio.to_thread(_status, args or {}, ctx))
+    except Bild3dError as err:
+        return _fail(err)
+
+
+def _prepare_upload(args: dict, ctx: ToolContext) -> tuple[dict, bytes, str]:
+    user_id = _require_allowed(ctx)
+    printer_id = (args.get("printer_id") or "").strip()
+    rel_path = args.get("path") or ""
+    if not printer_id or not rel_path:
+        raise Bild3dError("bild3d_printer_bad_input", "printer_id und path sind Pflicht")
+    printer = _owned_or_fail(user_id, ctx.user_id, printer_id)
+    workspace = Path(ctx.workspace).resolve()
+    path = resolve_inside(workspace, rel_path)
+    name = path.name
+    if not name.lower().endswith((".3mf", ".gcode.3mf")):
+        raise Bild3dError("bild3d_printer_bad_input", "nur .3mf oder .gcode.3mf")
+    if path.stat().st_size > MAX_UPLOAD_BYTES:
+        raise Bild3dError("bild3d_printer_file_too_large")
+    code = credentials.get_access_code(ctx.user_id, printer_id)
+    if not code:
+        raise Bild3dError("bild3d_printer_code_missing")
+    return printer, path.read_bytes(), code
+
+
+async def _printer_upload(args: dict, ctx: ToolContext) -> ToolResult:
+    try:
+        printer, data, code = await asyncio.to_thread(_prepare_upload, args or {}, ctx)
+    except Bild3dError as err:
+        return _fail(err)
+    name = Path(args["path"]).name.replace("/", "_").replace("\\", "_")
+    try:
+        fingerprint = await ftps.upload(host=printer["host"], serial=printer["serial"], password=code,
+                                         known_fingerprint=printer["cert_fingerprint"], remote_name=name,
+                                         data=data)
+    except Bild3dError as err:
+        return _fail(err)
+    if fingerprint and fingerprint != printer["cert_fingerprint"]:
+        store.update(printer["id"], cert_fingerprint=fingerprint)
+    return ToolResult.ok({
+        "ok": True, "remote_name": name,
+        "note": ("Die Datei liegt jetzt auf dem Drucker. Ein Druckstart braucht eine ausdrückliche "
+                 "Bestätigung durch einen Menschen auf der Seite -- dafür gibt es kein Werkzeug."),
+    })
+
+
+PRINTER_LIST = Tool(
+    name="printer_list",
+    description="Listet die eigenen Bambu-Drucker (nur lesen).",
+    schema={"type": "object", "properties": {}},
+    execute=_printer_list,
+    category="3d",
+)
+
+PRINTER_STATUS = Tool(
+    name="printer_status",
+    description="Liest den zuletzt bekannten Status eines eigenen Druckers (Temperaturen, Fortschritt, AMS). "
+                "Der Status kommt aus dem periodischen Poller (alle 30s), nicht live.",
+    schema={"type": "object", "properties": {
+        "printer_id": {"type": "string", "description": "ID des Druckers (siehe printer_list)."},
+    }, "required": ["printer_id"]},
+    execute=_printer_status,
+    category="3d",
+)
+
+PRINTER_UPLOAD = Tool(
+    name="printer_upload",
+    description="Lädt eine .3mf/.gcode.3mf-Datei aus dem Workspace auf einen eigenen Drucker hoch. "
+                "STARTET KEINEN DRUCK -- dafür ist eine ausdrückliche menschliche Bestätigung auf der Seite nötig.",
+    schema={"type": "object", "properties": {
+        "printer_id": {"type": "string", "description": "ID des Druckers (siehe printer_list)."},
+        "path": {"type": "string", "description": "Pfad zur Datei, relativ zum Workspace."},
+    }, "required": ["printer_id", "path"]},
+    execute=_printer_upload,
+    category="3d",
+)
+
+PRINTER_TOOLS = [PRINTER_LIST, PRINTER_STATUS, PRINTER_UPLOAD]
