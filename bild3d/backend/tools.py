@@ -369,13 +369,16 @@ PRINT_COLORS = Tool(
         "properties": {
             "model": {"type": "string", "description": "Pfad zum texturierten GLB, relativ zum Workspace."},
             "colors": {"type": "integer", "minimum": MIN_PRINT_COLORS, "maximum": MAX_PRINT_COLORS,
-                       "default": DEFAULT_PRINT_COLORS, "description": "Anzahl Druckfarben (k-means), wenn keine `palette` angegeben ist."},
+                       "default": DEFAULT_PRINT_COLORS,
+                       "description": "Anzahl Druckfarben (k-means), wenn keine `palette` angegeben ist."},
             "palette": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_PALETTE_COLORS,
                         "description": "Optional: eigene Filamentfarben als Hex (`#rrggbb`, höchstens 9) statt `colors`."},
             "min_island_mm2": {"type": "number", "exclusiveMinimum": 0,
-                                "description": "Optional: Schwelle für die Inselglättung in mm² (Standard: 0,2 % der Gesamtfläche)."},
+                                "description": "Optional: Schwelle für die Inselglättung in mm² "
+                                                "(Standard: 0,2 % der Gesamtfläche)."},
             "height_mm": {"type": "number", "minimum": MIN_HEIGHT_MM, "maximum": MAX_HEIGHT_MM,
-                          "description": "Optional: Höhe des Modells in mm (Standard: aus der `.json` des Modells oder 100 mm)."},
+                          "description": "Optional: Höhe des Modells in mm "
+                                          "(Standard: aus der `.json` des Modells oder 100 mm)."},
         },
         "required": ["model"],
     },
