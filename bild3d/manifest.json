@@ -1,7 +1,7 @@
 {
   "id": "bild3d",
   "name": "3D-Werkstatt",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "description": "Wandelt ein Bild in ein 3D-Modell (.glb) im Workspace um. Aufträge laufen im Hintergrund gegen ein austauschbares Backend; Seite „3D-Werkstatt“ im Menü (Aufträge ansehen, Modell drehen, herunterladen).",
   "icon": "Box",
   "nav_group": "working",
@@ -16,7 +16,22 @@
       "id": "bild3d.agents",
       "label": "Agentenwerkzeuge der 3D-Werkstatt",
       "default": "admin_only",
-      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+      "tools": [
+        "image_to_3d",
+        "image_to_3d_status",
+        "web3d_vendor",
+        "print_colors"
+      ]
+    },
+    {
+      "id": "bild3d.printer",
+      "label": "Agentenwerkzeuge des Druckers (nur lesen und vorbereiten, kein Druckstart)",
+      "default": "admin_only",
+      "tools": [
+        "printer_list",
+        "printer_status",
+        "printer_upload"
+      ]
     }
   ],
   "has_service": false,
@@ -25,13 +40,40 @@
     {
       "id": "mesh_workshop",
       "group": "creative",
-      "name": {"de": "3D-Werkstatt", "en": "3D workshop"},
+      "name": {
+        "de": "3D-Werkstatt",
+        "en": "3D workshop"
+      },
       "sentence": {
         "de": "Aus einem Bild ein 3D-Modell erzeugen (läuft auf dem GPU-Rechner, nur lokal)",
         "en": "Turn an image into a 3D model (runs on the GPU machine, local only)"
       },
-      "marks": ["costly"],
-      "tools": ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+      "marks": [
+        "costly"
+      ],
+      "tools": [
+        "image_to_3d",
+        "image_to_3d_status",
+        "web3d_vendor",
+        "print_colors"
+      ]
+    },
+    {
+      "id": "printer_workshop",
+      "group": "creative",
+      "name": {
+        "de": "3D-Drucker (lesen)",
+        "en": "3D printer (read-only)"
+      },
+      "sentence": {
+        "de": "Drucker-Status lesen und Dateien hochladen (nur lokal, kein Druckstart durch den Agenten)",
+        "en": "Read printer status and upload files (local only, agent never starts a print)"
+      },
+      "tools": [
+        "printer_list",
+        "printer_status",
+        "printer_upload"
+      ]
     }
   ],
   "min_core_version": "2.0.0"

@@ -31,6 +31,26 @@ TEXTS: dict[str, str] = {
     "bild3d_post_failed": "Das Ergebnis konnte nicht abgelegt werden.",
     "bild3d_forbidden": "Die 3D-Werkstatt ist für dich nicht freigegeben (nur Admins, oder per Freigabe).",
     "bild3d_user_unknown": "Der Nutzer des Laufs ist unbekannt.",
+    # Drucker (S4a, Bambu Lab lokal)
+    "bild3d_printer_host_not_private": (
+        "Der Drucker muss in einem eigenen, privaten Netz stehen (RFC1918, Link-Local, ULA oder Loopback). "
+        "Eine öffentliche Adresse wird nie akzeptiert."),
+    "bild3d_printer_not_found": "Diesen Drucker gibt es nicht (für dich).",
+    "bild3d_printer_bad_input": "Eine Eingabe zum Drucker ist ungültig.",
+    "bild3d_printer_code_empty": "Der Zugangscode darf nicht leer sein.",
+    "bild3d_printer_code_save_failed": "Der Zugangscode konnte nicht gespeichert werden.",
+    "bild3d_printer_code_missing": "Für diesen Drucker ist noch kein Zugangscode gespeichert.",
+    "bild3d_printer_cert_mismatch": (
+        "Das Zertifikat des Druckers hat sich geändert. Das wird als Fehler behandelt und die Verbindung "
+        "abgebrochen -- ein Admin muss das manuell prüfen (Austausch des Geräts? Angriff?) und den Drucker "
+        "bei Vertrauen neu anlegen."),
+    "bild3d_printer_unreachable": "Der Drucker ist über MQTT nicht erreichbar oder antwortet nicht rechtzeitig.",
+    "bild3d_printer_auth_failed": "Der Drucker hat den Zugangscode abgelehnt.",
+    "bild3d_printer_protocol_error": "Der Drucker hat unerwartet geantwortet (Protokollfehler).",
+    "bild3d_printer_upload_failed": "Die Datei konnte nicht auf den Drucker hochgeladen werden.",
+    "bild3d_printer_confirm_required": (
+        "Ein Druckstart braucht `confirm=true` sowie Datei und Platte. Ein Agent darf nie selbst drucken."),
+    "bild3d_printer_file_too_large": "Die Datei ist größer als das Limit für den Upload.",
 }
 
 CODES = frozenset(TEXTS)
