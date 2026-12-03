@@ -1,16 +1,16 @@
-# Zieldokument: 3D-Studio – Druck (Bambu H2C), Farbe, Mehrere Ansichten, Modellieren, Skelett, Scan
+# Zieldokument: 3D-Studio – Druck (Bambu H3C), Farbe, Mehrere Ansichten, Modellieren, Skelett, Scan
 
 > **Status:** ENTWURF (Buddy, 03.12.2026), wartet auf Freigabe durch Till.
 > **Baut auf:** `ziele/bild3d.md` (E1 bis E3 gebaut, E2b pausiert). Dieses Dokument **ersetzt dort E4**.
 > **Auftrag (Till, 03.12.2026 21:49):** „3D-Studio erweitern und auf Bambu Lab vorbereiten“. Dazu gehören die Recherche, was mit dem
-> Drucker direkt und über Bambu Lab geht, Farb-Optimierungen für den H2C, 3D-Scanning, 3D-Modifikation und Modellieren
+> Drucker direkt und über Bambu Lab geht, Farb-Optimierungen für den Drucker (Till: „H2C“, korrigiert auf **H3C**), 3D-Scanning, 3D-Modifikation und Modellieren
 > sowie Skelett-Bearbeitung mit Editor.
 > **Rahmen (Till, 30.11.):** nur lokal, keine Anbieter und keine Konten. **Task:** `44b8ec0d` (Druck-Teil `f85837f6`).
 > **Recherche (03.12., mit Quellen):** `_work/bild3d-studio/r1-bambu.md`, `r2-slicer.md`, `r3-farbe.md`,
 > `recherche-scan-modell-rig.md` im DEV-Workspace.
 
 ## 1. Absicht und Warum
-Aus „Bild → .glb für eine Webseite“ soll eine Werkstatt werden, die ein Modell **druckfertig und farbig für den Bambu H2C**
+Aus „Bild → .glb für eine Webseite“ soll eine Werkstatt werden, die ein Modell **druckfertig und farbig für den Bambu H3C**
 macht und es später selbst an den Drucker schickt. Dazu kommen **Bearbeiten**, **Skelett** und **Scan**. Der Drucker kommt
 in Kürze. Alles, was ohne Drucker prüfbar ist, wird vorher gebaut; die Teile, die nur am Gerät prüfbar sind, bekommen ein
 Fake-Gerät für Tests und eine Abnahme am echten Drucker.
@@ -19,8 +19,8 @@ Fake-Gerät für Tests und eine Abnahme am echten Drucker.
 **Ziele**
 - Ein Modell aus der Werkstatt wird mit einem Klick (oder einem Werkzeug-Aufruf) **druckfertig**: wasserdicht, in Millimetern,
   steht flach, optional mit Sockel oder hohl, mit Prüfbericht. Ausgabe **3MF** (dazu STL).
-- **Farbe für den H2C:** Die Farben werden auf höchstens so viele Filamente reduziert, wie der Drucker gleichzeitig hat
-  (H2C: bis 7), kleine Farbinseln werden geglättet, und das Ergebnis ist vorher in der 3D-Ansicht zu sehen. Das 3MF trägt
+- **Farbe für den H3C:** Die Farben werden auf höchstens so viele Filamente reduziert, wie der Drucker gleichzeitig hat
+  (H3C: 9 Werkzeuge, mit Zusatz-AMS bis 24 Materialien), kleine Farbinseln werden geglättet, und das Ergebnis ist vorher in der 3D-Ansicht zu sehen. Das 3MF trägt
   die Farben so, dass Bambu Studio sie selbst den Filamenten zuordnet.
 - **Mehrere Ansichten:** Fotos oder Bilder von vorn, links, hinten (und rechts) ergeben eine bessere Form und **Farbe von
   allen Seiten**. Das behebt die heutige Schwäche (Seiten und Rückseite).
@@ -30,7 +30,7 @@ Fake-Gerät für Tests und eine Abnahme am echten Drucker.
   (Pose) und das Ergebnis wird gespeichert.
 - **Scan:** Aus einer Fotoserie eines echten Gegenstands entsteht ein Modell.
 
-**Nicht-Ziele (diese Runde):** Laser- und Schneidfunktion des H2C; Bambu-Cloud, Bambu Handy, Bambu Connect; eigener Slicer;
+**Nicht-Ziele (diese Runde):** Schneid-, Zeichen- und Präge-Werkzeuge des H3C; Bambu-Cloud, Bambu Handy, Bambu Connect; eigener Slicer;
 Gewichte-Malen im Browser (erst nach dem Posen-Editor, eigenes Dokument); Animationen und Bewegungsabläufe;
 Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
 
@@ -43,27 +43,37 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
 - Ein Modell, ein Werkzeug oder ein Container wird ungefragt geladen (Größe, Lizenz).
 
 ## 3. Befunde (Recherche 03.12., Quellen in den Recherche-Dateien)
-### 3.1 Bambu Lab H2C (Hersteller-Seiten bambulab.com/en/h2c, /specs, /faq)
-- Vortek-System: **6 Induktions-Hotends rechts + 1 Düse links**, automatischer Wechsel; beim Düsenwechsel **kein Spülen**
-  (Erstspülung beim Laden eines Filaments bleibt). Hersteller-Beispiel: 532 g Abfall (H2C) gegen 3 032 g (H2D).
-- Bauraum gesamt 330 × 320 × 320 mm (je nach Düse kleiner). Düsen 0,2/0,4/0,6/0,8 mm, gemischte Düsengrößen **noch nicht**.
-- **Nur WLAN, kein Ethernet.** Kamera 1080p. AMS 2 Pro / AMS HT.
-- Hersteller: „full offline functionality“; **Developer-Modus** öffnet MQTT für Drittsoftware; **nicht** mit Laser/Schneiden.
+### 3.1 Bambu Lab H3C (Korrektur Till 03.12. 22:05: der Drucker ist ein **H3C**, kein H2C)
+- Offiziell vorgestellt am **03.11.2026**; „erster FFF-Drucker der dritten Generation“; EU-Preis 2 499 € mit AMS 3H
+  (3druck.com, 03.11.2026; SimplyPrint-Kompatibilitätsseite). Herstellerseite bambulab.com/en/h3c ließ sich ohne JavaScript
+  nicht lesen → Eckdaten aus Fachpresse, **nicht vom Hersteller bestätigt**.
+- **SwapTek-Werkzeugwechsler mit 9 Druckwerkzeugen**, je eigener Filamentweg und eigene Heizung; Filament bleibt geladen,
+  Wechsel < 6 s „bei geringer Spülmenge“ (nicht null – anders als beim Vortek-System des H2C). Pro Werkzeug bis 350 °C.
+- **Verschiedene Düsengrößen im selben Druck** möglich; Werkzeuge auch zum Schneiden, Zeichnen, Prägen (laut 3druck.com).
+- **AMS 3H** eingebaut: 9 Spulen, luftdicht, RFID, 2 Fächer trocknen bis 85 °C; ein älteres AMS an Werkzeug 1 erweitert auf
+  **24 Materialien pro Druck**. FlexFeed-Extruder für TPU bis 75A, auch 2,85 mm.
+- Bauraum **330 × 320 × 325 mm**, Kammer bis 65 °C, Wi-Fi und USB (SimplyPrint; Ethernet nicht genannt).
+- Lokale Steuerung: SimplyPrint (Drittsoftware) steuert den H3C im **Nur-LAN-Modus** vollständig (Kamera, Druckstart,
+  Temperaturen, Bewegung, Filamentzuordnung); Ausnahmen: Baby Stepping, Bettnivellierung, Z-Offset. Im Cloud-Modus nur
+  Überwachung (Firmware ab 2025). → Starkes Indiz, dass der LAN-Weg aus 3.2 auch beim H3C geht; **am Gerät messen**.
+- Bambu Studio 2.9.1 (03.11.) brachte laut Release-Notes H3C-Support (r3-farbe.md).
+- Die Befunde in 3.2 bis 3.4 stammen aus der Recherche zum **H2C/H2D**; Protokoll (MQTT/FTPS/RTSPS) ist bei Bambu über die
+  Modelle gleich dokumentiert, für den H3C aber einzeln **nicht bestätigt**.
 ### 3.2 Lokal ansteuern (Protokoll-Doku OpenBambuAPI, ha-bambulab)
 - **MQTT** Port 8883, TLS, Nutzer `bblp`, Passwort = Zugangscode am Display; `device/<SN>/report` (Status),
   `device/<SN>/request` (Befehle, `pushall`, `print.project_file`).
 - **FTPS** Port 990 (implizites TLS) zum Hochladen der `.gcode.3mf`; Druckstart per `print.project_file` mit `ftp:///…`.
 - **Kamera** `rtsps://<IP>:322/streaming/live/1`; bei H2-Geräten erst am Display „LAN Only Liveview“ einschalten.
-  Für den H2C selbst **nicht bestätigt**, für H2D/H2S belegt.
+  Für H2C/H3C selbst **nicht bestätigt**, für H2D/H2S belegt.
 - **Authorization Control** (Firmware seit Jan. 2025, „alle künftigen Modelle“): Druckstart über das Netz braucht Freigabe;
   Status per MQTT bleibt frei. Ausweg laut ha-bambulab: LAN-Modus + Developer-Modus. **Ob der Druckstart per MQTT auf dem
-  H2C im Developer-Modus geht, ist nicht bestätigt → erste Messung am Gerät.**
-- Bibliotheken: `ha-bambulab` (MIT, listet H2C, v3.0.0-beta3 vom 29.11.2026), `bambulabs_api` (MIT, H2 „nicht getestet“).
+  H3C im LAN-/Developer-Modus geht, ist nicht bestätigt (SimplyPrint kann es laut eigener Seite) → erste Messung am Gerät.**
+- Bibliotheken: `ha-bambulab` (MIT, listet H2C/H2D/H2S – H3C **nicht geprüft**, v3.0.0-beta3 vom 29.11.2026), `bambulabs_api` (MIT, H2 „nicht getestet“).
 ### 3.3 Slicen
 - Bambu Studio hat eine Kommandozeile (`--slice`, `--export-3mf`, `--load-settings`, `--load-filaments`); die JSONs müssen
   **volle** Konfigurationen sein. Ob sie **ohne Bildschirm** läuft: **nicht bestätigt**. Lizenz AGPL-3.0 (OrcaSlicer ebenso).
-- H2C-Maschinenprofile liegen im OrcaSlicer-Repo; Bambu Studio 2.9.2 (24.11.) kündigt H2C-Support nur an – **voller
-  H2C-Support in Bambu Studio nicht bestätigt**.
+- Bambu Studio **2.9.1 (03.11.) nennt H3C-Support** (Release-Notes). Im OrcaSlicer-Repo liegen H2C-Profile; **H3C-Profile
+  dort nicht geprüft**.
 - Ohne das nicht freie Netzwerk-Plugin druckt Bambu Studio nur über SD-Karte.
 ### 3.4 Farbe im 3MF (Quelltext Bambu Studio / OrcaSlicer)
 - Mehrfarbe pro Dreieck steht im Attribut `paint_color` (kodierter Baum, **Format nicht gelesen**); Filament je Objekt über
@@ -99,10 +109,10 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
   die Blender-Funktion des Kerns auf. *Ob ein Modul `blender_run` direkt aufrufen darf, prüft die Bauherren-Prüfung.*
 - **3MF schreiben wir selbst** als Standard-3MF mit `m:colorgroup` (je Dreieck eine Farbe). Kein Bambu-eigenes `paint_color`.
   Bambu Studio ordnet die Filamente beim Öffnen zu (3.4).
-- **Farbe für den H2C:** Farbe je Dreieck aus der Textur (nach Verfeinerung der Dreiecke, sonst zu grob) → k-means auf
-  N Farben (Standard 4, höchstens 7) oder auf eine **vorgegebene Filament-Palette** → kleine Inseln glätten → Vorschau als GLB
+- **Farbe für den H3C:** Farbe je Dreieck aus der Textur (nach Verfeinerung der Dreiecke, sonst zu grob) → k-means auf
+  N Farben (Standard 4, höchstens 9; mehr nur mit Zusatz-AMS und Spülen) oder auf eine **vorgegebene Filament-Palette** → kleine Inseln glätten → Vorschau als GLB
   mit Flächenfarben in der 3D-Ansicht → 3MF.
-- **Slicen macht zuerst der Mensch** in Bambu Studio am PC. Headless-Slicen auf dem Server (AGPL, H2C-Support unklar) wird
+- **Slicen macht zuerst der Mensch** in Bambu Studio am PC. Headless-Slicen auf dem Server (AGPL, ohne Bildschirm unklar) wird
   erst gemessen, wenn der Drucker da ist.
 - **Drucker:** eigener kleiner Client (MQTT + FTPS) im Modul, Vorbild ha-bambulab (MIT). Zugangscode im Geheimnis-Speicher des
   Kerns (welcher genau, prüft die Bauherren-Prüfung), nie im Workspace. **Druckstart nur nach Bestätigung durch einen Menschen** (Knopf auf der Seite), Agenten dürfen
@@ -116,8 +126,8 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
 - **S0 – Lücke schließen:** Auf der Seite „3D-Werkstatt“ einen Auftrag starten (Bild wählen, Höhe, Dreiecke, „In 3D umwandeln“).
 - **S1 – Druckfertig (ohne Drucker):** Werkzeug `print_prepare` und Knopf „Für den Druck vorbereiten“: wasserdicht
   (Voxel-Remesh, Auflösung wählbar), Maßstab in mm, flach auf die Platte, optional Sockel und hohl mit Wandstärke,
-  Prüfbericht (wasserdicht, Volumen, Maße, dünnste Wand, passt aufs H2C-Bett), Export 3MF + STL.
-- **S2 – Farbe für den H2C:** Werkzeug `print_colors` und Ansicht „Druckfarben“: N Farben oder Palette, Glätten,
+  Prüfbericht (wasserdicht, Volumen, Maße, dünnste Wand, passt aufs H3C-Bett), Export 3MF + STL.
+- **S2 – Farbe für den H3C:** Werkzeug `print_colors` und Ansicht „Druckfarben“: N Farben oder Palette, Glätten,
   Vorschau, 3MF mit Farbgruppen. Abnahme in Bambu Studio durch Till (Farben kommen als Filamente an).
 - **S3 – Mehrere Ansichten:** `image_to_3d` mit `views` (links, hinten, rechts) → Hunyuan3D-2mv-Ablauf; Farbe von allen Seiten
   (jede Ansicht färbt die zu ihr zeigenden Flächen). Braucht Modell-Laden nach Bestätigung.
@@ -140,7 +150,7 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
 - **T3** Mit drei Ansichten ist die Rückseite farbig und passt zum hinteren Bild (Vision-Urteil + Till), Form nicht schlechter
   als mit einem Bild.
 - **T4** Fake-Gerät: Status lesen, Upload, Druckstart nur nach Bestätigung (Agent bekommt Verweigerung), Zugangscode taucht
-  in keinem Log und keiner Antwort auf (Test durchsucht Logs). **Am echten H2C:** Status, Kamera, Upload, Druckstart
+  in keinem Log und keiner Antwort auf (Test durchsucht Logs). **Am echten H3C:** Status, Kamera, Upload, Druckstart
   gemessen – wenn der Start an der Authorization Control scheitert, steht das ehrlich im Bericht und der Weg „SD-Karte /
   Bambu Studio“ bleibt.
 - **T5** Schneiden und Verbinden liefern wasserdichte Teile; Text ist sichtbar geprägt (Vision).
@@ -153,7 +163,7 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
 ## 7. Offene Fragen an Till
 1. **Blender #858 mergen?** S1, S2 und S5 bauen darauf. (Der rote CI-Job lag an `haushaltsbuch`, nicht an Blender; neu gestartet.)
 2. **Hunyuan3D-2mv laden** (gleiche Tencent-Lizenz wie 2.1, Größe noch nicht bekannt) – ja?
-3. **Developer-Modus am H2C:** Dann geht die Bambu-Handy-App/Cloud nicht mehr (laut ha-bambulab). Ist das ok, oder soll der
+3. **Nur-LAN-Modus am H3C:** Dann gehen Bambu-Handy-App/Cloud nicht mehr (laut ha-bambulab, SimplyPrint). Ist das ok, oder soll der
    Drucker im normalen Modus bleiben und wir lesen nur den Status?
 4. **Slicen:** Reicht dir zuerst „3MF aus der Werkstatt → Bambu Studio am PC“? Headless-Slicen erst nach Messung am Gerät.
 5. **Skelett – wofür?** Figuren posieren und dann drucken, oder bewegen für Web und Video? (Ändert, wie weit der Editor geht.)
