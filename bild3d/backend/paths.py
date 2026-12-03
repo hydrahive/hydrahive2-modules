@@ -99,3 +99,18 @@ def models_dir(workspace: Path) -> Path:
 def print_dir(workspace: Path) -> Path:
     """`<workspace>/print` – Ausgabeordner für `printprep.prepare` (STL/3MF/Bericht), gleiche Absicherung wie `models_dir`."""
     return _ensure_subdir(workspace, "print")
+
+
+def uploads_dir(workspace: Path) -> Path:
+    """`<workspace>/bild3d/uploads` – wird (inkl. `bild3d`) angelegt; jede Ebene darf kein Symlink und keine Datei sein."""
+    base = workspace.resolve() / "bild3d"
+    target = base / "uploads"
+    for level in (base, target):
+        try:
+            info = os.lstat(level)
+        except FileNotFoundError:
+            level.mkdir(mode=0o755)
+            continue
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+            raise _fail("`bild3d/uploads` ist kein normaler Ordner")
+    return target

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated
 
 from fastapi import APIRouter, status
 from fastapi.responses import FileResponse
