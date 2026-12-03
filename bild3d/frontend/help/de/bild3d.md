@@ -40,7 +40,7 @@ sich trotzdem herunterladen.
 
 ## Mit Buddy und Agenten
 
-Der Bereich **3D-Werkstatt** enthält drei Werkzeuge. Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
+Der Bereich **3D-Werkstatt** enthält vier Werkzeuge. Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
 **und** sein Besitzer die Freigabe hat (Admin oder freigegeben). Beides ist nötig, auch für Admins.
 
 ### `image_to_3d` – Auftrag starten
@@ -73,6 +73,42 @@ im Workspace und legt eine importmap-Vorlage dazu (`importmap.json` und `importm
 nichts aus dem Netz geladen, und eine Seite braucht danach kein Netz. `target` ist ein Ordner im eigenen Workspace, zum Beispiel
 `diorama`. Fehlende Ordner werden angelegt; `..` und Symlinks werden abgelehnt. Die Antwort enthält die Dateiliste, die Größe und
 eine kurze Anleitung zum Laden.
+
+### `print_colors` – Druckfarben für den 3D-Druck
+
+Nimmt ein fertiges, texturiertes Modell (`.glb` im Workspace, zum Beispiel aus `image_to_3d`) und teilt es in höchstens
+neun **Druckfarben** auf, so wie ein Mehrfarben-3D-Drucker sie braucht (ein Filament je Teil). Ergebnis sind drei Dateien
+im Ordner `models/`:
+
+- `<name>.colors.3mf` – zum Öffnen in Bambu Studio (oder einem anderen Slicer, der 3MF liest).
+- `<name>.colors.glb` – eine Vorschau mit den Flächenfarben statt der Fototextur (zum Ansehen im Browser oder in der
+  3D-Ansicht der Werkstatt).
+- `<name>.colors.json` – je Farbe Hexcode, Anzahl Dreiecke, Fläche in mm² und Flächenanteil in Prozent.
+
+Eingaben:
+
+- `model` – Pfad zum texturierten GLB im Workspace (Pflicht).
+- `colors` – Anzahl Druckfarben, 1 bis 9 (Standard 4). Die Farben werden automatisch aus der Textur ermittelt
+  (k-means, perzeptuell in Lab statt in RGB).
+- `palette` – statt `colors`: eigene Filamentfarben als Hexcode (`#rrggbb`), höchstens 9. Jedes Dreieck bekommt die
+  nächstliegende Farbe aus dieser Liste.
+- `min_island_mm2` – optional: ab welcher Fläche eine Farbinsel bestehen bleibt, sonst bekommt sie die Farbe der
+  Nachbarfläche mit der längsten gemeinsamen Grenze. Standard: 0,2 % der Gesamtfläche des Modells.
+- `height_mm` – optional: Höhe des gedruckten Modells in mm. Ohne Angabe wird die Höhe aus der `.json`-Datei des
+  Eingabemodells übernommen (falls vorhanden) oder 100 mm.
+
+**So trägt das 3MF die Farben:** Das Modell wird zu einem einzigen 3MF-Objekt mit mehreren **Teilen** zusammengebaut –
+pro Druckfarbe ein Teil. `Metadata/model_settings.config` ordnet jedem Teil einen **Extruder** (1, 2, 3, …) zu. Das ist
+der Weg, den Bambu Studio laut seinem eigenen Quelltext für genau diesen Fall vorsieht (Objekt-Teile mit eigenem
+Extruder). Die **Filamentfarbe selbst** steht nicht im 3MF – das 3MF trägt nur, welches Dreieck zu welchem Teil/Extruder
+gehört. **Welche Farbe du auf welchen Extruder legst, und mit welchem Filament du tatsächlich druckst, stellst du in
+Bambu Studio selbst ein** (dort siehst du auch, wie die Teile im Modell verteilt sind, z. B. in der Ansicht „Objekt
+teilen“).
+
+**Ehrlich gesagt:** Das 3MF-Format wurde anhand des veröffentlichten Bambu-Studio-Quelltexts gebaut, aber **noch nicht
+in Bambu Studio selbst geöffnet und geprüft** – das macht Till, sobald sein Drucker da ist. Es kann sein, dass Bambu
+Studio die Teile anders anzeigt oder benennt als hier beschrieben. Prüf das Ergebnis also in Bambu Studio, bevor du
+danach druckst.
 
 ## Wie ein Auftrag abläuft
 
