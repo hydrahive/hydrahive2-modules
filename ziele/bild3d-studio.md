@@ -129,6 +129,39 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
   und drehen, speichern).
 - **Scan:** zuerst „Scan leicht“ über mehrere Fotos → Hunyuan3D-2mv (S3). Echte Photogrammetrie (COLMAP + Meshroom) zuletzt.
 
+### 4.1 Oberfläche „3D-Studio“ (GUI-Konzept, Entwurf Buddy 03.12.)
+Grundlage: `_work/bild3d-studio/gui/r4-tools-features.md`, `r5-gui-muster.md` (Bambu Studio Quelltext/DeepWiki, PrusaSlicer,
+Blender-Handbuch, Mainsail). Nutzer-Meinungen und Meshmixer/Tinkercad/Nomad folgen (`r6`, `r7`).
+**Aufbau (Muster Bambu Studio + Blender):**
+- **Oben: Reiter für die Arbeitsbereiche** – `Modelle` · `Erzeugen` · `Druck vorbereiten` · `Druckfarben` · `Bearbeiten` ·
+  `Drucker` · später `Skelett`. Wie die Reiter Prepare/Preview/Device in Bambu Studio (`MainFrame.cpp`).
+- **Mitte: eine gemeinsame 3D-Szene** (three.js, OrbitControls). Ein Reiterwechsel tauscht nur Werkzeuge und Seitenleisten,
+  das Modell wird nicht neu geladen. Druckbett des H3C (330 × 320 mm) als Raster mit Maßen; Kamerasichten 0–6 wie PrusaSlicer.
+- **Links: Werkzeugleiste je Reiter** (Blender-Muster), **rechts: Eigenschaften** des gewählten Werkzeugs und des Modells
+  (Maße in mm, Dreiecke, wasserdicht ja/nein, Farben).
+- **Unten: Auftragsleiste** – laufende Server-Aufträge mit Fortschritt (Erzeugen, Vorbereiten, Farben) und Abbruch.
+- **Vorher/Nachher-Schalter** in der Szene (Original gegen Ergebnis), **Rückgängig/Wiederholen** für alles im Browser.
+**Je Reiter:**
+- `Modelle`: Galerie der Ergebnisse im Projekt (Vorschaubild, Datum, Maße), Öffnen, Herunterladen (GLB/3MF/STL), Löschen.
+- `Erzeugen`: Bild hochladen oder wählen, optional weitere Ansichten (vorn/links/hinten/rechts als vier Felder), Höhe,
+  Dreiecke, Qualität → Auftrag (S0, später S3).
+- `Druck vorbereiten`: Größe in mm (mit Schloss für Seitenverhältnis), auf die Platte legen („flach auf Fläche“ per Klick auf
+  eine Fläche), Sockel, hohl mit Wandstärke, „wasserdicht machen“ mit Detailstufe → Prüfbericht als Ampel (S1).
+- `Druckfarben`: Anzahl Farben (1–9) oder **Filamente vom Drucker übernehmen** (AMS-Farben, sobald S4 läuft); Palette rechts
+  mit Farbfeldern und Anteil in %; Werkzeuge links wie Bambu Studio: **Pinsel** (Kreis/Kugel), **Smart-Fill** (Winkel-Schieber),
+  **Eimer**, **Höhenbereich** (von–bis mm), **Farbe entfernen**; Schnittansicht zum Malen innen. Ergebnis „Als 3MF speichern“ (S2).
+  Bausteine: `three-mesh-bvh` (MIT, Beispiele Triangle painting, Lasso).
+- `Bearbeiten`: Schneiden (Ebene in der Szene ziehen, optional Zapfen), Text prägen/erhaben, Spiegeln, Skalieren/Drehen
+  (Gizmo), Teile verbinden. **Vorschau als Geist** im Browser (`three-bvh-csg` MIT bzw. `manifold-3d` Apache-2.0),
+  „Anwenden“ rechnet sauber auf dem Server mit Blender (S5).
+- `Drucker`: Karte je Drucker mit Statusring (Fortschritt), Temperaturen, Werkzeug-/AMS-Belegung, Kamera als Kachel und
+  Vollbild, Fehlerliste. **Druck starten** nur über Dialog mit Datei, Platte, Filament-Zuordnung und ausdrücklicher Bestätigung;
+  gefährliche Knöpfe gesperrt, solange gedruckt wird (Mainsail-Muster). Drucker anlegen mit IP, Seriennummer, Zugangscode (S4).
+- `Skelett` (S6): Gelenke als Kugeln, Klick wählt, Drehen per Gizmo, Posen speichern, „Pose einfrieren“.
+**Bedienung:** Tastenkürzel-Hilfe (Overlay), deutsch, laienfreundliche Texte, jede Server-Aktion als Auftrag mit Fortschritt.
+**Technik:** Seite bleibt im Modul (`bild3d/frontend`), kein Kern-Umbau. Die Szene wird ein eigener Baustein, die Reiter
+eigene Dateien (Dateien klein halten). Große Rechnungen nur auf dem Server; der Browser zeigt und malt.
+
 ## 5. Etappen (Reihenfolge nach Nutzen; jede einzeln abnehmbar)
 - **S0 – Lücke schließen:** Auf der Seite „3D-Werkstatt“ einen Auftrag starten (Bild wählen, Höhe, Dreiecke, „In 3D umwandeln“).
 - **S1 – Druckfertig (ohne Drucker):** Werkzeug `print_prepare` und Knopf „Für den Druck vorbereiten“: wasserdicht
@@ -145,6 +178,10 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
   Spiegeln; auf der Seite die häufigsten als Knöpfe.
 - **S6 – Skelett:** Container SkinTokens auf `.2`, Werkzeug `auto_rig` → GLB mit Skelett; Seite zeigt das Skelett, Gelenke
   lassen sich drehen (Posen-Editor), Pose speichern, „Pose für den Druck einfrieren“ (Pose → festes Modell → S1).
+- **G1 – Oberfläche Grundgerüst:** Reiterleiste, gemeinsame Szene mit H3C-Druckbett, Werkzeugleiste/Eigenschaften-Rahmen,
+  Auftragsleiste, Reiter `Modelle` und `Erzeugen` (übernimmt die heutige Seite und S0). Danach bekommt jede Etappe ihren Reiter:
+  S1 → `Druck vorbereiten`, S2 → `Druckfarben` (zuerst Anzeige + Palette, dann **G2 Farbmalen** mit Pinsel/Smart-Fill/Eimer/
+  Höhenbereich), S4 → `Drucker`, S5 → `Bearbeiten`, S6 → `Skelett`.
 - **S7 – Scan:** Fotoserie hochladen → COLMAP + Meshroom-Container auf `.2` → Modell → S1. Eigenes kleines Zieldokument nach S6.
 
 ## 6. Abnahme-Punkte (Entwurf)
