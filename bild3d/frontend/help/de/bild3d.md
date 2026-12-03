@@ -147,4 +147,42 @@ Die Seite muss über einen Webserver geöffnet werden, nicht direkt als Datei. D
   beschädigt), `bild3d_bad_input` (ungültige Eingabe), `bild3d_queue_full` (schon fünf Aufträge aktiv), `bild3d_timeout`
   (Zeitlimit), `bild3d_forbidden` (keine Freigabe).
 
-*Stand: 3D-Werkstatt (bild3d) 0.1.0, 30.11.2026*
+## Drucker (Vorbereitung)
+
+**Wichtig vorab: Das ist noch nicht am echten Gerät getestet.** Diese Etappe (S4a) ist nur Backend und gegen ein
+nachgebautes Fake-Gerät geprüft, nicht gegen einen echten Bambu Lab H3C. Was unten als „geht“ beschrieben ist, ist der
+Stand nach dem Protokoll (OpenBambuAPI, MQTT/FTPS), nicht am Gerät gemessen. Bis zur echten Messung gilt alles mit
+Vorbehalt.
+
+### Was vorbereitet ist
+
+- Admins können im Projekt einen Drucker anlegen: Name, **IP im eigenen Netz**, Seriennummer, Modell und der
+  **Zugangscode** (LAN Access Code, steht am Display des Druckers). Der Zugangscode landet nie in der normalen
+  Datenbank, sondern im Kern-Credential-Store, und taucht in keiner Antwort und keinem Log auf.
+- Der Drucker-**Status** (Temperaturen, Fortschritt, AMS) wird alle 30 Sekunden automatisch per MQTT abgefragt.
+- Eine Datei (`.3mf` oder `.gcode.3mf`) lässt sich auf den Drucker **hochladen** (FTPS).
+- Ein Druck lässt sich **starten, pausieren, fortsetzen und stoppen** – aber nur über die Seite, mit ausdrücklicher
+  Bestätigung (`confirm=true`, Datei und Druckplatte). Ein Agent hat dafür **kein Werkzeug** und kann nie selbst
+  drucken.
+
+### Was dafür am Drucker nötig ist (nicht bestätigt)
+
+- Der Drucker muss im **Nur-LAN-Modus** oder **Developer-Modus** laufen, damit MQTT/FTPS lokal erreichbar sind. Ohne
+  das geht nichts. Im Nur-LAN-Modus funktionieren Bambu-Handy-App und -Cloud laut Herstellerangaben nicht mehr.
+- Der Host muss in einem **privaten Netz** liegen (RFC1918, Link-Local, ULA oder Loopback) – eine öffentliche Adresse
+  wird vom Modul immer abgelehnt, egal was im Netz tatsächlich erreichbar wäre.
+- Seit Anfang 2025 hat Bambu Lab eine **„Authorization Control“** in der Firmware: Ein Druckstart über das Netz kann
+  eine zusätzliche Freigabe am Drucker selbst verlangen, auch wenn Zugangscode und Netzwerk stimmen. Ob und wie das
+  beim H3C genau greift, ist **nicht bestätigt** – es kann sein, dass ein Druckstart über dieses Modul am Gerät
+  trotzdem scheitert, bis diese Freigabe geklärt ist.
+- Status lesen per MQTT soll laut den bekannten Quellen auch bei aktiver Authorization Control weiter gehen; auch das
+  ist für den H3C nicht eigens bestätigt.
+
+### Sicherheit
+
+- Ein zweiter Zugangscode oder ein geändertes Zertifikat gilt immer als Fehler, nie als stilles Weiterverbinden
+  (TOFU: der erste Kontakt merkt sich das Zertifikat, jede Abweichung danach bricht ab).
+- Ein Agent darf Drucker nur **lesen** und Dateien **hochladen** – niemals drucken. Das ist bewusst getrennt von der
+  Freigabe für die 3D-Werkstatt selbst (eigene Funktion **„Agentenwerkzeuge des Druckers“**).
+
+*Stand: 3D-Werkstatt (bild3d) 0.2.0, 03.12.2026*
