@@ -158,6 +158,19 @@ Blender-Handbuch, Mainsail). Nutzer-Meinungen und Meshmixer/Tinkercad/Nomad folg
   Vollbild, Fehlerliste. **Druck starten** nur über Dialog mit Datei, Platte, Filament-Zuordnung und ausdrücklicher Bestätigung;
   gefährliche Knöpfe gesperrt, solange gedruckt wird (Mainsail-Muster). Drucker anlegen mit IP, Seriennummer, Zugangscode (S4).
 - `Skelett` (S6): Gelenke als Kugeln, Klick wählt, Drehen per Gizmo, Posen speichern, „Pose einfrieren“.
+**Aus Nutzerkritik an Bambu Studio gelernt** (`_work/bild3d-studio/gui/r6-meinungen.md`, Bambu-Forum/GitHub 2023–2026):
+- Farbauswahl „läuft aus“ bei feinen Netzen → bei uns **Maske/Grenzen**: bemalte Bereiche lassen sich sperren, Smart-Fill
+  stoppt an gesperrten Flächen; Vorschau der Füllung vor dem Anwenden (forum t/252208).
+- Smart-Fill-Winkel springt zurück (Issue #11006) → **Werkzeugeinstellungen bleiben je Werkzeug erhalten** (auch über Neuladen).
+- Textur-Import zwingt bei jedem Mal zum Umstellen (t/258389) → **gemerkte Standardwerte** und „**geladene Filamente des
+  Druckers verwenden**“ als Ein-Klick-Option.
+- Objekte verrutschen beim Drehen der Kamera (t/252208) → **Schloss** je Modell und für die ganze Platte.
+- Spülmenge/Abfall wird stark kritisiert (t/128809) → Farbanzeige mit **Hinweis auf Farbwechsel je Schicht** (später, nach
+  Messung am H3C; beim H3C wenig Spülen, aber nicht null).
+- Bambu Studio hat Gizmos für Schneiden, Hohl, Vereinfachen, Text, SVG, Boolean (Quelltext `GLGizmosManager.cpp`);
+  Zapfen/Dübel beim Schneiden dort nicht gefunden → bei uns optional in S5.
+- Nicht belegt: Meinungen zu Gerät-Reiter und Höhenbereich, OrcaSlicer, Reddit (403); Funktionsumfang Meshmixer, Tinkercad,
+  Nomad, 3D Builder (Abrufbudget). Für das Konzept nicht nötig; bei Bedarf nachrecherchieren.
 **Bedienung:** Tastenkürzel-Hilfe (Overlay), deutsch, laienfreundliche Texte, jede Server-Aktion als Auftrag mit Fortschritt.
 **Technik:** Seite bleibt im Modul (`bild3d/frontend`), kein Kern-Umbau. Die Szene wird ein eigener Baustein, die Reiter
 eigene Dateien (Dateien klein halten). Große Rechnungen nur auf dem Server; der Browser zeigt und malt.
