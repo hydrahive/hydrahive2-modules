@@ -458,7 +458,10 @@ def test_register_haengt_migration_job_und_alle_werkzeuge_ein():
     assert ctx.migrations == "migrations"
     job_names = [n for n, _, _ in ctx.jobs]
     assert job_names == ["tick", "printer_poll"]                  # S4a: eigener Poll-Job für die Drucker
-    assert dict((n, f) for n, f, _ in ctx.jobs)["tick"] is engine.tick
+    tick_fn = dict((n, f) for n, f, _ in ctx.jobs)["tick"]
+    # Nicht „is engine.tick“: andere Tests laden `engine` per importlib.reload neu (Neustart-Probe) – dann ist das
+    # eingehängte Objekt die ältere Fassung derselben Funktion. Geprüft wird, dass es die tick-Funktion der Engine ist.
+    assert (tick_fn.__module__, tick_fn.__qualname__) == (engine.tick.__module__, engine.tick.__qualname__)
     assert all(interval > 0 for _, _, interval in ctx.jobs)
     assert sorted(t.name for t in ctx.tools) == [
         "image_to_3d", "image_to_3d_status", "printer_list", "printer_status", "printer_upload", "web3d_vendor",
