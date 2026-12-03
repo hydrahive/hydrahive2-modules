@@ -117,13 +117,19 @@ def _cast_form_value(name: str, raw: str) -> object:
 
 
 async def _args_from_json(request: Request) -> dict:
+    """Nur TATSÄCHLICH gesetzte Formfelder übernehmen (wie bei `_upload_from_form`): ein fehlendes Feld muss im
+    Auftrag seinen eigenen Standardwert (z. B. `quality` → `fast`) behalten, nicht `None`."""
     try:
         body = await request.json()
     except ValueError:
         raise Bild3dError("bild3d_bad_input", "Der Body ist kein gültiges JSON") from None
     if not isinstance(body, dict):
         raise Bild3dError("bild3d_bad_input", "Der Body muss ein JSON-Objekt sein")
-    return {name: body.get(name) for name in ("image", *_JOB_FIELDS)}
+    args: dict = {"image": body.get("image")}
+    for name in _JOB_FIELDS:
+        if name in body and body[name] is not None:
+            args[name] = body[name]
+    return args
 
 
 _MAX_MULTIPART_BODY = upload.MAX_UPLOAD_BYTES + 64 * 1024     # Bild plus Multipart-Rahmen und Formfelder
