@@ -16,7 +16,10 @@ import bpy
 H3C_BED_MM = (330.0, 320.0, 325.0)
 
 
-def build_report(obj, args, base_done: bool, hollow_done: bool, warnings: list[str]) -> dict:
+def build_report(obj, args, base_done: bool, hollow_done: bool, warnings: list[str],
+                 figure_height_mm: float) -> dict:
+    """`figure_height_mm`: Höhe der Figur allein, vor einem eventuellen Sockel (S1-Befund Fall C – ein Sockel
+    kommt ZUSÄTZLICH zur Figur dazu; `size_mm[2]` ist danach die Gesamthöhe inkl. Sockel, ehrlich getrennt)."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bm.transform(obj.matrix_world)
@@ -38,9 +41,11 @@ def build_report(obj, args, base_done: bool, hollow_done: bool, warnings: list[s
         "non_manifold_edges": non_manifold,
         "volume_cm3": round(volume_mm3 / 1000.0, 3),
         "size_mm": size_mm,
+        "figure_height_mm": round(figure_height_mm, 3),
         "triangles": triangles,
         "fits_h3c": fits,
         "base_mm": args.base_mm,
+        "base_done": base_done,
         "hollow_mm": args.hollow_mm,
         "hollow_done": hollow_done,
         "warnings": warnings,
