@@ -27,10 +27,34 @@ from backend import printprep  # noqa: E402
 from backend.errors import Bild3dError  # noqa: E402
 from hydrahive.system.blender_api import BlenderRunResult, BlenderUnavailable  # noqa: E402
 
-HAS_BLENDER = bool(os.environ.get("HH_TEST_BLENDER")) or any(
+TEST_BLENDER = os.environ.get("HH_TEST_BLENDER", "").strip()
+HAS_BLENDER = bool(TEST_BLENDER and Path(TEST_BLENDER).is_file()) or any(
     Path(p).exists() for p in ("/var/lib/hydrahive2/blender", "/opt/hh-blender", "/opt/blender")
 ) or shutil.which("blender") is not None
 needs_blender = pytest.mark.skipif(not HAS_BLENDER, reason="Blender fehlt (HH_TEST_BLENDER//opt/hh-blender) – Echtlauf übersprungen")
+
+
+@pytest.fixture
+def real_blender(monkeypatch, tmp_path_factory):
+    """`HH_TEST_BLENDER` auf einen echten Blender umbiegen (gleiches Muster wie `s1probe/probe.py`):
+    `blender_run.is_installed`/`blender_exe` werden direkt ersetzt. `modules_dir` muss auf einen Ordner UNTER
+    TEST_ROOT zeigen (die Isolation in `_hh_isolation.py` verbietet `/var/lib/hydrahive2`, wo dieser Worktree
+    liegt) – deshalb kopieren wir `bpy/` einmal dorthin und biegen `printprep.BPY_DIR`/`SCRIPT` mit um."""
+    if not TEST_BLENDER:
+        pytest.skip("HH_TEST_BLENDER nicht gesetzt – kein fest verdrahteter Blender-Pfad für den Echtlauf")
+    from hydrahive.settings import settings
+    from hydrahive.tools import blender_run as br
+
+    fake_modules = tmp_path_factory.mktemp("bild3d-modules")
+    bpy_copy = fake_modules / "bild3d" / "bpy"
+    shutil.copytree(MODULE_DIR / "bpy", bpy_copy)
+
+    monkeypatch.setattr(settings, "modules_dir", fake_modules, raising=False)
+    monkeypatch.setattr(printprep, "BPY_DIR", bpy_copy)
+    monkeypatch.setattr(printprep, "SCRIPT", bpy_copy / "print_prepare.py")
+    monkeypatch.setattr(br, "is_installed", lambda: True)
+    monkeypatch.setattr(br, "blender_exe", lambda: Path(TEST_BLENDER))
+    yield
 
 
 def run(coro):
@@ -63,10 +87,24 @@ def _make_workspace(tmp_path: Path, glb_name: str = "model.glb") -> tuple[Path, 
     return ws, glb
 
 
+def _mock_unpack_passthrough(monkeypatch) -> None:
+    """`_unpack_meshopt` durch eine reine Kopie ersetzen (kein echter `node`/`gltfpack` nötig) – für Tests, die
+    nur `run_script` prüfen, nicht das Entpacken selbst (das prüft der Echtlauf-Test unten)."""
+
+    def fake_unpack(src: Path, workdir: Path) -> Path:
+        workdir.mkdir(parents=True, exist_ok=True)
+        out = workdir / "out.glb"
+        out.write_bytes(src.read_bytes())
+        return out
+
+    monkeypatch.setattr(printprep, "_unpack_meshopt", fake_unpack)
+
+
 # ---------- Argumente / Aufruf ----------
 
 def test_prepare_ruft_run_script_mit_korrekten_argumenten(tmp_path, monkeypatch):
     ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
     captured = {}
 
     async def fake_run_script(**kwargs):
@@ -84,7 +122,8 @@ def test_prepare_ruft_run_script_mit_korrekten_argumenten(tmp_path, monkeypatch)
     assert captured["owner"] == "bild3d"
     assert captured["device"] == "cpu"
     args = captured["args"]
-    assert args[:2] == ["--input", "model.glb"]
+    assert args[0] == "--input"
+    assert args[1].startswith(printprep.UNPACK_SUBDIR + "/") and args[1].endswith("out.glb")      # entpackte Kopie
     assert "--out-dir" in args and "print" in args
     assert "--name" in args and "model" in args
     assert "--height-mm" in args and "50.0" in args
@@ -95,6 +134,7 @@ def test_prepare_ruft_run_script_mit_korrekten_argumenten(tmp_path, monkeypatch)
 
 def test_prepare_read_only_dirs_zeigt_auf_bpy_ordner(tmp_path, monkeypatch):
     ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
     captured = {}
 
     async def fake_run_script(**kwargs):
@@ -112,6 +152,7 @@ def test_prepare_read_only_dirs_zeigt_auf_bpy_ordner(tmp_path, monkeypatch):
 
 def test_prepare_verwendet_standardwerte(tmp_path, monkeypatch):
     ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
     captured = {}
 
     async def fake_run_script(**kwargs):
@@ -126,6 +167,23 @@ def test_prepare_verwendet_standardwerte(tmp_path, monkeypatch):
     assert "--voxel-mm" in args and str(printprep.DEFAULT_VOXEL_MM) in args
     assert "--base-mm" in args and "0.0" in args
     assert "--hollow-mm" in args and "0.0" in args
+
+
+def test_prepare_raeumt_entpack_ordner_ohne_rmtree_auf(tmp_path, monkeypatch):
+    """Nach `prepare` darf kein Rest unter `.printprep_unpack/<uuid>/` bleiben (Vorgabe: kein `shutil.rmtree`,
+    einzelne Dateien `unlink` + `rmdir`)."""
+    ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
+
+    async def fake_run_script(**kwargs):
+        _write_report(ws / "print", "model")
+        return _ok_result()
+
+    monkeypatch.setattr(printprep, "run_script", fake_run_script)
+    run(printprep.prepare(ws, "model.glb", height_mm=20.0))
+
+    unpack_root = ws / printprep.UNPACK_SUBDIR
+    assert not unpack_root.exists() or not any(unpack_root.iterdir())
 
 
 # ---------- Pfad-Angriffe ----------
@@ -174,6 +232,7 @@ def test_prepare_lehnt_fehlende_datei_ab(tmp_path, monkeypatch):
 
 def test_prepare_ohne_blender_wirft_bild3d_blender_missing(tmp_path, monkeypatch):
     ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
 
     async def fake_run_script(**kwargs):
         raise BlenderUnavailable("Blender ist nicht installiert.")
@@ -186,6 +245,7 @@ def test_prepare_ohne_blender_wirft_bild3d_blender_missing(tmp_path, monkeypatch
 
 def test_prepare_exit_ungleich_null_wirft_bild3d_print_failed(tmp_path, monkeypatch):
     ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
 
     async def fake_run_script(**kwargs):
         return _fail_result(exit_code=1, stderr="Traceback: RuntimeError boom")
@@ -199,6 +259,7 @@ def test_prepare_exit_ungleich_null_wirft_bild3d_print_failed(tmp_path, monkeypa
 
 def test_prepare_timeout_wirft_bild3d_print_failed(tmp_path, monkeypatch):
     ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
 
     async def fake_run_script(**kwargs):
         return BlenderRunResult(exit_code=0, stdout_tail="", stderr_tail="", timed_out=True, duration_s=300.0)
@@ -211,6 +272,7 @@ def test_prepare_timeout_wirft_bild3d_print_failed(tmp_path, monkeypatch):
 
 def test_prepare_fehlender_bericht_wirft_bild3d_print_failed(tmp_path, monkeypatch):
     ws, glb = _make_workspace(tmp_path)
+    _mock_unpack_passthrough(monkeypatch)
 
     async def fake_run_script(**kwargs):
         return _ok_result()                     # Erfolg laut Blender, aber kein Bericht geschrieben
@@ -273,7 +335,7 @@ def _make_cube_glb() -> bytes:
 
 
 @needs_blender
-def test_echtlauf_wuerfel_glb_wird_druckfertig(tmp_path):
+def test_echtlauf_wuerfel_glb_wird_druckfertig(tmp_path, real_blender):
     ws = tmp_path / "ws"
     ws.mkdir()
     (ws / "cube.glb").write_bytes(_make_cube_glb())
@@ -293,3 +355,25 @@ def test_echtlauf_wuerfel_glb_wird_druckfertig(tmp_path):
         assert "3D/3dmodel.model" in names
         model_xml = zf.read("3D/3dmodel.model").decode("utf-8")
         assert 'unit="millimeter"' in model_xml
+
+
+@needs_blender
+def test_echtlauf_wuerfel_mit_sockel_und_hohl_ist_wasserdicht(tmp_path, real_blender):
+    """Regressionstest zu BEFUNDE.md Fall C/D: Sockel UND hohl dürfen keine non-manifold Kanten hinterlassen."""
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "cube.glb").write_bytes(_make_cube_glb())
+
+    report = run(printprep.prepare(ws, "cube.glb", height_mm=40.0, voxel_mm=0.5, base_mm=2.0, hollow_mm=2.0))
+
+    assert report["non_manifold_edges"] == 0
+    assert report["watertight"] is True
+    # Sockel kommt zur Figur dazu: Gesamthöhe > Figur-Höhe, figure_height_mm bleibt die angeforderte Höhe
+    assert report["size_mm"][2] == pytest.approx(42.0, abs=0.3)
+    assert report["figure_height_mm"] == pytest.approx(40.0, abs=1e-6)
+    assert report["base_done"] is True
+    # hohl: entweder sauber umgesetzt (watertight bleibt true) oder ehrlich auf massiv zurückgefallen
+    if report["hollow_done"]:
+        assert report["volume_cm3"] > 0
+    else:
+        assert any("hohl" in w for w in report["warnings"])
