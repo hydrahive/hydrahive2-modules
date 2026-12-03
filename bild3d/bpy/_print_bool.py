@@ -1,12 +1,22 @@
 """Boolean-Operationen für `print_prepare.py`: Sockel (UNION) und hohl (DIFFERENCE), läuft IN Blender.
 
+S1-Befund (`s1probe/BEFUNDE.md` Fall C/D, 03.12.2026): Nicht der Boolean selbst hinterlässt non-manifold Kanten
+(direkt danach ist das Ergebnis sauber), sondern die anschließende `bmesh.ops.triangulate` (BEAUTY) auf der
+komplexen Boolean-Geometrie. Fix Sockel: `add_base` remesht nach dem UNION noch einmal mit demselben `voxel_mm` –
+das glättet die Boolean-Nähte, bevor trianguliert wird, und macht das Ergebnis zuverlässig wieder wasserdicht
+(gemessen: 5 → 0 non-manifold Kanten am Roboter-Modell). Ein erneuter Remesh würde beim hohlen Körper aber die
+dünne Wand wieder zuschütten (gemessen: Volumen kehrt auf den massiven Wert zurück) – deshalb bekommt `try_hollow`
+hier keinen Re-Remesh; die Selbstkontrolle NACH der ganzen Pipeline (inkl. Triangulierung) steht in
+`print_prepare.main` (Fallback auf eine vorher gesicherte massive Kopie, siehe dort).
+
 `try_hollow`: Solidify ist für Volumen falsch (baut nur eine Hülle um die Oberfläche, reißt bei komplexen Formen
 leicht auf). Stattdessen: Kopie des fertigen Körpers → eigener Voxel-Remesh (saubere, gleichmäßige Topologie) →
 jeder Vertex entlang seiner Normale um `hollow_mm` nach innen verschoben (`shrink_along_normals`, entspricht einem
 Displace mit Richtung „Normal“) → Boolean DIFFERENCE vom Original. Das Ergebnis wird geprüft (Volumen zwischen 0
-und dem Original, keine non-manifold Kanten); schlägt das fehl oder ist die Wandstärke im Verhältnis zur
-kleinsten Abmessung zu groß, bleibt es ehrlich beim massiven Körper – „hohl nicht umgesetzt“ als Warnung, kein
-Pfusch.
+und dem Original, keine non-manifold Kanten direkt nach dem Boolean); schlägt das fehl oder ist die Wandstärke im
+Verhältnis zur kleinsten Abmessung zu groß, bleibt es ehrlich beim massiven Körper – „hohl nicht umgesetzt“ als
+Warnung, kein Pfusch. Die *endgültige* Garantie (auch gegen non-manifold Kanten aus der Triangulierung) kommt erst
+aus der zweiten Prüfung in `print_prepare.main`.
 """
 from __future__ import annotations
 
@@ -36,8 +46,10 @@ def boolean_op(obj, other, operation: str) -> None:
     bpy.data.objects.remove(other, do_unlink=True)
 
 
-def add_base(obj, base_mm: float):
-    """(obj, umgesetzt?). Box unter dem Modell (Grundfläche = Bounding-Box + `BASE_MARGIN_MM`), Boolean UNION."""
+def add_base(obj, base_mm: float, voxel_mm: float):
+    """(obj, umgesetzt?). Box unter dem Modell (Grundfläche = Bounding-Box + `BASE_MARGIN_MM`), Boolean UNION,
+    danach erneuter Voxel-Remesh mit `voxel_mm` (siehe Moduldoku: macht die Boolean-Naht vor dem Triangulieren
+    wieder wasserdicht, sonst bleiben non-manifold Kanten aus `bmesh.ops.triangulate` übrig)."""
     if base_mm <= 0:
         return obj, False
     lo, hi = pmesh.world_bbox(obj)
@@ -53,6 +65,7 @@ def add_base(obj, base_mm: float):
     pmesh._active(base_obj)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     boolean_op(obj, base_obj, "UNION")
+    pmesh.voxel_remesh(obj, voxel_mm)
     return obj, True
 
 
