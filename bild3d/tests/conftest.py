@@ -101,3 +101,11 @@ def bambu_device(tmp_path_factory):
         pytest.skip(f"kein Zertifikat erzeugbar (cryptography/openssl fehlen): {exc}")
     yield device
     device.stop()
+
+
+@pytest.fixture(autouse=True)
+def _printer_loopback_for_tests(monkeypatch):
+    """Das Fake-Gerät läuft auf 127.0.0.1 – im Betrieb ist Loopback gesperrt (net_guard.ALLOW_LOOPBACK=False)."""
+    from backend.printer import net_guard
+
+    monkeypatch.setattr(net_guard, "ALLOW_LOOPBACK", True)

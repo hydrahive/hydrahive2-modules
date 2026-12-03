@@ -9,15 +9,17 @@ Agent hat dafür kein Werkzeug (`tools.py`) -- diese Route ist nur über die (k�
 """
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
-from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query
+from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query, require_session_principal
 from hydrahive.api.middleware.errors import coded
 
 from .. import clock
 from ..errors import Bild3dError
+from ..images import read_regular_file
 from ..paths import resolve_inside
 from . import client, credentials, ftps, net_guard, store
 
@@ -35,6 +37,19 @@ def _who(principal: Annotated[AuthPrincipal, Depends(require_principal_or_query)
 
 
 Who = Annotated[AuthPrincipal, Depends(_who)]
+
+
+def _who_session(principal: Annotated[AuthPrincipal, Depends(require_session_principal)]) -> AuthPrincipal:
+    """Wie `_who`, aber NUR mit Login-Sitzung (JWT): kein API-Key, kein `?token=`.
+
+    Für alles, was den Drucker physisch bewegt oder Dateien auf ihn schiebt (Druck, Fortsetzen, Pause, Stopp,
+    Upload). Sicherheits-Review PR #504, M1: Ein Agent mit einem Credential-Profil auf die eigene HydraHive-API
+    (fetch_url) käme sonst mit `confirm=true` doch zum Druckstart. `confirm` schützt nur vor Versehen.
+    """
+    return _who(principal)
+
+
+SessionWho = Annotated[AuthPrincipal, Depends(_who_session)]
 
 
 def _err(err: Bild3dError, *, status_code: int = status.HTTP_400_BAD_REQUEST):
@@ -88,6 +103,8 @@ def create_printer(body: dict, who: Who) -> dict:
     access_code = body.get("access_code") or ""
     if not name or not host or not serial:
         _err(Bild3dError("bild3d_printer_bad_input", "name, host und serial sind Pflicht"))
+    if not net_guard.SERIAL.fullmatch(serial) or len(name) > 80 or len(model) > 40:
+        _err(Bild3dError("bild3d_printer_bad_input", "Seriennummer nur Buchstaben/Ziffern; Name ≤ 80, Modell ≤ 40"))
     try:
         net_guard.validate_host_for_setup(host)
     except Bild3dError as exc:
@@ -166,7 +183,7 @@ def get_status(printer_id: str, who: Who) -> dict:
 
 
 @router.post("/printers/{printer_id}/upload")
-async def upload_file(printer_id: str, body: dict, who: Who) -> dict:
+async def upload_file(printer_id: str, body: dict, who: SessionWho) -> dict:
     """Lädt eine Datei AUS DEM PROJEKT-WORKSPACE (eigene Pfadprüfung, kein `..`, kein Symlink) auf den Drucker.
 
     `body`: `project_id` (Mitgliedschaft wird geprüft) und `path` (relativ zum Workspace, `.3mf`/`.gcode.3mf`).
@@ -185,11 +202,14 @@ async def upload_file(printer_id: str, body: dict, who: Who) -> dict:
     name = path.name
     if not name.lower().endswith((".3mf", ".gcode.3mf")):
         _err(Bild3dError("bild3d_printer_bad_input", "nur .3mf oder .gcode.3mf"))
-    size = path.stat().st_size
-    if size > MAX_UPLOAD_BYTES:
+    if not net_guard.REMOTE_NAME.fullmatch(name):
+        _err(Bild3dError("bild3d_printer_bad_input", "Dateiname: nur Buchstaben, Ziffern, . _ - und Leerzeichen"))
+    # M2: O_NOFOLLOW + fstat + gedeckeltes Lesen (kein Symlink-Tausch zwischen Prüfung und Lesen), nicht im Event-Loop.
+    try:
+        data = await asyncio.to_thread(read_regular_file, path, MAX_UPLOAD_BYTES)
+    except Bild3dError:
         _err(Bild3dError("bild3d_printer_file_too_large"))
-    data = path.read_bytes()
-    safe_name = name.replace("/", "_").replace("\\", "_")
+    safe_name = name
     try:
         fingerprint = await ftps.upload(host=printer["host"], serial=printer["serial"], password=code,
                                          known_fingerprint=printer["cert_fingerprint"], remote_name=safe_name,
@@ -202,7 +222,7 @@ async def upload_file(printer_id: str, body: dict, who: Who) -> dict:
 
 
 @router.post("/printers/{printer_id}/print")
-async def start_print(printer_id: str, body: dict, who: Who) -> dict:
+async def start_print(printer_id: str, body: dict, who: SessionWho) -> dict:
     """Druckstart NUR mit `confirm=true` und Angabe von Datei und Platte -- menschliche Bestätigung Pflicht."""
     printer = _owned_or_404(who, printer_id)
     if body.get("confirm") is not True:
@@ -211,6 +231,8 @@ async def start_print(printer_id: str, body: dict, who: Who) -> dict:
     plate_gcode = (body.get("plate_gcode") or "").strip()
     if not remote_file or not plate_gcode:
         _err(Bild3dError("bild3d_printer_confirm_required", "Datei und Platte sind Pflicht"))
+    if not net_guard.REMOTE_NAME.fullmatch(remote_file) or not net_guard.PLATE_GCODE.fullmatch(plate_gcode):
+        _err(Bild3dError("bild3d_printer_bad_input", "Datei- oder Plattenangabe ungültig"))
     code = _access_code_or_400(who, printer)
     try:
         fingerprint = await client.start_print(host=printer["host"], serial=printer["serial"], password=code,
@@ -238,15 +260,15 @@ async def _control(printer_id: str, who: AuthPrincipal, fn) -> dict:
 
 
 @router.post("/printers/{printer_id}/pause")
-async def pause(printer_id: str, who: Who) -> dict:
+async def pause(printer_id: str, who: SessionWho) -> dict:
     return await _control(printer_id, who, client.pause_print)
 
 
 @router.post("/printers/{printer_id}/resume")
-async def resume(printer_id: str, who: Who) -> dict:
+async def resume(printer_id: str, who: SessionWho) -> dict:
     return await _control(printer_id, who, client.resume_print)
 
 
 @router.post("/printers/{printer_id}/stop")
-async def stop(printer_id: str, who: Who) -> dict:
+async def stop(printer_id: str, who: SessionWho) -> dict:
     return await _control(printer_id, who, client.stop_print)

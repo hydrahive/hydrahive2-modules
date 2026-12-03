@@ -17,8 +17,9 @@ from pathlib import Path
 from hydrahive.tools.base import Tool, ToolContext, ToolResult
 
 from ..errors import Bild3dError
+from ..images import read_regular_file
 from ..paths import resolve_inside
-from . import client, credentials, ftps, store
+from . import client, credentials, ftps, net_guard, store
 
 CAPABILITY = "bild3d.printer"
 MAX_UPLOAD_BYTES = ftps.MAX_UPLOAD_BYTES
@@ -90,14 +91,17 @@ def _prepare_upload(args: dict, ctx: ToolContext) -> tuple[dict, bytes, str]:
     workspace = Path(ctx.workspace).resolve()
     path = resolve_inside(workspace, rel_path)
     name = path.name
-    if not name.lower().endswith((".3mf", ".gcode.3mf")):
-        raise Bild3dError("bild3d_printer_bad_input", "nur .3mf oder .gcode.3mf")
-    if path.stat().st_size > MAX_UPLOAD_BYTES:
-        raise Bild3dError("bild3d_printer_file_too_large")
+    if not net_guard.REMOTE_NAME.fullmatch(name):
+        raise Bild3dError("bild3d_printer_bad_input", "nur .3mf/.gcode.3mf, Name aus Buchstaben, Ziffern, . _ - Leerzeichen")
     code = credentials.get_access_code(ctx.user_id, printer_id)
     if not code:
         raise Bild3dError("bild3d_printer_code_missing")
-    return printer, path.read_bytes(), code
+    # Review #504 M2: O_NOFOLLOW + fstat + gedeckeltes Lesen statt stat()+read_bytes() (Symlink-Tausch, Wachsen).
+    try:
+        data = read_regular_file(path, MAX_UPLOAD_BYTES)
+    except Bild3dError as err:
+        raise Bild3dError("bild3d_printer_file_too_large" if err.code == "bild3d_bad_image" else err.code) from None
+    return printer, data, code
 
 
 async def _printer_upload(args: dict, ctx: ToolContext) -> ToolResult:
@@ -105,7 +109,7 @@ async def _printer_upload(args: dict, ctx: ToolContext) -> ToolResult:
         printer, data, code = await asyncio.to_thread(_prepare_upload, args or {}, ctx)
     except Bild3dError as err:
         return _fail(err)
-    name = Path(args["path"]).name.replace("/", "_").replace("\\", "_")
+    name = Path(args["path"]).name
     try:
         fingerprint = await ftps.upload(host=printer["host"], serial=printer["serial"], password=code,
                                          known_fingerprint=printer["cert_fingerprint"], remote_name=name,

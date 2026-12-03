@@ -16,7 +16,7 @@ __all__ = ["FakeBambuDevice", "CertUnavailable"]
 
 
 class FakeBambuDevice:
-    def __init__(self, *, serial: str = "FAKE-SN-0001", access_code: str = "12345678") -> None:
+    def __init__(self, *, serial: str = "FAKESN0001", access_code: str = "12345678") -> None:
         self.serial = serial
         self.access_code = access_code
         self.mqtt: FakeMqttBroker | None = None

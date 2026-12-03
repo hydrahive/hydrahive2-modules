@@ -94,7 +94,7 @@ def url(tail: str = "") -> str:
     return f"{base}/{tail}".rstrip("/") if tail else base
 
 
-def create_printer(client, headers, *, host="192.168.1.50", name="H3C", serial="BAMBU-SN-1", **extra) -> dict:
+def create_printer(client, headers, *, host="192.168.1.50", name="H3C", serial="BAMBUSN0001", **extra) -> dict:
     body = {"name": name, "host": host, "serial": serial, "model": "H3C", **extra}
     r = client.post(url(), json=body, headers=headers)
     assert r.status_code == 200, r.text
@@ -165,7 +165,7 @@ def test_unbekannte_id_ist_404(client, world):
 # ---------- Host-Prüfung (nur privates Netz) ----------
 
 def test_anlegen_mit_oeffentlichem_host_wird_abgelehnt(client, world):
-    r = client.post(url(), json={"name": "x", "host": "8.8.8.8", "serial": "s"}, headers=world["h"])
+    r = client.post(url(), json={"name": "x", "host": "8.8.8.8", "serial": "BAMBUSN0002"}, headers=world["h"])
     assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_printer_host_not_private"
     assert client.get(url(), headers=world["h"]).json() == []                   # nichts angelegt
 
@@ -262,3 +262,51 @@ def teardown_module(_module=None):
             delete_credential(row["owner_username"], f"bild3d_printer_{row['id']}")
         except Exception:                                          # noqa: BLE001 -- best effort
             pass
+
+
+# --- Sicherheits-Review PR #504 ---------------------------------------------------------------------------------
+
+def _api_key(client, headers) -> dict:
+    r = client.post("/api/auth/apikeys", json={"name": "agent-profil"}, headers=headers)
+    assert r.status_code == 201, r.text
+    return {"Authorization": f"Bearer {r.json()['key']}"}
+
+
+@pytest.fixture
+def own_keys_file(tmp_path, monkeypatch):
+    from hydrahive.settings import settings
+    monkeypatch.setattr(settings, "api_keys_config", tmp_path / "api_keys.json", raising=False)
+
+
+@pytest.mark.parametrize("action,body", [
+    ("print", {"confirm": True, "remote_file": "modell.3mf", "plate_gcode": "Metadata/plate_1.gcode"}),
+    ("resume", None), ("pause", None), ("stop", None),
+    ("upload", {"project_id": "x", "path": "a.3mf"}),
+])
+def test_m1_api_key_kann_drucker_nicht_steuern(client, world, own_keys_file, action, body):
+    """M1: Druck/Steuerung/Upload nur mit Login-Sitzung – ein API-Key (z. B. Agent über fetch_url) bekommt 403."""
+    printer = create_printer(client, world["h"], access_code="12345678")
+    key = _api_key(client, world["h"])
+    r = client.post(url(f"{printer['id']}/{action}"), json=body or {}, headers=key)
+    assert r.status_code == 403
+    assert r.json()["detail"]["code"] == "session_required"
+
+
+def test_m1_api_key_darf_lesen(client, world, own_keys_file):
+    create_printer(client, world["h"])
+    key = _api_key(client, world["h"])
+    assert client.get(url(), headers=key).status_code == 200
+
+
+@pytest.mark.parametrize("bad", [{"remote_file": "../x.3mf"}, {"remote_file": "a\r\nb.3mf"},
+                                 {"plate_gcode": "Metadata/plate_1.gcode;rm"}])
+def test_n7_druckstart_eingaben_nach_muster(client, world, bad):
+    printer = create_printer(client, world["h"], access_code="12345678")
+    body = {"confirm": True, "remote_file": "modell.3mf", "plate_gcode": "Metadata/plate_1.gcode", **bad}
+    r = client.post(url(f"{printer['id']}/print"), json=body, headers=world["h"])
+    assert r.status_code == 400
+
+
+def test_n8_seriennummer_nach_muster(client, world):
+    r = client.post(url(), json={"name": "x", "host": "192.168.1.9", "serial": "AB/#+"}, headers=world["h"])
+    assert r.status_code == 400

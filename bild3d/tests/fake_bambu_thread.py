@@ -12,7 +12,7 @@ from fake_bambu import CertUnavailable, FakeBambuDevice
 
 
 class FakeBambuThread:
-    def __init__(self, *, serial: str = "FAKE-SN-0001", access_code: str = "12345678") -> None:
+    def __init__(self, *, serial: str = "FAKESN0001", access_code: str = "12345678") -> None:
         self.device = FakeBambuDevice(serial=serial, access_code=access_code)
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None

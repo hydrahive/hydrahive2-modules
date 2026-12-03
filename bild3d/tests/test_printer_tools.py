@@ -172,3 +172,16 @@ def test_printer_status_noch_kein_status_eingetroffen(workspace, admin):
     pid = make_printer(admin)
     result = run(printer_tools.PRINTER_STATUS.execute({"printer_id": pid}, ctx_for(admin, workspace)))
     assert result.success and result.output["status"] is None
+
+
+def test_m2_upload_folgt_keinem_symlink(tmp_path):
+    """Review #504 M2: Lesen mit O_NOFOLLOW – ein Symlink (auch nach der Prüfung getauscht) wird nicht gelesen."""
+    from backend.errors import Bild3dError
+    from backend.images import read_regular_file
+
+    geheim = tmp_path / "geheim.txt"
+    geheim.write_text("x", encoding="utf-8")
+    link = tmp_path / "modell.3mf"
+    link.symlink_to(geheim)
+    with pytest.raises(Bild3dError):
+        read_regular_file(link, 1024)
