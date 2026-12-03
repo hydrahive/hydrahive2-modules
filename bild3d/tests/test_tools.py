@@ -28,7 +28,7 @@ from hydrahive.runner.dispatcher import execute_tool
 from hydrahive.tools import REGISTRY, ToolContext, register_module_tools
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
-ALL3 = ["image_to_3d", "image_to_3d_status", "web3d_vendor"]
+ALL3 = sorted(["image_to_3d", "image_to_3d_status", "web3d_vendor", "print_prepare", "print_prepare_status"])
 
 
 def run(coro):
@@ -138,7 +138,8 @@ def test_register_meldet_alle_werkzeuge_und_sie_passen_zum_manifest(registered):
     assert sorted(manifest.agent_areas[0]["tools"]) == ALL3
     assert REGISTRY["image_to_3d"].module_id == "bild3d" and REGISTRY["image_to_3d_status"].module_id == "bild3d"
     assert REGISTRY["web3d_vendor"].module_id == "bild3d"
-    assert registered.migrations_rel == "migrations" and [j.name for j in registered.jobs] == ["tick"]
+    assert registered.migrations_rel == "migrations"
+    assert [j.name for j in registered.jobs] == ["tick", "printprep_tick"]
 
 
 # --- P1: sofortige Antwort, Zustände, Neustart ------------------------------------------------------------------------
