@@ -294,4 +294,6 @@ WEB3D_VENDOR = Tool(
     category="3d",
 )
 
-ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS, WEB3D_VENDOR)
+from .printprep_tools import PRINT_PREPARE, PRINT_PREPARE_STATUS  # noqa: E402 – nutzt _require_allowed/_workspace von hier
+
+ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS, WEB3D_VENDOR, PRINT_PREPARE, PRINT_PREPARE_STATUS)
