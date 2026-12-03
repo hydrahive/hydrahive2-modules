@@ -64,8 +64,21 @@ def _upload_sync(*, ip: str, port: int, serial: str, password: str, known_finger
     sock = client.sock
     der_cert = sock.getpeercert(binary_form=True) if hasattr(sock, "getpeercert") else None
     if not der_cert:
+        try:
+            client.close()
+        except Exception:                                          # noqa: BLE001
+            pass
         raise _upload_failed("kein Zertifikat vom Drucker erhalten")
-    fingerprint = tls_pin.check_or_pin(known_fingerprint, der_cert)
+    try:
+        fingerprint = tls_pin.check_or_pin(known_fingerprint, der_cert)
+    except Bild3dError:
+        # Zertifikatswechsel ist ein Fehler, kein stilles Weiter -- die Verbindung muss trotzdem zu, sonst
+        # bleibt der Socket auf dem Fake-/echten Gerät offen (hängt z. B. den Server-Shutdown in Tests auf).
+        try:
+            client.close()
+        except Exception:                                          # noqa: BLE001
+            pass
+        raise
     try:
         client.login(MQTT_USER, password)
         client.prot_p()

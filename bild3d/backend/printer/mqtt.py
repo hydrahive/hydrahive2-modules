@@ -63,12 +63,18 @@ class BambuMqttClient:
             )
         except (OSError, asyncio.TimeoutError) as exc:
             raise Bild3dError("bild3d_printer_unreachable", type(exc).__name__) from exc
-        ssl_obj = self._writer.get_extra_info("ssl_object")
-        der_cert = ssl_obj.getpeercert(binary_form=True) if ssl_obj else None
-        if not der_cert:
-            raise _protocol_error("kein Zertifikat vom Drucker erhalten")
-        self.cert_fingerprint = tls_pin.check_or_pin(self._known_fingerprint, der_cert)
-        await self._handshake()
+        try:
+            ssl_obj = self._writer.get_extra_info("ssl_object")
+            der_cert = ssl_obj.getpeercert(binary_form=True) if ssl_obj else None
+            if not der_cert:
+                raise _protocol_error("kein Zertifikat vom Drucker erhalten")
+            self.cert_fingerprint = tls_pin.check_or_pin(self._known_fingerprint, der_cert)
+            await self._handshake()
+        except BaseException:
+            # Bricht die Verbindung bei Zertifikat- oder Handshake-Fehlern sofort ab, statt den Socket offen zu
+            # lassen (sonst hängt z. B. `Server.wait_closed()` beim Fake-Gerät auf eine nie geschlossene Verbindung).
+            self._writer.close()
+            raise
 
     async def _write(self, data: bytes) -> None:
         if len(data) > MAX_PACKET_BYTES:
