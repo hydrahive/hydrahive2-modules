@@ -288,10 +288,12 @@ def test_register_haengt_den_router_ein():
 
     ctx = ModuleContext("bild3d")
     register(ctx)
-    assert len(ctx.routers) == 1
-    paths_ = {r.path for r in ctx.routers[0].routes}
+    assert len(ctx.routers) == 2                    # Bild→3D-Router + printprep-Router (S1 Teil 2)
+    paths_ = {r.path for router in ctx.routers for r in router.routes}
     assert {"/projects/{project_id}/jobs", "/projects/{project_id}/jobs/{job_id}/glb",
             "/projects/{project_id}/jobs/{job_id}/cancel"} <= paths_
+    assert {"/projects/{project_id}/printprep", "/projects/{project_id}/printprep/{job_id}/file/{kind}",
+            "/projects/{project_id}/printprep/{job_id}/cancel"} <= paths_
 
 
 def test_manifest_schuetzt_die_seite_mit_admin_only():
