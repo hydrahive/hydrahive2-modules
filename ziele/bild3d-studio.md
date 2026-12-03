@@ -80,7 +80,13 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
   `extruder` in `Metadata/model_settings.config`.
 - **Wichtig:** Standard-3MF-Farben (`m:colorgroup`, `basematerials`) liest Bambu Studio ein und legt je Farbe ein Filament an.
   Außerdem importiert Bambu Studio texturierte `.glb`/`.obj` selbst (k-means, Standard 4 Farben, Glättung).
-  → Wir müssen das Bambu-eigene Format **nicht** schreiben; ein sauberes 3MF mit Farbgruppen reicht.
+  **Korrektur 03.12. 22:15 (Context7, Quelltext `bbs_3mf.cpp`):** Farbgruppen werden **pro Objekt** einem Extruder zugeordnet
+  (`pid`/`pindex` des Objekts → `extruder`), nicht pro Dreieck; die Filamentfarbe selbst wird aus dem 3MF **nicht** übernommen.
+  Pro-Dreieck-Farbe geht nur über `paint_color` (Kodierung in `TriangleSelector::serialize`: Zustände 1–2 in 4 Bit, ab 3 mit
+  Präfix-Nibble; Zustand = Filament-Nummer 1-basiert).
+  → Zwei Wege: **(a) je Farbe ein Teil** (Mesh nach Farbe trennen, gemeinsames Objekt, je Teil `extruder`) – robust, nur
+  Standard-3MF + `model_settings.config`; **(b) `paint_color` je Dreieck** – genauer an Kanten, aber Bambu-eigenes Format.
+  Start mit (a), (b) nur nach Rundlauf-Test in Bambu Studio.
 ### 3.5 Modellieren
 - Blender 4.5 kann es ohne Oberfläche: Boolean mit neuem **Manifold-Solver**, **Voxel-Remesh** (erzeugt ein wasserdichtes Netz),
   Solidify (Wand/hohl), Text, Schnitte. Die **3D Print Toolbox** (GPL-3.0) ist eine Extension, nicht mitgeliefert; ob sie
@@ -107,8 +113,9 @@ Text-zu-3D-Bearbeitung per KI (nichts Reifes für 16 GB belegt, siehe 3.5).
 - **Blender ist die Werkbank** für Druck-Vorbereitung, Farbe und Bearbeiten (hat numpy und Manifold, läuft schon in der
   Sandbox ohne Netz). Voraussetzung: Kern-PR **#858** gemergt. Das Modul liefert **eigene bpy-Skripte** mit und ruft sie über
   die Blender-Funktion des Kerns auf. *Ob ein Modul `blender_run` direkt aufrufen darf, prüft die Bauherren-Prüfung.*
-- **3MF schreiben wir selbst** als Standard-3MF mit `m:colorgroup` (je Dreieck eine Farbe). Kein Bambu-eigenes `paint_color`.
-  Bambu Studio ordnet die Filamente beim Öffnen zu (3.4).
+- **3MF schreiben wir selbst**: je Druckfarbe ein Teil desselben Objekts mit `extruder`-Zuordnung (Weg (a) aus 3.4).
+  `paint_color` je Dreieck erst, wenn ein Rundlauf in Bambu Studio belegt ist. Alternativ kann Till ein texturiertes GLB
+  direkt in Bambu Studio importieren (eingebauter Textur-Import mit k-means, Standard 4 Farben).
 - **Farbe für den H3C:** Farbe je Dreieck aus der Textur (nach Verfeinerung der Dreiecke, sonst zu grob) → k-means auf
   N Farben (Standard 4, höchstens 9; mehr nur mit Zusatz-AMS und Spülen) oder auf eine **vorgegebene Filament-Palette** → kleine Inseln glätten → Vorschau als GLB
   mit Flächenfarben in der 3D-Ansicht → 3MF.
