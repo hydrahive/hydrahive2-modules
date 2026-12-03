@@ -112,8 +112,12 @@ def _check_images(workspace: Path, image: object, views: list[str]) -> tuple[ima
     return main, [images.load_image(workspace, v) for v in views]
 
 
-def _create_job(args: dict, ctx: ToolContext) -> dict:
-    user_id = _require_allowed(ctx)
+def _create_job_core(*, user_id: str, username: str, workspace: Path, args: dict) -> dict:
+    """Prüfen und Auftrag anlegen – von `image_to_3d` (Werkzeug) UND der Route `POST .../jobs` genutzt.
+
+    Reihenfolge bewusst so: Backend zuerst (kein Dateizugriff ohne eingerichtetes Backend, siehe P6-Tests), dann die
+    einfachen Eingaben, zuletzt Bild (Dateizugriff) und Warteschlange.
+    """
     backend = backends.current()
     if backend is None:                                    # zuerst: ohne Backend gibt es nichts weiter zu prüfen
         raise Bild3dError("bild3d_no_backend")
@@ -124,12 +128,11 @@ def _create_job(args: dict, ctx: ToolContext) -> dict:
     if quality not in QUALITIES:
         raise Bild3dError("bild3d_bad_input", "quality muss `fast` oder `good` sein")
     prompt = _text(args.get("prompt"), "prompt", MAX_PROMPT_CHARS)
-    workspace = _workspace(ctx)
     main, extra = _check_images(workspace, args.get("image"), _view_paths(args.get("views")))
     if store.count_active_for(user_id) >= MAX_ACTIVE_PER_USER:
         raise Bild3dError("bild3d_queue_full")
     job_id = store.create(
-        user_id=user_id, username=ctx.user_id, workspace=str(workspace), backend=backend.name, image=main.rel,
+        user_id=user_id, username=username, workspace=str(workspace), backend=backend.name, image=main.rel,
         views_json=json.dumps([v.rel for v in extra]), prompt=prompt, max_triangles=max_triangles, height_m=height_m,
         quality=quality, name=post.safe_name(main.rel), timeout_s=engine.DEFAULT_TIMEOUT_S)
     return {
@@ -137,6 +140,11 @@ def _create_job(args: dict, ctx: ToolContext) -> dict:
         "note": ("Der Auftrag läuft im Hintergrund und kann einige Minuten dauern. Mit `image_to_3d_status` und dieser "
                  "job_id siehst du den Stand; das Ergebnis liegt danach unter `models/` im Workspace."),
     }
+
+
+def _create_job(args: dict, ctx: ToolContext) -> dict:
+    user_id = _require_allowed(ctx)
+    return _create_job_core(user_id=user_id, username=ctx.user_id, workspace=_workspace(ctx), args=args)
 
 
 async def _image_to_3d(args: dict, ctx: ToolContext) -> ToolResult:

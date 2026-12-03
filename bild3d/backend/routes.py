@@ -1,6 +1,7 @@
-"""REST der 3D-Werkstatt unter /api/modules/bild3d – die Seite im Menü (E3, kleine Version).
+"""REST der 3D-Werkstatt unter /api/modules/bild3d – die Seite im Menü (S0: Anlegen über die Seite, nicht nur per Agent).
 
-Nur lesen und abbrechen, kein Anlegen: Aufträge startet ein Agent mit `image_to_3d`.
+Aufträge anlegen, lesen und abbrechen; zum Anlegen gibt es zwei Formen (wie beim Werkzeug `image_to_3d`, über dieselbe
+`_create_job_core`): ein Bild per Pfad im Workspace (JSON) ODER ein Bild per Upload (multipart, Feld `file`).
 
 Zugriff in drei Schichten:
 1. Der Kern hängt den Router mit der Freigabe `module.bild3d` (admin_only) ein (`mount_module_routers`); eine zweite,
@@ -18,20 +19,25 @@ import json
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import FileResponse
+from starlette.datastructures import UploadFile as StarletteUpload
 
 from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query
 from hydrahive.api.middleware.errors import coded
 
-from . import clock, paths, store
+from . import backends, clock, image_list, paths, store, upload
 from .errors import Bild3dError
-from .tools import LIST_LIMIT, _STATE_TEXT
+from .images import inspect_bytes
+from .tools import LIST_LIMIT, _STATE_TEXT, _create_job_core
 
 router = APIRouter()
 CAPABILITY = "module.bild3d"
 MAX_INFO_BYTES = 64 * 1024
 GLB_MEDIA_TYPE = "model/gltf-binary"
+_BAD_INPUT_STATUS = {"bild3d_bad_input": status.HTTP_400_BAD_REQUEST, "bild3d_bad_image": status.HTTP_400_BAD_REQUEST,
+                     "bild3d_bad_path": status.HTTP_400_BAD_REQUEST, "bild3d_no_backend": status.HTTP_503_SERVICE_UNAVAILABLE,
+                     "bild3d_queue_full": status.HTTP_429_TOO_MANY_REQUESTS}
 
 
 def _who(principal: Annotated[AuthPrincipal, Depends(require_principal_or_query)]) -> AuthPrincipal:
@@ -89,6 +95,107 @@ def _view(job: dict, workspace: Path) -> dict:
 def list_jobs(project_id: str, who: Who) -> list[dict]:
     workspace = _workspace(who, project_id)
     return [_view(j, workspace) for j in store.list_owned(who.user_id, str(workspace), limit=LIST_LIMIT)]
+
+
+def _raise_for(err: Bild3dError) -> None:
+    """`Bild3dError` aus `_create_job_core` in den passenden HTTP-Status übersetzen."""
+    raise coded(_BAD_INPUT_STATUS.get(err.code, status.HTTP_400_BAD_REQUEST), err.code, detail=err.detail) from None
+
+
+_JOB_FIELDS = ("height_m", "max_triangles", "quality", "prompt")
+_JOB_CASTERS = {"height_m": float, "max_triangles": int}
+
+
+def _cast_form_value(name: str, raw: str) -> object:
+    caster = _JOB_CASTERS.get(name)
+    if caster is None or raw == "":
+        return raw
+    try:
+        return caster(raw)
+    except ValueError:
+        raise Bild3dError("bild3d_bad_input", f"{name} muss eine Zahl sein") from None
+
+
+async def _args_from_json(request: Request) -> dict:
+    """Nur TATSÄCHLICH gesetzte Formfelder übernehmen (wie bei `_upload_from_form`): ein fehlendes Feld muss im
+    Auftrag seinen eigenen Standardwert (z. B. `quality` → `fast`) behalten, nicht `None`."""
+    try:
+        body = await request.json()
+    except ValueError:
+        raise Bild3dError("bild3d_bad_input", "Der Body ist kein gültiges JSON") from None
+    if not isinstance(body, dict):
+        raise Bild3dError("bild3d_bad_input", "Der Body muss ein JSON-Objekt sein")
+    args: dict = {"image": body.get("image")}
+    for name in _JOB_FIELDS:
+        if name in body and body[name] is not None:
+            args[name] = body[name]
+    return args
+
+
+_MAX_MULTIPART_BODY = upload.MAX_UPLOAD_BYTES + 64 * 1024     # Bild plus Multipart-Rahmen und Formfelder
+
+
+def _check_content_length(request: Request) -> None:
+    """Vor dem Parsen ablehnen (sonst puffert Starlette die Datei schon, bevor unsere Prüfung greift)."""
+    raw = request.headers.get("content-length")
+    if raw is not None and raw.isdigit() and int(raw) > _MAX_MULTIPART_BODY:
+        raise Bild3dError("bild3d_bad_image", f"größer als {upload.MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
+
+
+async def _upload_from_form(request: Request, workspace: Path) -> tuple[dict, Path | None]:
+    """Multipart-Body einlesen: Feld `file` (Bild) plus die üblichen Formfelder."""
+    _check_content_length(request)
+    form = await request.form(max_files=1, max_fields=len(_JOB_FIELDS) + 1, max_part_size=upload.MAX_UPLOAD_BYTES)
+    try:
+        file = form.get("file")
+        if not isinstance(file, StarletteUpload):
+            raise Bild3dError("bild3d_bad_input", "Formfeld `file` (Bild) fehlt")
+        saved_path, data = await upload.save_streaming(file, workspace)
+        try:
+            fmt, _mime, _w, _h = inspect_bytes(data)
+        except Bild3dError:
+            upload.remove_upload(saved_path)
+            raise
+        final_path = saved_path.with_name(upload.unique_name(file.filename, fmt))
+        saved_path.rename(final_path)
+        rel = paths.relative_to_workspace(workspace, final_path)
+        args = {"image": rel}
+        for name in _JOB_FIELDS:
+            raw = form.get(name)
+            if isinstance(raw, str) and raw != "":
+                args[name] = _cast_form_value(name, raw)
+        return args, final_path
+    finally:
+        await form.close()
+
+
+@router.post("/projects/{project_id}/jobs")
+async def create_job(project_id: str, who: Who, request: Request) -> dict:
+    """Auftrag anlegen: multipart (Feld `file`, Bild-Upload) ODER JSON (`image` = Pfad im Workspace).
+
+    Ohne eingerichtetes Backend wird gar nicht erst eine Datei angelegt (wie bei `image_to_3d`, P6-Verhalten).
+    """
+    workspace = _workspace(who, project_id)
+    if backends.current() is None:
+        raise coded(status.HTTP_503_SERVICE_UNAVAILABLE, "bild3d_no_backend")
+    content_type = request.headers.get("content-type", "")
+    saved_path: Path | None = None
+    try:
+        if content_type.startswith("multipart/form-data"):
+            args, saved_path = await _upload_from_form(request, workspace)
+        else:
+            args = await _args_from_json(request)
+        return _create_job_core(user_id=who.user_id, username=who.username, workspace=workspace, args=args)
+    except Bild3dError as err:
+        upload.remove_upload(saved_path)
+        _raise_for(err)
+
+
+@router.get("/projects/{project_id}/images")
+def list_images(project_id: str, who: Who) -> list[dict]:
+    """Bilddateien im Workspace (Auswahl-Hilfe fürs Anlegen per Pfad), neueste zuerst."""
+    workspace = _workspace(who, project_id)
+    return image_list.list_images(workspace)
 
 
 def _owned_or_404(who: AuthPrincipal, workspace: Path, job_id: str) -> dict:
