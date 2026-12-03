@@ -63,10 +63,10 @@ def _lab_dist2(a: Lab, b: Lab) -> float:
 
 
 def _sample_uv(image, u: float, v: float) -> Color:
-    """Pixel an UV (0..1, glTF: v=0 oben) als sRGB, mit Rand-Klemmung."""
+    """Pixel an UV (0..1, glTF: v=0 oben = Bildzeile 0) als sRGB, mit Rand-Klemmung."""
     w, h = image.size
     x = min(w - 1, max(0, int(u * w)))
-    y = min(h - 1, max(0, int((1.0 - v) * h)))
+    y = min(h - 1, max(0, int(v * h)))
     px = image.getpixel((x, y))
     if isinstance(px, int):
         return (float(px), float(px), float(px))
