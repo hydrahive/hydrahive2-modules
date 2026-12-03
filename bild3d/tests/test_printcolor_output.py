@@ -130,7 +130,9 @@ def test_preview_glb_je_farbe_eigenes_material(tmp_path):
     doc, _binary = mesh_mod.read_glb(out.read_bytes())
     assert len(doc["materials"]) == 1
     factor = doc["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"]
-    assert factor[:3] == pytest.approx([0x11 / 255, 0x22 / 255, 0x33 / 255], abs=0.001)
+    # glTF: baseColorFactor ist LINEAR (Spezifikation) – sRGB #112233 umgerechnet
+    lin = [(c / 255 / 12.92) if c / 255 <= 0.04045 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in (0x11, 0x22, 0x33)]
+    assert factor[:3] == pytest.approx(lin, abs=0.001)
 
 
 # ---------- 3. pipeline.run (echter gltfpack-Lauf) ----------
@@ -263,3 +265,16 @@ def test_print_colors_tool_prueft_colors_bereich(workspace, admin):
     result = run(tools.PRINT_COLORS.execute({"model": "models/cube.glb", "colors": 10}, _ctx(admin, workspace)))
     assert not result.success
     assert "bild3d_bad_input" in (result.error or "")
+
+
+def test_uv_texture_transform_wird_angewandt():
+    """gltfpack legt die UV-Quantisierung als KHR_texture_transform ab – ohne Anwendung tastet man nur eine Ecke ab
+    (Fehler gefunden 04.12.2026 an der Roboter-Probe: alle Farben beige)."""
+    from backend.printcolor.glb_read import _uv_transform
+
+    doc = {"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0, "extensions": {
+        "KHR_texture_transform": {"offset": [0.1, 0.2], "scale": [16.0, 8.0]}}}}}]}
+    f = _uv_transform(doc, 0)
+    assert f(0.0, 0.0) == pytest.approx((0.1, 0.2))
+    assert f(0.05, 0.1) == pytest.approx((0.9, 1.0))
+    assert _uv_transform({"materials": [{}]}, 0)(0.3, 0.4) == pytest.approx((0.3, 0.4))

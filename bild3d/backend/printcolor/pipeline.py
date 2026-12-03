@@ -11,7 +11,7 @@ Ablauf `run`:
 4. Koordinaten werden auf 3MF-Konvention gebracht: glTF Y oben → Z oben per `(x, y, z) → (x, -z, y)` (reine Drehung,
    Determinante +1, die Dreieckswindung bleibt erhalten – siehe Kommentar in `threemf.py`), dann auf `height_mm`
    skaliert, X/Y zentriert, Z-Minimum auf 0 verschoben.
-5. Flächen je Dreieck (in mm², nach der Skalierung) gehen in `islands.smooth`: Standardschwelle 0,2 % der Gesamtfläche
+5. Flächen je Dreieck (in mm², nach der Skalierung) gehen in `islands.smooth`: Standardschwelle 1 % der Gesamtfläche
    (Zieldokument `bild3d-studio.md` 3.4/4: „kleine Farbinseln werden geglättet“), überschreibbar mit `min_island_mm2`.
 6. Farben ohne verbliebene Dreiecke werden entfernt (dichte Neunummerierung); je übrig gebliebener Farbe wird ein Teil
    (eigene Vertices/Dreiecke) gebaut.
@@ -35,7 +35,7 @@ from .preview import triangle_areas, write_preview_glb
 
 DEFAULT_COLORS = 4
 DEFAULT_HEIGHT_MM = 100.0
-SMOOTH_FRACTION = 0.002          # 0,2 % der Gesamtfläche – Standardschwelle für die Inselglättung
+SMOOTH_FRACTION = 0.01           # 1 % der Gesamtfläche – Standardschwelle (0,2 % ließ an der Roboter-Probe starke Flecken)
 
 
 def _err(detail: str) -> Bild3dError:
@@ -147,7 +147,10 @@ def run(workspace: Path, model_rel: str, *, colors: int = DEFAULT_COLORS, palett
     json_path = folder / f"{name}.colors.json"
 
     threemf.write_3mf(threemf_path, parts, colors_hex, name)
-    stats = write_preview_glb(str(preview_path), positions_mm, mesh.triangles, labels, colors_hex)
+    # Vorschau ist glTF (Y oben, Meter) – nicht die 3MF-Koordinaten (Z oben, mm) einsetzen, sonst liegt die Figur im
+    # Viewer gekippt (gemessen 04.12.2026). Rückdrehung von (x, -z, y): (x, y3, z3) → (x, z3, -y3), mm → m.
+    positions_view = [(x / 1000.0, z / 1000.0, -y / 1000.0) for x, y, z in positions_mm]
+    stats = write_preview_glb(str(preview_path), positions_view, mesh.triangles, labels, colors_hex, area_scale=1e6)
 
     info = {
         "source": model_rel, "name": name, "height_mm": height_mm, "colors": stats["colors"],

@@ -127,6 +127,32 @@ def _image_for_material(doc: dict, binary: bytes, material_index) -> object | No
     return Image.open(io.BytesIO(data)).convert("RGB")
 
 
+def _uv_transform(doc: dict, material_index):
+    """`KHR_texture_transform` der baseColorTexture als Funktion (u, v) → (u', v').
+
+    gltfpack quantisiert UVs und legt dabei Skalierung/Verschiebung als KHR_texture_transform ab (gemessen 04.12.2026:
+    scale ≈ 15.9, offset ≈ 0.002 an einer Ergebnis-GLB; ohne Anwendung tastet man nur die linke obere Ecke ab).
+    Reihenfolge laut Spezifikation: Skalieren, Drehen, Verschieben – uv' = T · R · S · uv.
+    """
+    import math
+    materials = doc.get("materials", [])
+    ext = {}
+    if isinstance(material_index, int) and 0 <= material_index < len(materials):
+        tex = materials[material_index].get("pbrMetallicRoughness", {}).get("baseColorTexture", {})
+        ext = tex.get("extensions", {}).get("KHR_texture_transform", {}) or {}
+    sx, sy = (ext.get("scale") or [1.0, 1.0])[:2]
+    ox, oy = (ext.get("offset") or [0.0, 0.0])[:2]
+    rot = float(ext.get("rotation", 0.0) or 0.0)
+    c, s_ = math.cos(rot), math.sin(rot)
+
+    def apply(u: float, v: float) -> tuple[float, float]:
+        u, v = u * sx, v * sy
+        u, v = c * u + s_ * v, -s_ * u + c * v
+        return (u + ox, v + oy)
+
+    return apply
+
+
 def read_mesh(glb_path: str | Path) -> Mesh:
     """Positionen (Welt), Dreiecke, UV und Textur-Bild aus einem unkomprimierten GLB lesen (mehrere Primitive zusammengefügt)."""
     data = Path(glb_path).read_bytes()
@@ -164,8 +190,9 @@ def read_mesh(glb_path: str | Path) -> Mesh:
                 uv_acc = attrs.get("TEXCOORD_0")
                 count_vertices = len(positions) - base
                 if uv_acc is not None:
+                    tf = _uv_transform(doc, prim.get("material"))
                     for v in _read_accessor(doc, binary, uv_acc):
-                        uv.append((v[0], v[1]))
+                        uv.append(tf(v[0], v[1]))
                 else:
                     uv.extend([(0.0, 0.0)] * count_vertices)
                 if "indices" in prim:

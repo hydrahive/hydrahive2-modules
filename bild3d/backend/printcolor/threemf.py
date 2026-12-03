@@ -16,9 +16,11 @@ Quelle (Context7, `/bambulab/bambustudio`, Abfragen "model_settings.config objec
   `<part>`-Element mit eigenen `<metadata>`-Einträgen ("stores volume's config data").
 - Konstanten: `OBJECT_TAG="object"`, `VOLUME_TAG="volume"`, `PART_TAG="part"`, `CONFIG_TAG="config"`.
 - `ModelVolume::type_from_string`: `subtype="normal_part"` → normales Teil (kein Modifier/Support/Negativ).
-- `_handle_start_config_volume`: liest `firstid`/`lastid` als Dreiecksbereich je Part (genaue Basis – 0- oder 1-basiert,
-  inklusiv/exklusiv – zeigt der Quelltextausschnitt nicht; wir nehmen 0-basiert inklusiv, die üblichste Konvention für
-  Dreiecksindizes in diesem Format. **Ungeprüft**, siehe Zieldokument 3.4/10).
+- `firstid`/`lastid` sind **0-basiert und inklusiv** – belegt im Quelltext (Buddy, 04.12.2026, raw bbs_3mf.cpp master):
+  Z. 5943 prüft `geo_tri_count <= last_triangle_id` als Fehler, Z. 5961 nimmt `begin()+first … begin()+last+1`.
+  Achtung Z. 4919: `if (last_triangle_id > 0)` – ein Teil mit `lastid="0"` (nur Dreieck 0) würde als Sub-Objekt-Verweis
+  gelesen. Darum steht in `write_3mf` das größte Teil vorn (das erste Teil hat damit nie nur ein Dreieck, solange es
+  mehr als ein Dreieck gibt); ein Modell mit insgesamt einem Dreieck wird abgelehnt.
 - Beim Import ordnet Bambu Studio eindeutigen Farben (`pid`/`pindex`) eine 1-basierte Extruder-Nummer zu und klemmt sie auf
   die vorhandenen Filamente; die Filamentfarbe selbst wird **nicht** aus dem 3MF übernommen (Till stellt sie in Bambu
   Studio ein – deshalb reicht hier reines `extruder`, es muss keine Standard-3MF-Farbe/`basematerials` geschrieben werden).
@@ -135,7 +137,15 @@ def write_3mf(path: str | Path, parts: list[Part], colors_hex: list[str], name: 
     oben). `colors_hex`: eine Hex-Farbe je Teil (nur für den Teilnamen – Bambu Studio übernimmt keine Farbe aus dem 3MF).
     """
     _validate(parts, colors_hex)
-    model_xml, ranges = _model_xml(parts, name)
+    if sum(len(t) for _v, t in parts) < 2:
+        raise ValueError("3MF braucht mindestens zwei Dreiecke")
+    # Bambu liest `lastid="0"` nicht als Bereich (bbs_3mf.cpp Z. 4919) → größtes Teil zuerst ablegen.
+    # Die Extruder-Nummer bleibt die ursprüngliche Position (1..N), nur die Lage im Mesh ändert sich.
+    order = sorted(range(len(parts)), key=lambda i: -len(parts[i][1]))
+    model_xml, ranges_sorted = _model_xml([parts[i] for i in order], name)
+    ranges = [None] * len(parts)
+    for pos, i in enumerate(order):
+        ranges[i] = ranges_sorted[pos]
     settings_xml = _settings_xml(ranges, colors_hex, name)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:

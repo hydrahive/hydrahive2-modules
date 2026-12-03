@@ -17,9 +17,16 @@ _COMPONENT_TYPE_FLOAT = 5126
 _TARGET_ARRAY, _TARGET_ELEMENT = 34962, 34963
 
 
+def _srgb_to_linear(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
 def _hex_to_factor(hex_color: str) -> list[float]:
+    """glTF verlangt `baseColorFactor` LINEAR (Spezifikation 3.9.2) – die Hex-Farben sind sRGB, also umrechnen.
+
+    Ohne Umrechnung wirken alle Farben im Viewer blass/ausgewaschen (gemessen 04.12.2026 an der Roboter-Probe)."""
     h = hex_color.lstrip("#")
-    return [int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0, 1.0]
+    return [round(_srgb_to_linear(int(h[i:i + 2], 16) / 255.0), 6) for i in (0, 2, 4)] + [1.0]
 
 
 def _triangle_area(v: list[Vec3], tri: Tri) -> float:
@@ -46,14 +53,14 @@ def _pack_u32(values: list[int]) -> bytes:
 
 
 def write_preview_glb(path: str, vertices: list[Vec3], triangles: list[Tri], labels: list[int],
-                       colors_hex: list[str]) -> dict:
+                       colors_hex: list[str], *, area_scale: float = 1.0) -> dict:
     """Vorschau-GLB nach `path` schreiben; gibt die Statistik zurück (siehe Modul-Doku).
 
     `labels[i]` ist der Farbindex von `triangles[i]` (Index in `colors_hex`). Je Farbe wird genau ein Primitive mit
     eigenem Vertexsatz gebaut (Vertices nicht geteilt – jedes Primitive bekommt seine eigenen Positionen, das hält den
     Code einfach und die Datei bleibt bei den hier üblichen Dreieckszahlen klein).
     """
-    areas = triangle_areas(vertices, triangles)
+    areas = [a * area_scale for a in triangle_areas(vertices, triangles)]     # Statistik in mm², auch wenn Meter
     total_area = sum(areas) or 1.0
     by_color: list[list[int]] = [[] for _ in colors_hex]
     for ti, label in enumerate(labels):
