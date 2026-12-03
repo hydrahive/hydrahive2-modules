@@ -1,6 +1,6 @@
 # Zieldokument: Modul „Bild-zu-3D“ (`bild3d`)
 
-> **Status:** FREIGEGEBEN (Till, 30.11.2026, „ok los“; nachgeführt nach der Probe auf `.2`). Anzeigename **„3D-Werkstatt“**. Till: „fangen an das Modul so weit zu bauen,
+> **Status:** FREIGEGEBEN, E1 bis E3 gebaut (Stand 03.12.2026). Freigabe: Till, 30.11.2026, „ok los“, nachgeführt nach der Probe auf `.2`. Anzeigename **„3D-Werkstatt“**. Till: „fangen an das Modul so weit zu bauen,
 > wie es geht“, „nur lokale Lösungen, keine Provider“. Gebaut wird zuerst, was ohne GPU prüfbar ist (E1); E2 braucht den GPU-Rechner.
 > **Repo:** `hydrahive2-modules/bild3d/`. **Auslöser:** Projekt-Agent „SHIP IT ADVENTURE EVENT“ (Diorama, Abgabe Mi 02.12. 23:59)
 > braucht ein Bild-zu-3D-Werkzeug. Task `aa3f0dfb`.
@@ -132,9 +132,10 @@ erlaubt; Hunyuan3D trotz EU-Klausel freigegeben. TRELLIS.2 gestrichen (Konto nö
 **Entschieden (Buddy, am Code belegt):** eigener ComfyUI-Client im Modul (kein Kern-PR vorab), `gltfpack` und three.js mitgeliefert,
 Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Tests mit Node/Chromium laufen lokal und werden in der CI
 übersprungen, wenn Node oder Chromium fehlt (P4 und P5 belegt die CI dann **nicht**; der PR sagt das offen).
-**Offen (ändert nichts am Bau von E1):**
-- Für E4: Druckermodell, Anschluss (LAN/Cloud) und Slicer – erst wenn der Drucker da ist.
-- Soll ein Modell nach der Messung als „Standard“ im Cockpit auswählbar sein? (E3)
+**Entschieden (Till, 03.12.):** E2b (Föderations-Weg) **pausiert**. Die Erweiterung des Moduls (Bambu-Druck, Farbe für den
+H2C, 3D-Scan, Modellieren, Skelett) bekommt ein **eigenes Zieldokument**; dieses Dokument bleibt die Grundlage für E1 bis E3.
+**Offen:**
+- Für E4: Anschluss (LAN/Cloud) und Slicer – Drucker (laut Till Bambu Lab H2C) ist noch nicht da; Recherche läuft.
 - Zugang `.197`: Modell-Ordner nur für den Dienst lesbar; Probe dort nur mit eigenem Arbeitsordner.
 
 ## 6. Etappen
@@ -173,16 +174,15 @@ Sperre nur im Modul, `admin_only` als Standard, Pfadprüfung im Modul selbst, Te
 **Querschnitt**
 - **P12** Reviewer und Sicherheits-Reviewer je Etappe (Pfade, Datei-Verarbeitung, Netz).
 
-## 8. Stand (01.12.2026, Buddy, belegt)
-- **PR #501** (Draft, CI grün, 256 Tests): E1 komplett (Aufträge, Werkzeuge `image_to_3d`, `image_to_3d_status`, `web3d_vendor`,
-  Pfad-/Bildprüfung, Nachbearbeitung mit gltfpack, three.js 0.184.0 im Modul, Hilfe), **E2a** (lokales ComfyUI-Backend, Ablauf
-  `workflows/hunyuan21.json`, `api_base` nur aus `llm.json` und nur localhost, `bild3d_model_missing` ohne Laden) und **Farbe**
-  (Projektion von vorn auf nach vorn gerichtete Flächen, Rückseite ruhige Grundfarbe).
-- **Echter Lauf** (Modul-Code gegen ComfyUI auf `.2`, Probe-Container): 46 s, 411 250 → 19 657 Dreiecke, ~90 KB ohne bzw.
-  ~240 KB mit Textur, steht auf dem Boden; Abbruch über `/interrupt` wirkt.
-- **Farbe, ehrlich:** vorne gut; Seiten mit harter Kante und gestreckten Resten; hinten ruhige Fläche. Für Dioramen mit Blick
-  von vorn brauchbar. Besser später über mehrere Ansichten oder die Blender-Erweiterung (Till baut sie).
-- **Kern-PR #857** gemergt (Modell-Katalog: Zusatzmodelle nach Bestätigung von Größe und Lizenz über den root-Ablauf; Hunyuan3D
-  2.1 erster Eintrag). Sicherheits-Review mit Auflagen umgesetzt; vorbestehender Befund F1 → eigener Task nach dem Wettbewerb.
-- **Offen:** Update auf `.2`, Modell im System-Fenster laden, Modul auf `.2` installieren, echter Lauf über das Werkzeug (P10);
-  E2b Föderations-Weg (braucht Kern „Dateien über Föderation“); E3 Oberfläche; E4 Druck.
+## 8. Stand (03.12.2026, Buddy, belegt)
+- **E1, E2a, Farbe:** PR #501 gemergt (`9b2b159`). Aufträge, Werkzeuge `image_to_3d`, `image_to_3d_status`, `web3d_vendor`,
+  Pfad- und Bildprüfung, Nachbearbeitung mit gltfpack, three.js 0.184.0 im Modul, lokales ComfyUI-Backend (`workflows/hunyuan21.json`),
+  Farbe als Projektion von vorn, Rückseite in ruhiger Grundfarbe. Hilfe-Artikel vorhanden.
+- **E3:** PR #502 gemergt (`0acbe34`), Version 0.2.0. Seite „3D-Werkstatt“ mit Auftragsliste, 3D-Ansicht, Herunterladen und Abbruch.
+  **Lücke:** Auf der Seite kann man noch keinen Auftrag starten; das geht nur über einen Agenten.
+- **Kern #857** gemergt: Modell-Katalog, Hunyuan3D 2.1 wird nach Bestätigung von Größe und Lizenz geladen. Befund F1 hat einen eigenen Task.
+- **Live auf `.2`:** Modell geladen. Echter Lauf mit dem Modul-Code gegen `hydra-comfyui` (61 s, 406 480 → 19 946 Dreiecke,
+  252 KB, mit Textur). **Abnahme durch Till am 03.12.:** Modul installiert, Menüpunkt und Werkzeug ok (P10).
+- **Farbe, ehrlich:** vorne gut; an den Seiten harte Kante; hinten eine ruhige Fläche. Für einen Blick von vorn brauchbar.
+- **Offen:** E2b pausiert; E4 und die Erweiterung siehe eigenes Zieldokument (Bambu H2C, Farbe, Scan, Modellieren, Skelett);
+  Blender als Zusatz-Modul (Kern-PR #858) noch nicht gemergt.
