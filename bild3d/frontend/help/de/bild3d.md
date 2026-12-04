@@ -110,6 +110,34 @@ in Bambu Studio selbst geöffnet und geprüft** – das macht Till, sobald sein 
 Studio die Teile anders anzeigt oder benennt als hier beschrieben. Prüf das Ergebnis also in Bambu Studio, bevor du
 danach druckst.
 
+### `print_prepare` und `print_prepare_status` – für den Druck vorbereiten
+
+Macht aus einem Modell (`.glb` im Workspace) eine **druckfertige** Datei. Das läuft mit Blender auf dem Server und braucht
+das Zusatz-Modul **„3D / Blender“** (System → Erweiterungen). Fehlt es, sagt das Werkzeug das.
+
+`print_prepare` startet einen Auftrag und gibt sofort eine Nummer zurück. Mit `print_prepare_status` siehst du den Stand
+und am Ende den Bericht. Es läuft immer nur ein solcher Auftrag gleichzeitig, weitere warten.
+
+Eingaben:
+
+- `model`: Pfad zum GLB (Pflicht). Auch die fertigen, verkleinerten Modelle aus `image_to_3d` gehen.
+- `height_mm`: Höhe der **Figur** in Millimetern, 1 bis 325 (Pflicht).
+- `voxel_mm`: Feinheit, 0,1 bis 5 mm (Standard 0,4). Das Modell wird in dieser Rastergröße **neu aufgebaut**. Dadurch
+  wird es sicher geschlossen (wasserdicht), aber **Details, die kleiner als dieser Wert sind, gehen verloren**.
+  Kleiner heißt genauer, aber langsamer und mehr Dreiecke.
+- `base_mm`: optional ein Sockel unter der Figur, 0 bis 20 mm. Der Sockel **kommt zur Höhe dazu**: Bei 80 mm Figur und
+  2 mm Sockel ist das Ganze 82 mm hoch.
+- `hollow_mm`: optional hohl mit dieser Wandstärke, 0 bis 10 mm. **Nur wenn es sauber geht.** Bleiben dabei offene
+  Kanten übrig, bleibt das Modell massiv und der Bericht sagt „hohl nicht sauber möglich – massiv belassen“.
+  An unserer Testfigur war das so, hohl ist also eher die Ausnahme.
+
+Ergebnis im Ordner `print/`: `<name>.stl`, `<name>.3mf` und `<name>.print.json` (Bericht). Der Bericht nennt:
+wasserdicht ja/nein, Anzahl offener Kanten, Volumen, Maße, Höhe der Figur, Dreiecke, ob es auf das Druckbett des
+Bambu H3C passt (330 × 320 × 325 mm), ob Sockel und hohl umgesetzt wurden, dazu Warnungen.
+
+**Ehrlich gesagt:** Getestet mit echtem Blender an einer Testfigur (80 mm: geschlossen, mit Sockel geschlossen, hohl
+fiel auf massiv zurück). **Gedruckt wurde noch nicht**, der Drucker ist noch nicht da.
+
 ## Wie ein Auftrag abläuft
 
 1. **wartet** – der Auftrag ist angelegt. Pro Backend läuft immer nur **ein** Auftrag, die anderen warten.

@@ -29,6 +29,10 @@ TEXTS: dict[str, str] = {
     "bild3d_backend_error": "Das Backend hat den Auftrag mit einem Fehler beendet.",
     "bild3d_interrupted": "Der Auftrag wurde durch einen Neustart unterbrochen. Bitte neu starten.",
     "bild3d_post_failed": "Das Ergebnis konnte nicht abgelegt werden.",
+    "bild3d_blender_missing": (
+        "Blender ist nicht installiert oder die Sandbox fehlt, deshalb kann das Modell nicht druckfertig gemacht "
+        "werden. Ein Admin muss im System-Fenster unter Erweiterungen „3D / Blender“ einrichten."),
+    "bild3d_print_failed": "Das Druckfertigmachen ist fehlgeschlagen.",
     "bild3d_forbidden": "Die 3D-Werkstatt ist für dich nicht freigegeben (nur Admins, oder per Freigabe).",
     "bild3d_user_unknown": "Der Nutzer des Laufs ist unbekannt.",
     # Drucker (S4a, Bambu Lab lokal)

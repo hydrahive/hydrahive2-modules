@@ -27,6 +27,7 @@ from hydrahive.tools.base import Tool, ToolContext, ToolResult
 
 from . import backends, clock, engine, images, post, store, web3d
 from .errors import Bild3dError
+from .tools_common import fail as _fail, require_allowed as _require_allowed, workspace_of as _workspace
 from .printcolor import pipeline as printcolor_pipeline
 
 MIN_TRIANGLES, MAX_TRIANGLES, DEFAULT_TRIANGLES = 1000, 100_000, 20_000
@@ -36,7 +37,6 @@ MAX_PROMPT_CHARS = 2000
 MAX_ACTIVE_PER_USER = 5
 LIST_LIMIT = 20
 QUALITIES = ("fast", "good")
-CAPABILITY = "bild3d.agents"
 
 MIN_PRINT_COLORS, MAX_PRINT_COLORS, DEFAULT_PRINT_COLORS = 1, 9, printcolor_pipeline.DEFAULT_COLORS
 MAX_PALETTE_COLORS = 9
@@ -51,26 +51,6 @@ _STATE_TEXT = {
     "failed": "fehlgeschlagen",
     "cancelled": "abgebrochen",
 }
-
-
-def _fail(err: Bild3dError) -> ToolResult:
-    return ToolResult.fail(f"{err.code}: {err.text()}", code=err.code)
-
-
-def _require_allowed(ctx: ToolContext) -> str:
-    """Stabile Nutzer-ID des Laufs. Unbekannter Nutzer oder fehlende Freigabe: `Bild3dError`."""
-    from hydrahive.access import check
-
-    user_id = check.user_id_for(ctx.user_id)
-    if not user_id:
-        raise Bild3dError("bild3d_user_unknown")
-    if not check.can_use_as(ctx.user_id, CAPABILITY):
-        raise Bild3dError("bild3d_forbidden")
-    return user_id
-
-
-def _workspace(ctx: ToolContext) -> Path:
-    return Path(ctx.workspace).resolve()
 
 
 def _int_in_range(value: object, name: str, low: int, high: int, default: int) -> int:
@@ -394,4 +374,6 @@ PRINT_COLORS = Tool(
     category="3d",
 )
 
-ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS, WEB3D_VENDOR, PRINT_COLORS)
+from .printprep_tools import PRINT_PREPARE, PRINT_PREPARE_STATUS  # noqa: E402  (printprep_tools importiert tools_common, nicht tools)
+
+ALL_TOOLS = (IMAGE_TO_3D, IMAGE_TO_3D_STATUS, WEB3D_VENDOR, PRINT_COLORS, PRINT_PREPARE, PRINT_PREPARE_STATUS)

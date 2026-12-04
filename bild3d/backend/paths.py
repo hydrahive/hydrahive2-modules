@@ -78,17 +78,27 @@ def relative_to_workspace(workspace: Path, path: Path) -> str:
     return path.relative_to(workspace.resolve()).as_posix()
 
 
-def models_dir(workspace: Path) -> Path:
-    """`<workspace>/models` – wird angelegt, darf aber kein Symlink und keine Datei sein."""
-    target = workspace.resolve() / "models"
+def _ensure_subdir(workspace: Path, name: str) -> Path:
+    """`<workspace>/<name>` – wird angelegt, darf aber kein Symlink und keine Datei sein."""
+    target = workspace.resolve() / name
     try:
         info = os.lstat(target)
     except FileNotFoundError:
         target.mkdir(mode=0o755)
         return target
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-        raise _fail("`models` ist kein normaler Ordner")
+        raise _fail(f"`{name}` ist kein normaler Ordner")
     return target
+
+
+def models_dir(workspace: Path) -> Path:
+    """`<workspace>/models` – wird angelegt, darf aber kein Symlink und keine Datei sein."""
+    return _ensure_subdir(workspace, "models")
+
+
+def print_dir(workspace: Path) -> Path:
+    """`<workspace>/print` – Ausgabeordner für `printprep.prepare` (STL/3MF/Bericht), gleiche Absicherung wie `models_dir`."""
+    return _ensure_subdir(workspace, "print")
 
 
 def uploads_dir(workspace: Path) -> Path:
