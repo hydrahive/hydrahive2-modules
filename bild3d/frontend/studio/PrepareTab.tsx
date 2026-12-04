@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Job } from "../types"
-import { invalidPrepFields, PREP_LIMITS } from "./studioView"
+import { invalidPrepFields, PREP_LIMITS, jobLabel } from "./studioView"
 import type { PrepParams } from "./types"
 import { Field, Note, NumberInput, Section } from "./ui"
 
@@ -22,7 +22,7 @@ export function PrepareTab({ job, params, onParams, busy, onStart, message }: Pr
   if (!job) return <Section title={t("studio.prepare_title")}><Note>{t("studio.prepare_pick_first")}</Note></Section>
   return (
     <Section title={t("studio.prepare_title")}>
-      <p className="text-xs text-[#c9d3e3]">{t("studio.prepare_for", { name: job.name })}</p>
+      <p className="text-xs text-[#c9d3e3]">{t("studio.prepare_for", { name: jobLabel(job) })}</p>
       <Field label={t("studio.prepare_height")} hint={t("studio.prepare_height_hint")}>
         <NumberInput label={t("studio.prepare_height")} value={params.height_mm} onChange={set("height_mm")}
           min={PREP_LIMITS.height_mm[0]} max={PREP_LIMITS.height_mm[1]} step={1} unit="mm" invalid={bad.includes("height_mm")} />

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { bedLines, H3C, modelScale, viewPosition, type Vec3, type ViewKey } from "./sceneMath"
+import { bedLines, frameFor, H3C, modelScale, viewPosition, volumeLines, type Vec3, type ViewKey } from "./sceneMath"
 
 /** Was die Szene zeigen soll. GLB aus Bild→3D ist in Metern (`unitToMm` 1000), STL aus „Druck vorbereiten“ in mm
  *  und mit Z oben (Blender-Export) – `zUp` dreht es in die Y-oben-Welt von three.js. */
@@ -9,14 +9,15 @@ export interface SceneSource {
   kind: "glb" | "stl"
   unitToMm: number
   zUp?: boolean
-  /** Auf diese Höhe (mm) skalieren statt echter Größe – z. B. „Vorher“ in derselben Höhe wie „Nachher“. */
+  /** Auf diese Höhe (mm) skalieren statt echter Größe – die Szene zeigt immer die Druckgröße. */
   targetHeightMm?: number | null
 }
 
-
-
 export interface ModelInfo {
+  /** Maße in der Szene (mm, Druckgröße). */
   size: Vec3
+  /** Echte Höhe der Datei in mm (bei GLB in Metern gespeichert → ×1000). */
+  fileHeightMm: number
   triangles: number
   textured: boolean
 }
@@ -26,13 +27,17 @@ interface Props {
   view: ViewKey
   /** Erhöhen, um dieselbe Sicht erneut anzufahren (Knopf zweimal gedrückt). */
   viewNonce: number
+  /** „bed“ = ganze Bettfläche im Bild (Standard), „model“ = Modell füllt das Bild. */
+  frame: "bed" | "model"
   onInfo?: (info: ModelInfo | null) => void
+  /** Überlagerung in der Szene (z. B. Fortschritt eines laufenden Auftrags). */
+  overlay?: ReactNode
 }
 
 /* three ist ohne Typen eingebunden (three-shim.d.ts). Die Szene hält ihre Objekte in einem Ref. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/** Geladenes Modell: `wrap` wird skaliert/verschoben, `units` = Höhe in Datei-Einheiten (für die Skalierung). */
-interface Entry { object: any; units: number; triangles: number; textured: boolean; info: ModelInfo }
+/** Geladenes Modell: `object` wird skaliert/verschoben, `units` = Höhe in Datei-Einheiten. */
+interface Entry { object: any; units: number; triangles: number; textured: boolean }
 
 interface Ctx {
   THREE: any
@@ -59,19 +64,27 @@ function disposeTree(root: any) {
 }
 
 /**
- * Gemeinsame 3D-Szene des Studios: Druckbett des H3C (330 × 320 mm, Raster 10 mm), Modell in echter Größe (mm) mittig
- * auf dem Bett, Kamerasichten 0–6. Ein Reiterwechsel lässt die Szene stehen; geladene Modelle bleiben im Speicher, ein
- * Vorher/Nachher-Wechsel schaltet nur um.
+ * Gemeinsame 3D-Szene des Studios. Bezug ist das **Druckbett** des H3C (wie Bambu Studio `zoom_to_bed`): helle Platte
+ * 330 × 320 mm, Raster 10 mm mit kräftigen 50-mm-Linien, Bauraum 325 mm als Drahtquader. Das Modell steht mittig in
+ * Druckgröße (mm). Ein Reiterwechsel lässt die Szene stehen; geladene Modelle bleiben im Speicher.
  */
-export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
+export function StudioScene({ source, view, viewNonce, frame, onInfo, overlay }: Props) {
   const { t } = useTranslation("bild3d")
   const host = useRef<HTMLDivElement>(null)
   const ctx = useRef<Ctx | null>(null)
   const [ready, setReady] = useState(false)
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle")
-  const radius = useRef(180)
+  const size = useRef<Vec3 | null>(null)
   const onInfoRef = useRef(onInfo)
   onInfoRef.current = onInfo
+
+  const aim = (c: Ctx, v: ViewKey) => {
+    const f = frameFor(frame, size.current)
+    c.controls.target.set(f.target[0], f.target[1], f.target[2])
+    const p = viewPosition(v, f.target, f.radius)
+    c.camera.position.set(p[0], p[1], p[2])
+    c.controls.update()
+  }
 
   // Szene einmal aufbauen.
   useEffect(() => {
@@ -91,33 +104,39 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
         renderer.setSize(el.clientWidth || 600, el.clientHeight || 420)
         el.appendChild(renderer.domElement)
         const scene = new THREE.Scene()
-        scene.background = new THREE.Color(0x1b1f27)
-        scene.add(new THREE.AmbientLight(0xffffff, 1.3))
-        const key = new THREE.DirectionalLight(0xffffff, 1.6)
-        key.position.set(200, 400, 300)
+        scene.background = new THREE.Color(0x161a21)
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f48, 1.6))
+        const key = new THREE.DirectionalLight(0xffffff, 1.8)
+        key.position.set(250, 500, 350)
         scene.add(key)
-        const back = new THREE.DirectionalLight(0xffffff, 0.7)
-        back.position.set(-300, 200, -300)
+        const back = new THREE.DirectionalLight(0xffffff, 0.6)
+        back.position.set(-300, 250, -350)
         scene.add(back)
 
-        // Druckbett: dunkle Platte, Raster, heller Rahmen.
-        const { grid, frame } = bedLines(10)
-        const plate = new THREE.Mesh(new THREE.PlaneGeometry(H3C.x, H3C.z),
-          new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.9 }))
-        plate.rotation.x = -Math.PI / 2
-        plate.position.y = -0.2
+        // Druckbett: helle Platte (Bambu-ähnliches Grau), Raster 10/50 mm, Rand, Bauraum.
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(H3C.x, 3, H3C.z),
+          new THREE.MeshStandardMaterial({ color: 0x3b414b, roughness: 0.9, metalness: 0.0 }))
+        plate.position.y = -1.6
         scene.add(plate)
-        const lines = (pts: number[], color: number) => {
+        const lines = (pts: number[], color: number, opacity = 1) => {
           const g = new THREE.BufferGeometry()
           g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3))
-          return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }))
+          const m = new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity })
+          return new THREE.LineSegments(g, m)
         }
-        scene.add(lines(grid, 0x3a414d))
-        scene.add(lines(frame, 0x8fa3bf))
+        const { minor, major, frame: rim } = bedLines(10, 5)
+        const lift = (pts: number[]) => pts.map((v, i) => (i % 3 === 1 ? v + 0.15 : v))
+        scene.add(lines(lift(minor), 0x59616d))
+        // Hauptlinien (50 mm) zweimal leicht versetzt = sichtbar dicker (WebGL zeichnet Linien immer 1 px breit).
+        scene.add(lines(lift(major), 0xc4ceda))
+        scene.add(lines(lift(major).map((v, i) => (i % 3 === 0 ? v + 0.6 : v)), 0xc4ceda))
+        scene.add(lines(lift(rim), 0xdfe6ef))
+        scene.add(lines(volumeLines(), 0x7f8ba0, 0.45))
 
-        const camera = new THREE.PerspectiveCamera(35, (el.clientWidth || 600) / (el.clientHeight || 420), 1, 6000)
+        const camera = new THREE.PerspectiveCamera(35, (el.clientWidth || 600) / (el.clientHeight || 420), 1, 8000)
         const controls = new OrbitControls(camera, renderer.domElement)
         controls.enableDamping = true
+        controls.maxDistance = 2500
         const holder = new THREE.Group()
         scene.add(holder)
 
@@ -125,7 +144,7 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
         gltf.setMeshoptDecoder(MeshoptDecoder)
         const stl = new STLLoader()
 
-        /** Skalieren (echte Größe oder Zielhöhe) und mittig auf das Bett stellen; gibt die Maße in mm zurück. */
+        /** Skalieren (Zielhöhe oder echte Größe) und mittig aufs Bett stellen; gibt die Maße in mm zurück. */
         const place = (e: Entry, s: SceneSource): ModelInfo => {
           const wrap = e.object
           wrap.position.set(0, 0, 0)
@@ -136,9 +155,8 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
           wrap.position.set(-c.x, -box.min.y, -c.z)
           wrap.updateMatrixWorld(true)
           box = new THREE.Box3().setFromObject(wrap)
-          const size = box.getSize(new THREE.Vector3())
-          e.info = { size: [size.x, size.y, size.z] as Vec3, triangles: e.triangles, textured: e.textured }
-          return e.info
+          const sz = box.getSize(new THREE.Vector3())
+          return { size: [sz.x, sz.y, sz.z], fileHeightMm: e.units * s.unitToMm, triangles: e.triangles, textured: e.textured }
         }
 
         const load = async (s: SceneSource): Promise<Entry> => {
@@ -148,7 +166,7 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
           } else {
             const geo = await stl.loadAsync(s.url)
             geo.computeVertexNormals()
-            inner = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd9d2c3, roughness: 0.75 }))
+            inner = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd9d2c3, roughness: 0.7 }))
           }
           if (s.zUp) inner.rotation.x = -Math.PI / 2
           const wrap = new THREE.Group()
@@ -163,9 +181,7 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
             const mats = Array.isArray(o.material) ? o.material : [o.material]
             if (g.attributes.color || mats.some((m: any) => m?.map)) textured = true
           })
-          const entry: Entry = { object: wrap, units, triangles, textured, info: { size: [0, 0, 0], triangles, textured } }
-          place(entry, s)
-          return entry
+          return { object: wrap, units, triangles, textured }
         }
 
         let frameId = 0
@@ -179,6 +195,7 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
         })
         observer?.observe(el)
         ctx.current = { THREE, renderer, scene, camera, controls, holder, cache: new Map(), load, place, frame: 0, observer }
+        aim(ctx.current, "0")
         loop()
         setReady(true)
       } catch {
@@ -198,30 +215,29 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
       c.renderer.domElement.remove()
       ctx.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Modell wechseln (aus dem Speicher oder neu laden).
+  // Modell wechseln (aus dem Speicher oder neu laden) bzw. Zielhöhe ändern.
   useEffect(() => {
     const c = ctx.current
     if (!ready || !c) return
     let stale = false
     for (const { object } of c.cache.values()) object.visible = false
-    if (!source) { setState("idle"); onInfoRef.current?.(null); return }
+    if (!source) { size.current = null; setState("idle"); onInfoRef.current?.(null); aim(c, view); return }
     const key = source.url
-    const hit = c.cache.get(key)
     const show = (entry: Entry) => {
       if (stale) return
       if (!entry.object.parent) c.holder.add(entry.object)
       entry.object.visible = true
-      const [x, y, z] = c.place(entry, source).size
-      radius.current = Math.max(Math.hypot(x, y, z) / 2, 20)
-      c.controls.target.set(0, y / 2, 0)
-      const p = viewPosition(view, [0, y / 2, 0], radius.current)
-      c.camera.position.set(p[0], p[1], p[2])
-      c.controls.update()
+      const info = c.place(entry, source)
+      const first = size.current === null
+      size.current = info.size
+      if (first || frame === "model") aim(c, view)
       setState("ready")
-      onInfoRef.current?.(entry.info)
+      onInfoRef.current?.(info)
     }
+    const hit = c.cache.get(key)
     if (hit) { show(hit); return }
     setState("loading")
     c.load(source).then((entry) => {
@@ -230,27 +246,26 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
       show(entry)
     }).catch(() => { if (!stale) { setState("error"); onInfoRef.current?.(null) } })
     return () => { stale = true }
-    // Die Sicht wird beim Modellwechsel nur einmal angefahren, nicht bei jeder Sichtänderung (eigener Effekt).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, source?.url, source?.targetHeightMm])
 
-  // Kamerasicht anfahren.
+  // Kamerasicht bzw. Rahmen anfahren.
   useEffect(() => {
     const c = ctx.current
     if (!ready || !c) return
-    const target = c.controls.target
-    const p = viewPosition(view, [target.x, target.y, target.z], source ? radius.current : 260)
-    c.camera.position.set(p[0], p[1], p[2])
-    c.controls.update()
+    aim(c, view)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, view, viewNonce])
+  }, [ready, view, viewNonce, frame])
 
   return (
     <div className="relative h-full min-h-[320px] w-full overflow-hidden" data-scene={state}>
       <div ref={host} className="h-full w-full" />
-      {state === "loading" && <p className="absolute inset-0 grid place-items-center text-sm text-[#9aa7bc]">{t("viewer_loading")}</p>}
+      <p className="pointer-events-none absolute left-3 top-2 text-[11px] font-bold text-[#c9d3e3]/80" data-testid="bild3d-bed-label">
+        {t("studio.bed_label")}
+      </p>
+      {state === "loading" && <p className="absolute inset-0 grid place-items-center text-sm text-[#c9d3e3]">{t("viewer_loading")}</p>}
       {state === "error" && <p className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-rose-200">{t("viewer_error")}</p>}
-      {state === "idle" && <p className="pointer-events-none absolute inset-x-0 top-3 text-center text-sm text-[#9aa7bc]">{t("studio.scene_empty")}</p>}
+      {overlay && <div className="absolute inset-x-0 top-10 flex justify-center px-4">{overlay}</div>}
       <p className="pointer-events-none absolute bottom-2 left-3 text-xs text-[#9aa7bc]">{t("studio.scene_hint")}</p>
     </div>
   )

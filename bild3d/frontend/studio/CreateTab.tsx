@@ -9,7 +9,8 @@ import { Field, inputCls, Note, NumberInput, Section } from "./ui"
 
 interface Props {
   projectId: string
-  onCreated: () => void
+  /** Neuer Auftrag angelegt: die Seite wählt ihn sofort aus und zeigt den Fortschritt in der Szene. */
+  onCreated: (jobId: string) => void
 }
 
 /** Reiter „Erzeugen“ (S0 in der Oberfläche): Bild hochladen oder aus dem Workspace wählen, Höhe und Dreiecke, Auftrag. */
@@ -40,11 +41,10 @@ export function CreateTab({ projectId, onCreated }: Props) {
     setMsg(null)
     const opts = { height_m: heightM, max_triangles: Math.round(clamp(triangles, 1000, 100000)), quality }
     try {
-      if (file) await bild3dApi.createFromUpload(projectId, file, opts)
-      else await bild3dApi.createFromPath(projectId, picked, opts)
+      const res = file ? await bild3dApi.createFromUpload(projectId, file, opts) : await bild3dApi.createFromPath(projectId, picked, opts)
       setMsg({ tone: "info", text: t("studio.create_started") })
       setFile(null)
-      onCreated()
+      onCreated(res.job_id)
     } catch (e) {
       setMsg({ tone: "bad", text: errText(e) })
     } finally {
@@ -56,9 +56,12 @@ export function CreateTab({ projectId, onCreated }: Props) {
     <>
       <Section title={t("studio.create_image")}>
         <Field label={t("studio.create_upload")}>
-          <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={t("studio.create_upload")}
-            onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPicked("") }}
-            className="block w-full text-xs text-[#c9d3e3] file:mr-2 file:rounded-[4px] file:border-0 file:bg-[#163248] file:px-2 file:py-1 file:text-[#c8f2ff]" />
+          <span className="flex items-center gap-2">
+            <span className="shrink-0 cursor-pointer rounded-[4px] bg-[#163248] px-2 py-1 text-xs text-[#c8f2ff] hover:bg-[#1b3d56]">{t("studio.create_choose")}</span>
+            <span className="truncate text-xs text-[#9aa7bc]">{file ? file.name : t("studio.create_no_file")}</span>
+          </span>
+          <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={t("studio.create_upload")} className="sr-only"
+            onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPicked("") }} />
         </Field>
         <Field label={t("studio.create_pick")} hint={t("studio.create_pick_hint")}>
           <select value={picked} onChange={(e) => { setPicked(e.target.value); setFile(null) }} className={inputCls}

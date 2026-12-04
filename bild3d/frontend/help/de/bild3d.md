@@ -13,50 +13,51 @@ Medien-Runtime). Ist keins eingerichtet, meldet die Seite beim Start „Es ist k
 
 Du findest sie im Menü im Bereich **Medien** (nur für Admins, wie die Werkzeuge). Sie ist als 3D-Studio aufgebaut:
 
-- **Oben** wählst du dein **Projekt** und den Arbeitsbereich über die Reiter: **Modelle**, **Erzeugen**, **Druck vorbereiten**,
-  **Druckfarben**, **Bearbeiten** und **Drucker**. Druckfarben und Bearbeiten sind als „bald“ markiert und zeigen nur einen
-  Hinweis; Druckfarben gehen bis dahin über das Werkzeug `print_colors`.
-- **In der Mitte** steht eine 3D-Szene mit dem Druckbett des Bambu Lab H3C (330 × 320 mm, Raster alle 10 mm). Das gewählte
-  Modell steht mittig darauf. Ziehen dreht, das Mausrad zoomt, die rechte Maustaste verschiebt. Die Knöpfe **0–6** oben
-  rechts (oder die Tasten 0–6) springen zu festen Ansichten: 0 schräg, 1 oben, 2 unten, 3 vorn, 4 hinten, 5 links, 6 rechts.
-  Beim Reiterwechsel bleibt die Szene stehen.
-- **Links** stehen die Werkzeuge des Reiters, **rechts** die Angaben zum Modell: Größe in mm (Breite × Tiefe × Höhe),
-  Dreiecke, ob es Farbe hat und ob es aufs H3C-Bett passt (gedreht mitgerechnet, höchstens 325 mm hoch).
-- **Unten** ist die **Auftragsleiste**: Bild→3D- und Vorbereiten-Aufträge des Projekts, laufende zuerst, mit Fortschritt.
-  Mit **×** (**Abbrechen**) brichst du einen laufenden Auftrag ab. Läuft etwas, aktualisiert sich die Seite alle paar Sekunden.
+- **Ganz oben** wählst du das **Projekt**. Daneben steht die **Modell-Leiste**: jedes Modell als kleines Feld mit farbigem
+  Punkt (grün fertig, blau läuft mit Prozent, gelb wartet, rot fehlgeschlagen). Ein Klick legt es in die Szene. **+ Neu**
+  springt zu **Erzeugen**. Beim Öffnen ist das neueste fertige Modell schon gewählt.
+- **Darunter** die Arbeitsbereiche: **Erzeugen**, **Druck vorbereiten**, **Druckfarben** und **Bearbeiten** (beide „bald“,
+  nur ein Hinweis; Druckfarben gehen bis dahin über das Werkzeug `print_colors`), **Drucker** und **Alle Aufträge**.
+- **In der Mitte** die 3D-Szene. Bezug ist das **Druckbett des Bambu Lab H3C**: Platte 330 × 320 mm mit Raster alle 10 mm
+  (jede 50-mm-Linie heller) und der Bauraum 325 mm hoch als Drahtrahmen. Das Modell steht mittig auf dem Bett, immer in
+  **Druckgröße**: das druckfertige Ergebnis in echten mm, sonst das Original in der eingestellten Druckhöhe (Standard
+  80 mm). Ziehen dreht, das Mausrad zoomt, die rechte Maustaste verschiebt. **Modell groß** / **Ganzes Bett** (oder Taste
+  **F**) wechselt, ob die Kamera das Modell oder das ganze Bett zeigt. Die Knöpfe **0–6** (oder die Tasten 0–6) springen zu
+  festen Ansichten: 0 schräg, 1 oben, 2 unten, 3 vorn, 4 hinten, 5 links, 6 rechts.
+- **Läuft etwas** mit dem gewählten Modell (Umwandeln oder Vorbereiten), steht das als Meldung oben in der Szene, beim
+  Umwandeln mit Fortschrittsbalken. Ist es fertig, erscheint das Modell an derselben Stelle.
+- **Links** die Werkzeuge des Arbeitsbereichs. **Rechts** in jedem Bereich zwei Kästen:
+  - **Modell**: Name, Größe in der Szene (Breite × Tiefe × Höhe in mm), die **Größe der Datei** für Webseiten (z. B. 20 cm
+    oder 1 m), Dreiecke, Farbe und ob es aufs H3C-Bett passt (gedreht mitgerechnet, höchstens 325 mm hoch).
+  - **Für den Druck**: Stand der Vorbereitung – „Noch nicht vorbereitet“, „wird vorbereitet“, das Ergebnis mit farbigen
+    Punkten (grün = gut, rot = Problem: wasserdicht, passt aufs Bett, Sockel, Hohl), Größe und Volumen, Warnungen und die
+    Downloads **3MF**, **STL** und **JSON**. Schlägt eine Vorbereitung fehl, steht der Grund oben und das **letzte gute
+    Ergebnis** bleibt darunter. Der Knopf **Für den Druck vorbereiten …** bzw. **Neu vorbereiten …** öffnet den Bereich.
+- **Unten** die **Auftragsleiste**: Umwandeln- und Vorbereiten-Aufträge des Projekts, laufende zuerst. Mit **×**
+  (**Abbrechen**) brichst du einen laufenden Auftrag ab. Läuft etwas, aktualisiert sich die Seite alle paar Sekunden.
 
 Die Seite zeigt nur **deine eigenen** Aufträge im gewählten Projekt. Bleibt die Szene leer oder zeigt sie eine Meldung,
 kann dein Browser vermutlich kein WebGL; Herunterladen geht trotzdem.
 
-### Modelle
-
-Die Liste deiner Aufträge mit Bildname und **Zustand** (*wartet*, *wird berechnet*, *wird abgelegt*, *fertig*,
-*fehlgeschlagen*, *abgebrochen*). Bei Fehlern steht der Grund darunter. Bei fertigen Aufträgen stehen Dreiecke, Dateigröße
-und Farbe. **Ansehen** stellt das Modell in die Szene, **Herunterladen** speichert die `.glb`-Datei. Ein Modell aus „Bild →
-3D“ steht in echter Größe da (Höhe in Metern), darum passt es oft nicht aufs Bett – das ist erst im Reiter **Druck
-vorbereiten** wichtig.
-
 ### Erzeugen
 
-1. **Bild hochladen** (PNG, JPEG oder WebP) **oder** ein Bild wählen, das schon im Projekt liegt.
-2. **Höhe des Modells** in cm (für die Webseite; die Druckhöhe stellst du später in mm ein), **Dreiecke** (1 000 bis 100 000)
-   und **Qualität** (*Schnell* oder *Gut*).
-3. **In 3D umwandeln** startet den Auftrag. Er erscheint unten in der Auftragsleiste und unter **Modelle**.
+1. **Bild auswählen …** (PNG, JPEG oder WebP hochladen) **oder** ein Bild wählen, das schon im Projekt liegt.
+2. **Höhe des Modells** in cm (Größe der Datei für Webseiten; die Druckhöhe stellst du später in mm ein), **Dreiecke**
+   (1 000 bis 100 000) und **Qualität** (*Schnell* oder *Gut*).
+3. **In 3D umwandeln** startet den Auftrag. Er ist sofort oben gewählt, die Szene zeigt den Fortschritt und danach das
+   Modell auf dem Bett.
 
 ### Druck vorbereiten
 
-Wähle zuerst unter **Modelle** ein fertiges Modell. Dann stellst du ein:
+Gilt für das oben gewählte, fertige Modell. Du stellst ein:
 
 - **Höhe der Figur** in mm (1 bis 325). Das ist die Höhe ohne Sockel; ein Sockel kommt dazu (80 mm + 2 mm Sockel = 82 mm).
+  Die Szene zeigt das Modell sofort in dieser Höhe.
 - **Sockel** in mm (0 = keiner), **Hohl, Wandstärke** in mm (0 = massiv) und **Detail beim Schließen** (kleiner = feiner,
   dauert länger; 0,4 mm ist ein guter Wert).
 
-**Für den Druck vorbereiten** rechnet auf dem Server mit Blender. Danach steht rechts der **Prüfbericht** als Ampel:
-wasserdicht, passt aufs H3C-Bett, Größe, Volumen, Dreiecke, Sockel und Hohl (mit „nicht gemacht“, wenn es nicht geklappt
-hat) und Warnungen. Darunter lädst du **3MF**, **STL** und den Bericht als **JSON** herunter. Schlägt ein neuer Lauf fehl,
-steht der Fehler oben, das letzte gute Ergebnis bleibt darunter sichtbar.
-
-Gibt es ein fertiges Ergebnis, erscheint in der Szene oben links **Vorher / Nachher**: *Nachher* zeigt das vorbereitete
+**Für den Druck vorbereiten** rechnet auf dem Server mit Blender; den Stand siehst du rechts unter **Für den Druck**.
+Gibt es ein fertiges Ergebnis, erscheint unten links in der Szene **Vorher / Nachher**: *Nachher* zeigt das vorbereitete
 Modell, *Vorher* das Original in derselben Höhe. **Rückgängig** und **Wiederholen** (unten rechts in der Szene, oder
 Strg+Z / Strg+Y außerhalb der Eingabefelder) nehmen Änderungen an den Einstellungen zurück. Beim Wählen eines Modells
 übernimmt das Formular die Werte seiner letzten Vorbereitung.
@@ -67,6 +68,12 @@ Zeigt deine eingetragenen Drucker mit dem zuletzt gelesenen Zustand (Düse und B
 **Verbindung prüfen** fragt den Drucker im LAN ab und aktualisiert den Zustand; dafür muss ein Zugangscode gespeichert
 sein. Einen Drucker eintragen geht im Moment über einen Agenten oder die API, **Drucken starten geht auf der Seite nicht**.
 
+### Alle Aufträge
+
+Die ausführliche Liste: Bildname, **Zustand** (*wartet*, *wird berechnet*, *wird abgelegt*, *fertig*, *fehlgeschlagen*,
+*abgebrochen*), bei Fehlern der Grund, bei fertigen Dreiecke, Dateigröße und Farbe, dazu **Ansehen**, **Herunterladen**
+(`.glb`) und **Abbrechen**.
+
 ## So startest du
 
 1. Ein Admin installiert das Modul unter **Module** mit **Installieren**. Das Modul läuft nur dann sinnvoll, wenn auf dem Server
@@ -75,7 +82,7 @@ sein. Einen Drucker eintragen geht im Moment über einen Agenten oder die API, *
    **Agentenwerkzeuge der 3D-Werkstatt** frei.
 3. Schalte die Werkzeuge im Agenten ein: Öffne den Agenten, wähle den Reiter **Was darf der Agent?** und schalte den
    Bereich **3D-Werkstatt** an. Standard ist aus. Das darf nur ein Admin.
-4. Öffne die Seite **3D-Werkstatt** und starte im Reiter **Erzeugen** einen Auftrag – oder frage den Agenten, ob er aus
+4. Öffne die Seite **3D-Werkstatt** und starte unter **Erzeugen** einen Auftrag – oder frage den Agenten, ob er aus
    einem Bild im Workspace ein 3D-Modell machen kann. Er startet einen Auftrag und liest später den Stand.
 
 ## Mit Buddy und Agenten
@@ -290,4 +297,4 @@ Vorbehalt.
 - Ein Agent darf Drucker nur **lesen** und Dateien **hochladen** – niemals drucken. Das ist bewusst getrennt von der
   Freigabe für die 3D-Werkstatt selbst (eigene Funktion **„Agentenwerkzeuge des Druckers“**).
 
-*Stand: 3D-Werkstatt (bild3d) 0.6.0, 04.12.2026*
+*Stand: 3D-Werkstatt (bild3d) 0.6.1, 04.12.2026*

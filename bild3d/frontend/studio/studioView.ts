@@ -19,7 +19,7 @@ const PREP_ACTIVE = new Set(["queued", "running"])
 export function queueEntries(jobs: Job[], preps: PrepJob[], limit = 8): QueueEntry[] {
   const out: QueueEntry[] = [
     ...jobs.map((j): QueueEntry => ({
-      kind: "create", id: j.id, label: j.name || j.image, state: j.state, progress: j.active ? j.progress : null,
+      kind: "create", id: j.id, label: jobLabel(j) || j.image, state: j.state, progress: j.active ? j.progress : null,
       active: j.active, createdAt: j.created_at,
     })),
     ...preps.map((p): QueueEntry => ({
@@ -29,6 +29,11 @@ export function queueEntries(jobs: Job[], preps: PrepJob[], limit = 8): QueueEnt
   ]
   out.sort((a, b) => Number(b.active) - Number(a.active) || b.createdAt - a.createdAt)
   return out.slice(0, limit)
+}
+
+/** Anzeigename eines Modells: Dateiname ohne Endung (eindeutig, z. B. „roboter-2“), sonst der Auftragsname. */
+export function jobLabel(job: Job): string {
+  return job.model_file ? fileStem(job.model_file) : job.name
 }
 
 export function fileStem(path: string): string {
@@ -95,4 +100,14 @@ export function historyUndo<T>(h: History<T>): History<T> {
 export function historyRedo<T>(h: History<T>): History<T> {
   if (h.future.length === 0) return h
   return { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1) }
+}
+
+/** Fehlertext für Menschen: Der Server hängt an den festen Satz das Detail in Klammern an (`errors.py` `text()`), das
+ *  oft denselben Hinweis wiederholt. Angezeigt wird der Satz; Detail und Code stehen im Tooltip. */
+export function errorParts(err: { code?: string; text?: string } | undefined): { main: string; detail: string } {
+  const text = (err?.text ?? "").trim()
+  const m = /^(.*?[.!?])\s*\((.+)\)$/s.exec(text)
+  const main = m ? m[1] : text
+  const detail = [m ? m[2] : "", err?.code ?? ""].filter(Boolean).join(" · ")
+  return { main, detail }
 }
