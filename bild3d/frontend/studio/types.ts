@@ -1,0 +1,66 @@
+/** Typen der Studio-Oberfläche (G1) – so, wie die Routen sie liefern (`printprep_routes.py`, `printer/routes.py`). */
+
+export type PrepState = "queued" | "running" | "done" | "failed" | "cancelled"
+
+export interface PrepReport {
+  watertight?: boolean
+  non_manifold_edges?: number
+  volume_cm3?: number
+  size_mm?: [number, number, number]
+  figure_height_mm?: number
+  triangles?: number
+  fits_h3c?: boolean
+  base_mm?: number
+  base_done?: boolean
+  hollow_mm?: number
+  hollow_done?: boolean
+  warnings?: string[]
+}
+
+export interface PrepJob {
+  job_id: string
+  state: PrepState
+  state_text: string
+  model: string
+  created_at: number
+  started_at: number | null
+  finished_at: number | null
+  params?: { height_mm?: number; voxel_mm?: number; base_mm?: number; hollow_mm?: number }
+  error?: { code: string; text: string }
+  report?: PrepReport
+}
+
+export interface PrepParams {
+  height_mm: number
+  voxel_mm: number
+  base_mm: number
+  hollow_mm: number
+}
+
+export interface PrinterStatus {
+  nozzle_temper?: number
+  nozzle_target_temper?: number
+  bed_temper?: number
+  bed_target_temper?: number
+  mc_percent?: number
+  mc_remaining_time?: number
+  gcode_state?: string
+  gcode_file?: string
+  layer_num?: number
+  total_layer_num?: number
+}
+
+export interface Printer {
+  id: string
+  name: string
+  host: string
+  serial: string
+  model: string
+  created_at: number
+  last_seen_at: number | null
+  has_access_code?: boolean
+  status?: PrinterStatus | null
+}
+
+/** Reiter des Studios. `later` = sichtbar, aber noch ohne Inhalt (eigene Etappe). */
+export type TabId = "models" | "create" | "prepare" | "colors" | "edit" | "printer"

@@ -1,19 +1,55 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
+import type { PrepJob, PrepParams, Printer } from "./studio/types"
 import type { Job } from "./types"
 
 const BASE = "/modules/bild3d"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
 
+export interface CreateJobOptions {
+  height_m?: number
+  max_triangles?: number
+  quality?: "fast" | "good"
+}
+
 export const bild3dApi = {
   jobs: (pid: string): Promise<Job[]> => api.get<Job[]>(`${P(pid)}/jobs`),
   cancel: (pid: string, id: string): Promise<{ ok: boolean }> =>
     api.post<{ ok: boolean }>(`${P(pid)}/jobs/${encodeURIComponent(id)}/cancel`, {}),
+  images: (pid: string): Promise<{ path: string; modified_at: number }[]> => api.get(`${P(pid)}/images`),
+  /** Auftrag mit hochgeladenem Bild (multipart, Feld `file`). */
+  createFromUpload: (pid: string, file: File, o: CreateJobOptions): Promise<{ job_id: string }> => {
+    const form = new FormData()
+    form.append("file", file)
+    for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== null) form.append(k, String(v))
+    return api.postForm(`${P(pid)}/jobs`, form)
+  },
+  /** Auftrag mit einem Bild, das schon im Workspace liegt. */
+  createFromPath: (pid: string, image: string, o: CreateJobOptions): Promise<{ job_id: string }> =>
+    api.post(`${P(pid)}/jobs`, { image, ...o }),
+
+  prepJobs: (pid: string): Promise<PrepJob[]> => api.get<PrepJob[]>(`${P(pid)}/printprep`),
+  /** Druck vorbereiten für einen eigenen, fertigen Bild→3D-Auftrag (der Server sucht das Modell selbst). */
+  prepCreate: (pid: string, jobId: string, p: PrepParams): Promise<{ job_id: string }> =>
+    api.post(`${P(pid)}/printprep`, { job_id: jobId, ...p }),
+  prepCancel: (pid: string, id: string): Promise<{ ok: boolean }> =>
+    api.post(`${P(pid)}/printprep/${encodeURIComponent(id)}/cancel`, {}),
+
+  printers: (): Promise<Printer[]> => api.get<Printer[]>(`${BASE}/printers`),
+  printerTest: (id: string): Promise<{ ok: boolean }> => api.post(`${BASE}/printers/${encodeURIComponent(id)}/test`, {}),
+}
+
+function withToken(path: string): string {
+  const token = useAuthStore.getState().token
+  return token ? `${path}?token=${encodeURIComponent(token)}` : path
 }
 
 /** Modell-URL für Viewer und Download: Der Viewer kann keinen Header setzen, der Kern erlaubt das Token als Query. */
 export function glbUrl(pid: string, id: string): string {
-  const token = useAuthStore.getState().token
-  const t = token ? `?token=${encodeURIComponent(token)}` : ""
-  return `/api${P(pid)}/jobs/${encodeURIComponent(id)}/glb${t}`
+  return withToken(`/api${P(pid)}/jobs/${encodeURIComponent(id)}/glb`)
+}
+
+/** Ergebnisdatei eines Vorbereiten-Auftrags (`stl`, `3mf`, `json`). */
+export function prepFileUrl(pid: string, id: string, kind: "stl" | "3mf" | "json"): string {
+  return withToken(`/api${P(pid)}/printprep/${encodeURIComponent(id)}/file/${kind}`)
 }

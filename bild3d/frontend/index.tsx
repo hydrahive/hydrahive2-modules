@@ -1,6 +1,7 @@
-import { Bild3dPage } from "./Bild3dPage"
+import { studioDe, studioEn } from "./studio/i18n"
+import { StudioPage } from "./studio/StudioPage"
 
-export const routes = [{ path: "/bild3d", element: <Bild3dPage /> }]
+export const routes = [{ path: "/bild3d", element: <StudioPage /> }]
 export const nav = [{ path: "/bild3d", icon: "Box", labelKey: "bild3d", group: "working", area: "medien", roles: [], cockpit: true }]
 
 export const i18n = {
@@ -13,7 +14,7 @@ export const i18n = {
     "jobs": "Meine Aufträge",
     "viewer": "3D-Ansicht",
     "empty_title": "Noch keine 3D-Aufträge in diesem Projekt.",
-    "empty_hint": "Aufträge startet ein Agent mit image_to_3d. Sobald einer läuft oder fertig ist, erscheint er hier.",
+    "empty_hint": "Starte unter „Erzeugen“ einen Auftrag (oder lass einen Agenten image_to_3d nutzen). Sobald einer läuft oder fertig ist, erscheint er hier.",
     "state_queued": "wartet",
     "state_running": "wird berechnet",
     "state_post": "wird abgelegt",
@@ -30,7 +31,8 @@ export const i18n = {
     "viewer_empty": "Wähle einen fertigen Auftrag und klicke „Ansehen“, um das Modell zu drehen.",
     "viewer_loading": "Modell wird geladen…",
     "viewer_error": "Das Modell konnte nicht angezeigt werden. Prüfe, ob dein Browser WebGL kann.",
-    "viewer_hint": "Ziehen = drehen · Rad = zoomen · Rechtsklick = verschieben"
+    "viewer_hint": "Ziehen = drehen · Rad = zoomen · Rechtsklick = verschieben",
+    "studio": studioDe,
   } },
   en: { bild3d: {
     "bild3d": "3D workshop",
@@ -41,7 +43,7 @@ export const i18n = {
     "jobs": "My jobs",
     "viewer": "3D view",
     "empty_title": "No 3D jobs in this project yet.",
-    "empty_hint": "An agent starts jobs with image_to_3d. As soon as one is running or done, it shows up here.",
+    "empty_hint": "Start a job under “Create” (or let an agent use image_to_3d). As soon as one is running or done, it shows up here.",
     "state_queued": "waiting",
     "state_running": "calculating",
     "state_post": "saving",
@@ -58,6 +60,7 @@ export const i18n = {
     "viewer_empty": "Pick a finished job and click “View” to rotate the model.",
     "viewer_loading": "Loading model…",
     "viewer_error": "The model could not be shown. Check that your browser supports WebGL.",
-    "viewer_hint": "Drag = rotate · wheel = zoom · right click = pan"
+    "viewer_hint": "Drag = rotate · wheel = zoom · right click = pan",
+    "studio": studioEn,
   } },
 }

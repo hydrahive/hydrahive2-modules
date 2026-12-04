@@ -186,6 +186,7 @@ def test_liste_zeigt_nur_eigene_auftraege_mit_zustand_und_angaben(client, world)
     assert by["done"]["info"] == {"triangles_out": 1999, "bytes_out": 4321, "textured": True}      # nur bekannte Schlüssel
     assert by["failed"]["error"]["code"] == "bild3d_no_backend" and by["failed"]["has_model"] is False
     assert "result_glb" not in json.dumps(rows) and str(world["ws"]) not in json.dumps(rows)         # kein Pfad nach außen
+    assert by["done"]["model_file"] == "m.glb" and "model_file" not in by["failed"]                 # nur Dateiname
 
 
 def test_laufender_auftrag_hat_fortschritt_und_ist_aktiv(client, world):
