@@ -48,15 +48,19 @@ export function StudioPage() {
   const current = useMemo(() => (selected ? d.jobs.find((j) => j.id === selected.id) ?? selected : null), [selected, d.jobs])
   const preps = useMemo(() => prepsForJob(current, d.preps), [current, d.preps])
   const latestPrep = preps[0] ?? null
-  const hasAfter = tab === "prepare" && latestPrep?.state === "done"
+  // Für Nachher/Downloads zählt die letzte ERFOLGREICHE Vorbereitung; ein späterer Fehlschlag verdeckt sie nicht.
+  const donePrep = preps.find((p) => p.state === "done") ?? null
+  const hasAfter = tab === "prepare" && donePrep !== null
 
   const source: SceneSource | null = useMemo(() => {
     if (!current || current.state !== "done" || !current.has_model) return null
-    if (hasAfter && showAfter && latestPrep) {
-      return { url: prepFileUrl(d.projectId, latestPrep.job_id, "stl"), kind: "stl", unitToMm: 1, zUp: true }
+    if (hasAfter && showAfter && donePrep) {
+      return { url: prepFileUrl(d.projectId, donePrep.job_id, "stl"), kind: "stl", unitToMm: 1, zUp: true }
     }
-    return { url: glbUrl(d.projectId, current.id), kind: "glb", unitToMm: 1000 }
-  }, [current, hasAfter, showAfter, latestPrep, d.projectId])
+    // Im Reiter „Druck vorbereiten“ steht das Original in der Zielhöhe da (sonst 1 m gegen 82 mm, kein Vergleich).
+    const target = tab === "prepare" ? (donePrep?.report?.size_mm?.[2] ?? hist.present.height_mm) : null
+    return { url: glbUrl(d.projectId, current.id), kind: "glb", unitToMm: 1000, targetHeightMm: target }
+  }, [current, hasAfter, showAfter, donePrep, d.projectId, tab, hist.present.height_mm])
 
   // Tasten: 0–6 Sichten, Strg+Z / Strg+Y (bzw. Strg+Umschalt+Z) für die Einstellungen.
   useEffect(() => {
@@ -77,6 +81,9 @@ export function StudioPage() {
   function select(job: Job) {
     setSelected(job)
     setPrepMsg(null)
+    // Formular mit den Werten der letzten Vorbereitung dieses Modells füllen (sonst Standardwerte).
+    const last = prepsForJob(job, d.preps)[0]?.params
+    setHist(historyInit<PrepParams>({ ...PREP_DEFAULTS, ...(last ?? {}) }))
   }
 
   async function cancelEntry(e: QueueEntry) {
@@ -161,8 +168,11 @@ export function StudioPage() {
         <aside className="min-h-0 overflow-y-auto border-l border-[rgb(var(--hh-s-rand,42_54_75))]" data-testid="bild3d-props">
           <ModelProps job={current} info={source ? info : null} />
           {tab === "prepare" && current && (
-            <PrepReportPanel prep={latestPrep} showing={showAfter ? "after" : "before"}
-              fileHref={(k) => (latestPrep ? prepFileUrl(d.projectId, latestPrep.job_id, k) : "#")} />
+            <>
+              {latestPrep && latestPrep !== donePrep && <PrepReportPanel prep={latestPrep} showing="before" fileHref={() => "#"} />}
+              {(donePrep || !latestPrep) && <PrepReportPanel prep={donePrep} showing={showAfter ? "after" : "before"}
+                fileHref={(k) => (donePrep ? prepFileUrl(d.projectId, donePrep.job_id, k) : "#")} />}
+            </>
           )}
         </aside>
       </div>

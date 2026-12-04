@@ -9,7 +9,11 @@ export interface SceneSource {
   kind: "glb" | "stl"
   unitToMm: number
   zUp?: boolean
+  /** Auf diese Höhe (mm) skalieren statt echter Größe – z. B. „Vorher“ in derselben Höhe wie „Nachher“. */
+  targetHeightMm?: number | null
 }
+
+
 
 export interface ModelInfo {
   size: Vec3
@@ -27,6 +31,9 @@ interface Props {
 
 /* three ist ohne Typen eingebunden (three-shim.d.ts). Die Szene hält ihre Objekte in einem Ref. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Geladenes Modell: `wrap` wird skaliert/verschoben, `units` = Höhe in Datei-Einheiten (für die Skalierung). */
+interface Entry { object: any; units: number; triangles: number; textured: boolean; info: ModelInfo }
+
 interface Ctx {
   THREE: any
   renderer: any
@@ -34,8 +41,9 @@ interface Ctx {
   camera: any
   controls: any
   holder: any
-  cache: Map<string, { object: any; info: ModelInfo }>
-  load: (s: SceneSource) => Promise<{ object: any; info: ModelInfo }>
+  cache: Map<string, Entry>
+  load: (s: SceneSource) => Promise<Entry>
+  place: (e: Entry, s: SceneSource) => ModelInfo
   frame: number
   observer: ResizeObserver | null
 }
@@ -117,7 +125,23 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
         gltf.setMeshoptDecoder(MeshoptDecoder)
         const stl = new STLLoader()
 
-        const load = async (s: SceneSource) => {
+        /** Skalieren (echte Größe oder Zielhöhe) und mittig auf das Bett stellen; gibt die Maße in mm zurück. */
+        const place = (e: Entry, s: SceneSource): ModelInfo => {
+          const wrap = e.object
+          wrap.position.set(0, 0, 0)
+          wrap.scale.setScalar(modelScale(e.units, s.unitToMm, s.targetHeightMm))
+          wrap.updateMatrixWorld(true)
+          let box = new THREE.Box3().setFromObject(wrap)
+          const c = box.getCenter(new THREE.Vector3())
+          wrap.position.set(-c.x, -box.min.y, -c.z)
+          wrap.updateMatrixWorld(true)
+          box = new THREE.Box3().setFromObject(wrap)
+          const size = box.getSize(new THREE.Vector3())
+          e.info = { size: [size.x, size.y, size.z] as Vec3, triangles: e.triangles, textured: e.textured }
+          return e.info
+        }
+
+        const load = async (s: SceneSource): Promise<Entry> => {
           let inner: any
           if (s.kind === "glb") {
             inner = (await gltf.loadAsync(s.url)).scene
@@ -129,14 +153,7 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
           if (s.zUp) inner.rotation.x = -Math.PI / 2
           const wrap = new THREE.Group()
           wrap.add(inner)
-          let box = new THREE.Box3().setFromObject(wrap)
-          const units = box.getSize(new THREE.Vector3())
-          wrap.scale.setScalar(modelScale(units.y, s.unitToMm))
-          box = new THREE.Box3().setFromObject(wrap)
-          const c = box.getCenter(new THREE.Vector3())
-          wrap.position.set(-c.x, -box.min.y, -c.z)
-          box = new THREE.Box3().setFromObject(wrap)
-          const size = box.getSize(new THREE.Vector3())
+          const units = new THREE.Box3().setFromObject(wrap).getSize(new THREE.Vector3()).y
           let triangles = 0
           let textured = false
           wrap.traverse((o: any) => {
@@ -146,7 +163,9 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
             const mats = Array.isArray(o.material) ? o.material : [o.material]
             if (g.attributes.color || mats.some((m: any) => m?.map)) textured = true
           })
-          return { object: wrap, info: { size: [size.x, size.y, size.z] as Vec3, triangles, textured } }
+          const entry: Entry = { object: wrap, units, triangles, textured, info: { size: [0, 0, 0], triangles, textured } }
+          place(entry, s)
+          return entry
         }
 
         let frameId = 0
@@ -159,7 +178,7 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
           renderer.setSize(w, h)
         })
         observer?.observe(el)
-        ctx.current = { THREE, renderer, scene, camera, controls, holder, cache: new Map(), load, frame: 0, observer }
+        ctx.current = { THREE, renderer, scene, camera, controls, holder, cache: new Map(), load, place, frame: 0, observer }
         loop()
         setReady(true)
       } catch {
@@ -188,12 +207,13 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
     let stale = false
     for (const { object } of c.cache.values()) object.visible = false
     if (!source) { setState("idle"); onInfoRef.current?.(null); return }
-    const hit = c.cache.get(source.url)
-    const show = (entry: { object: any; info: ModelInfo }) => {
+    const key = source.url
+    const hit = c.cache.get(key)
+    const show = (entry: Entry) => {
       if (stale) return
       if (!entry.object.parent) c.holder.add(entry.object)
       entry.object.visible = true
-      const [x, y, z] = entry.info.size
+      const [x, y, z] = c.place(entry, source).size
       radius.current = Math.max(Math.hypot(x, y, z) / 2, 20)
       c.controls.target.set(0, y / 2, 0)
       const p = viewPosition(view, [0, y / 2, 0], radius.current)
@@ -205,14 +225,14 @@ export function StudioScene({ source, view, viewNonce, onInfo }: Props) {
     if (hit) { show(hit); return }
     setState("loading")
     c.load(source).then((entry) => {
-      c.cache.set(source.url, entry)
+      c.cache.set(key, entry)
       if (stale) { entry.object.visible = false; c.holder.add(entry.object); return }
       show(entry)
     }).catch(() => { if (!stale) { setState("error"); onInfoRef.current?.(null) } })
     return () => { stale = true }
     // Die Sicht wird beim Modellwechsel nur einmal angefahren, nicht bei jeder Sichtänderung (eigener Effekt).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, source?.url])
+  }, [ready, source?.url, source?.targetHeightMm])
 
   // Kamerasicht anfahren.
   useEffect(() => {
