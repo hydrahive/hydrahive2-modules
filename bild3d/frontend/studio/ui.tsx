@@ -2,9 +2,9 @@ import type { ReactNode } from "react"
 
 /** Kleine, gemeinsame Bausteine der Studio-Seitenleisten (einheitlicher Look ohne eigene CSS-Datei). */
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className="space-y-2 border-b border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-3 last:border-b-0">
+    <section className={`space-y-2 border-b border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-3 last:border-b-0 ${className}`}>
       <h3 className="text-[11px] font-bold uppercase tracking-wide text-[#9aa7bc]">{title}</h3>
       {children}
     </section>
