@@ -27,9 +27,11 @@ GLB = b"glTF" + b"\x02\x00\x00\x00" + b"\x00" * 24      # Inhalt egal: die Route
 @pytest.fixture(scope="module", autouse=True)
 def _mounted():
     from hydrahive.api import main
+    from backend.printprep_routes import router as printprep_router
     from backend.routes import router
 
     main.app.include_router(router, prefix=PREFIX)
+    main.app.include_router(printprep_router, prefix=PREFIX)
     yield
 
 
@@ -317,3 +319,32 @@ def test_menuepunkt_ist_im_index_deklariert():
     index = (MODULE_DIR / "frontend" / "index.tsx").read_text(encoding="utf-8")
     assert 'path: "/bild3d"' in index and 'icon: "Box"' in index and 'group: "working"' in index and 'area: "medien"' in index
     assert "roles: []" in index                              # Rechte kommen aus der Freigabe module.bild3d, nicht aus Rollen im Menü
+
+
+# ---------- G1: Druck vorbereiten per job_id (Oberfläche kennt keine Pfade) ----------
+
+def _pp(world, pid=None):
+    return f"{PREFIX}/projects/{pid or world['pid']}/printprep"
+
+
+def test_printprep_per_job_id_nimmt_das_modell_des_eigenen_auftrags(client, world):
+    from backend import printprep_store as pstore
+
+    jid = job(world)
+    r = client.post(_pp(world), json={"job_id": jid, "height_mm": 80}, headers=world["h"])
+    assert r.status_code == 200, r.text
+    row = pstore.get_owned(world["admin"]["id"], str(world["ws"]), r.json()["job_id"])
+    assert row["model"] == "models/m.glb"
+
+
+def test_printprep_per_job_id_fremd_oder_unfertig_ist_404(client, world):
+    fremd = job(world, owner="admin2", ws="ws2")
+    laeuft = job(world, state="running")
+    for jid in (fremd, laeuft, "gibt-es-nicht"):
+        r = client.post(_pp(world), json={"job_id": jid, "height_mm": 80}, headers=world["h"])
+        assert r.status_code == 404 and r.json()["detail"]["code"] == "bild3d_job_not_found", (jid, r.text)
+
+
+def test_printprep_ohne_model_und_job_id_ist_400(client, world):
+    r = client.post(_pp(world), json={"height_mm": 80}, headers=world["h"])
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_bad_input"
