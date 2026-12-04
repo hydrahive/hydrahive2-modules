@@ -41,7 +41,10 @@ kann dein Browser vermutlich kein WebGL; Herunterladen geht trotzdem.
 
 ### Erzeugen
 
-1. **Bild auswählen …** (PNG, JPEG oder WebP hochladen) **oder** ein Bild wählen, das schon im Projekt liegt.
+1. **Bild auswählen …** (PNG, JPEG oder WebP hochladen) **oder** unten auf ein Bild aus dem Projekt klicken. Die Bilder
+   im Projekt stehen als kleine Vorschaubilder mit Dateinamen da (bei mehr als acht Bildern mit Suchfeld, zuerst 24,
+   dann **weitere zeigen**). Das gewählte Bild ist blau umrandet und steht oben groß; ein zweiter Klick hebt die Wahl
+   wieder auf. Die Vorschauen rechnet der Server klein, das Originalbild bleibt unverändert.
 2. **Höhe des Modells** in cm (Größe der Datei für Webseiten; die Druckhöhe stellst du später in mm ein), **Dreiecke**
    (1 000 bis 100 000) und **Qualität** (*Schnell* oder *Gut*).
 3. **In 3D umwandeln** startet den Auftrag. Er ist sofort oben gewählt, die Szene zeigt den Fortschritt und danach das
@@ -297,4 +300,4 @@ Vorbehalt.
 - Ein Agent darf Drucker nur **lesen** und Dateien **hochladen** – niemals drucken. Das ist bewusst getrennt von der
   Freigabe für die 3D-Werkstatt selbst (eigene Funktion **„Agentenwerkzeuge des Druckers“**).
 
-*Stand: 3D-Werkstatt (bild3d) 0.6.1, 04.12.2026*
+*Stand: 3D-Werkstatt (bild3d) 0.7.0, 04.12.2026*

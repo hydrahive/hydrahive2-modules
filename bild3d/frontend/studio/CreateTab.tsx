@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
-import { bild3dApi } from "../api"
+import { bild3dApi, thumbUrl } from "../api"
 import { errText } from "../errors"
 import { imageName } from "../jobView"
 import { clamp, CREATE_LIMITS } from "./studioView"
+import { ImagePicker } from "./ImagePicker"
 import { Field, inputCls, Note, NumberInput, Section } from "./ui"
 
 interface Props {
@@ -29,6 +30,12 @@ export function CreateTab({ projectId, onCreated }: Props) {
     if (!projectId) return
     bild3dApi.images(projectId).then((list) => setImages(list.map((i) => i.path))).catch(() => setImages([]))
   }, [projectId])
+
+  // Vorschau des gewählten Bilds: hochgeladene Datei lokal (Object-URL), sonst die Server-Vorschau.
+  const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file])
+  useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl) }, [fileUrl])
+  const previewSrc = fileUrl || (picked ? thumbUrl(projectId, picked) : "")
+  const previewName = file ? file.name : picked ? imageName(picked) : ""
 
   const heightM = heightCm / 100
   const okHeight = Number.isFinite(heightM) && heightM >= CREATE_LIMITS.heightM[0] && heightM <= CREATE_LIMITS.heightM[1]
@@ -55,21 +62,26 @@ export function CreateTab({ projectId, onCreated }: Props) {
   return (
     <>
       <Section title={t("studio.create_image")}>
+        <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[#20242c]"
+          data-testid="bild3d-create-preview">
+          {previewSrc
+            ? <img src={previewSrc} alt={previewName} className="max-h-full max-w-full object-contain" />
+            : <span className="px-3 text-center text-xs text-[#7f8ba0]">{t("studio.create_preview_empty")}</span>}
+        </div>
+        {previewName && <p className="truncate text-xs text-[#c9d3e3]" title={picked || previewName}>{previewName}</p>}
         <Field label={t("studio.create_upload")}>
           <span className="flex items-center gap-2">
             <span className="shrink-0 cursor-pointer rounded-[4px] bg-[#163248] px-2 py-1 text-xs text-[#c8f2ff] hover:bg-[#1b3d56]">{t("studio.create_choose")}</span>
-            <span className="truncate text-xs text-[#9aa7bc]">{file ? file.name : t("studio.create_no_file")}</span>
+            {!picked && <span className="truncate text-xs text-[#9aa7bc]">{file ? file.name : t("studio.create_no_file")}</span>}
           </span>
           <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={t("studio.create_upload")} className="sr-only"
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPicked("") }} />
         </Field>
-        <Field label={t("studio.create_pick")} hint={t("studio.create_pick_hint")}>
-          <select value={picked} onChange={(e) => { setPicked(e.target.value); setFile(null) }} className={inputCls}
-            aria-label={t("studio.create_pick")}>
-            <option value="">{images.length ? t("studio.create_pick_none") : t("studio.create_pick_empty")}</option>
-            {images.map((p) => <option key={p} value={p}>{imageName(p)} · {p}</option>)}
-          </select>
-        </Field>
+        <div className="space-y-1 text-xs text-[#c9d3e3]">
+          <p>{t("studio.create_pick")}</p>
+          <ImagePicker images={images} picked={picked} onPick={(p) => { setPicked(p); setFile(null) }}
+            thumb={(p) => thumbUrl(projectId, p)} />
+        </div>
       </Section>
       <Section title={t("studio.create_settings")}>
         <Field label={t("studio.create_height")} hint={t("studio.create_height_hint")}>

@@ -349,3 +349,58 @@ def test_printprep_per_job_id_fremd_oder_unfertig_ist_404(client, world):
 def test_printprep_ohne_model_und_job_id_ist_400(client, world):
     r = client.post(_pp(world), json={"height_mm": 80}, headers=world["h"])
     assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_bad_input"
+
+
+# ---------- Bildvorschau (Auswahl auf der Seite) ----------
+
+def _thumb(world, path: str, pid: str | None = None) -> str:
+    return f"{PREFIX}/projects/{pid or world['pid']}/images/thumb"
+
+
+def _png(path: Path, size=(1200, 800), mode="RGBA") -> None:
+    from PIL import Image
+
+    Image.new(mode, size, (200, 30, 30, 128) if mode == "RGBA" else (200, 30, 30)).save(path)
+
+
+def test_vorschau_ist_kleines_jpeg_aus_dem_workspace(client, world):
+    (world["ws"] / "bilder").mkdir(exist_ok=True)
+    _png(world["ws"] / "bilder" / "gross.png")
+    r = client.get(_thumb(world, ""), params={"path": "bilder/gross.png"}, headers=world["h"])
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/jpeg" and r.content[:3] == b"\xff\xd8\xff"
+    from PIL import Image
+    import io as _io
+    img = Image.open(_io.BytesIO(r.content))
+    assert max(img.size) == 192 and img.size == (192, 128)              # Seitenverhältnis bleibt
+    etag = r.headers["etag"]
+    r2 = client.get(_thumb(world, ""), params={"path": "bilder/gross.png"}, headers={**world["h"], "If-None-Match": etag})
+    assert r2.status_code == 304 and r2.content == b""
+
+
+def test_vorschau_mit_token_als_query_fuer_img_tags(client, world):
+    _png(world["ws"] / "q.png", size=(50, 50), mode="RGB")
+    token = world["h"]["Authorization"].split(" ", 1)[1]
+    r = client.get(_thumb(world, ""), params={"path": "q.png", "token": token})
+    assert r.status_code == 200 and r.content[:3] == b"\xff\xd8\xff"
+
+
+def test_vorschau_lehnt_pfadtricks_symlinks_und_fremde_dateien_ab(client, world):
+    (world["ws"] / "notiz.txt").write_text("geheim")
+    outside = world["ws2"] / "fremd.png"
+    _png(outside, size=(20, 20), mode="RGB")
+    os.symlink(outside, world["ws"] / "link.png")
+    for bad in ("../" + outside.name, str(outside), "link.png", "notiz.txt", "fehlt.png"):
+        r = client.get(_thumb(world, ""), params={"path": bad}, headers=world["h"])
+        assert r.status_code == 400, (bad, r.status_code)
+        assert r.json()["detail"]["code"] in ("bild3d_bad_path", "bild3d_bad_image"), bad
+        assert b"geheim" not in r.content
+
+
+def test_vorschau_kaputtes_bild_und_fremdes_projekt(client, world):
+    (world["ws"] / "kaputt.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 100)
+    r = client.get(_thumb(world, ""), params={"path": "kaputt.png"}, headers=world["h"])
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_bad_image"
+    _png(world["ws2"] / "b.png", size=(20, 20), mode="RGB")
+    r = client.get(_thumb(world, "", pid=world["pid2"]), params={"path": "b.png"}, headers=world["h"])
+    assert r.status_code == 404                                           # fremdes Projekt wie unbekannt
