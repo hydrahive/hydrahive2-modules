@@ -1,8 +1,8 @@
 {
   "id": "bild3d",
   "name": "3D-Werkstatt",
-  "version": "0.5.1",
-  "description": "Wandelt ein Bild in ein 3D-Modell (.glb) im Workspace um. Aufträge laufen im Hintergrund gegen ein austauschbares Backend; Seite „3D-Werkstatt“ im Menü (Aufträge ansehen, Modell drehen, herunterladen).",
+  "version": "0.6.0",
+  "description": "Wandelt ein Bild in ein 3D-Modell (.glb) im Workspace um und bereitet es für den 3D-Druck vor. Seite „3D-Werkstatt“ als 3D-Studio: Reiter, Szene mit H3C-Druckbett, Erzeugen, Druck vorbereiten, Drucker (nur lesen).",
   "icon": "Box",
   "nav_group": "working",
   "permissions": [],

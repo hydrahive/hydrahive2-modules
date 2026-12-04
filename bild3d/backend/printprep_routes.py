@@ -1,6 +1,9 @@
 """REST für "Für den Druck vorbereiten" (S1 Teil 2), unter /api/modules/bild3d – gleiche Zugriffsschichten wie
 `routes.py` (`_who`/`_workspace` von dort wiederverwendet: `module.bild3d`, Projekt-Mitgliedschaft).
 
+Anlegen per `model` (Pfad im Workspace, für Agenten/Fachleute) ODER per `job_id` eines eigenen, fertigen
+Bild→3D-Auftrags (G1-Oberfläche: die Auftragsliste gibt bewusst keine Pfade heraus; fremde/unfertige Aufträge → 404).
+
 Anlegen (POST) ist hier erlaubt (anders als bei `routes.py`/Bild→3D, das nur Agenten starten): Blender braucht
 Minuten, aber das Anlegen selbst ist sofort fertig (`printprep_store.create`), gerechnet wird im Hintergrund-Job.
 
@@ -18,7 +21,7 @@ from fastapi.responses import FileResponse
 from hydrahive.api.middleware.auth import AuthPrincipal
 from hydrahive.api.middleware.errors import coded
 
-from . import clock, paths, printprep_store as pstore
+from . import clock, paths, printprep_store as pstore, store
 from .errors import Bild3dError
 from .printprep import DEFAULT_VOXEL_MM
 from .printprep_tools import (
@@ -32,10 +35,20 @@ KIND_SUFFIX = {"stl": ".stl", "3mf": ".3mf", "json": ".print.json"}
 KIND_MEDIA = {"stl": "model/stl", "3mf": "model/3mf", "json": "application/json"}
 
 
-def _validate_create_body(body: dict) -> tuple[str, dict]:
-    model = body.get("model")
+def _model_from_job(who: AuthPrincipal, workspace: Path, job_id: object) -> str:
+    """Modellpfad eines EIGENEN, fertigen Bild→3D-Auftrags (die Oberfläche kennt keine Pfade, siehe `routes._view`)."""
+    if not isinstance(job_id, str) or not job_id.strip():
+        raise Bild3dError("bild3d_bad_input", "job_id muss ein Text sein")
+    job = store.get_owned(who.user_id, str(workspace), job_id.strip())
+    if job is None or job["state"] != "done" or not job["result_glb"]:
+        raise Bild3dError("bild3d_job_not_found")
+    return job["result_glb"]
+
+
+def _validate_create_body(body: dict, model_from_job: str | None = None) -> tuple[str, dict]:
+    model = model_from_job if model_from_job is not None else body.get("model")
     if not isinstance(model, str) or not model.strip():
-        raise Bild3dError("bild3d_bad_input", "model (Pfad zum GLB im Workspace) fehlt")
+        raise Bild3dError("bild3d_bad_input", "model (Pfad zum GLB im Workspace) oder job_id fehlt")
     if body.get("height_mm") is None:
         raise Bild3dError("bild3d_bad_input", "height_mm fehlt")
     params = {
@@ -51,10 +64,12 @@ def _validate_create_body(body: dict) -> tuple[str, dict]:
 def create_printprep(project_id: str, body: dict, who: Who) -> dict:
     workspace = _workspace(who, project_id)
     try:
-        model, params = _validate_create_body(body)
+        from_job = _model_from_job(who, workspace, body["job_id"]) if body.get("job_id") is not None else None
+        model, params = _validate_create_body(body, from_job)
         paths.resolve_inside(workspace, model)             # nur prüfen: existiert, kein `..`, kein Symlink
     except Bild3dError as err:
-        raise coded(status.HTTP_400_BAD_REQUEST, err.code, detail=err.detail) from None
+        code = status.HTTP_404_NOT_FOUND if err.code == "bild3d_job_not_found" else status.HTTP_400_BAD_REQUEST
+        raise coded(code, err.code, detail=err.detail) from None
     job_id = pstore.create(user_id=who.user_id, username=who.username, workspace=str(workspace), model=model,
                            params_json=json.dumps(params))
     return {"job_id": job_id, "state": "queued"}

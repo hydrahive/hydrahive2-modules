@@ -21,6 +21,8 @@ export interface Job {
   created_at: number
   finished_at: number | null
   has_model: boolean
+  /** Dateiname des Modells ohne Ordner (nur bei fertigen Aufträgen) – ordnet „Druck vorbereiten“ zu. */
+  model_file?: string
   active: boolean
   error?: { code: string; text: string }
   info?: JobInfo

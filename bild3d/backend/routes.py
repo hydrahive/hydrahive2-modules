@@ -88,6 +88,7 @@ def _view(job: dict, workspace: Path) -> dict:
         out["error"] = {"code": job["error_code"] or "", "text": job["error_text"] or ""}
     if out["has_model"]:
         out["info"] = _info(workspace, job["result_json"])
+        out["model_file"] = Path(job["result_glb"]).name          # nur Dateiname (Zuordnung in der Oberfläche), kein Pfad
     return out
 
 

@@ -1,31 +1,71 @@
-# 3D-Werkstatt – aus einem Bild ein 3D-Modell für deine Webseite
+# 3D-Werkstatt – aus einem Bild ein 3D-Modell, für Webseite und 3D-Druck
 
-Die 3D-Werkstatt lässt Agenten aus einem Bild ein 3D-Modell (eine `.glb`-Datei) im eigenen Workspace erzeugen. Das Modell steht
-auf dem Boden, hat eine Höhe in Metern und ist klein genug für eine Webseite. Ein Agent kann es ohne Nacharbeit in eine
-three.js-Szene stellen. Alles läuft lokal, kein Bild verlässt dein Netz und es wird kein Anbieter in der Cloud benutzt.
+Die 3D-Werkstatt macht aus einem Bild ein 3D-Modell (eine `.glb`-Datei) im eigenen Workspace. Das Modell steht auf dem
+Boden und hat eine Höhe in Metern, damit es ohne Nacharbeit in eine three.js-Szene passt. Für den 3D-Druck bereitest du es
+druckfertig vor (wasserdicht, Höhe in mm, Sockel). Alles läuft lokal, kein Bild verlässt dein Netz und es wird kein Anbieter
+in der Cloud benutzt.
 
-**Wichtig vorab:** Das Modul ist in dieser Version nur die eine Hälfte. Verwaltung, Prüfung, Nachbearbeitung und die Werkzeuge
-sind fertig. Die Berechnung selbst übernimmt später ein Backend auf einem Rechner mit Grafikkarte; es ist noch **keins
-angeschlossen**. Solange das so ist, antwortet `image_to_3d` sofort mit dem Fehler `bild3d_no_backend`. Aufträge startest du
-über Agenten; die Seite **3D-Werkstatt** im Menü zeigt sie dir und lässt dich fertige Modelle ansehen.
+**Wichtig vorab:** Die Berechnung „Bild → 3D“ übernimmt ein Backend auf einem Rechner mit Grafikkarte (lokale
+Medien-Runtime). Ist keins eingerichtet, meldet die Seite beim Start „Es ist kein 3D-Backend eingerichtet“ (Fehler
+`bild3d_no_backend`). „Druck vorbereiten“ braucht Blender auf dem Server (System → Erweiterungen → „3D / Blender“).
 
 ## Die Seite „3D-Werkstatt“
 
-Du findest sie im Menü im Bereich **Medien** (nur für Admins, wie die Werkzeuge). Sie ist zum **Ansehen** da, nicht zum Anlegen:
-Ein Bild hochladen oder einen Auftrag starten kannst du hier nicht, das macht ein Agent mit `image_to_3d`.
+Du findest sie im Menü im Bereich **Medien** (nur für Admins, wie die Werkzeuge). Sie ist als 3D-Studio aufgebaut:
 
-1. Wähle oben links dein **Projekt**. Die Seite zeigt nur **deine eigenen** Aufträge in diesem Projekt.
-2. Jeder Auftrag zeigt den Bildnamen und den **Zustand**: *wartet*, *wird berechnet*, *wird abgelegt*, *fertig*,
-   *fehlgeschlagen* oder *abgebrochen*. Läuft er, siehst du einen Fortschrittsbalken; die Liste aktualisiert sich dann alle
-   paar Sekunden von selbst. Ist er fehlgeschlagen, steht der Grund darunter.
-3. Bei einem fertigen Auftrag stehen Dreiecke, Dateigröße und ob das Modell **Farbe** hat. Klicke **Ansehen**: Das Modell
-   erscheint rechts in der **3D-Ansicht**. Mit gedrückter Maustaste drehst du es, mit dem Rad zoomst du, mit der rechten
-   Maustaste verschiebst du es.
-4. **Herunterladen** speichert die `.glb`-Datei. **Abbrechen** gibt es nur, solange ein Auftrag noch läuft oder wartet.
-5. Ist die Liste leer, steht dort ein Hinweis: Aufträge startet ein Agent mit `image_to_3d`.
+- **Oben** wählst du dein **Projekt** und den Arbeitsbereich über die Reiter: **Modelle**, **Erzeugen**, **Druck vorbereiten**,
+  **Druckfarben**, **Bearbeiten** und **Drucker**. Druckfarben und Bearbeiten sind als „bald“ markiert und zeigen nur einen
+  Hinweis; Druckfarben gehen bis dahin über das Werkzeug `print_colors`.
+- **In der Mitte** steht eine 3D-Szene mit dem Druckbett des Bambu Lab H3C (330 × 320 mm, Raster alle 10 mm). Das gewählte
+  Modell steht mittig darauf. Ziehen dreht, das Mausrad zoomt, die rechte Maustaste verschiebt. Die Knöpfe **0–6** oben
+  rechts (oder die Tasten 0–6) springen zu festen Ansichten: 0 schräg, 1 oben, 2 unten, 3 vorn, 4 hinten, 5 links, 6 rechts.
+  Beim Reiterwechsel bleibt die Szene stehen.
+- **Links** stehen die Werkzeuge des Reiters, **rechts** die Angaben zum Modell: Größe in mm (Breite × Tiefe × Höhe),
+  Dreiecke, ob es Farbe hat und ob es aufs H3C-Bett passt (gedreht mitgerechnet, höchstens 325 mm hoch).
+- **Unten** ist die **Auftragsleiste**: Bild→3D- und Vorbereiten-Aufträge des Projekts, laufende zuerst, mit Fortschritt.
+  Mit **×** (**Abbrechen**) brichst du einen laufenden Auftrag ab. Läuft etwas, aktualisiert sich die Seite alle paar Sekunden.
 
-Wenn die 3D-Ansicht schwarz bleibt oder eine Meldung zeigt, unterstützt dein Browser vermutlich kein WebGL. Die Datei lässt
-sich trotzdem herunterladen.
+Die Seite zeigt nur **deine eigenen** Aufträge im gewählten Projekt. Bleibt die Szene leer oder zeigt sie eine Meldung,
+kann dein Browser vermutlich kein WebGL; Herunterladen geht trotzdem.
+
+### Modelle
+
+Die Liste deiner Aufträge mit Bildname und **Zustand** (*wartet*, *wird berechnet*, *wird abgelegt*, *fertig*,
+*fehlgeschlagen*, *abgebrochen*). Bei Fehlern steht der Grund darunter. Bei fertigen Aufträgen stehen Dreiecke, Dateigröße
+und Farbe. **Ansehen** stellt das Modell in die Szene, **Herunterladen** speichert die `.glb`-Datei. Ein Modell aus „Bild →
+3D“ steht in echter Größe da (Höhe in Metern), darum passt es oft nicht aufs Bett – das ist erst im Reiter **Druck
+vorbereiten** wichtig.
+
+### Erzeugen
+
+1. **Bild hochladen** (PNG, JPEG oder WebP) **oder** ein Bild wählen, das schon im Projekt liegt.
+2. **Höhe des Modells** in cm (für die Webseite; die Druckhöhe stellst du später in mm ein), **Dreiecke** (1 000 bis 100 000)
+   und **Qualität** (*Schnell* oder *Gut*).
+3. **In 3D umwandeln** startet den Auftrag. Er erscheint unten in der Auftragsleiste und unter **Modelle**.
+
+### Druck vorbereiten
+
+Wähle zuerst unter **Modelle** ein fertiges Modell. Dann stellst du ein:
+
+- **Höhe der Figur** in mm (1 bis 325). Das ist die Höhe ohne Sockel; ein Sockel kommt dazu (80 mm + 2 mm Sockel = 82 mm).
+- **Sockel** in mm (0 = keiner), **Hohl, Wandstärke** in mm (0 = massiv) und **Detail beim Schließen** (kleiner = feiner,
+  dauert länger; 0,4 mm ist ein guter Wert).
+
+**Für den Druck vorbereiten** rechnet auf dem Server mit Blender. Danach steht rechts der **Prüfbericht** als Ampel:
+wasserdicht, passt aufs H3C-Bett, Größe, Volumen, Dreiecke, Sockel und Hohl (mit „nicht gemacht“, wenn es nicht geklappt
+hat) und Warnungen. Darunter lädst du **3MF**, **STL** und den Bericht als **JSON** herunter. Schlägt ein neuer Lauf fehl,
+steht der Fehler oben, das letzte gute Ergebnis bleibt darunter sichtbar.
+
+Gibt es ein fertiges Ergebnis, erscheint in der Szene oben links **Vorher / Nachher**: *Nachher* zeigt das vorbereitete
+Modell, *Vorher* das Original in derselben Höhe. **Rückgängig** und **Wiederholen** (unten rechts in der Szene, oder
+Strg+Z / Strg+Y außerhalb der Eingabefelder) nehmen Änderungen an den Einstellungen zurück. Beim Wählen eines Modells
+übernimmt das Formular die Werte seiner letzten Vorbereitung.
+
+### Drucker
+
+Zeigt deine eingetragenen Drucker mit dem zuletzt gelesenen Zustand (Düse und Bett in °C, Fortschritt und Restzeit).
+**Verbindung prüfen** fragt den Drucker im LAN ab und aktualisiert den Zustand; dafür muss ein Zugangscode gespeichert
+sein. Einen Drucker eintragen geht im Moment über einen Agenten oder die API, **Drucken starten geht auf der Seite nicht**.
 
 ## So startest du
 
@@ -35,12 +75,13 @@ sich trotzdem herunterladen.
    **Agentenwerkzeuge der 3D-Werkstatt** frei.
 3. Schalte die Werkzeuge im Agenten ein: Öffne den Agenten, wähle den Reiter **Was darf der Agent?** und schalte den
    Bereich **3D-Werkstatt** an. Standard ist aus. Das darf nur ein Admin.
-4. Frage den Agenten, ob er aus einem Bild im Workspace ein 3D-Modell machen kann. Er startet einen Auftrag und liest später
-   den Stand.
+4. Öffne die Seite **3D-Werkstatt** und starte im Reiter **Erzeugen** einen Auftrag – oder frage den Agenten, ob er aus
+   einem Bild im Workspace ein 3D-Modell machen kann. Er startet einen Auftrag und liest später den Stand.
 
 ## Mit Buddy und Agenten
 
-Der Bereich **3D-Werkstatt** enthält vier Werkzeuge. Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
+Der Bereich **3D-Werkstatt** enthält sechs Werkzeuge (`image_to_3d`, `image_to_3d_status`, `web3d_vendor`, `print_colors`,
+`print_prepare`, `print_prepare_status`); die drei Drucker-Werkzeuge haben eine eigene Freigabe (siehe „Drucker“). Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
 **und** sein Besitzer die Freigabe hat (Admin oder freigegeben). Beides ist nötig, auch für Admins.
 
 ### `image_to_3d` – Auftrag starten
@@ -203,7 +244,7 @@ Die Seite muss über einen Webserver geöffnet werden, nicht direkt als Datei. D
   bekommen **eine ruhige Grundfarbe**, die aus dem Objekt im Bild berechnet wird (Mittelton der Objektfarben, etwas dunkler);
   ein gespiegeltes Vorderbild gibt es dort nicht mehr. Der Übergang zur Seite ist eine harte Kante, Details auf der Rückseite
   fehlen. Hilfreich ist ein Bild, auf dem das Objekt frei steht und gut zu sehen ist.
-- **Noch nicht vorhanden:** Bild hochladen und „In 3D umwandeln“ auf der Seite (das startet nur ein Agent), eine Galerie über mehrere Projekte und der Druck-Export.
+- **Noch nicht vorhanden:** eine Galerie über mehrere Projekte, Farbmalen und Bearbeiten auf der Seite (Reiter „bald“) und Drucken starten.
 - **Geteilte Grafikkarte.** Die Sperre „ein Auftrag“ gilt nur innerhalb der 3D-Werkstatt. Bild- und Videoaufträge auf derselben
   Karte sind nicht abgestimmt und können einen 3D-Lauf verdrängen.
 - **Typische Meldungen:** `bild3d_no_backend` (kein Backend), `bild3d_node_missing` (`node` fehlt auf dem Server, das Modell wird
@@ -249,4 +290,4 @@ Vorbehalt.
 - Ein Agent darf Drucker nur **lesen** und Dateien **hochladen** – niemals drucken. Das ist bewusst getrennt von der
   Freigabe für die 3D-Werkstatt selbst (eigene Funktion **„Agentenwerkzeuge des Druckers“**).
 
-*Stand: 3D-Werkstatt (bild3d) 0.2.0, 03.12.2026*
+*Stand: 3D-Werkstatt (bild3d) 0.6.0, 04.12.2026*
