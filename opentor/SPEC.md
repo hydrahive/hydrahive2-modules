@@ -100,7 +100,7 @@ Empfohlene Manifest-Werte:
   "name": "OpenTor OSINT",
   "version": "0.1.0",
   "description": "Kontrollierte Tor-basierte OSINT- und Threat-Intelligence-Recherche.",
-  "icon": "ShieldSearch",
+  "icon": "ScanSearch",
   "nav_group": "working",
   "permissions": ["opentor.read"],
   "default_agent_tools": false,
