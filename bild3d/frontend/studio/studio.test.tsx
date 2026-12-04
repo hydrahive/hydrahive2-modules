@@ -198,19 +198,22 @@ describe("Bildauswahl mit Vorschau", () => {
   const thumb = (p: string) => `/t?path=${encodeURIComponent(p)}`
   it("Kacheln mit Vorschau-URL, Dateiname, gewählte markiert, träge geladen", () => {
     const html = renderToStaticMarkup(<ImagePicker images={["bilder/roboter.png", "a/b/drache.webp"]} picked="a/b/drache.webp" onPick={() => {}} thumb={thumb} />)
+    // ohne IntersectionObserver (Test-Umgebung) sofort laden; im Browser erst beim Reinscrollen (data-src bleibt)
     expect(html).toContain('src="/t?path=bilder%2Froboter.png"')
-    expect(html).toContain('loading="lazy"')
+    expect(html).toContain('data-src="/t?path=bilder%2Froboter.png"')
     expect(html).toContain(">drache.webp<")
     expect(html).toContain('data-image="a/b/drache.webp" class=')
     expect(html).toMatch(/aria-pressed="true"[^>]*data-image="a\/b\/drache.webp"/)
     expect(html).not.toContain('type="search"')                // Suche erst ab 9 Bildern
   })
-  it("ab 9 Bildern Suchfeld, ab 25 „weitere zeigen“, ohne Bilder Hinweis", () => {
-    const many = Array.from({ length: 30 }, (_, i) => `bilder/b${i}.png`)
+  it("viele Bilder: alle im eigenen Scrollfeld (füllt den Platz), kein Nachlade-Knopf; ab 9 Suchfeld; ohne Bilder Hinweis", () => {
+    const many = Array.from({ length: 150 }, (_, i) => `bilder/b${i}.png`)
     const html = renderToStaticMarkup(<ImagePicker images={many} picked="" onPick={() => {}} thumb={thumb} />)
     expect(html).toContain('type="search"')
-    expect(html.match(/data-image=/g)?.length).toBe(24)
-    expect(html.replace(/&quot;/g, '"')).toContain('studio.create_more:{"count":6}')
+    expect(html.match(/data-image=/g)?.length).toBe(150)
+    expect(html).toMatch(/class="min-h-\[120px\] flex-1 overflow-y-auto[^"]*" data-testid="bild3d-imagepicker-scroll"/)
+    expect(html).not.toContain("create_more")
+    expect(html.replace(/&quot;/g, '"')).toContain('studio.create_count:{"count":150,"total":150}')
     expect(renderToStaticMarkup(<ImagePicker images={[]} picked="" onPick={() => {}} thumb={thumb} />)).toContain("studio.create_pick_empty")
   })
 })

@@ -42,9 +42,11 @@ kann dein Browser vermutlich kein WebGL; Herunterladen geht trotzdem.
 ### Erzeugen
 
 1. **Bild auswählen …** (PNG, JPEG oder WebP hochladen) **oder** unten auf ein Bild aus dem Projekt klicken. Die Bilder
-   im Projekt stehen als kleine Vorschaubilder mit Dateinamen da (bei mehr als acht Bildern mit Suchfeld, zuerst 24,
-   dann **weitere zeigen**). Das gewählte Bild ist blau umrandet und steht oben groß; ein zweiter Klick hebt die Wahl
-   wieder auf. Die Vorschauen rechnet der Server klein, das Originalbild bleibt unverändert.
+   im Projekt stehen als kleine Vorschaubilder mit Dateinamen in einem eigenen Feld, **in dem du mit dem Mausrad
+   scrollst** (bei mehr als acht Bildern mit Suchfeld). Das Feld nimmt den freien Platz der Leiste ein; Einstellungen
+   und **In 3D umwandeln** bleiben darunter sichtbar. Vorschaubilder laden erst, wenn sie ins Feld scrollen. Das
+   gewählte Bild ist blau umrandet und steht oben groß; ein zweiter Klick hebt die Wahl wieder auf. Die Vorschauen
+   rechnet der Server klein, das Originalbild bleibt unverändert. Es werden höchstens die 200 neuesten Bilder gezeigt.
 2. **Höhe des Modells** in cm (Größe der Datei für Webseiten; die Druckhöhe stellst du später in mm ein), **Dreiecke**
    (1 000 bis 100 000) und **Qualität** (*Schnell* oder *Gut*).
 3. **In 3D umwandeln** startet den Auftrag. Er ist sofort oben gewählt, die Szene zeigt den Fortschritt und danach das

@@ -59,51 +59,57 @@ export function CreateTab({ projectId, onCreated }: Props) {
     }
   }
 
+  // Aufbau: oben Vorschau + Hochladen (fest), Mitte das Kachelfeld (füllt den Rest und scrollt selbst),
+  // unten Einstellungen + Start (fest) – der Knopf ist auch bei vielen Bildern immer sichtbar.
   return (
-    <>
-      <Section title={t("studio.create_image")}>
-        <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[#20242c]"
-          data-testid="bild3d-create-preview">
-          {previewSrc
-            ? <img src={previewSrc} alt={previewName} className="max-h-full max-w-full object-contain" />
-            : <span className="px-3 text-center text-xs text-[#7f8ba0]">{t("studio.create_preview_empty")}</span>}
-        </div>
-        {previewName && <p className="truncate text-xs text-[#c9d3e3]" title={picked || previewName}>{previewName}</p>}
-        <Field label={t("studio.create_upload")}>
+    <div className="flex h-full min-h-[520px] flex-col" data-testid="bild3d-create">
+      <Section title={t("studio.create_image")} className="flex min-h-0 flex-1 flex-col">
+        {previewSrc && (
+          <div className="grid h-[110px] shrink-0 place-items-center overflow-hidden rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[#20242c]"
+            data-testid="bild3d-create-preview">
+            <img src={previewSrc} alt={previewName} className="max-h-full max-w-full object-contain" />
+          </div>
+        )}
+        {previewName && <p className="shrink-0 truncate text-xs text-[#c9d3e3]" title={picked || previewName}>{previewName}</p>}
+        <div className="shrink-0"><Field label={t("studio.create_upload")}>
           <span className="flex items-center gap-2">
             <span className="shrink-0 cursor-pointer rounded-[4px] bg-[#163248] px-2 py-1 text-xs text-[#c8f2ff] hover:bg-[#1b3d56]">{t("studio.create_choose")}</span>
             {!picked && <span className="truncate text-xs text-[#9aa7bc]">{file ? file.name : t("studio.create_no_file")}</span>}
           </span>
           <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={t("studio.create_upload")} className="sr-only"
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPicked("") }} />
-        </Field>
-        <div className="space-y-1 text-xs text-[#c9d3e3]">
-          <p>{t("studio.create_pick")}</p>
+        </Field></div>
+        <div className="flex min-h-0 flex-1 flex-col space-y-1 text-xs text-[#c9d3e3]">
+          <p className="shrink-0">{t("studio.create_pick")}</p>
           <ImagePicker images={images} picked={picked} onPick={(p) => { setPicked(p); setFile(null) }}
             thumb={(p) => thumbUrl(projectId, p)} />
         </div>
       </Section>
-      <Section title={t("studio.create_settings")}>
-        <Field label={t("studio.create_height")} hint={t("studio.create_height_hint")}>
-          <NumberInput label={t("studio.create_height")} value={heightCm} onChange={setHeightCm} min={0.1} max={10000} step={1}
-            unit="cm" invalid={!okHeight} />
-        </Field>
-        <Field label={t("studio.create_triangles")} hint={t("studio.create_triangles_hint")}>
-          <NumberInput label={t("studio.create_triangles")} value={triangles} onChange={setTriangles} min={1000} max={100000}
-            step={1000} invalid={!okTri} />
-        </Field>
-        <Field label={t("studio.create_quality")}>
-          <select value={quality} onChange={(e) => setQuality(e.target.value as "fast" | "good")} className={inputCls}
-            aria-label={t("studio.create_quality")}>
-            <option value="fast">{t("studio.quality_fast")}</option>
-            <option value="good">{t("studio.quality_good")}</option>
-          </select>
-        </Field>
-        <CockpitButton tone="primary" disabled={!canStart} onClick={start} data-testid="bild3d-create-start">
-          {busy ? t("studio.busy") : t("studio.create_start")}
-        </CockpitButton>
+      <Section title={t("studio.create_settings")} className="shrink-0">
+        <div className="grid grid-cols-2 gap-2">
+          <span title={t("studio.create_height_hint")}><Field label={t("studio.create_height")}>
+            <NumberInput label={t("studio.create_height")} value={heightCm} onChange={setHeightCm} min={0.1} max={10000} step={1}
+              unit="cm" invalid={!okHeight} />
+          </Field></span>
+          <span title={t("studio.create_triangles_hint")}><Field label={t("studio.create_triangles")}>
+            <NumberInput label={t("studio.create_triangles")} value={triangles} onChange={setTriangles} min={1000} max={100000}
+              step={1000} invalid={!okTri} />
+          </Field></span>
+        </div>
+        <div className="grid grid-cols-2 items-end gap-2">
+          <Field label={t("studio.create_quality")}>
+            <select value={quality} onChange={(e) => setQuality(e.target.value as "fast" | "good")} className={inputCls}
+              aria-label={t("studio.create_quality")}>
+              <option value="fast">{t("studio.quality_fast")}</option>
+              <option value="good">{t("studio.quality_good")}</option>
+            </select>
+          </Field>
+          <CockpitButton tone="primary" disabled={!canStart} onClick={start} data-testid="bild3d-create-start">
+            {busy ? t("studio.busy") : t("studio.create_start")}
+          </CockpitButton>
+        </div>
         {msg && <Note tone={msg.tone}>{msg.text}</Note>}
       </Section>
-    </>
+    </div>
   )
 }
