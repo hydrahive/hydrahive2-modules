@@ -40,10 +40,14 @@ export function NumberInput({ value, onChange, min, max, step, unit, invalid, la
 
 export function Row({ k, v, tone }: { k: string; v: ReactNode; tone?: "ok" | "bad" | "warn" }) {
   const c = tone === "ok" ? "text-emerald-300" : tone === "bad" ? "text-rose-300" : tone === "warn" ? "text-amber-200" : "text-[#e8eef8]"
+  const dot = tone === "ok" ? "bg-emerald-400" : tone === "bad" ? "bg-rose-400" : tone === "warn" ? "bg-amber-300" : ""
   return (
     <div className="flex items-baseline justify-between gap-3 text-xs">
       <span className="text-[#9aa7bc]">{k}</span>
-      <span className={`text-right ${c}`}>{v}</span>
+      <span className={`flex items-center gap-1.5 text-right ${c}`}>
+        {dot && <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${dot}`} data-light={tone} />}
+        {v}
+      </span>
     </div>
   )
 }

@@ -15,9 +15,11 @@ vi.mock("../errors", () => ({ errText: (e: unknown) => String(e), registerBild3d
 import type { Job } from "../types"
 import { JobBar } from "./JobBar"
 import { PrepareTab } from "./PrepareTab"
-import { PrepReportPanel } from "./PrepReportPanel"
+import { ModelStrip } from "./ModelStrip"
+import { PrintBox } from "./PrintBox"
+import { SceneStatus } from "./SceneStatus"
 import { PrinterTab } from "./PrinterTab"
-import { bedLines, fitsH3C, fmtSize, H3C, modelScale, viewPosition } from "./sceneMath"
+import { bedLines, fitsH3C, fmtLength, fmtSize, frameFor, H3C, modelScale, viewPosition, volumeLines } from "./sceneMath"
 import { studioDe, studioEn } from "./i18n"
 import {
   fmtMinutes, historyInit, historyPush, historyRedo, historyUndo, invalidPrepFields, PREP_DEFAULTS, prepsForJob,
@@ -35,13 +37,36 @@ const prep = (over: Partial<PrepJob> = {}): PrepJob => ({
 })
 
 describe("Szene: Druckbett und Sichten", () => {
-  it("H3C-Bett 330 × 320 mm, Raster alle 10 mm, Rahmen geschlossen", () => {
-    const { grid, frame } = bedLines(10)
+  it("H3C-Bett 330 × 320 mm, Raster 10 mm, jede 5. Linie kräftig (wie Bambu calc_gridlines), Rahmen geschlossen", () => {
+    const { minor, major, frame } = bedLines(10, 5)
     expect(H3C).toEqual({ x: 330, z: 320, height: 325 })
-    expect(grid.length / 6).toBe(32 + 31)                // innere Linien: 330/10-1 in X, 320/10-1 in Z
+    // Linien in X-Richtung fest (x1 === x2) bzw. Z fest; je Linie 6 Zahlen
+    const segs = (pts: number[]) => Array.from({ length: pts.length / 6 }, (_, i) => pts.slice(i * 6, i * 6 + 6))
+    const xFixed = (pts: number[]) => segs(pts).filter((l) => l[0] === l[3]).map((l) => l[0])
+    const zFixed = (pts: number[]) => segs(pts).filter((l) => l[2] === l[5]).map((l) => l[2])
+    // X: -160..160 in 10er-Schritten (33 Linien), Z: -150..150 (31)
+    expect(xFixed(minor).length + xFixed(major).length).toBe(33)
+    expect(zFixed(minor).length + zFixed(major).length).toBe(31)
+    expect(new Set(xFixed(major))).toEqual(new Set([0, 50, -50, 100, -100, 150, -150]))
+    expect(new Set(zFixed(major))).toEqual(new Set([0, 50, -50, 100, -100, 150, -150]))
     expect(frame.length / 6).toBe(4)
     expect(Math.max(...frame.filter((_, i) => i % 3 === 0))).toBe(165)
     expect(Math.max(...frame.filter((_, i) => i % 3 === 2))).toBe(160)
+  })
+  it("Bauraum als Drahtquader: 4 Pfeiler bis 325 mm + 4 Deckelkanten", () => {
+    const v = volumeLines()
+    expect(v.length / 6).toBe(8)
+    expect(Math.max(...v.filter((_, i) => i % 3 === 1))).toBe(325)
+  })
+  it("Kamera rahmt standardmäßig das ganze Bett, auf Wunsch das Modell", () => {
+    const bed = frameFor("bed", [60, 80, 40])
+    expect(bed.radius).toBeCloseTo(Math.hypot(330, 320, 325) / 2, 3)   // Bett + Bauraum mit Deckel: halbe Raumdiagonale ≈ 281,5 mm
+    const big = frameFor("bed", [700, 1000, 500])
+    expect(big.radius).toBe(bed.radius)                      // ein riesiges Modell ändert den Bett-Rahmen nicht
+    const m = frameFor("model", [60, 80, 40])
+    expect(m.radius).toBeLessThan(80)
+    expect(m.target[1]).toBe(40)
+    expect(frameFor("model", null).radius).toBe(frameFor("bed", null).radius)
   })
   it("Sicht 1 schaut von oben, 3 von vorn, Abstand wächst mit dem Radius", () => {
     const top = viewPosition("1", [0, 40, 0], 50)
@@ -49,7 +74,8 @@ describe("Szene: Druckbett und Sichten", () => {
     expect(Math.abs(top[0])).toBeLessThan(1)
     const front = viewPosition("3", [0, 40, 0], 50)
     expect(front[2]).toBeGreaterThan(100)
-    expect(front[1]).toBeCloseTo(40)
+    expect(front[1]).toBeGreaterThan(40)                  // leicht von oben (Bett bleibt als Fläche sichtbar)
+    expect(front[1] - 40).toBeLessThan(front[2] / 5)
     const far = viewPosition("3", [0, 40, 0], 100)
     expect(far[2]).toBeGreaterThan(front[2])
   })
@@ -65,6 +91,10 @@ describe("Szene: Druckbett und Sichten", () => {
     expect(fitsH3C([331, 100, 331])).toBe(false)
     expect(fitsH3C([10, 326, 10])).toBe(false)
     expect(fmtSize([60.81, 79.94, 38.97])).toBe("60,8 × 39 × 79,9 mm")
+    expect(fmtLength(1000)).toBe("1 m")
+    expect(fmtLength(1234)).toBe("1,23 m")
+    expect(fmtLength(200)).toBe("20 cm")
+    expect(fmtLength(81.94)).toBe("81,9 mm")
   })
 })
 
@@ -75,6 +105,8 @@ describe("Auftragsleiste und Zuordnung", () => {
     expect(out.map((e) => e.id)).toEqual(["q", "b", "p", "a"])
     expect(out.find((e) => e.id === "b")?.progress).toBe(0.4)
     expect(out.find((e) => e.id === "p")?.label).toBe("roboter")
+    expect(out.find((e) => e.id === "a")?.label).toBe("roboter")
+    expect(queueEntries([job({ model_file: "roboter-2.glb" })], [])[0].label).toBe("roboter-2")
   })
   it("Vorbereitungen gehören über den Dateinamen zum Auftrag, neueste zuerst", () => {
     const list = [prep({ job_id: "alt", created_at: 1 }), prep({ job_id: "neu", created_at: 5 }), prep({ job_id: "x", model: "models/anderes.glb" })]
@@ -104,17 +136,47 @@ describe("Druck vorbereiten", () => {
     expect(html).toContain('aria-invalid="true"')
     expect(html).toContain("<button disabled=\"\">studio.prepare_start</button>")
   })
-  it("Bericht als Ampel mit Downloads", () => {
-    const html = renderToStaticMarkup(<PrepReportPanel showing="after" fileHref={(k) => `/f/${k}`} prep={prep({
-      report: { watertight: true, fits_h3c: false, size_mm: [60.8, 39, 81.9], volume_cm3: 71.48, triangles: 192604, base_mm: 2, base_done: true, warnings: ["Achtung"] },
-    })} />)
-    expect(html).toContain("text-emerald-300\">studio.yes")
-    expect(html).toContain("text-rose-300\">studio.no")
+  it("„Für den Druck“ ist immer da: keine Vorbereitung → Hinweis + Knopf", () => {
+    const html = renderToStaticMarkup(<PrintBox job={job()} latest={null} done={null} onGoPrepare={() => {}} fileHref={() => ""} />)
+    expect(html).toContain("studio.print_none")
+    expect(html).toContain("studio.print_go")
+    expect(renderToStaticMarkup(<PrintBox job={null} latest={null} done={null} onGoPrepare={() => {}} fileHref={() => ""} />)).toBe("")
+  })
+  it("„Für den Druck“: Ampel mit Downloads; Fehlschlag oben, letztes gutes Ergebnis bleibt", () => {
+    const done = prep({ report: { watertight: true, fits_h3c: false, size_mm: [60.8, 39, 81.9], volume_cm3: 71.48, triangles: 192604, base_mm: 2, base_done: true, warnings: ["Achtung"] } })
+    const html = renderToStaticMarkup(<PrintBox job={job()} latest={done} done={done} onGoPrepare={() => {}} fileHref={(_p, k) => `/f/${k}`} />)
+    expect(html).toContain('data-light="ok"')
+    expect(html).toContain('data-light="bad"')
     expect(html).toContain("71,5 cm³")
     expect(html).toContain("Achtung")
     expect(html).toContain('href="/f/3mf"')
-    expect(renderToStaticMarkup(<PrepReportPanel showing="after" fileHref={() => ""} prep={prep({ state: "failed", error: { code: "bild3d_print_failed", text: "kaputt" } })} />))
-      .toContain("kaputt (bild3d_print_failed)")
+    expect(html).toContain("studio.print_again")
+    const failed = prep({ job_id: "p2", state: "failed", error: { code: "bild3d_blender_missing", text: "Blender fehlt. Admin fragen. (Blender ist nicht installiert (System → Erweiterungen).)" } })
+    const both = renderToStaticMarkup(<PrintBox job={job()} latest={failed} done={done} onGoPrepare={() => {}} fileHref={(_p, k) => `/f/${k}`} />)
+    expect(both).toContain("Blender fehlt. Admin fragen.</span>")             // Detail nicht doppelt im Text …
+    expect(both).toContain('title="Blender ist nicht installiert (System → Erweiterungen). · bild3d_blender_missing"')   // … sondern im Tooltip
+    expect(both).toContain("studio.print_last_good")
+    expect(both).toContain('href="/f/stl"')
+    const running = renderToStaticMarkup(<PrintBox job={job()} latest={prep({ state: "running" })} done={null} onGoPrepare={() => {}} fileHref={() => ""} />)
+    expect(running).toContain("studio.print_running")
+  })
+  it("Szenen-Status: nichts gewählt, läuft mit Balken, fehlgeschlagen, fertig = nichts", () => {
+    expect(renderToStaticMarkup(<SceneStatus job={null} prep={null} />)).toContain("studio.status_none")
+    const run = renderToStaticMarkup(<SceneStatus job={job({ state: "running", active: true, progress: 0.42, has_model: false })} prep={null} />)
+    expect(run).toContain("studio.status_creating")
+    expect(run).toContain('aria-valuenow="42"')
+    expect(renderToStaticMarkup(<SceneStatus job={job({ state: "failed", has_model: false, error: { code: "x", text: "Kein Backend" } })} prep={null} />))
+      .toContain("Kein Backend")
+    expect(renderToStaticMarkup(<SceneStatus job={job()} prep={prep()} />)).toBe("")
+    expect(renderToStaticMarkup(<SceneStatus job={job()} prep={prep({ state: "running" })} />)).toContain("studio.status_preparing")
+  })
+  it("Modell-Leiste: Neu-Knopf, Chips mit Zustand, gewählter markiert, laufender mit Prozent", () => {
+    const html = renderToStaticMarkup(<ModelStrip onSelect={() => {}} onNew={() => {}} selectedId="b"
+      jobs={[job({ id: "a" }), job({ id: "b", name: "drache", state: "running", active: true, progress: 0.3, has_model: false })]} />)
+    expect(html).toContain('data-testid="bild3d-new"')
+    expect(html).toContain('data-model="b" aria-pressed="true"')
+    expect(html).toContain("30 %")
+    expect(renderToStaticMarkup(<ModelStrip jobs={[]} selectedId={null} onSelect={() => {}} onNew={() => {}} />)).toContain("studio.no_models_yet")
   })
   it("Rückgängig/Wiederholen", () => {
     let h = historyInit(PREP_DEFAULTS)
@@ -154,7 +216,7 @@ describe("Texte", () => {
   })
   it("jeder im Studio benutzte Schlüssel studio.* existiert", () => {
     const dir = new URL(".", import.meta.url).pathname
-    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "PrepareTab.tsx", "PrepReportPanel.tsx", "PrinterTab.tsx",
+    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx",
       "JobBar.tsx", "ModelProps.tsx", "ModelsTab.tsx"]
     const used = new Set<string>()
     for (const f of files) {
