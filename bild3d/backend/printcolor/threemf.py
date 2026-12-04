@@ -1,33 +1,22 @@
-"""3MF schreiben (S2a Teil 2): ein Objekt, pro Druckfarbe ein Teil (`part` mit Dreiecksbereich). `Metadata/model_settings.config`
-ordnet jedem Teil einen Extruder zu (Weg „a“ aus `bild3d-studio.md` 3.4/4: „je Farbe ein Teil, gemeinsames Objekt, je Teil
-`extruder`“). Format nach Bambu-Studio-Quelltext (Context7, `bbs_3mf.cpp`, abgefragt 03.12.2026) – **noch nicht in Bambu
-Studio selbst geprüft** (Till prüft den Rundlauf, siehe Hilfe-Artikel und Zieldokument 3.4/10).
+"""3MF schreiben (S2a): ein Objekt, Druckfarbe je Dreieck über den **Standard-3MF**-Weg.
 
-Aufbau `3D/3dmodel.model` (Standard-3MF-Kern + Bambu-üblicher Namensraum):
-- EIN `<object id="1" type="model">` mit EINEM `<mesh>`: `vertices` sind alle Teile hintereinander (globaler Index),
-  `triangles` ebenso (mit Vertex-Offset je Teil). Reihenfolge der Teile = Reihenfolge in `parts`.
-- `Metadata/model_settings.config`: `<object id="1">` mit je einem `<part id="…" subtype="normal_part" firstid="…"
-  lastid="…">` pro Teil (Dreiecksindex-Bereich in der globalen Liste) und `<metadata key="extruder" value="N"/>`
-  (1-basiert, 1..Anzahl Teile).
+Warum so (Befund 04.12.2026, Till öffnete die erste Fassung in Bambu Studio: „Die 3MF-Datei stammt nicht von Bambu Lab,
+nur Geometrie- und Farbdaten werden geladen“ und „59679 open edges“; belegt am Quelltext, raw `bbs_3mf.cpp` und
+`Plater.cpp`, master, abgerufen 04.12.2026):
 
-Quelle (Context7, `/bambulab/bambustudio`, Abfragen "model_settings.config object part extruder _add_object_config" und
-"PART_TAG OBJECT_TAG SUBTYPE_ATTR component objectid volume mesh part normal_part", 03.12.2026, aus `bbs_3mf.cpp`):
-- `_add_model_config_file_to_archive`: je Objekt `<metadata key="extruder" .../>`, je Volume (Part) verschachtelt ein
-  `<part>`-Element mit eigenen `<metadata>`-Einträgen ("stores volume's config data").
-- Konstanten: `OBJECT_TAG="object"`, `VOLUME_TAG="volume"`, `PART_TAG="part"`, `CONFIG_TAG="config"`.
-- `ModelVolume::type_from_string`: `subtype="normal_part"` → normales Teil (kein Modifier/Support/Negativ).
-- `firstid`/`lastid` sind **0-basiert und inklusiv** – belegt im Quelltext (Buddy, 04.12.2026, raw bbs_3mf.cpp master):
-  Z. 5943 prüft `geo_tri_count <= last_triangle_id` als Fehler, Z. 5961 nimmt `begin()+first … begin()+last+1`.
-  Achtung Z. 4919: `if (last_triangle_id > 0)` – ein Teil mit `lastid="0"` (nur Dreieck 0) würde als Sub-Objekt-Verweis
-  gelesen. Darum steht in `write_3mf` das größte Teil vorn (das erste Teil hat damit nie nur ein Dreieck, solange es
-  mehr als ein Dreieck gibt); ein Modell mit insgesamt einem Dreieck wird abgelehnt.
-- Beim Import ordnet Bambu Studio eindeutigen Farben (`pid`/`pindex`) eine 1-basierte Extruder-Nummer zu und klemmt sie auf
-  die vorhandenen Filamente; die Filamentfarbe selbst wird **nicht** aus dem 3MF übernommen (Till stellt sie in Bambu
-  Studio ein – deshalb reicht hier reines `extruder`, es muss keine Standard-3MF-Farbe/`basematerials` geschrieben werden).
+1. Eine Datei ohne Metadaten `Application = BambuStudio-…` gilt als **fremd** (`bbs_3mf.cpp` ~Z. 4626–4630,
+   `m_is_bbl_3mf`). Bei fremden Dateien lädt Bambu Studio nur Geometrie und **Standard-3MF-Farben**
+   (`Plater.cpp` ~Z. 13376–13400, `standard_3mf_to_textured_meshes`); `model_settings.config` mit `extruder` je Teil wird
+   dabei verworfen (`object->config.erase("extruder")`). Den Bambu-Kopf fälschen wir **nicht** – wir sind kein
+   Bambu-Programm, und ein gefälschter Kopf würde andere Prüfungen auslösen.
+   → Farbe als **Standard-3MF**: `<m:colorgroup id="…"><m:color color="#RRGGBB"/>…</m:colorgroup>` in `<resources>`,
+   am Objekt `pid`/`pindex` (Standardfarbe), je Dreieck `pid` + `p1` (+ `p2`/`p3` gleich) – genau das liest
+   `_handle_start_triangle` (~Z. 4452–4500) für fremde Dateien ein. Bambu ordnet jeder Farbe ein Filament zu.
+2. Die erste Fassung schrieb **jedes Dreieck mit eigenen drei Ecken** (59 679 Ecken bei 19 893 Dreiecken) – damit ist
+   keine Kante mit einer Nachbarfläche verbunden, jede Kante gilt als offen. → Ecken werden hier **verschweißt**
+   (gleiche Position = gleiche Ecke, auf 1 µm gerundet), dann ist das Netz so geschlossen wie die Eingabe.
 
-Koordinaten: Der Aufrufer (`pipeline.py`) übergibt `vertices_mm` schon in 3MF-Konvention (Z oben, Millimeter, X/Y zentriert,
-Z-Minimum 0). Die Drehung von glTF (Y oben) dorthin ist `(x, y, z) → (x, -z, y)` – diese Matrix hat Determinante **+1**
-(reine Drehung um die X-Achse, keine Spiegelung), die Dreieckswindung bleibt also erhalten und wird hier nicht umgekehrt.
+Koordinaten: Der Aufrufer übergibt Ecken schon in 3MF-Konvention (Z oben, Millimeter, X/Y zentriert, Z-Minimum 0).
 """
 from __future__ import annotations
 
@@ -40,7 +29,9 @@ from ..errors import Bild3dError
 
 Vec3 = tuple[float, float, float]
 Tri = tuple[int, int, int]
-Part = tuple[list[Vec3], list[Tri]]
+
+WELD_DECIMALS = 3            # 0,001 mm – Ecken auf dieser Rasterung gelten als dieselbe Ecke
+COLOR_GROUP_ID = 2           # Objekt hat id 1
 
 _CONTENT_TYPES = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -58,99 +49,104 @@ _RELS = (
     "</Relationships>\n"
 )
 
+_NS_CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+_NS_MATERIAL = "http://schemas.microsoft.com/3dmanufacturing/material/2015/02"
+
 
 def _err(detail: str) -> Bild3dError:
     return Bild3dError("bild3d_post_failed", detail)
 
 
-def _validate(parts: list[Part], colors_hex: list[str]) -> None:
-    if not parts:
-        raise _err("3MF ohne Teile")
-    if len(parts) != len(colors_hex):
-        raise _err("Anzahl Teile und Farben stimmt nicht überein")
-    for vertices, triangles in parts:
-        if not vertices or not triangles:
-            raise _err("Teil ohne Geometrie")
-        n = len(vertices)
-        for a, b, c in triangles:
-            if not (0 <= a < n and 0 <= b < n and 0 <= c < n):
-                raise _err("Dreiecksindex außerhalb der Vertexliste")
+def _hex6(color: str) -> str:
+    h = color.strip().lstrip("#")
+    if len(h) != 6 or any(c not in "0123456789abcdefABCDEF" for c in h):
+        raise _err(f"keine Hex-Farbe: {color!r}")
+    return "#" + h.upper()
 
 
-def _model_xml(parts: list[Part], name: str) -> tuple[str, list[tuple[int, int]]]:
-    """`3D/3dmodel.model`-Text und je Teil den (inklusiven) 0-basierten Dreiecksindex-Bereich in der globalen Liste."""
-    vertex_lines: list[str] = []
-    triangle_lines: list[str] = []
-    ranges: list[tuple[int, int]] = []
-    vertex_offset = 0
-    for vertices, triangles in parts:
-        first = len(triangle_lines)
-        for x, y, z in vertices:
-            vertex_lines.append(f'<vertex x="{x:.6f}" y="{y:.6f}" z="{z:.6f}"/>')
-        for a, b, c in triangles:
-            triangle_lines.append(f'<triangle v1="{a + vertex_offset}" v2="{b + vertex_offset}" v3="{c + vertex_offset}"/>')
-        ranges.append((first, len(triangle_lines) - 1))
-        vertex_offset += len(vertices)
-    body = (
+def weld(vertices: list[Vec3], triangles: list[Tri], labels: list[int] | None = None
+         ) -> tuple[list[Vec3], list[Tri], list[int]]:
+    """Ecken mit gleicher Position (gerundet auf `WELD_DECIMALS`) zusammenlegen; entartete Dreiecke fallen (samt
+    Farbe) weg. `labels` wird mitgeführt (ohne `labels`: leere Liste zurück)."""
+    index: dict[tuple[float, float, float], int] = {}
+    out_v: list[Vec3] = []
+    remap: list[int] = []
+    for x, y, z in vertices:
+        key = (round(x, WELD_DECIMALS), round(y, WELD_DECIMALS), round(z, WELD_DECIMALS))
+        i = index.get(key)
+        if i is None:
+            i = index[key] = len(out_v)
+            out_v.append((x, y, z))
+        remap.append(i)
+    out_t: list[Tri] = []
+    out_l: list[int] = []
+    for k, (a, b, c) in enumerate(triangles):
+        ra, rb, rc = remap[a], remap[b], remap[c]
+        if ra != rb and rb != rc and ra != rc:
+            out_t.append((ra, rb, rc))
+            if labels is not None:
+                out_l.append(labels[k])
+    return out_v, out_t, out_l
+
+
+def open_edges(triangles: list[Tri]) -> int:
+    """Anzahl Kanten, die nicht an genau zwei Dreiecken hängen (0 = geschlossen) – wie Bambus „open edges“."""
+    count: dict[tuple[int, int], int] = {}
+    for a, b, c in triangles:
+        for u, v in ((a, b), (b, c), (c, a)):
+            k = (u, v) if u < v else (v, u)
+            count[k] = count.get(k, 0) + 1
+    return sum(1 for n in count.values() if n != 2)
+
+
+def _model_xml(vertices: list[Vec3], triangles: list[Tri], labels: list[int], colors_hex: list[str],
+               name: str) -> str:
+    vertex_lines = [f'<vertex x="{x:.4f}" y="{y:.4f}" z="{z:.4f}"/>' for x, y, z in vertices]
+    tri_lines = [f'<triangle v1="{a}" v2="{b}" v3="{c}" pid="{COLOR_GROUP_ID}" p1="{lab}"/>'
+                 for (a, b, c), lab in zip(triangles, labels)]
+    color_lines = [f'<m:color color="{c}"/>' for c in colors_hex]
+    return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<model unit="millimeter" xml:lang="en-US" '
-        'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n'
+        f'<model unit="millimeter" xml:lang="en-US" xmlns="{_NS_CORE}" xmlns:m="{_NS_MATERIAL}">\n'
+        '  <metadata name="Application">HydraHive-3D-Werkstatt</metadata>\n'
         "  <resources>\n"
-        f'    <object id="1" type="model" name="{_esc(name)}">\n'
+        f'    <m:colorgroup id="{COLOR_GROUP_ID}">\n      ' + "\n      ".join(color_lines) + "\n    </m:colorgroup>\n"
+        f'    <object id="1" type="model" name="{_esc(name)}" pid="{COLOR_GROUP_ID}" pindex="0">\n'
         "      <mesh>\n"
         "        <vertices>\n          " + "\n          ".join(vertex_lines) + "\n        </vertices>\n"
-        "        <triangles>\n          " + "\n          ".join(triangle_lines) + "\n        </triangles>\n"
+        "        <triangles>\n          " + "\n          ".join(tri_lines) + "\n        </triangles>\n"
         "      </mesh>\n"
         "    </object>\n"
         "  </resources>\n"
         '  <build>\n    <item objectid="1"/>\n  </build>\n'
         "</model>\n"
     )
-    return body, ranges
 
 
-def _settings_xml(ranges: list[tuple[int, int]], colors_hex: list[str], name: str) -> str:
-    """`Metadata/model_settings.config`: je Teil ein `<part>` mit Dreiecksbereich und `extruder` 1..N."""
-    parts_xml: list[str] = []
-    for i, ((first, last), hex_color) in enumerate(zip(ranges, colors_hex), start=1):
-        parts_xml.append(
-            f'    <part id="{i}" subtype="normal_part" firstid="{first}" lastid="{last}">\n'
-            f'      <metadata key="name" value="{_esc(f"Teil {i} ({hex_color})")}"/>\n'
-            f'      <metadata key="extruder" value="{i}"/>\n'
-            "    </part>"
-        )
-    return (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        "<config>\n"
-        '  <object id="1">\n'
-        f'    <metadata key="name" value="{_esc(name)}"/>\n'
-        + "\n".join(parts_xml) + "\n"
-        "  </object>\n"
-        "</config>\n"
-    )
+def write_3mf(path: str | Path, vertices: list[Vec3], triangles: list[Tri], labels: list[int],
+              colors_hex: list[str], name: str) -> dict:
+    """3MF nach `path` schreiben: ein geschweißtes Netz, Farbe je Dreieck (`labels[i]` = Index in `colors_hex`).
 
-
-def write_3mf(path: str | Path, parts: list[Part], colors_hex: list[str], name: str) -> None:
-    """3MF nach `path` schreiben: ein Objekt, je `parts`-Eintrag ein Teil mit Extruder `1..len(parts)`.
-
-    `parts`: Liste von `(vertices_mm, triangles)`, `vertices_mm` schon in 3MF-Konvention (Z oben, mm, siehe Modul-Doku
-    oben). `colors_hex`: eine Hex-Farbe je Teil (nur für den Teilnamen – Bambu Studio übernimmt keine Farbe aus dem 3MF).
+    Gibt `{"vertices", "triangles", "open_edges"}` des geschriebenen Netzes zurück.
     """
-    _validate(parts, colors_hex)
-    if sum(len(t) for _v, t in parts) < 2:
-        raise ValueError("3MF braucht mindestens zwei Dreiecke")
-    # Bambu liest `lastid="0"` nicht als Bereich (bbs_3mf.cpp Z. 4919) → größtes Teil zuerst ablegen.
-    # Die Extruder-Nummer bleibt die ursprüngliche Position (1..N), nur die Lage im Mesh ändert sich.
-    order = sorted(range(len(parts)), key=lambda i: -len(parts[i][1]))
-    model_xml, ranges_sorted = _model_xml([parts[i] for i in order], name)
-    ranges = [None] * len(parts)
-    for pos, i in enumerate(order):
-        ranges[i] = ranges_sorted[pos]
-    settings_xml = _settings_xml(ranges, colors_hex, name)
+    if not triangles or len(labels) != len(triangles):
+        raise _err("3MF: Dreiecke und Farbzuordnung passen nicht zusammen")
+    if not colors_hex:
+        raise _err("3MF ohne Farben")
+    colors = [_hex6(c) for c in colors_hex]
+    n = len(vertices)
+    for (a, b, c), lab in zip(triangles, labels):
+        if not (0 <= a < n and 0 <= b < n and 0 <= c < n):
+            raise _err("Dreiecksindex außerhalb der Vertexliste")
+        if not 0 <= lab < len(colors):
+            raise _err("Farbindex außerhalb der Farbliste")
+    wv, wt, wl = weld(vertices, triangles, labels)
+    if not wt:
+        raise _err("3MF: nach dem Verschweißen bleibt kein Dreieck übrig")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("[Content_Types].xml", _CONTENT_TYPES)
         zf.writestr("_rels/.rels", _RELS)
-        zf.writestr("3D/3dmodel.model", model_xml)
-        zf.writestr("Metadata/model_settings.config", settings_xml)
+        zf.writestr("3D/3dmodel.model", _model_xml(wv, wt, wl, colors, name))
     Path(path).write_bytes(buf.getvalue())
+    return {"vertices": len(wv), "triangles": len(wt), "open_edges": open_edges(wt)}

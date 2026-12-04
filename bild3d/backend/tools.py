@@ -330,8 +330,11 @@ def _print_colors(args: dict, ctx: ToolContext) -> dict:
     if args.get("height_mm") is not None:
         height_mm = _positive_float(args.get("height_mm"), "height_mm", MIN_HEIGHT_MM, MAX_HEIGHT_MM)
     workspace = _workspace(ctx)
+    print_model = args.get("print_model")
+    if print_model is not None and (not isinstance(print_model, str) or not print_model.strip()):
+        raise Bild3dError("bild3d_bad_input", "print_model muss ein Pfad zur .stl aus print_prepare sein")
     result = printcolor_pipeline.run(workspace, model, colors=colors, palette=palette,
-                                      min_island_mm2=min_island_mm2, height_mm=height_mm)
+                                      min_island_mm2=min_island_mm2, height_mm=height_mm, print_model_rel=print_model)
     return result
 
 
@@ -356,6 +359,9 @@ PRINT_COLORS = Tool(
         "type": "object",
         "properties": {
             "model": {"type": "string", "description": "Pfad zum texturierten GLB, relativ zum Workspace."},
+            "print_model": {"type": "string", "description": (
+                "Empfohlen für den Druck: Pfad zur .stl aus print_prepare (geschlossenes Netz, gleiche Höhe). Die Farben "
+                "werden darauf übertragen – sonst ist das 3MF nicht geschlossen (offene Kanten).")},
             "colors": {"type": "integer", "minimum": MIN_PRINT_COLORS, "maximum": MAX_PRINT_COLORS,
                        "default": DEFAULT_PRINT_COLORS,
                        "description": "Anzahl Druckfarben (k-means), wenn keine `palette` angegeben ist."},
