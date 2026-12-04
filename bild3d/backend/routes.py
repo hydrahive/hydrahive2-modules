@@ -20,13 +20,13 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from starlette.datastructures import UploadFile as StarletteUpload
 
 from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query
 from hydrahive.api.middleware.errors import coded
 
-from . import backends, clock, image_list, paths, store, upload
+from . import backends, clock, image_list, paths, store, thumbs, upload
 from .errors import Bild3dError
 from .images import inspect_bytes
 from .tools import LIST_LIMIT, _STATE_TEXT, _create_job_core
@@ -197,6 +197,21 @@ def list_images(project_id: str, who: Who) -> list[dict]:
     """Bilddateien im Workspace (Auswahl-Hilfe fürs Anlegen per Pfad), neueste zuerst."""
     workspace = _workspace(who, project_id)
     return image_list.list_images(workspace)
+
+
+@router.get("/projects/{project_id}/images/thumb")
+def image_thumb(project_id: str, path: str, who: Who, request: Request) -> Response:
+    """Kleine JPEG-Vorschau eines Bilds im Workspace (Bildauswahl der Seite). Pfadprüfung wie überall
+    (`paths.resolve_inside`), Ausgabe immer neu kodiert, nie die Originaldatei."""
+    workspace = _workspace(who, project_id)
+    try:
+        data, etag = thumbs.thumbnail(workspace, path)
+    except Bild3dError as err:
+        raise coded(status.HTTP_400_BAD_REQUEST, err.code, detail=err.detail) from None
+    headers = {"ETag": etag, "Cache-Control": "private, max-age=3600"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response(content=data, media_type="image/jpeg", headers=headers)
 
 
 def _owned_or_404(who: AuthPrincipal, workspace: Path, job_id: str) -> dict:

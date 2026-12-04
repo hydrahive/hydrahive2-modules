@@ -15,6 +15,7 @@ vi.mock("../errors", () => ({ errText: (e: unknown) => String(e), registerBild3d
 import type { Job } from "../types"
 import { JobBar } from "./JobBar"
 import { PrepareTab } from "./PrepareTab"
+import { ImagePicker } from "./ImagePicker"
 import { ModelStrip } from "./ModelStrip"
 import { PrintBox } from "./PrintBox"
 import { SceneStatus } from "./SceneStatus"
@@ -193,6 +194,27 @@ describe("Druck vorbereiten", () => {
   })
 })
 
+describe("Bildauswahl mit Vorschau", () => {
+  const thumb = (p: string) => `/t?path=${encodeURIComponent(p)}`
+  it("Kacheln mit Vorschau-URL, Dateiname, gewählte markiert, träge geladen", () => {
+    const html = renderToStaticMarkup(<ImagePicker images={["bilder/roboter.png", "a/b/drache.webp"]} picked="a/b/drache.webp" onPick={() => {}} thumb={thumb} />)
+    expect(html).toContain('src="/t?path=bilder%2Froboter.png"')
+    expect(html).toContain('loading="lazy"')
+    expect(html).toContain(">drache.webp<")
+    expect(html).toContain('data-image="a/b/drache.webp" class=')
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-image="a\/b\/drache.webp"/)
+    expect(html).not.toContain('type="search"')                // Suche erst ab 9 Bildern
+  })
+  it("ab 9 Bildern Suchfeld, ab 25 „weitere zeigen“, ohne Bilder Hinweis", () => {
+    const many = Array.from({ length: 30 }, (_, i) => `bilder/b${i}.png`)
+    const html = renderToStaticMarkup(<ImagePicker images={many} picked="" onPick={() => {}} thumb={thumb} />)
+    expect(html).toContain('type="search"')
+    expect(html.match(/data-image=/g)?.length).toBe(24)
+    expect(html.replace(/&quot;/g, '"')).toContain('studio.create_more:{"count":6}')
+    expect(renderToStaticMarkup(<ImagePicker images={[]} picked="" onPick={() => {}} thumb={thumb} />)).toContain("studio.create_pick_empty")
+  })
+})
+
 describe("Drucker (nur lesen)", () => {
   it("ohne Drucker Hinweis; mit Drucker Status und kein Druckstart", () => {
     expect(renderToStaticMarkup(<PrinterTab printers={[]} onChanged={() => {}} />)).toContain("studio.printer_none")
@@ -216,7 +238,7 @@ describe("Texte", () => {
   })
   it("jeder im Studio benutzte Schlüssel studio.* existiert", () => {
     const dir = new URL(".", import.meta.url).pathname
-    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx",
+    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx",
       "JobBar.tsx", "ModelProps.tsx", "ModelsTab.tsx"]
     const used = new Set<string>()
     for (const f of files) {

@@ -41,7 +41,13 @@ export const bild3dApi = {
 
 function withToken(path: string): string {
   const token = useAuthStore.getState().token
-  return token ? `${path}?token=${encodeURIComponent(token)}` : path
+  if (!token) return path
+  return `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`
+}
+
+/** Kleine JPEG-Vorschau eines Bilds im Workspace (für `<img>`, darum Token als Query). */
+export function thumbUrl(pid: string, path: string): string {
+  return withToken(`/api${P(pid)}/images/thumb?path=${encodeURIComponent(path)}`)
 }
 
 /** Modell-URL für Viewer und Download: Der Viewer kann keinen Header setzen, der Kern erlaubt das Token als Query. */
