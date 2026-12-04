@@ -93,22 +93,22 @@ Eingaben:
 - `palette` – statt `colors`: eigene Filamentfarben als Hexcode (`#rrggbb`), höchstens 9. Jedes Dreieck bekommt die
   nächstliegende Farbe aus dieser Liste.
 - `min_island_mm2` – optional: ab welcher Fläche eine Farbinsel bestehen bleibt, sonst bekommt sie die Farbe der
-  Nachbarfläche mit der längsten gemeinsamen Grenze. Standard: 0,2 % der Gesamtfläche des Modells.
+  Nachbarfläche mit der längsten gemeinsamen Grenze. Standard: 1 % der Gesamtfläche des Modells.
 - `height_mm` – optional: Höhe des gedruckten Modells in mm. Ohne Angabe wird die Höhe aus der `.json`-Datei des
   Eingabemodells übernommen (falls vorhanden) oder 100 mm.
+- `print_model` – **für den Druck empfohlen**: Pfad zur `.stl` aus `print_prepare` (gleiche Höhe). Das farbige Modell
+  aus `image_to_3d` ist nicht ganz geschlossen; Bambu Studio meldet dann „open edges“. Mit `print_model` werden die
+  Farben auf das geschlossene Druckmodell übertragen (jedes Dreieck bekommt die Farbe der nächstgelegenen Stelle).
+  Reihenfolge also: erst `print_prepare`, dann `print_colors` mit `print_model`.
 
-**So trägt das 3MF die Farben:** Das Modell wird zu einem einzigen 3MF-Objekt mit mehreren **Teilen** zusammengebaut –
-pro Druckfarbe ein Teil. `Metadata/model_settings.config` ordnet jedem Teil einen **Extruder** (1, 2, 3, …) zu. Das ist
-der Weg, den Bambu Studio laut seinem eigenen Quelltext für genau diesen Fall vorsieht (Objekt-Teile mit eigenem
-Extruder). Die **Filamentfarbe selbst** steht nicht im 3MF – das 3MF trägt nur, welches Dreieck zu welchem Teil/Extruder
-gehört. **Welche Farbe du auf welchen Extruder legst, und mit welchem Filament du tatsächlich druckst, stellst du in
-Bambu Studio selbst ein** (dort siehst du auch, wie die Teile im Modell verteilt sind, z. B. in der Ansicht „Objekt
-teilen“).
+**So trägt das 3MF die Farben:** Ein Objekt, die Farbe steht an **jedem Dreieck** im Standard-3MF-Format (Farbgruppe
+`m:colorgroup`). Bambu Studio sagt beim Öffnen: „Die 3MF-Datei stammt nicht von Bambu Lab, nur Geometrie- und Farbdaten
+werden geladen“ – das ist so gewollt, wir geben uns nicht als Bambu-Programm aus. Bambu Studio ordnet die Farben dann
+den Filamenten zu; **welches echte Filament** du auf welche Farbe legst, stellst du dort ein.
 
-**Ehrlich gesagt:** Das 3MF-Format wurde anhand des veröffentlichten Bambu-Studio-Quelltexts gebaut, aber **noch nicht
-in Bambu Studio selbst geöffnet und geprüft** – das macht Till, sobald sein Drucker da ist. Es kann sein, dass Bambu
-Studio die Teile anders anzeigt oder benennt als hier beschrieben. Prüf das Ergebnis also in Bambu Studio, bevor du
-danach druckst.
+**Geprüft (04.12.2026):** Mit Bambu Studio 2.9.2 (Kommandozeile) geladen und neu gespeichert: Maße stimmen,
+**geschlossen** (keine offenen Kanten), ein Teil. **Nicht geprüft:** ob die Farben in der Oberfläche als Filamente
+ankommen – die Kommandozeile wertet Farben fremder 3MF nicht aus (nur die Oberfläche). Das prüft Till beim Öffnen.
 
 ### `print_prepare` und `print_prepare_status` – für den Druck vorbereiten
 

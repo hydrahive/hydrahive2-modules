@@ -33,72 +33,106 @@ def run(coro):
 
 # ---------- 1. threemf.write_3mf ----------
 
-def _simple_parts():
-    return [
-        ([(-5.0, -5.0, 0.0), (5.0, -5.0, 0.0), (5.0, 5.0, 0.0), (-5.0, 5.0, 0.0)], [(0, 1, 2), (0, 2, 3)]),
-        ([(-5.0, -5.0, 0.0), (5.0, -5.0, 10.0), (5.0, 5.0, 10.0)], [(0, 1, 2)]),
-        ([(-5.0, 5.0, 10.0), (5.0, 5.0, 10.0), (-5.0, -5.0, 0.0)], [(0, 1, 2)]),
-    ]
+_MAT = "{http://schemas.microsoft.com/3dmanufacturing/material/2015/02}"
 
 
-def test_write_3mf_drei_teile_extruder_1_bis_3_xml_parsebar(tmp_path):
-    parts = _simple_parts()
-    colors = ["#ff0000", "#00ff00", "#0000ff"]
-    out = tmp_path / "test.3mf"
-    threemf.write_3mf(out, parts, colors, "testmodell")
+def _cube():
+    """Geschlossener Würfel 10 mm, Ecken NICHT geteilt (wie die erste, fehlerhafte Fassung sie schrieb)."""
+    c = [(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0), (0, 0, 10), (10, 0, 10), (10, 10, 10), (0, 10, 10)]
+    faces = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5),
+             (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    verts, tris = [], []
+    for a, b, cc in faces:
+        base = len(verts)
+        verts += [tuple(float(x) for x in c[a]), tuple(float(x) for x in c[b]), tuple(float(x) for x in c[cc])]
+        tris.append((base, base + 1, base + 2))
+    labels = [0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2]          # Boden rot, Deckel grün, Seiten blau
+    return verts, tris, labels
+
+
+def _read(out):
     with zipfile.ZipFile(out) as zf:
         names = zf.namelist()
-        assert "[Content_Types].xml" in names and "_rels/.rels" in names
-        assert "3D/3dmodel.model" in names and "Metadata/model_settings.config" in names
-        model_tree = ET.fromstring(zf.read("3D/3dmodel.model"))
-        config_tree = ET.fromstring(zf.read("Metadata/model_settings.config"))
-    parts_xml = config_tree.findall(".//part")
-    assert len(parts_xml) == 3
-    extruders = [p.find("metadata[@key='extruder']").get("value") for p in parts_xml]
-    assert extruders == ["1", "2", "3"]
-    # genau EIN Objekt im Modell
-    objects = model_tree.findall(".//m:object", _MODEL_NS)
-    assert len(objects) == 1
+        return names, ET.fromstring(zf.read("3D/3dmodel.model"))
 
 
-def test_write_3mf_jeder_dreiecksindex_gueltig(tmp_path):
-    parts = _simple_parts()
-    out = tmp_path / "test.3mf"
-    threemf.write_3mf(out, parts, ["#ff0000", "#00ff00", "#0000ff"], "testmodell")
-    with zipfile.ZipFile(out) as zf:
-        model_tree = ET.fromstring(zf.read("3D/3dmodel.model"))
-    vertices = model_tree.findall(".//m:vertex", _MODEL_NS)
-    triangles = model_tree.findall(".//m:triangle", _MODEL_NS)
-    n = len(vertices)
-    assert n == sum(len(v) for v, _ in parts)
-    for tri in triangles:
-        for attr in ("v1", "v2", "v3"):
-            assert 0 <= int(tri.get(attr)) < n
+def test_write_3mf_standard_farben_je_dreieck(tmp_path):
+    """Bambu liest bei fremden 3MF nur Geometrie + Standard-Farben (m:colorgroup, pid/p1) – kein model_settings."""
+    v, t, lab = _cube()
+    out = tmp_path / "w.3mf"
+    threemf.write_3mf(out, v, t, lab, ["#ff0000", "#00ff00", "#0000ff"], "wuerfel")
+    names, root = _read(out)
+    assert "3D/3dmodel.model" in names and "Metadata/model_settings.config" not in names
+    groups = list(root.iter(f"{_MAT}colorgroup"))
+    assert len(groups) == 1 and [c.get("color") for c in groups[0]] == ["#FF0000", "#00FF00", "#0000FF"]
+    gid = groups[0].get("id")
+    obj = root.find(".//m:object", _MODEL_NS)
+    assert obj.get("pid") == gid and obj.get("pindex") == "0"
+    tris = root.findall(".//m:triangle", _MODEL_NS)
+    assert [int(x.get("p1")) for x in tris] == lab and all(x.get("pid") == gid for x in tris)
 
 
-def test_write_3mf_z_min_0_und_hoehe(tmp_path):
-    parts = _simple_parts()
-    out = tmp_path / "test.3mf"
-    threemf.write_3mf(out, parts, ["#ff0000", "#00ff00", "#0000ff"], "testmodell")
-    with zipfile.ZipFile(out) as zf:
-        model_tree = ET.fromstring(zf.read("3D/3dmodel.model"))
-    zs = [float(v.get("z")) for v in model_tree.findall(".//m:vertex", _MODEL_NS)]
-    assert abs(min(zs) - 0.0) < 0.1
-    assert abs(max(zs) - 10.0) < 0.1
+def test_write_3mf_verschweisst_ecken_geschlossen(tmp_path):
+    """Befund 04.12.: ungeteilte Ecken → Bambu „59679 open edges“. Jetzt geschweißt: Würfel hat 8 Ecken, 0 offen."""
+    v, t, lab = _cube()
+    info = threemf.write_3mf(tmp_path / "w.3mf", v, t, lab, ["#ff0000", "#00ff00", "#0000ff"], "w")
+    assert info == {"vertices": 8, "triangles": 12, "open_edges": 0}
+    _names, root = _read(tmp_path / "w.3mf")
+    n = len(root.findall(".//m:vertex", _MODEL_NS))
+    assert n == 8
+    for tri in root.findall(".//m:triangle", _MODEL_NS):
+        assert all(0 <= int(tri.get(k)) < n for k in ("v1", "v2", "v3"))
 
 
-def test_write_3mf_falsche_anzahl_farben_scheitert(tmp_path):
+def test_write_3mf_z_und_application(tmp_path):
+    v, t, lab = _cube()
+    threemf.write_3mf(tmp_path / "w.3mf", v, t, lab, ["#ff0000", "#00ff00", "#0000ff"], "w")
+    _names, root = _read(tmp_path / "w.3mf")
+    zs = [float(x.get("z")) for x in root.findall(".//m:vertex", _MODEL_NS)]
+    assert min(zs) == pytest.approx(0.0) and max(zs) == pytest.approx(10.0)
+    app = [m.text for m in root.findall("m:metadata", _MODEL_NS) if m.get("name") == "Application"]
+    assert app and not app[0].startswith("BambuStudio-")             # wir geben uns nicht als Bambu aus
+
+
+def test_write_3mf_fehlerfaelle(tmp_path):
     from backend.errors import Bild3dError
-    parts = _simple_parts()
+    v, t, lab = _cube()
     with pytest.raises(Bild3dError):
-        threemf.write_3mf(tmp_path / "x.3mf", parts, ["#ff0000"], "x")
+        threemf.write_3mf(tmp_path / "x.3mf", v, t, lab, ["#ff0000"], "x")            # Farbindex 2 fehlt
+    with pytest.raises(Bild3dError):
+        threemf.write_3mf(tmp_path / "x.3mf", v, [(0, 1, 99)], [0], ["#ff0000"], "x")  # Index außerhalb
+    with pytest.raises(Bild3dError):
+        threemf.write_3mf(tmp_path / "x.3mf", v, t, lab[:-1], ["#ff0000"] * 3, "x")    # Längen passen nicht
+    with pytest.raises(Bild3dError):
+        threemf.write_3mf(tmp_path / "x.3mf", v, t, lab, ["rot", "grün", "blau"], "x")  # keine Hex-Farbe
 
 
-def test_write_3mf_ungueltiger_dreiecksindex_scheitert(tmp_path):
+def test_transfer_auf_geschlossenes_netz(tmp_path):
+    """Farbe vom (offenen) Farbnetz auf ein anderes, geschlossenes Netz übertragen (nächstes Dreieck)."""
+    from backend.printcolor import transfer
+    v, t, lab = _cube()
+    wv, wt, _ = threemf.weld(v, t)
+    # Ziel: derselbe Würfel, 2 mm höher (Sockel) – Oberkante wird angeglichen
+    dst = [(x, y, z + 2.0) for x, y, z in wv]
+    src = transfer.align_source(v, dst)
+    assert max(p[2] for p in src) == pytest.approx(12.0)
+    out = transfer.transfer_labels(src, t, lab, dst, wt)
+    assert out == lab                                               # gleiche Dreiecke → gleiche Farben
+
+
+def test_read_binary_stl_und_fehler(tmp_path):
+    import struct
     from backend.errors import Bild3dError
-    parts = [([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)], [(0, 1, 5)])]      # Index 5 existiert nicht
+    from backend.printcolor import transfer
+    v, t, _ = _cube()
+    body = b"".join(struct.pack("<12fH", 0, 0, 0, *v[a], *v[b], *v[c], 0) for a, b, c in t)
+    stl = tmp_path / "w.stl"
+    stl.write_bytes(b"\0" * 80 + struct.pack("<I", len(t)) + body)
+    rv, rt = transfer.read_binary_stl(stl)
+    assert len(rt) == 12 and threemf.open_edges(threemf.weld(rv, rt)[1]) == 0
+    (tmp_path / "kaputt.stl").write_bytes(b"solid x\n")
     with pytest.raises(Bild3dError):
-        threemf.write_3mf(tmp_path / "x.3mf", parts, ["#ff0000"], "x")
+        transfer.read_binary_stl(tmp_path / "kaputt.stl")
 
 
 # ---------- 2. preview.write_preview_glb ----------
@@ -152,11 +186,10 @@ def test_pipeline_run_wuerfel_drei_farben(tmp_path):
 
     with zipfile.ZipFile(threemf_path) as zf:
         model_tree = ET.fromstring(zf.read("3D/3dmodel.model"))
-        config_tree = ET.fromstring(zf.read("Metadata/model_settings.config"))
-    parts_xml = config_tree.findall(".//part")
-    assert 1 <= len(parts_xml) <= 3
-    extruders = sorted(int(p.find("metadata[@key='extruder']").get("value")) for p in parts_xml)
-    assert extruders == list(range(1, len(parts_xml) + 1))
+    groups = list(model_tree.iter(f"{_MAT}colorgroup"))
+    assert len(groups) == 1 and 1 <= len(list(groups[0])) <= 3
+    used = {int(t.get("p1")) for t in model_tree.findall(".//m:triangle", _MODEL_NS)}
+    assert used == set(range(len(list(groups[0]))))                 # jede Farbe kommt vor, keine darüber hinaus
 
     zs = [float(v.get("z")) for v in model_tree.findall(".//m:vertex", _MODEL_NS)]
     assert abs(min(zs) - 0.0) < 0.1

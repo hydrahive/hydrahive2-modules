@@ -13,8 +13,8 @@ Ablauf `run`:
    skaliert, X/Y zentriert, Z-Minimum auf 0 verschoben.
 5. Flächen je Dreieck (in mm², nach der Skalierung) gehen in `islands.smooth`: Standardschwelle 1 % der Gesamtfläche
    (Zieldokument `bild3d-studio.md` 3.4/4: „kleine Farbinseln werden geglättet“), überschreibbar mit `min_island_mm2`.
-6. Farben ohne verbliebene Dreiecke werden entfernt (dichte Neunummerierung); je übrig gebliebener Farbe wird ein Teil
-   (eigene Vertices/Dreiecke) gebaut.
+6. Farben ohne verbliebene Dreiecke werden entfernt (dichte Neunummerierung). Mit `print_model_rel` werden die Farben
+   auf das geschlossene STL aus print_prepare übertragen (transfer.py); das 3MF trägt die Farbe je Dreieck (Standard-3MF).
 7. `threemf.write_3mf` und `preview.write_preview_glb` schreiben nach `models/<name>.colors.3mf` und `…colors.glb`;
    die Flächenstatistik der Vorschau geht zusätzlich in `models/<name>.colors.json`.
 """
@@ -29,7 +29,7 @@ from pathlib import Path
 from .. import clock
 from ..errors import Bild3dError
 from ..paths import models_dir, resolve_inside
-from . import glb_read, islands, threemf
+from . import glb_read, islands, threemf, transfer
 from .colors import kmeans_lab, map_palette, tri_colors
 from .preview import triangle_areas, write_preview_glb
 
@@ -86,22 +86,9 @@ def _cleanup_tmp(tmp_dir: Path) -> None:
         pass
 
 
-def _build_parts(positions_mm: list[tuple[float, float, float]], triangles: list[tuple[int, int, int]],
-                  labels: list[int], n_colors: int) -> list[tuple[list, list]]:
-    """Je Farbe ein eigener Vertex-/Dreiecksatz (Vertices nicht geteilt, wie in `preview.py`)."""
-    parts: list[tuple[list, list]] = [([], []) for _ in range(n_colors)]
-    for ti, (a, b, c) in enumerate(triangles):
-        verts, tris = parts[labels[ti]]
-        base = len(verts)
-        verts.append(positions_mm[a])
-        verts.append(positions_mm[b])
-        verts.append(positions_mm[c])
-        tris.append((base, base + 1, base + 2))
-    return parts
-
-
 def run(workspace: Path, model_rel: str, *, colors: int = DEFAULT_COLORS, palette: list[str] | None = None,
-        min_island_mm2: float | None = None, height_mm: float | None = None) -> dict:
+        min_island_mm2: float | None = None, height_mm: float | None = None,
+        print_model_rel: str | None = None) -> dict:
     """GLB `model_rel` (im Workspace) in Druckfarben zerlegen; Ergebnisse nach `models/<name>.colors.*` schreiben.
 
     Gibt die Pfade (relativ zum Workspace) und die Farbstatistik zurück.
@@ -140,21 +127,33 @@ def run(workspace: Path, model_rel: str, *, colors: int = DEFAULT_COLORS, palett
     labels = [remap[lbl] for lbl in labels]
     colors_hex = [colors_hex[old] for old in used]
 
-    parts = _build_parts(positions_mm, mesh.triangles, labels, len(colors_hex))
 
     threemf_path = folder / f"{name}.colors.3mf"
     preview_path = folder / f"{name}.colors.glb"
     json_path = folder / f"{name}.colors.json"
 
-    threemf.write_3mf(threemf_path, parts, colors_hex, name)
+    # Ausgabe-Netz: ohne `print_model` das texturierte Netz selbst (nicht geschlossen, Bambu meldet offene Kanten);
+    # mit `print_model` (STL aus `print_prepare`, geschlossen) wird die Farbe darauf übertragen (transfer.py).
+    out_v, out_t, out_labels = positions_mm, mesh.triangles, labels
+    if print_model_rel:
+        stl_path = resolve_inside(workspace, print_model_rel)
+        if stl_path.suffix.lower() != ".stl":
+            raise _err("print_model muss eine .stl aus print_prepare sein")
+        raw_v, raw_t = transfer.read_binary_stl(stl_path)
+        out_v, out_t, _ = threemf.weld(raw_v, raw_t)
+        src_v = transfer.align_source(positions_mm, out_v)
+        out_labels = transfer.transfer_labels(src_v, mesh.triangles, labels, out_v, out_t)
+
+    mesh_info = threemf.write_3mf(threemf_path, out_v, out_t, out_labels, colors_hex, name)
     # Vorschau ist glTF (Y oben, Meter) – nicht die 3MF-Koordinaten (Z oben, mm) einsetzen, sonst liegt die Figur im
     # Viewer gekippt (gemessen 04.12.2026). Rückdrehung von (x, -z, y): (x, y3, z3) → (x, z3, -y3), mm → m.
-    positions_view = [(x / 1000.0, z / 1000.0, -y / 1000.0) for x, y, z in positions_mm]
-    stats = write_preview_glb(str(preview_path), positions_view, mesh.triangles, labels, colors_hex, area_scale=1e6)
+    positions_view = [(x / 1000.0, z / 1000.0, -y / 1000.0) for x, y, z in out_v]
+    stats = write_preview_glb(str(preview_path), positions_view, out_t, out_labels, colors_hex, area_scale=1e6)
 
     info = {
         "source": model_rel, "name": name, "height_mm": height_mm, "colors": stats["colors"],
-        "total_area_mm2": stats["total_area_mm2"], "triangles": len(mesh.triangles),
+        "total_area_mm2": stats["total_area_mm2"], "triangles": len(out_t), "print_model": print_model_rel,
+        "print_mesh": mesh_info,                     # geschweißtes 3MF-Netz: Ecken, Dreiecke, offene Kanten
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(clock.now())),
     }
     json_path.write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
