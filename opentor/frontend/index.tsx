@@ -5,7 +5,7 @@ export const routes = [{ path: "/opentor", element: <OpenTorPage /> }]
 export const nav = [
   {
     path: "/opentor",
-    icon: "ShieldSearch",
+    icon: "ScanSearch",
     labelKey: "title",
     group: "working", area: "wissen",
     roles: ["admin", "user"] as ("admin" | "user")[],

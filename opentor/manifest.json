@@ -1,9 +1,9 @@
 {
   "id": "opentor",
   "name": "OpenTor OSINT",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Kontrollierte Tor-basierte OSINT- und Threat-Intelligence-Recherche.",
-  "icon": "ShieldSearch",
+  "icon": "ScanSearch",
   "nav_group": "working",
   "permissions": [
     "opentor.read"
