@@ -1,7 +1,7 @@
 {
   "id": "familie",
   "name": "Familie",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "vault": true,
   "description": "Gemeinsames Dach für die Familie: Personen mit Farbe, Kalender und Termine mit Serien und Sichtbarkeit, Kachel „Heute“, ICS-Import und -Export sowie abonnierte Kalender (Google, Apple) nur lesend.",
   "icon": "CalendarHeart",
