@@ -101,7 +101,7 @@ describe("Woche und Tag", () => {
 describe("Liste", () => {
   it("gruppiert nach Tagen, leere Tage entfallen", () => {
     const o = html(<AgendaView from={new Date(2026, 11, 7)} to={new Date(2026, 11, 14)} events={[ev(1), ev(2, { start_local: "2026-12-10T08:00", end_local: "2026-12-10T09:00" })]}
-      calendars={cals} onOpen={noop} onNewOn={noop} />)
+      calendars={cals} onOpen={noop} onNewOn={noop} today={new Date(2026, 0, 1)} />)
     expect((o.match(/<h3/g) ?? []).length).toBe(2)
     expect(o).toContain("Montag")
     expect(o).toContain("Donnerstag")
