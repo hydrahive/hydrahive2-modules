@@ -5,6 +5,7 @@ import { HelpButton } from "@/i18n/HelpButton"
 import { useHomeAssistant } from "./useHomeAssistant"
 import { groupByDomain } from "./entityControl"
 import { ConnectionBanner } from "./components/ConnectionBanner"
+import { ServerPanel } from "./components/ServerPanel"
 import { DomainChips } from "./components/DomainChips"
 import { DomainSection } from "./components/DomainSection"
 import { EntityRow } from "./components/EntityRow"
@@ -103,6 +104,7 @@ export function HomeAssistantPage() {
       </div>
 
       <div className="mt-4 space-y-4">
+        <ServerPanel onChanged={load} />
         <ConnectionBanner test={test} error={error} />
 
         {test?.ok && (

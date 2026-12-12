@@ -17,8 +17,10 @@ from hydrahive.api.middleware.errors import coded
 
 from . import client, favorites_store, validators
 from .access import Control
+from .server_routes import router as _server_router
 
 router = APIRouter()
+router.include_router(_server_router)  # /server/* — HA-Server per Klick
 
 Auth = Annotated[tuple[str, str], Depends(require_auth)]
 
