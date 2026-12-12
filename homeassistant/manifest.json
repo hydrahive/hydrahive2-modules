@@ -1,7 +1,7 @@
 {
   "id": "homeassistant",
   "name": "Home Assistant",
-  "version": "1.0.7",
+  "version": "1.1.0",
   "description": "Bindet dein Home Assistant Smart Home an: Geräte schalten, Zustände lesen und Automationen anstoßen. Der Agent kann Lampen, Thermostate und Szenen direkt steuern.",
   "icon": "House",
   "nav_group": "working",
@@ -19,6 +19,11 @@
       "tools": [
         "ha_call_service"
       ]
+    },
+    {
+      "id": "homeassistant.server_admin",
+      "label": "Home-Assistant-Server einrichten und verwalten",
+      "default": "admin_only"
     }
   ],
   "has_service": false,

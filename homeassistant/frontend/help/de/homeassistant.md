@@ -55,6 +55,39 @@ Zustände ab oder steuert Geräte für dich.
 - Favoriten sind persönlich. Jeder sieht nur seine eigenen. Pro Person sind bis zu 100 Favoriten möglich. Klappt das
   Speichern nicht, springt der Stern zurück.
 
+## Eigenen Home-Assistant-Server einrichten
+
+Du hast noch keinen Home Assistant? Oder deiner ist veraltet? HydraHive richtet auf Wunsch einen eigenen ein, direkt auf
+diesem Server – ohne dass du etwas installieren oder kopieren musst. Das darf nur ein **Administrator**.
+
+1. Öffne **Home Assistant**. Ganz oben steht die Karte **Home-Assistant-Server**.
+2. Klicke **Voraussetzungen prüfen**. Du siehst, ob dieser Server das kann: Hardware-Virtualisierung (KVM), QEMU,
+   UEFI-Firmware, Netzwerk-Bridge, mindestens 40 GB freien Platz und 4 GB freien Arbeitsspeicher. Fehlt etwas, steht
+   darunter in einem Satz, was zu tun ist.
+3. Klicke **Home Assistant einrichten**. Das Häkchen **Danach automatisch mit HydraHive verbinden** trägt Adresse und
+   Zugangsschlüssel für dich in die Einstellungen ein.
+4. Warte, bis alle Schritte abgehakt sind. Das dauert etwa 5 bis 15 Minuten. Der Download ist rund 0,5 GB. Beim ersten
+   Start lädt Home Assistant selbst noch Komponenten nach. Du kannst die Seite währenddessen verlassen.
+
+Danach zeigt die Karte Adresse, Version und Zustand. Mit **Zugangsdaten anzeigen** siehst du Benutzer und Passwort für
+die Home-Assistant-Oberfläche (die Adresse ist ein Link). Das Passwort wird automatisch erzeugt und verschlüsselt
+gespeichert; es erscheint nur, wenn du diesen Knopf drückst.
+
+- **Stoppen / Starten / Neu starten**: steuern die virtuelle Maschine. Nach einem Neustart des Servers startet sie von
+  selbst wieder, außer du hast sie gestoppt.
+- **Entfernen**: löscht die virtuelle Maschine und alles darin (Geräte, Automationen, Verlauf). Das geht nicht rückgängig.
+  Eine vorher eingetragene fremde Home-Assistant-Verbindung bleibt unberührt.
+
+Die virtuelle Maschine siehst du auch im Bereich **VMs**, samt Konsole und Snapshots. Mach vor größeren Änderungen
+einen Snapshot.
+
+### Wenn etwas schiefgeht
+Die Karte nennt den Grund in einem Satz. Mit **Erneut versuchen** beginnst du von vorn, **Zurücksetzen** räumt alles auf.
+Häufige Gründe: keine Internetverbindung beim Download, zu wenig Speicherplatz oder ein Netz ohne DHCP-Server (dann
+findet HydraHive die Adresse der virtuellen Maschine nicht).
+
+Die Einrichtung braucht einen aktuellen HydraHive-Kern. Ist er zu alt, steht das in der Karte.
+
 ## Mit Buddy und Agenten
 
 Das Modul bringt vier Werkzeuge mit. Buddy und Master-Agenten bekommen sie automatisch. Anderen Agenten kann man sie
