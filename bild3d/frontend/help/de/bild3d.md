@@ -72,6 +72,10 @@ Strg+Z / Strg+Y außerhalb der Eingabefelder) nehmen Änderungen an den Einstell
 Zeigt deine eingetragenen Drucker mit dem zuletzt gelesenen Zustand: Auftrag (Dateiname), Fortschritt und Restzeit,
 Schicht, Düse, Bett und Kammer in °C, Platte, Kammerlicht, Fehler und HMS-Meldungen mit deutschem Text und die
 AMS-Belegung (je Slot Farbe, Material und Rest in %; der Slot, der gerade in der Düse steckt, ist hervorgehoben).
+Während eines Drucks steht die **Phase** auf Deutsch da (z. B. „Düsen-Versatz kalibrieren“, „Heizbett vorheizen“); im
+Leerlauf fehlt die Zeile. Das **Hotend-Regal** zeigt die 9 Düsenplätze wie am Display: Nummer, Farbfleck der geladenen
+Farbe oder „leer“, Flow-Kürzel (S = Standard, HF = High Flow, TPU) und die Quelle (S1–S9 = AMS-Slot); Typcode und
+Verschleiß stehen im Tooltip.
 **Kamerabild** holt ein einzelnes Standbild der Druckerkamera (kein Dauerstrom).
 **Verbindung prüfen** fragt den Drucker im LAN ab und aktualisiert den Zustand; dafür muss ein Zugangscode gespeichert
 sein. **Drucker anlegen** öffnet eine Maske mit Name, IP-Adresse (nur im eigenen Netz), Seriennummer und

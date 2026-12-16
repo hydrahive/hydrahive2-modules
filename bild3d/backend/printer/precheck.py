@@ -93,7 +93,9 @@ def hotends(raw: dict) -> list[dict]:
         out.append({"nozzle": item["addr_id"] + 1, "addr_id": item["addr_id"], "type": type_code,
                     "flow": _flow_of_type(type_code), "diameter": item.get("diameter"), "loaded": loaded,
                     "color": _color(item.get("color_m")) if loaded else None,
-                    "source_slot": (snow & 0xFF) if (snow >> 8) == AMS_3H_ID else None})
+                    "source_slot": (snow & 0xFF) if (snow >> 8) == AMS_3H_ID else None,
+                    "wear": item.get("wear") if isinstance(item.get("wear"), (int, float))
+                    and not isinstance(item.get("wear"), bool) else None})
     return sorted(out, key=lambda h: h["addr_id"])
 
 

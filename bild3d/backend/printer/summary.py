@@ -9,12 +9,15 @@ Feldorte (Herkunft: Report des H3C, Deutung wie pybambu aus ha-bambulab `models.
   ohne diese Angabe `ams.tray_now` (255 = keiner, 254 = externe Spule).
 - Fehler: `print_error` und `hms[] {attr, code}` mit deutschem Text aus `hms.py`; reine Zustandsmeldungen
   (`hms.STATUS_ONLY_HMS`) werden weggelassen.
+- Hotend-Regal (D5): `device.nozzle.info[]` über `precheck.hotends` (Display-Düse = `addr_id`+1, Typ, Flow, Farbe,
+  geladen, Quelle AMS-Slot, Verschleiß).
+- Phase (D5): `stg_cur` → deutscher Text aus `stages.py` (pybambu `CURRENT_STAGE_IDS`, MIT); Leerlauf/unbekannt → None.
 
 Alles ist defensiv: ein kaputtes Feld fällt weg, es bricht nie die ganze Zusammenfassung.
 """
 from __future__ import annotations
 
-from . import hms
+from . import hms, precheck, stages
 
 BASE_KEYS = ("nozzle_temper", "nozzle_target_temper", "bed_temper", "bed_target_temper", "mc_percent",
              "mc_remaining_time", "gcode_state", "gcode_file", "subtask_name", "layer_num", "total_layer_num")
@@ -137,6 +140,15 @@ def _ams(report: dict) -> list[dict]:
     return slots
 
 
+def _hotends(report: dict) -> list[dict]:
+    try:
+        return [{"nozzle": h["nozzle"], "type": h["type"] or None, "flow": h["flow"], "loaded": h["loaded"],
+                 "color": "#" + h["color"] if h["color"] else None, "source_slot": h["source_slot"],
+                 "wear": h.get("wear")} for h in precheck.hotends(report)]
+    except (TypeError, ValueError, KeyError, AttributeError):   # kaputtes Feld bricht nie die ganze Zusammenfassung
+        return []
+
+
 def summarize(raw: dict, model: str = "") -> dict:
     report = raw.get("print", raw) if isinstance(raw, dict) else {}
     report = _dict(report)
@@ -147,4 +159,7 @@ def summarize(raw: dict, model: str = "") -> dict:
     out["hms"] = _hms(report, model)
     out["print_error"] = _print_error(report, model)
     out["lights"] = _lights(report)
+    out["hotends"] = _hotends(report)
+    out["stage_id"] = _int(report.get("stg_cur"))
+    out["stage"] = stages.stage_text(report.get("stg_cur"))
     return out

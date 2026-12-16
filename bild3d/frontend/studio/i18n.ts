@@ -131,6 +131,11 @@ export const studioDe = {
   printer_test: "Verbindung prüfen",
   printer_ok: "Verbindung steht, Status aktualisiert.",
   printer_no_start: "Drucken starten geht hier noch nicht. Das kommt als eigener Dialog mit Bestätigung, sobald der H3C da ist.",
+  printer_stage: "Phase",
+  printer_hotends: "Hotend-Regal (Düse, Farbe, Flow, Quelle)",
+  printer_hotend_empty: "leer",
+  printer_hotend_source: "aus AMS-Slot {{slot}}",
+  printer_hotend_wear: "Verschleiß {{wear}}",
 }
 
 export const studioEn: typeof studioDe = {
@@ -265,4 +270,9 @@ export const studioEn: typeof studioDe = {
   printer_test: "Check connection",
   printer_ok: "Connected, status updated.",
   printer_no_start: "Starting a print is not possible here yet. It comes as its own dialog with confirmation once the H3C is here.",
+  printer_stage: "Stage",
+  printer_hotends: "Hotend rack (nozzle, colour, flow, source)",
+  printer_hotend_empty: "empty",
+  printer_hotend_source: "from AMS slot {{slot}}",
+  printer_hotend_wear: "Wear {{wear}}",
 }
