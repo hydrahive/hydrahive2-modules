@@ -69,7 +69,7 @@ BambuStudio nur als **externes Programm** aufrufen (AGPL), nicht einbinden/verä
 - Modul `druckwerkstatt` (Muster: `mining` – Geräte, Status, Capabilities, Buddy-Tools, Poller).
 - **Drucker-Dienst:** eine dauerhafte MQTT-Verbindung je Drucker (Reconnect, `pushall` beim Start, Delta-Merge der
   Reports), Zustand im Speicher + Verlauf in DB. Kamera-Standbilder per ffmpeg auf Abruf, nie dauerhaft streamen.
-- **Werkstatt-Worker** (eigener Prozess/venv, nicht im Kern-venv): Jobs „CAD ausführen“, „Bild→3D“, „Aufbereiten“,
+- **Werkstatt-Worker** (Ort siehe D5; nicht im Kern-venv): Jobs „CAD ausführen“, „Bild→3D“, „Aufbereiten“,
   „Slicen“. Warteschlange mit genau **einem** GPU-Job gleichzeitig; Modell nach Leerlauf entladen (VRAM freigeben).
 - **CAD-Ausführung:** Agent schreibt CadQuery-Code → Ausführung **in einer Sandbox** (kein Netz, Zeit-/Speicherlimit,
   nur Arbeitsordner), Ergebnis STL + Vorschaubild.
@@ -81,6 +81,10 @@ BambuStudio nur als **externes Programm** aufrufen (AGPL), nicht einbinden/verä
 - **Abhängigkeiten im Installer:** apt-Pakete aus Stolperstein 1, BambuStudio-AppImage (Version festnageln, Prüfsumme),
   Worker-venv mit torch cu128 + TRELLIS-Abhängigkeiten nur **optional** (Schalter „3D aus Bild“), Modelle ~4,3 GB
   (TRELLIS 3,1 GB + DINOv2 1,13 GB + u2net 176 MB) lazy laden.
+
+**Reihenfolge-Abhängigkeiten:** Etappe 1 braucht nur Python (`paho-mqtt`) + ffmpeg (vorhanden) und kann sofort
+starten. Etappe 2/3 hängen an D1. Etappe 3 und 4 hängen an D5 (Werkstatt-Ort). P10 hängt zusätzlich an einem
+FTPS-Upload-Test **ohne SD-Karte** – ist das nicht möglich, braucht der Drucker eine microSD (Till).
 
 ## 6. Etappen und Abnahme
 
@@ -131,6 +135,8 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 | D2 | Druck **starten** nur durch Tills Klick/„ja“, Agenten bereiten nur vor | Vorschlag Buddy | offen |
 | D3 | Modulname „Druckwerkstatt“ (id `druckwerkstatt`) | Vorschlag Buddy | offen |
 | D4 | TRELLIS-Teil optional (eigener Schalter, ~15 GB Platte für venv + Modelle) | Vorschlag Buddy | offen |
+| D5 | **Wo läuft die Werkstatt?** (a) Worker-Prozess mit eigenem venv auf dem Host, GPU direkt; CAD-Code in Sandbox (bubblewrap/nsjail) – oder (b) eigener Incus-Container mit durchgereichter GPU (Muster `zerlegewerkstatt`), Slicer + TRELLIS + CadQuery darin, Host bleibt sauber. **Vorschlag Buddy: (b)** – Agenten-Code (CadQuery) und 15 GB GPU-Stack gehören nicht auf den Host; apt-Pakete für BambuStudio auch nicht. Kostet: GPU-Passthrough einrichten (Admin), Container-Start ~Sekunden | Till | offen |
+| D6 | Wohin gehen Meldungen (P5) standardmäßig? Vorschlag: Vitrine-Display + Discord-DM; Mail nur bei Fehler | Vorschlag Buddy | offen |
 
 ## 8. Lizenzen (geprüft über GitHub-API/LICENSE-Dateien, 16.12.2026)
 
