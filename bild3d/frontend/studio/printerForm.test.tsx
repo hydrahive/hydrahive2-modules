@@ -21,7 +21,9 @@ describe("Drucker anlegen (P1)", () => {
       "studio.printer_save"]) expect(html).toContain(k)
     expect(html).toContain("data-printer-form")
     expect(html.match(/type="password"/g)?.length).toBe(1)
-    expect(html).toMatch(/type="password" name="bild3d-access-code" autoComplete="new-password"/)
+    const pw = html.match(/<input[^>]*type="password"[^>]*>/)?.[0] ?? ""   // React 19 ordnet Attribute selbst
+    expect(pw).toContain('name="bild3d-access-code"')
+    expect(pw).toMatch(/autoComplete="new-password"/i)
     expect(html).toMatch(/type="submit" disabled=""/)          // leer → Speichern gesperrt
   })
   it("mit Drucker nur der Knopf „Drucker anlegen“, keine offene Maske", () => {
@@ -45,7 +47,7 @@ describe("Drucker anlegen (P1)", () => {
     expect(form).toMatch(/access_code: ""\s*\}\)\)\s*\n\s*setErr/)          // Fehler: Code leer, Rest bleibt
     const types = readFileSync(dir + "types.ts", "utf8")
     const printer = types.slice(types.indexOf("export interface Printer {"))
-    expect(printer.slice(0, printer.indexOf("}"))).not.toContain("access_code")
+    expect(printer.slice(0, printer.indexOf("}"))).not.toMatch(/\baccess_code\b/)   // has_access_code ist erlaubt
     const api = readFileSync(dir + "../api.ts", "utf8")
     expect(api).toContain("printerCreate: (body: PrinterCreate): Promise<Printer> => api.post<Printer>(`${BASE}/printers`, body)")
   })
