@@ -77,6 +77,11 @@ Leerlauf fehlt die Zeile. Das **Hotend-Regal** zeigt die 9 Düsenplätze wie am 
 Farbe oder „leer“, Flow-Kürzel (S = Standard, HF = High Flow, TPU) und die Quelle (S1–S9 = AMS-Slot); Typcode und
 Verschleiß stehen im Tooltip.
 **Kamerabild** holt ein einzelnes Standbild der Druckerkamera (kein Dauerstrom).
+**Steuerung** (mit gespeichertem Zugangscode): **Licht an/aus** schaltet das Kammerlicht. Läuft ein Druck, gibt es
+**Pause**, **Abbrechen** und die **Tempo**-Auswahl (Leise, Normal, Sport, Turbo); pausiert er, **Weiter** statt Pause.
+**Abbrechen** fragt vorher nach („Druck wirklich abbrechen?“) – erst „Ja, abbrechen“ schickt den Befehl, der Druck ist
+danach verloren. Diese Knöpfe gehen nur mit deiner Anmeldung im Browser, nicht über API-Schlüssel; Agenten haben dafür
+kein Werkzeug. Die Änderung zeigt der Status beim nächsten Abruf.
 **Verbindung prüfen** fragt den Drucker im LAN ab und aktualisiert den Zustand; dafür muss ein Zugangscode gespeichert
 sein. **Drucker anlegen** öffnet eine Maske mit Name, IP-Adresse (nur im eigenen Netz), Seriennummer und
 **Zugangscode** (Passwortfeld, LAN-Zugangscode vom Druckerdisplay). Der Code wird verschlüsselt im Zugangsdaten-Speicher

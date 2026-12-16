@@ -20,7 +20,7 @@ from __future__ import annotations
 from . import hms, precheck, stages
 
 BASE_KEYS = ("nozzle_temper", "nozzle_target_temper", "bed_temper", "bed_target_temper", "mc_percent",
-             "mc_remaining_time", "gcode_state", "gcode_file", "subtask_name", "layer_num", "total_layer_num")
+             "mc_remaining_time", "gcode_state", "gcode_file", "subtask_name", "layer_num", "total_layer_num", "spd_lvl")
 #: Plattenkennungen, deren Name am echten Gerät bestätigt ist (Till, H3C, 16.12.2026). Unbekannte: nur die Kennung.
 PLATE_NAMES = {"P0103": "Textured PEI"}
 NO_TRAY = (254, 255)

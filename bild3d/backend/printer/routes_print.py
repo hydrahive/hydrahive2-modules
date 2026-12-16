@@ -1,4 +1,8 @@
-"""Vor-Druck-Prüfung (D2), Druckstart (D3) und Steuerung (D4) unter `/api/modules/bild3d/printers/{id}/…`.
+"""Vor-Druck-Prüfung (D2), Druckstart (D3) und Steuerung (DA4) unter `/api/modules/bild3d/printers/{id}/…`.
+
+Steuerung (DA4): `pause`, `resume`, `stop` (nur mit `confirm=true`), `speed` (`{level: 1..4}`), `light` (`{on: bool}`).
+Alle nur mit Login-Sitzung (`SessionWho`); es gibt dafür bewusst KEIN Agenten-Werkzeug (Agenten-Steuerung kommt erst
+mit DF20, dann mit Bestätigung).
 
 Weg a (Buddy, fest): Es gibt KEIN Agenten-Werkzeug zum Starten. `/print` braucht eine Login-Sitzung (kein API-Key,
 kein `?token=`, Review #504 M1), `confirm=true` UND eine grüne Prüfung. Die Route prüft selbst: sie liest die Datei
@@ -103,12 +107,12 @@ async def start_print(printer_id: str, body: dict, who: SessionWho) -> dict:
             "bed_type": result["bed_type"], "upload": upload, "notes": result["notes"]}
 
 
-async def _control(printer_id: str, who: AuthPrincipal, fn) -> dict:
+async def _control(printer_id: str, who: AuthPrincipal, fn, **kw) -> dict:
     printer = _owned_or_404(who, printer_id)
     code = _access_code_or_400(who, printer)
     try:
         fingerprint = await fn(host=printer["host"], serial=printer["serial"], password=code,
-                                known_fingerprint=printer["cert_fingerprint"])
+                                known_fingerprint=printer["cert_fingerprint"], **kw)
     except Bild3dError as exc:
         _err(exc, status_code=status.HTTP_502_BAD_GATEWAY)
     if fingerprint and fingerprint != printer["cert_fingerprint"]:
@@ -127,5 +131,29 @@ async def resume(printer_id: str, who: SessionWho) -> dict:
 
 
 @router.post("/printers/{printer_id}/stop")
-async def stop(printer_id: str, who: SessionWho) -> dict:
+async def stop(printer_id: str, who: SessionWho, body: dict | None = None) -> dict:
+    """Abbrechen ist endgültig (der Druck ist verloren) -> nur mit `confirm=true`; sonst 400, nichts gesendet."""
+    if not isinstance(body, dict) or body.get("confirm") is not True:
+        _owned_or_404(who, printer_id)
+        _err(Bild3dError("bild3d_printer_stop_confirm_required"))
     return await _control(printer_id, who, client.stop_print)
+
+
+@router.post("/printers/{printer_id}/speed")
+async def speed(printer_id: str, body: dict, who: SessionWho) -> dict:
+    """`{level: 1..4}` = leise / normal / sport / turbo (`print.print_speed`)."""
+    level = body.get("level")
+    if isinstance(level, bool) or level not in client.SPEED_LEVELS:
+        _owned_or_404(who, printer_id)
+        _err(Bild3dError("bild3d_printer_bad_input"))
+    return {**await _control(printer_id, who, client.set_speed, level=level), "level": level}
+
+
+@router.post("/printers/{printer_id}/light")
+async def light(printer_id: str, body: dict, who: SessionWho) -> dict:
+    """`{on: true|false}` -> Kammerlicht (`system.ledctrl`)."""
+    on = body.get("on")
+    if not isinstance(on, bool):
+        _owned_or_404(who, printer_id)
+        _err(Bild3dError("bild3d_printer_bad_input"))
+    return {**await _control(printer_id, who, client.set_light, on=on), "on": on}

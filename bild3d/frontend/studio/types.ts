@@ -80,6 +80,8 @@ export interface PrinterStatus {
   subtask_name?: string
   layer_num?: number
   total_layer_num?: number
+  /** Geschwindigkeitsstufe 1..4 (leise/normal/sport/turbo). */
+  spd_lvl?: number
   plate?: { id: string; name: string | null }
   ams?: PrinterTray[]
   hms?: PrinterNotice[]

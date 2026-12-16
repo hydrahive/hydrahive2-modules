@@ -21,6 +21,7 @@ import { PrintBox } from "./PrintBox"
 import { SceneStatus } from "./SceneStatus"
 import { PrinterTab } from "./PrinterTab"
 import { flowShort } from "./PrinterHotends"
+import { controlsFor, PrinterControls, StopConfirm } from "./PrinterControls"
 import { bedLines, fitsH3C, fmtLength, fmtSize, frameFor, H3C, modelScale, viewPosition, volumeLines } from "./sceneMath"
 import { studioDe, studioEn } from "./i18n"
 import {
@@ -292,6 +293,44 @@ describe("Drucker (nur lesen)", () => {
   })
 })
 
+describe("Drucker steuern (DA4)", () => {
+  const base = { id: "d1", name: "H3C", host: "192.168.1.50", serial: "ABC", model: "H3C", created_at: 1, last_seen_at: 2, has_access_code: true }
+  it("Knöpfe je Zustand: läuft → Pause/Abbrechen/Tempo, pausiert → Weiter/Abbrechen/Tempo, fertig → nur Licht", () => {
+    expect(controlsFor("RUNNING")).toEqual({ pause: true, resume: false, stop: true, speed: true })
+    expect(controlsFor("PAUSE")).toEqual({ pause: false, resume: true, stop: true, speed: true })
+    expect(controlsFor("FINISH")).toEqual({ pause: false, resume: false, stop: false, speed: false })
+    expect(controlsFor(undefined)).toEqual({ pause: false, resume: false, stop: false, speed: false })
+    const run = renderToStaticMarkup(<PrinterControls onChanged={() => {}} p={{ ...base,
+      status: { gcode_state: "RUNNING", spd_lvl: 3, lights: { chamber_light: "on" } } }} />)
+    for (const k of ["studio.printer_pause", "studio.printer_stop", "studio.printer_speed", "studio.printer_light_switch_off"]) expect(run).toContain(k)
+    expect(run).not.toContain("studio.printer_resume")
+    expect(run.match(/<option/g)?.length).toBe(4)
+    expect(run).toMatch(/<option value="3" selected="">studio.printer_speed_3/)
+    expect(run).not.toContain("data-stop-confirm")                 // Rückfrage erst nach Klick
+    const paused = renderToStaticMarkup(<PrinterControls onChanged={() => {}} p={{ ...base, status: { gcode_state: "PAUSE", lights: { chamber_light: "off" } } }} />)
+    expect(paused).toContain("studio.printer_resume")
+    expect(paused).not.toContain("studio.printer_pause<")
+    expect(paused).toContain("studio.printer_light_switch_on")
+    const idle = renderToStaticMarkup(<PrinterControls onChanged={() => {}} p={{ ...base, status: { gcode_state: "FINISH" } }} />)
+    expect(idle).toContain("studio.printer_light_switch_on")
+    for (const k of ["studio.printer_pause", "studio.printer_resume", "studio.printer_stop", "data-speed"]) expect(idle).not.toContain(k)
+  })
+  it("Abbrechen: Rückfrage mit Ja/Nein; Stop geht nur mit confirm: true raus", () => {
+    const html = renderToStaticMarkup(<StopConfirm busy={false} onYes={() => {}} onNo={() => {}} />)
+    for (const k of ['role="alertdialog"', "studio.printer_stop_confirm", "studio.printer_stop_yes", "studio.printer_stop_no"]) expect(html).toContain(k)
+    const api = readFileSync(new URL("../api.ts", import.meta.url).pathname, "utf8")
+    expect(api).toMatch(/printerStop: [^\n]*\n\s*api\.post\(`\$\{BASE\}\/printers\/\$\{encodeURIComponent\(id\)\}\/stop`, \{ confirm: true \}\)/)
+    expect(api).toContain("/speed`, { level })")
+    expect(api).toContain("/light`, { on })")
+  })
+  it("ohne Zugangscode keine Steuerung im Reiter", () => {
+    const html = renderToStaticMarkup(<PrinterTab onChanged={() => {}} printers={[{ ...base, has_access_code: false, status: { gcode_state: "RUNNING" } }]} />)
+    expect(html).not.toContain("data-printer-controls")
+    const mit = renderToStaticMarkup(<PrinterTab onChanged={() => {}} printers={[{ ...base, status: { gcode_state: "RUNNING" } }]} />)
+    expect(mit).toContain("data-printer-controls")
+  })
+})
+
 describe("Texte", () => {
   it("deutsch und englisch haben dieselben Schlüssel, nichts leer", () => {
     expect(Object.keys(studioEn).sort()).toEqual(Object.keys(studioDe).sort())
@@ -299,7 +338,7 @@ describe("Texte", () => {
   })
   it("jeder im Studio benutzte Schlüssel studio.* existiert", () => {
     const dir = new URL(".", import.meta.url).pathname
-    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx", "PrinterDetails.tsx", "PrinterHotends.tsx", "PrinterAddForm.tsx",
+    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx", "PrinterDetails.tsx", "PrinterHotends.tsx", "PrinterControls.tsx", "PrinterAddForm.tsx",
       "JobBar.tsx", "ModelProps.tsx", "ModelsTab.tsx"]
     const used = new Set<string>()
     for (const f of files) {
