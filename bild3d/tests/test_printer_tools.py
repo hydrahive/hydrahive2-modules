@@ -71,7 +71,7 @@ def make_printer(owner_username: str, **extra) -> str:
 
 def test_kein_start_werkzeug_existiert():
     names = {t.name for t in PRINTER_TOOLS}
-    assert names == {"printer_list", "printer_status", "printer_upload", "printer_camera"}
+    assert names == {"printer_list", "printer_status", "printer_upload", "printer_camera", "printer_precheck"}
     assert not any("start" in n or "print" == n or n.endswith("_print") for n in names)
 
 

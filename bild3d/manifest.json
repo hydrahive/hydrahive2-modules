@@ -33,7 +33,8 @@
         "printer_list",
         "printer_status",
         "printer_upload",
-        "printer_camera"
+        "printer_camera",
+        "printer_precheck"
       ]
     }
   ],
@@ -71,14 +72,15 @@
         "en": "3D printer (read-only)"
       },
       "sentence": {
-        "de": "Drucker-Status und Kamerabild lesen, Dateien hochladen (nur lokal, kein Druckstart durch den Agenten)",
-        "en": "Read printer status and camera image, upload files (local only, agent never starts a print)"
+        "de": "Drucker-Status und Kamerabild lesen, Dateien hochladen und vor dem Druck prüfen (nur lokal, kein Druckstart durch den Agenten)",
+        "en": "Read printer status and camera image, upload and pre-check files (local only, agent never starts a print)"
       },
       "tools": [
         "printer_list",
         "printer_status",
         "printer_upload",
-        "printer_camera"
+        "printer_camera",
+        "printer_precheck"
       ]
     }
   ],
