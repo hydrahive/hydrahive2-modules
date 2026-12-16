@@ -1,6 +1,6 @@
 # Zieldokument: 3D-Druck mit dem Bambu Lab H3C – Ausbau des Moduls `bild3d` („3D-Werkstatt“)
 
-> **Status:** gültig – Etappe 1 als bild3d 0.8.0 gemergt (#519). **Ab 16.12. 20:20: Modul „komplett fertig“ (Till), Reihenfolge Stufe 1→5 aus `drucker-3d-maximal.md`, eigene Drucker-Seite, alle Materialien.** Neue Abnahme-Punkte §9 (D-Punkte).
+> **Status:** gültig – Etappe 1 als bild3d 0.8.0 gemergt (#519). **Ab 16.12. 20:20: Modul „komplett fertig“ (Till), Reihenfolge Stufe 1→5 aus `drucker-3d-maximal.md`, eigene Drucker-Seite, alle Materialien.** Neue Abnahme-Punkte §10 (DA1…DF23).
 > **Verbindlich für:** jeden Auftrag am Drucker-/Druck-Teil des Moduls `bild3d` in `hydrahive2-modules`.
 > **Korrektur 16.12. 10:40 (Buddy):** Es gibt **kein** neues Modul `druckwerkstatt`. `bild3d` 0.7.1 (live) hat schon einen
 > Drucker-Teil (`backend/printer/`, Etappe S4 aus `ziele/bild3d-studio.md`). Dieses Dokument **ergänzt S4** um alles, was am
@@ -207,43 +207,43 @@ und `_work/bambu/h3c/ANLEITUNG.md` (Workspace des Projekts Hydrahive DEV). Daten
 | L8 | Kamera: Standbild via ffconcat über stdin (URL nie als Argument) | `bild3d/backend/printer/camera.py` (schon gemergt) |
 | L9 | Bild→3D-Figuren (Hunyuan/TRELLIS) sind als Form zu grob für schöne Figuren; Bemalung nach Regeln wirkt wie Farbkleckse (Hydra v2 von Till verworfen). Figuren-Pfad nur mit klarer Qualitätswarnung | Till 16.12. 20:17 |
 
-## 10. Etappen „Modul komplett“ (D-Punkte, je Auftrag eine Etappe)
+## 10. Etappen „Modul komplett“ (Punkte DA1…DF23, je Auftrag eine Etappe; Präfix = Etappe, damit keine Verwechslung mit den Entscheidungen D1–D6 in §7)
 
 Legende wie §6. Jede Etappe = eigener PR auf `hydrahive2-modules`, CI grün, **Beleg am echten Drucker**.
-Druckstart/stop/pause durch Agenten **nur nach Tills ausdrücklichem Ja** im Chat (D2 gilt).
+Druckstart/stop/pause durch Agenten **nur nach Tills ausdrücklichem Ja** im Chat (DA2 gilt).
 
 ### D-Etappe A – Sicher drucken (Stufe 1)
 | # | Till kann … | Prüfung |
 |---|---|---|
-| D1 | eine fertige `.gcode.3mf` über das Modul an den Drucker schicken – Upload über **TCP :6000** (emmc), kein FTPS mehr nötig | Upload einer echten Datei, `result 0`, Datei erscheint in der Dateiliste des Druckers |
-| D2 | vor dem Start sieht er die **Vor-Druck-Prüfung** (L4) mit klarer Liste „Farbe → Düse → geladen?“; rot = Start gesperrt | Test mit Tills Fehlerdatei (Düse 2/4 leer → rot) und der korrigierten (grün) – beide liegen in `_work/bambu/slicer/outMC4` bzw. `outMC5` |
-| D3 | den Druck **starten** (`brtc://emmc/…`, `ams_mapping` automatisch aus Belegung, L5) – nur nach Bestätigung | ein echter kurzer Druck (Farbtest-Datei `_work/bambu/slicer/outFT/farbtest_n10.gcode.3mf`, 23 min) startet und läuft, nach Tills Ja |
-| D4 | Pause/Weiter/Stop/Licht/Geschwindigkeit aus dem Modul | jede Aktion einmal am Gerät, Stop mit Rückfrage |
-| D5 | **Hotend-Regal** (9 Plätze: Typ, Flow, geladene Farbe, Quelle, Verschleiß) und **Phase** deutsch im Status | Werte = Display |
+| DA1 | eine fertige `.gcode.3mf` über das Modul an den Drucker schicken – Upload über **TCP :6000** (emmc), kein FTPS mehr nötig | Upload einer echten Datei, `result 0`, Datei erscheint in der Dateiliste des Druckers |
+| DA2 | vor dem Start sieht er die **Vor-Druck-Prüfung** (L4) mit klarer Liste „Farbe → Düse → geladen?“; rot = Start gesperrt | Test mit Tills Fehlerdatei (Düse 2/4 leer → rot) und der korrigierten (grün) – beide liegen in `_work/bambu/slicer/outMC4` bzw. `outMC5` |
+| DA3 | den Druck **starten** (`brtc://emmc/…`, `ams_mapping` automatisch aus Belegung, L5) – nur nach Bestätigung | ein echter kurzer Druck (Farbtest-Datei `_work/bambu/slicer/outFT/farbtest_n10.gcode.3mf`, 23 min) startet und läuft, nach Tills Ja |
+| DA4 | Pause/Weiter/Stop/Licht/Geschwindigkeit aus dem Modul | jede Aktion einmal am Gerät, Stop mit Rückfrage |
+| DA5 | **Hotend-Regal** (9 Plätze: Typ, Flow, geladene Farbe, Quelle, Verschleiß) und **Phase** deutsch im Status | Werte = Display |
 
 ### D-Etappe B – Eigene Drucker-Seite (Till: „mit eigener Seite“)
 | # | Till kann … | Prüfung |
 |---|---|---|
-| D6 | eine eigene Seite „Drucker“ im Modul öffnen: Live-Status, **Live-Kamera** (Standbild-Folge reicht, z. B. alle 2 s, nur solange die Seite offen ist), AMS 3H mit 9 Slots + Hotend-Regal wie am Gerät angeordnet, Fortschritt/Restzeit/Schicht/Phase, Fehler deutsch | Screenshot der Seite während eines echten Drucks |
-| D7 | auf der Seite: Datei wählen → Prüfung → Start (mit Bestätigungsdialog), Steuerknöpfe | Bedienung einmal live |
-| D8 | Druckverlauf (Archiv): Name, Dauer, Ergebnis, Gramm je Farbe, Endbild der Kamera | 2 echte Drucke im Verlauf |
+| DB6 | eine eigene Seite „Drucker“ im Modul öffnen: Live-Status, **Live-Kamera** (Standbild-Folge reicht, z. B. alle 2 s, nur solange die Seite offen ist), AMS 3H mit 9 Slots + Hotend-Regal wie am Gerät angeordnet, Fortschritt/Restzeit/Schicht/Phase, Fehler deutsch | Screenshot der Seite während eines echten Drucks |
+| DB7 | auf der Seite: Datei wählen → Prüfung → Start (mit Bestätigungsdialog), Steuerknöpfe | Bedienung einmal live |
+| DB8 | Druckverlauf (Archiv): Name, Dauer, Ergebnis, Gramm je Farbe, Endbild der Kamera | 2 echte Drucke im Verlauf |
 
 ### D-Etappe C – Auto-Slicen (Stufe 2)
 | # | Till kann … | Prüfung |
 |---|---|---|
-| D9 | STL/3MF/STEP hochladen → automatisch ausrichten/anordnen → slicen mit H3C-Profil; Qualität, Material (PLA/PETG/TPU/… „alle die gehen“), Stützen, Füllung wählbar | Halter-STL wird gesliced, Zeit/Gramm/Vorschau-PNG plausibel |
-| D10 | Hotend-Typen und Düsen-Zuordnung kommen **automatisch aus dem Live-Drucker** (L1–L3); Material nur auf passende Hotends (TPU → HT01) | Slice + Prüfung (D2) grün ohne Handarbeit |
-| D11 | gespeicherte **Rezepte** (Profil+Material+Platte) → „mit Rezept X drucken“ | ein Rezept anlegen und nutzen |
+| DC9 | STL/3MF/STEP hochladen → automatisch ausrichten/anordnen → slicen mit H3C-Profil; Qualität, Material (PLA/PETG/TPU/… „alle die gehen“), Stützen, Füllung wählbar | Halter-STL wird gesliced, Zeit/Gramm/Vorschau-PNG plausibel |
+| DC10 | Hotend-Typen und Düsen-Zuordnung kommen **automatisch aus dem Live-Drucker** (L1–L3); Material nur auf passende Hotends (TPU → HT01) | Slice + Prüfung (DA2) grün ohne Handarbeit |
+| DC11 | gespeicherte **Rezepte** (Profil+Material+Platte) → „mit Rezept X drucken“ | ein Rezept anlegen und nutzen |
 
 ### D-Etappe D – Farben (Stufe 3)
 | # | Till kann … | Prüfung |
 |---|---|---|
-| D12 | bemalte 3MF / Modellfarben werden automatisch auf geladene Spulen gemappt; fehlende Farben → Vorschlag Mischung aus **gemessener** Tabelle (L6) oder Hinweis „lade Farbe X in Düse Y“ | eine bunte 3MF mit 1 fehlenden Farbe |
-| D13 | Mischfarben-Editor (Komponenten, Verhältnis, Verlauf) mit Vorschaufarbe aus dem MIT-Farbmodell/der Messtabelle | eine Mischung anlegen, slicen, drucken |
-| D14 | Farbtest-Streifen per Knopf (alle geladenen Spulen + Mischungen) | wie Druck 16.12. |
+| DD12 | bemalte 3MF / Modellfarben werden automatisch auf geladene Spulen gemappt; fehlende Farben → Vorschlag Mischung aus **gemessener** Tabelle (L6) oder Hinweis „lade Farbe X in Düse Y“ | eine bunte 3MF mit 1 fehlenden Farbe |
+| DD13 | Mischfarben-Editor (Komponenten, Verhältnis, Verlauf) mit Vorschaufarbe aus dem MIT-Farbmodell/der Messtabelle | eine Mischung anlegen, slicen, drucken |
+| DD14 | Farbtest-Streifen per Knopf (alle geladenen Spulen + Mischungen) | wie Druck 16.12. |
 
 ### D-Etappe E – Leitstand (Stufe 4)
-D15 Warteschlange mit „Platte leer?“-Bestätigung · D16 AMS-3H-Trocknen · D17 Spulenlager (Rest aus `remain_g`, Verbrauch aus `used_g`) · D18 Zeitraffer (P11) · D19 Temperaturen/Lüfter/Kammerheizung.
+DE15 Warteschlange mit „Platte leer?“-Bestätigung · DE16 AMS-3H-Trocknen · DE17 Spulenlager (Rest aus `remain_g`, Verbrauch aus `used_g`) · DE18 Zeitraffer (P11) · DE19 Temperaturen/Lüfter/Kammerheizung.
 
 ### D-Etappe F – KI (Stufe 5)
-D20 Agent-Werkzeuge für alles oben (Start immer mit Bestätigung) · D21 CadQuery-Funktionsteile (P12) · D22 Fehlererkennung auf dem Kamerabild (Spaghetti, „druckt ohne Filament“) → Pause + Vitrine · D23 Platte-leer-Erkennung vor dem Start.
+DF20 Agent-Werkzeuge für alles oben (Start immer mit Bestätigung) · DF21 CadQuery-Funktionsteile (P12) · DF22 Fehlererkennung auf dem Kamerabild (Spaghetti, „druckt ohne Filament“) → Pause + Vitrine · DF23 Platte-leer-Erkennung vor dem Start.
