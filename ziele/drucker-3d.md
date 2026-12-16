@@ -1,7 +1,10 @@
-# Zieldokument: 3D-Druck-Modul „Druckwerkstatt“ (Bambu Lab H3C)
+# Zieldokument: 3D-Druck mit dem Bambu Lab H3C – Ausbau des Moduls `bild3d` („3D-Werkstatt“)
 
 > **Status:** ENTWURF – D1 und D5 von Till entschieden (16.12.2026, 10:13); D2–D4, D6 Vorschläge Buddy, gelten bis Widerspruch
-> **Verbindlich für:** jeden Auftrag am Modul `druckwerkstatt` in `hydrahive2-modules`.
+> **Verbindlich für:** jeden Auftrag am Drucker-/Druck-Teil des Moduls `bild3d` in `hydrahive2-modules`.
+> **Korrektur 16.12. 10:40 (Buddy):** Es gibt **kein** neues Modul `druckwerkstatt`. `bild3d` 0.7.1 (live) hat schon einen
+> Drucker-Teil (`backend/printer/`, Etappe S4 aus `ziele/bild3d-studio.md`). Dieses Dokument **ergänzt S4** um alles, was am
+> echten H3C gemessen wurde, und um Slicen/Erzeugen. Doppelbau wäre ein Anti-Ziel.
 > **Regel:** Fertig ist eine Etappe erst, wenn ihre Abnahme-Punkte **an Tills echtem Drucker** erfüllt sind.
 > Grüne Tests allein zählen nicht.
 
@@ -61,6 +64,20 @@ Drucke **aus HydraHive heraus entstehen lassen**, also Idee/Bild/Maße → 3D-Mo
 verschmolzen; die gedruckte Hydra wurde am Ende aus Einzelteilen zusammengesetzt. Lehre: Bild→3D ist für **Figuren**,
 für **Funktionsteile** ist CAD-Code verlässlicher.
 
+
+## 2a. Was `bild3d` 0.7.1 schon hat (origin/main, f36e0516) – wiederverwenden, nicht neu bauen
+| Teil | Datei | Stand gegen den echten H3C |
+|---|---|---|
+| Eigener MQTT-3.1.1-Client (asyncio+ssl, **kein paho nötig**), TLS-Pinning, Netz-Schutz (nur privates Netz) | `printer/mqtt.py`, `mqtt_wire.py`, `tls_pin.py`, `net_guard.py` | passt zu P2/P4 |
+| Drucker anlegen, Zugangscode im Kern-Credential-Store | `printer/store.py`, `credentials.py`, `routes.py` | P1 (Anlegen nur per API/Agent, keine Maske) |
+| Poller alle 30 s, `summarize()` (Temperaturen, %, Restzeit, Schicht, AMS roh) | `printer/poller.py`, `client.py` | P2 teilweise (kein Dauer-Abo, Kammer/HMS fehlen) |
+| Werkzeuge `printer_list`, `printer_status`, `printer_upload` (Capability `bild3d.printer`) | `printer/tools.py` | P6 teilweise |
+| Upload über **FTPS 990** | `printer/ftps.py` | **❌ am H3C ohne SD (553)** → auf **:6000** umstellen |
+| Druckstart nur mit `confirm=true` (Route), `url: ftp:///…` | `routes.py`, `client.start_print` | **❌ URL falsch für emmc** → `brtc://emmc/<name>`, AMS-Mapping, Platte |
+| Pause/Weiter/Stop | `client.py` | ungetestet am Gerät |
+| Reiter „Drucker“ (nur lesen) | `frontend/studio/PrinterTab.tsx` | vorhanden |
+| **Fehlt:** Kamerabild, Meldungen (Vitrine/Discord), HMS-Texte, Slicen, CadQuery, :6000-Client, Profil-Zusammenführung | – | neu |
+
 ## 3. Ziele, Nicht-Ziele, Anti-Ziele
 
 **Ziele:** siehe Etappen. **Nicht-Ziele:** Bambu-Cloud/Handy-Anbindung; Firmware-Eingriffe; andere Druckermarken
@@ -84,7 +101,8 @@ BambuStudio nur als **externes Programm** aufrufen (AGPL), nicht einbinden/verä
 
 ## 5. Aufbau (Vorschlag Buddy – Umsetzung darf abweichen, wenn begründet)
 
-- Modul `druckwerkstatt` (Muster: `mining` – Geräte, Status, Capabilities, Buddy-Tools, Poller).
+- **Modul `bild3d`**, Teil `backend/printer/` erweitern (siehe 2a). Neue Dateien klein halten (`printer/tunnel6000.py`,
+  `printer/camera.py`, `printer/notify.py`, `slicer/…`, `cad/…`).
 - **Drucker-Dienst:** eine dauerhafte MQTT-Verbindung je Drucker (Reconnect, `pushall` beim Start, Delta-Merge der
   Reports), Zustand im Speicher + Verlauf in DB. Kamera-Standbilder per ffmpeg auf Abruf, nie dauerhaft streamen.
 - **Werkstatt-Worker** (Ort siehe D5; nicht im Kern-venv): Jobs „CAD ausführen“, „Bild→3D“, „Aufbereiten“,
@@ -151,7 +169,7 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 |---|---|---|---|
 | D1 | Developer-LAN-Modus | Till | **an** (16.12.) |
 | D2 | Druck **starten** nur durch Tills Klick/„ja“, Agenten bereiten nur vor | Vorschlag Buddy | offen |
-| D3 | Modulname „Druckwerkstatt“ (id `druckwerkstatt`) | Vorschlag Buddy | offen |
+| D3 | ~~eigenes Modul „Druckwerkstatt“~~ → **Ausbau von `bild3d`** (Bestand gefunden 16.12. 10:40) | Buddy | entschieden |
 | D4 | TRELLIS-Teil optional (eigener Schalter, ~15 GB Platte für venv + Modelle) | Vorschlag Buddy | offen |
 | D5 | **Wo läuft die Werkstatt?** (a) Worker-Prozess mit eigenem venv auf dem Host, GPU direkt; CAD-Code in Sandbox (bubblewrap/nsjail) – oder (b) eigener Incus-Container mit durchgereichter GPU (Muster `zerlegewerkstatt`), Slicer + TRELLIS + CadQuery darin, Host bleibt sauber. **Vorschlag Buddy: (b)** – Agenten-Code (CadQuery) und 15 GB GPU-Stack gehören nicht auf den Host; apt-Pakete für BambuStudio auch nicht. Kostet: GPU-Passthrough einrichten (Admin), Container-Start ~Sekunden | Till | **ohne Incus → Host** (16.12.): Worker-Prozess mit eigenem venv unter dem Moduldatenordner, CAD in bwrap; BambuStudio-apt-Pakete (Stolperstein 1) über den Installer |
 | D6 | Wohin gehen Meldungen (P5) standardmäßig? Vorschlag: Vitrine-Display + Discord-DM; Mail nur bei Fehler | Vorschlag Buddy | offen |
