@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from test_printer_routes import (  # noqa: F401 - pytest-Fixtures werden über den Modulnamensraum gefunden
-    _catalog, _mounted, _own_printer_rows, client, create_printer, url, world,
-)
+import test_printer_routes as base
+from test_printer_routes import create_printer, url
+
+# Fixtures der Basis-Datei hier sichtbar machen, ohne die Namen neu zu binden (Ruff F811).
+globals().update({n: getattr(base, n) for n in ("_catalog", "_mounted", "_own_printer_rows", "client", "world")})
 
 
 @pytest.fixture
