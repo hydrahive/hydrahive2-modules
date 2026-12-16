@@ -41,6 +41,22 @@ Drucke **aus HydraHive heraus entstehen lassen**, also Idee/Bild/Maße → 3D-Mo
    Damit entfallen auch CUDA-Toolkit/nvcc, gcc 14 und der glibc-2.42-Patch aus dem Test.
 7. Ausrichtung: TRELLIS liefert Y-oben; für den Druck **−90° um X** drehen, auf Höhe skalieren, auf Z=0 setzen.
 
+
+**Druckstart – Erkenntnisse aus dem echten Start (16.12.2026, `_work/bambu/start_print.py`):**
+8. **Profile mit `include` auflösen:** Das H3C-Maschinenprofil holt Start-/End-/Wechsel-G-Code über `"include": [... template ...]`.
+   Die BambuStudio-CLI löst das beim Laden über `--load-settings` **nicht** auf → G-Code ohne Startblock → der Drucker
+   bricht sofort mit `print_error 0x05024014` „Die Slice-Datei ist unvollständig“ ab. Lösung: Maschinenprofil vorher
+   selbst zusammenführen (Templates einsetzen, `name` = System-Name, `from: system`). Prüfen: `machine: H3C start` im G-Code.
+9. **Filamentprofil voll aufgelöst** übergeben (sonst `filament_ids` leer, `T65535`-Warnung); Farbe/Platte als Override.
+10. **Kompatibilität:** Ein eigenes Prozessprofil wird nur akzeptiert, wenn `compatible_printers` den **System**-Druckernamen
+    enthält; sicherster Weg: System-Prozessprofil unverändert + `curr_bed_type` im Maschinenprofil überschreiben.
+11. **Platte** aus MQTT (`device.plate.cur_id`, bei Till `P0103` = Textured PEI) übernehmen, sonst Default „Cool Plate“.
+12. `slice_info.config` → `printer_model_id` auf `N10` setzen (wie BambuStudio-GUI); MD5-Datei des G-Codes bleibt gültig.
+13. **Startbefehl:** MQTT `print.project_file` mit `url: "brtc://emmc/<name>"`, `file: <name>`, `md5: "from_sd_card"`,
+    `param: "Metadata/plate_1.gcode"`, `use_ams: true`, `ams_mapping: [36]` (Tray-Index AMS-3H: 28+slot? – H3C meldete
+    `tray_now 8` korrekt), `ams_mapping2: [{"ams_id":32,"slot_id":8}]`, `bed_type` passend. Antwort `result: SUCCESS`,
+    danach `gcode_state` PREPARE → RUNNING. Quelle der Feldnamen: open-bamboo-networking `src/print_job.cpp` (nur gelesen).
+
 **Frühere Erfahrung (16.10.2026):** TripoSR auf der alten Quadro P2200 lief, war aber zu grob; feine Teile (Brille)
 verschmolzen; die gedruckte Hydra wurde am Ende aus Einzelteilen zusammengesetzt. Lehre: Bild→3D ist für **Figuren**,
 für **Funktionsteile** ist CAD-Code verlässlicher.
@@ -112,7 +128,7 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 | # | Till kann … | Prüfung | Stand |
 |---|---|---|---|
 | P9 | eine STL/3MF hochladen und mit H3C-Profil slicen lassen (Düse, Qualität, Filament wählbar) | Ergebnis mit Druckzeit + Vorschau-PNG; Zeit plausibel zu BambuStudio am PC | ✅ Spike (CLI) |
-| P10 | den Auftrag an den Drucker schicken und nach Bestätigung starten | Druck startet real; erscheint in Etappe-1-Status | 🟡 Upload ✅ (:6000), Start ungetestet |
+| P10 | den Auftrag an den Drucker schicken und nach Bestätigung starten | Druck startet real; erscheint in Etappe-1-Status | ✅ Spike 16.12. 10:31 (`hh_halter2`, RUNNING, Slot 8 weiß) |
 | P11 | einen Druck nach Ende als Zeitraffer bekommen (Drucker-Zeitraffer oder eigene Standbilder je Schicht → Video) | Video eines echten Drucks im Modul | ❌ |
 
 ### Etappe 4 – Erzeugen
