@@ -133,7 +133,7 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 | P2 | Live-Status sehen: Zustand, %, Restzeit, Schicht, Dateiname, Düse/Bett/Kammer | Werte = Display am Drucker (± Aktualisierung) | ✅ Spike |
 | P3 | das Kamerabild abrufen | Standbild im Modul und als Buddy-Antwort | ✅ Spike |
 | P4 | die AMS-Belegung sehen: Slot, Material, Farbe, Rest-% | stimmt mit Drucker-Display überein | ✅ Spike |
-| P5 | Meldungen bekommen bei: fertig, abgebrochen, Fehler/HMS, Spaghetti-Erkennung | einmal real ausgelöst (Druckende reicht für „fertig“), Ziel wählbar: Vitrine-Display, Discord, Mail | ❌ |
+| P5 | Meldungen bekommen bei: fertig, abgebrochen, Fehler/HMS, Spaghetti-Erkennung | einmal real ausgelöst (Druckende reicht für „fertig“), Ziel: **nur Vitrine-Display** (D6) | ❌ |
 | P6 | den Buddy fragen „wie weit ist der Druck?“ / „zeig mir den Drucker“ | Buddy-Tools `drucker_status`, `drucker_bild` antworten mit echten Werten | ❌ |
 
 ### Etappe 2 – Steuern (setzt D1 voraus)
@@ -172,7 +172,7 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 | D3 | ~~eigenes Modul „Druckwerkstatt“~~ → **Ausbau von `bild3d`** (Bestand gefunden 16.12. 10:40) | Buddy | entschieden |
 | D4 | TRELLIS-Teil optional (eigener Schalter, ~15 GB Platte für venv + Modelle) | Vorschlag Buddy | offen |
 | D5 | **Wo läuft die Werkstatt?** (a) Worker-Prozess mit eigenem venv auf dem Host, GPU direkt; CAD-Code in Sandbox (bubblewrap/nsjail) – oder (b) eigener Incus-Container mit durchgereichter GPU (Muster `zerlegewerkstatt`), Slicer + TRELLIS + CadQuery darin, Host bleibt sauber. **Vorschlag Buddy: (b)** – Agenten-Code (CadQuery) und 15 GB GPU-Stack gehören nicht auf den Host; apt-Pakete für BambuStudio auch nicht. Kostet: GPU-Passthrough einrichten (Admin), Container-Start ~Sekunden | Till | **ohne Incus → Host** (16.12.): Worker-Prozess mit eigenem venv unter dem Moduldatenordner, CAD in bwrap; BambuStudio-apt-Pakete (Stolperstein 1) über den Installer |
-| D6 | Wohin gehen Meldungen (P5) standardmäßig? Vorschlag: Vitrine-Display + Discord-DM; Mail nur bei Fehler | Vorschlag Buddy | offen |
+| D6 | Meldungen: **erst mal nur Vitrine-Display** (kein Discord, keine Mail) | Till | **entschieden** (16.12. 10:56) |
 
 ## 8. Lizenzen (geprüft über GitHub-API/LICENSE-Dateien, 16.12.2026)
 
