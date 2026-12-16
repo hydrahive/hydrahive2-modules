@@ -66,6 +66,14 @@ class FakeBambuThread:
         return self.device.ftps_port
 
     @property
+    def tunnel_port(self) -> int:
+        return self.device.tunnel_port
+
+    @property
+    def tunnel_server(self):
+        return self.device.tunnel
+
+    @property
     def mqtt_broker(self):
         return self.device.mqtt
 

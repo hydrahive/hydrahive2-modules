@@ -21,11 +21,12 @@ from .. import clock
 from ..errors import Bild3dError
 from ..images import read_regular_file
 from ..paths import resolve_inside
-from . import camera, client, credentials, ftps, net_guard, store
+from . import camera, client, credentials, ftps, net_guard, store, tunnel6000
 
 router = APIRouter()
 CAPABILITY = "module.bild3d"
-MAX_UPLOAD_BYTES = ftps.MAX_UPLOAD_BYTES
+MAX_UPLOAD_BYTES = tunnel6000.MAX_UPLOAD_BYTES
+TRANSPORTS = ("tunnel", "ftps")
 
 
 def _who(principal: Annotated[AuthPrincipal, Depends(require_principal_or_query)]) -> AuthPrincipal:
@@ -201,7 +202,9 @@ async def camera_snapshot(printer_id: str, who: Who) -> Response:
 async def upload_file(printer_id: str, body: dict, who: SessionWho) -> dict:
     """Lädt eine Datei AUS DEM PROJEKT-WORKSPACE (eigene Pfadprüfung, kein `..`, kein Symlink) auf den Drucker.
 
-    `body`: `project_id` (Mitgliedschaft wird geprüft) und `path` (relativ zum Workspace, `.3mf`/`.gcode.3mf`).
+    `body`: `project_id` (Mitgliedschaft wird geprüft), `path` (relativ zum Workspace, `.3mf`/`.gcode.3mf`) und
+    optional `transport`: `tunnel` (Standard, TCP :6000 in den internen Speicher, geht ohne SD-Karte) oder `ftps`
+    (Port 990, nur Drucker mit SD-Karte).
     """
     printer = _owned_or_404(who, printer_id)
     code = _access_code_or_400(who, printer)
@@ -224,16 +227,21 @@ async def upload_file(printer_id: str, body: dict, who: SessionWho) -> dict:
         data = await asyncio.to_thread(read_regular_file, path, MAX_UPLOAD_BYTES)
     except Bild3dError:
         _err(Bild3dError("bild3d_printer_file_too_large"))
-    safe_name = name
+    transport = body.get("transport") or "tunnel"
+    if transport not in TRANSPORTS:
+        _err(Bild3dError("bild3d_printer_bad_input", "transport: tunnel oder ftps"))
+    kw = dict(host=printer["host"], serial=printer["serial"], password=code,
+              known_fingerprint=printer["cert_fingerprint"], remote_name=name, data=data)
     try:
-        fingerprint = await ftps.upload(host=printer["host"], serial=printer["serial"], password=code,
-                                         known_fingerprint=printer["cert_fingerprint"], remote_name=safe_name,
-                                         data=data)
+        if transport == "ftps":      # nur für Drucker MIT SD-Karte; der H3C ohne SD antwortet 553
+            fingerprint, result = await ftps.upload(**kw), {"storage": "sdcard"}
+        else:
+            result, fingerprint = await tunnel6000.upload(**kw)
     except Bild3dError as exc:
         _err(exc, status_code=status.HTTP_502_BAD_GATEWAY)
     if fingerprint and fingerprint != printer["cert_fingerprint"]:
         store.update(printer_id, cert_fingerprint=fingerprint)
-    return {"ok": True, "remote_name": safe_name}
+    return {"ok": True, "remote_name": name, "transport": transport, **result}
 
 
 @router.post("/printers/{printer_id}/print")

@@ -115,7 +115,7 @@ def test_printer_upload_laedt_hoch_ohne_zugangscode_ist_400(workspace, admin):
     assert not result.success and result.metadata["code"] == "bild3d_printer_code_missing"
 
 
-def test_printer_upload_ruft_nur_ftps_upload_auf_nie_start_print(workspace, admin, monkeypatch):
+def test_printer_upload_ruft_nur_tunnel_upload_auf_nie_start_print(workspace, admin, monkeypatch):
     from backend.printer import credentials
 
     pid = make_printer(admin)
@@ -124,13 +124,13 @@ def test_printer_upload_ruft_nur_ftps_upload_auf_nie_start_print(workspace, admi
 
     async def fake_upload(**kwargs):
         calls["upload"] += 1
-        return "neuer-fingerprint"
+        return {"result": 0, "storage": "emmc", "bytes": 10}, "neuer-fingerprint"
 
     def boom_start_print(*args, **kwargs):
         calls["start_print"] += 1
         raise AssertionError("printer_upload darf start_print niemals aufrufen")
 
-    monkeypatch.setattr(printer_tools.ftps, "upload", fake_upload)
+    monkeypatch.setattr(printer_tools.tunnel6000, "upload", fake_upload)
     monkeypatch.setattr(printer_tools.client, "start_print", boom_start_print)
     (workspace / "modell.3mf").write_bytes(b"x" * 10)
 
