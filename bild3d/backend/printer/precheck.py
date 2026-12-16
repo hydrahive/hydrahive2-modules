@@ -27,6 +27,7 @@ import io
 import json
 import re
 import zipfile
+import zlib
 
 MODEL_ID = "N10"
 AMS_3H_ID = 32                 # AMS 3H: `ams_id` in ams_mapping2 und `snow >> 8` (0x20) eines davon gespeisten Hotends
@@ -36,11 +37,18 @@ PLATE_GCODE = "Metadata/plate_1.gcode"
 SLICE_INFO = "Metadata/slice_info.config"
 PROJECT_SETTINGS = "Metadata/project_settings.config"
 MAX_CONFIG_BYTES = 8 * 1024 * 1024          # Schutz gegen Zip-Bomben: Konfigurationen sind wenige KB
+MAX_SLICE_INFO_BYTES = 1024 * 1024          # slice_info.config: echte Dateien < 20 KB; Deckel für die Regex (S2)
 MAX_GCODE_BYTES = 2 * 1024 * 1024 * 1024    # G-Code wird nur gestreamt (MD5), nie ganz in den Speicher
+MAX_PATCH_TOTAL_BYTES = 2 * 1024 * 1024 * 1024   # patch_model_id: Summe aller Einträge (S3)
+COPY_BLOCK = 1 << 20
+#: Was zipfile beim Lesen eines Eintrags werfen kann (CRC, Verschlüsselung, unbekannte Kompression, abgeschnitten,
+#: ZIP64) -- jede davon heißt „Datei nicht lesbar“ = rot, nie ein Absturz der Route (Security-Review f9e16062, S1).
+ZIP_READ_ERRORS = (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, NotImplementedError, zlib.error,
+                   EOFError, OSError, ValueError)
 BED_TYPES = {"P0103": "textured_plate"}     # am H3C bestätigt (Tills Textured PEI)
 DEFAULT_BED = "textured_plate"
 
-_FILAMENT = re.compile(r"<filament\s([^>]*?)/?>")
+_FILAMENT = re.compile(r"<filament\s([^>]{0,4096}?)/?>")   # begrenzt: linear auch bei „<filament “ ×20000 (S2)
 _ATTR = re.compile(r'(\w+)="([^"]*)"')
 _MODEL_ID = re.compile(r'key="printer_model_id"\s+value="([^"]*)"')
 _HEX6 = re.compile(r"[0-9A-Fa-f]{6}")
@@ -85,7 +93,8 @@ def hotends(raw: dict) -> list[dict]:
     nozzle = _device(raw).get("nozzle")
     out = []
     for item in (nozzle.get("info") if isinstance(nozzle, dict) else None) or []:
-        if not isinstance(item, dict) or not isinstance(item.get("addr_id"), int):
+        addr = item.get("addr_id") if isinstance(item, dict) else None
+        if not isinstance(addr, int) or isinstance(addr, bool):      # bool ist int, aber kein Platz (K3)
             continue
         type_code = str(item.get("type") or "")
         snow = item.get("snow") if isinstance(item.get("snow"), int) else 0
@@ -108,14 +117,26 @@ def bed_type(raw: dict) -> tuple[str, str | None]:
     return DEFAULT_BED, f"Platte {cur or 'unbekannt'} nicht bestätigt – als Textured PEI angenommen, bitte prüfen."
 
 
-def _read_limited(z: zipfile.ZipFile, name: str) -> bytes:
+def _unreadable(name: str, exc: BaseException) -> BadSliceFile:
+    return BadSliceFile(f"{name} ist nicht lesbar ({type(exc).__name__}: beschädigt, verschlüsselt oder "
+                        "unbekannte Kompression)")
+
+
+def _read_limited(z: zipfile.ZipFile, name: str, limit: int = MAX_CONFIG_BYTES) -> bytes:
     try:
         info = z.getinfo(name)
     except KeyError as exc:
         raise BadSliceFile(f"{name} fehlt (keine Slice-Datei aus Bambu Studio?)") from exc
-    if info.file_size > MAX_CONFIG_BYTES:
+    if info.file_size > limit:
         raise BadSliceFile(f"{name} ist unplausibel groß")
-    return z.read(info)
+    try:
+        with z.open(info) as handle:
+            body = handle.read(limit + 1)                      # nie mehr als das Limit, auch bei falscher Größe
+    except ZIP_READ_ERRORS as exc:
+        raise _unreadable(name, exc) from exc
+    if len(body) > limit:
+        raise BadSliceFile(f"{name} ist unplausibel groß")
+    return body
 
 
 def _gcode_md5_ok(z: zipfile.ZipFile) -> bool:
@@ -127,19 +148,26 @@ def _gcode_md5_ok(z: zipfile.ZipFile) -> bool:
     if info.file_size > MAX_GCODE_BYTES:
         raise BadSliceFile("G-Code ist unplausibel groß")
     digest = hashlib.md5()                                      # noqa: S324 -- Prüfsumme des Formats, kein Schutz
-    with z.open(info) as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
+    try:
+        with z.open(info) as handle:
+            for block in iter(lambda: handle.read(COPY_BLOCK), b""):
+                digest.update(block)
+    except ZIP_READ_ERRORS as exc:
+        raise _unreadable(PLATE_GCODE, exc) from exc
     return digest.hexdigest().upper() == want.upper()
 
 
-def read_3mf(data: bytes) -> dict:
+def _open_zip(data: bytes) -> zipfile.ZipFile:
     try:
-        z = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as exc:
+        return zipfile.ZipFile(io.BytesIO(data))
+    except ZIP_READ_ERRORS as exc:
         raise BadSliceFile("keine ZIP/3MF-Datei") from exc
+
+
+def read_3mf(data: bytes) -> dict:
+    z = _open_zip(data)
     with z:
-        slice_info = _read_limited(z, SLICE_INFO).decode("utf-8", errors="replace")
+        slice_info = _read_limited(z, SLICE_INFO, MAX_SLICE_INFO_BYTES).decode("utf-8", errors="replace")
         try:
             settings = json.loads(_read_limited(z, PROJECT_SETTINGS))
         except ValueError as exc:
@@ -249,23 +277,31 @@ def check_file(path, raw: dict) -> dict:
 
 def patch_model_id(data: bytes) -> bytes:
     """Setzt `printer_model_id` in `slice_info.config` auf N10 (wie die Bambu-Studio-GUI, L12); alle anderen Teile
-    bleiben Byte für Byte, die G-Code-MD5 bleibt gültig. Fehlt der Eintrag, kommt er an den Anfang von `<plate>`."""
-    try:
-        src = zipfile.ZipFile(io.BytesIO(data))
-    except zipfile.BadZipFile as exc:
-        raise BadSliceFile("keine ZIP/3MF-Datei") from exc
-    out = io.BytesIO()
-    with src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
-        for item in src.infolist():
-            if item.file_size > MAX_GCODE_BYTES:
-                raise BadSliceFile(f"{item.filename} ist unplausibel groß")
-            body = _read_limited(src, item.filename) if item.filename == SLICE_INFO else src.read(item)
-            if item.filename == SLICE_INFO:
-                if b'key="printer_model_id"' in body:
-                    body = re.sub(rb'(key="printer_model_id"\s+value=")[^"]*(")',
-                                  rb"\g<1>" + MODEL_ID.encode() + rb"\g<2>", body)
-                else:
-                    body = body.replace(b"<plate>", b'<plate>\n    <metadata key="printer_model_id" value="'
-                                        + MODEL_ID.encode() + b'"/>', 1)
-            dst.writestr(item, body)
+    bleiben Byte für Byte, die G-Code-MD5 bleibt gültig. Fehlt der Eintrag, kommt er an den Anfang von `<plate>`.
+
+    Nicht-slice_info-Einträge werden blockweise kopiert (nie ganz in den Speicher); die Summe der angegebenen
+    Größen ist auf `MAX_PATCH_TOTAL_BYTES` gedeckelt und wird VOR dem ersten Lesen geprüft (S3)."""
+    src = _open_zip(data)
+    with src:
+        items = src.infolist()
+        if sum(item.file_size for item in items) > MAX_PATCH_TOTAL_BYTES:
+            raise BadSliceFile("Die Datei ist ausgepackt unplausibel groß")
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+            for item in items:
+                if item.filename == SLICE_INFO:
+                    dst.writestr(item, _patched_slice_info(_read_limited(src, SLICE_INFO, MAX_SLICE_INFO_BYTES)))
+                    continue
+                try:
+                    with src.open(item) as reader, dst.open(item, "w", force_zip64=True) as writer:
+                        for block in iter(lambda r=reader: r.read(COPY_BLOCK), b""):
+                            writer.write(block)
+                except ZIP_READ_ERRORS as exc:
+                    raise _unreadable(item.filename, exc) from exc
     return out.getvalue()
+
+
+def _patched_slice_info(body: bytes) -> bytes:
+    if b'key="printer_model_id"' in body:
+        return re.sub(rb'(key="printer_model_id"\s+value=")[^"]*(")', rb"\g<1>" + MODEL_ID.encode() + rb"\g<2>", body)
+    return body.replace(b"<plate>", b'<plate>\n    <metadata key="printer_model_id" value="' + MODEL_ID.encode() + b'"/>', 1)
