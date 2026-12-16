@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { bild3dApi, printerCameraUrl } from "../api"
 import { errText } from "../errors"
+import { PrinterAddForm } from "./PrinterAddForm"
 import { PrinterDetails } from "./PrinterDetails"
 import type { Printer } from "./types"
 import { Note, Row, Section } from "./ui"
@@ -12,7 +13,7 @@ interface Props {
   onChanged: () => void
 }
 
-/** Reiter „Drucker“ (nur lesen): eingetragene Drucker, letzter Status mit AMS/HMS, „Verbindung prüfen“ und ein
+/** Reiter „Drucker“: Drucker anlegen (Maske, Code nur hin), eingetragene Drucker, letzter Status mit AMS/HMS, „Verbindung prüfen“ und ein
  *  Kamerabild auf Klick (nie Dauerstrom). Druckstart gibt es hier bewusst noch nicht (eigener Dialog mit Bestätigung). */
 export function PrinterTab({ printers, onChanged }: Props) {
   const { t } = useTranslation("bild3d")
@@ -35,7 +36,12 @@ export function PrinterTab({ printers, onChanged }: Props) {
   }
 
   if (printers.length === 0) {
-    return <Section title={t("studio.printer_title")}><Note>{t("studio.printer_none")}</Note></Section>
+    return (
+      <Section title={t("studio.printer_title")}>
+        <Note>{t("studio.printer_none")}</Note>
+        <PrinterAddForm onAdded={onChanged} startOpen />
+      </Section>
+    )
   }
   return (
     <Section title={t("studio.printer_title")}>
@@ -71,6 +77,7 @@ export function PrinterTab({ printers, onChanged }: Props) {
           )
         })}
       </ul>
+      <PrinterAddForm onAdded={onChanged} />
       <Note>{t("studio.printer_no_start")}</Note>
     </Section>
   )

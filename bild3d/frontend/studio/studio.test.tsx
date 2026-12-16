@@ -265,7 +265,7 @@ describe("Texte", () => {
   })
   it("jeder im Studio benutzte Schlüssel studio.* existiert", () => {
     const dir = new URL(".", import.meta.url).pathname
-    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx", "PrinterDetails.tsx",
+    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx", "PrinterDetails.tsx", "PrinterAddForm.tsx",
       "JobBar.tsx", "ModelProps.tsx", "ModelsTab.tsx"]
     const used = new Set<string>()
     for (const f of files) {

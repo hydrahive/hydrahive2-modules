@@ -12,7 +12,7 @@ from hydrahive.db.connection import db
 
 from .. import clock
 
-_SETTABLE = frozenset({"name", "host", "model", "cert_fingerprint", "last_status_json", "last_seen_at"})
+_SETTABLE = frozenset({"name", "host", "model", "cert_fingerprint", "last_status_json", "last_seen_at", "notified_json"})
 
 
 def create(*, owner: str, owner_username: str, name: str, host: str, serial: str, model: str = "") -> str:

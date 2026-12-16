@@ -74,7 +74,14 @@ Schicht, Düse, Bett und Kammer in °C, Platte, Kammerlicht, Fehler und HMS-Meld
 AMS-Belegung (je Slot Farbe, Material und Rest in %; der Slot, der gerade in der Düse steckt, ist hervorgehoben).
 **Kamerabild** holt ein einzelnes Standbild der Druckerkamera (kein Dauerstrom).
 **Verbindung prüfen** fragt den Drucker im LAN ab und aktualisiert den Zustand; dafür muss ein Zugangscode gespeichert
-sein. Einen Drucker eintragen geht im Moment über einen Agenten oder die API, **Drucken starten geht auf der Seite nicht**.
+sein. **Drucker anlegen** öffnet eine Maske mit Name, IP-Adresse (nur im eigenen Netz), Seriennummer und
+**Zugangscode** (Passwortfeld, LAN-Zugangscode vom Druckerdisplay). Der Code wird verschlüsselt im Zugangsdaten-Speicher
+abgelegt und nie wieder angezeigt; ohne Drucker steht die Maske gleich offen. **Drucken starten geht auf der Seite nicht**.
+
+**Meldungen auf der Vitrine:** Ist das Modul Vitrine installiert, erscheint dort eine Karte, wenn ein Druck fertig ist
+(„Drucker: <Auftrag> fertig“), abgebrochen wurde oder fehlschlägt, und bei jeder neuen Fehler-/HMS-Meldung des Druckers
+(z. B. „mögliche Spaghetti entdeckt“). Jede Meldung kommt nur einmal, auch nach einem Neustart nicht erneut. Discord oder
+Mail gibt es dafür nicht.
 
 ### Alle Aufträge
 

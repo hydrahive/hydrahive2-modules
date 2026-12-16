@@ -12,6 +12,14 @@ export interface CreateJobOptions {
   quality?: "fast" | "good"
 }
 
+/** Neuer Drucker (P1). `access_code` geht nur hin, die Antwort meldet nur `has_access_code`. */
+export interface PrinterCreate {
+  name: string
+  host: string
+  serial: string
+  access_code: string
+}
+
 export const bild3dApi = {
   jobs: (pid: string): Promise<Job[]> => api.get<Job[]>(`${P(pid)}/jobs`),
   cancel: (pid: string, id: string): Promise<{ ok: boolean }> =>
@@ -36,6 +44,7 @@ export const bild3dApi = {
     api.post(`${P(pid)}/printprep/${encodeURIComponent(id)}/cancel`, {}),
 
   printers: (): Promise<Printer[]> => api.get<Printer[]>(`${BASE}/printers`),
+  printerCreate: (body: PrinterCreate): Promise<Printer> => api.post<Printer>(`${BASE}/printers`, body),
   printerTest: (id: string): Promise<{ ok: boolean }> => api.post(`${BASE}/printers/${encodeURIComponent(id)}/test`, {}),
 }
 
