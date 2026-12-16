@@ -308,3 +308,49 @@ def test_n7_druckstart_eingaben_nach_muster(client, world, bad):
 def test_n8_seriennummer_nach_muster(client, world):
     r = client.post(url(), json={"name": "x", "host": "192.168.1.9", "serial": "AB/#+"}, headers=world["h"])
     assert r.status_code == 400
+
+
+# ---------- Kamera ----------
+
+def test_kamera_liefert_jpeg_ohne_code(client, world, monkeypatch):
+    from backend.printer import routes as printer_routes
+
+    printer = create_printer(client, world["h"], access_code=SECRET_CODE)
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 16 + b"\xff\xd9"
+    seen = {}
+
+    async def fake_snapshot(**kwargs):
+        seen.update(kwargs)
+        return jpeg, "c" * 64
+
+    monkeypatch.setattr(printer_routes.camera, "snapshot", fake_snapshot)
+    r = client.get(url(f"{printer['id']}/camera"), headers=world["h"])
+    assert r.status_code == 200 and r.content == jpeg
+    assert r.headers["content-type"] == "image/jpeg" and "no-store" in r.headers["cache-control"]
+    assert seen["password"] == SECRET_CODE and SECRET_CODE not in r.headers.get("content-disposition", "")
+
+
+def test_kamera_fremder_drucker_404_ohne_freigabe_403(client, world):
+    printer = create_printer(client, world["h"], access_code=SECRET_CODE)
+    assert client.get(url(f"{printer['id']}/camera"), headers=world["h2"]).status_code == 404
+    assert client.get(url(f"{printer['id']}/camera"), headers=world["hn"]).status_code == 403
+
+
+def test_kamera_fehler_ist_502_mit_code(client, world, monkeypatch):
+    from backend.errors import Bild3dError
+    from backend.printer import routes as printer_routes
+
+    printer = create_printer(client, world["h"], access_code=SECRET_CODE)
+
+    async def broken(**kwargs):
+        raise Bild3dError("bild3d_printer_camera_failed", "Connection refused")
+
+    monkeypatch.setattr(printer_routes.camera, "snapshot", broken)
+    r = client.get(url(f"{printer['id']}/camera"), headers=world["h"])
+    assert r.status_code == 502 and "bild3d_printer_camera_failed" in r.text
+    assert SECRET_CODE not in r.text
+
+
+def test_kamera_ohne_code_ist_400(client, world):
+    printer = create_printer(client, world["h"])
+    assert client.get(url(f"{printer['id']}/camera"), headers=world["h"]).status_code == 400

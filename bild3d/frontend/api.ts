@@ -45,6 +45,11 @@ function withToken(path: string): string {
   return `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`
 }
 
+/** Kamera-Standbild eines Druckers für `<img>` (Token als Query); `nonce` erzwingt ein frisches Bild. */
+export function printerCameraUrl(id: string, nonce: number): string {
+  return withToken(`/api${BASE}/printers/${encodeURIComponent(id)}/camera?n=${nonce}`)
+}
+
 /** Kleine JPEG-Vorschau eines Bilds im Workspace (für `<img>`, darum Token als Query). */
 export function thumbUrl(pid: string, path: string): string {
   return withToken(`/api${P(pid)}/images/thumb?path=${encodeURIComponent(path)}`)

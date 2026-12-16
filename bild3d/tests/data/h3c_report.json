@@ -1,0 +1,151 @@
+{
+ "print": {
+  "gcode_state": "RUNNING",
+  "mc_percent": 19,
+  "mc_remaining_time": 42,
+  "layer_num": 12,
+  "total_layer_num": 400,
+  "subtask_name": "hh_halter2",
+  "gcode_file": "/data/Metadata/plate_1.gcode",
+  "print_error": 0,
+  "hms": [],
+  "lights_report": [
+   {
+    "mode": "on",
+    "node": "chamber_light"
+   },
+   {
+    "mode": "flashing",
+    "node": "work_light"
+   }
+  ],
+  "nozzle_temper": 220.0,
+  "nozzle_target_temper": 220.0,
+  "bed_temper": 55.0,
+  "bed_target_temper": 55.0,
+  "spd_lvl": 2,
+  "device": {
+   "ctc": {
+    "info": {
+     "temp": 30
+    },
+    "state": 0
+   },
+   "plate": {
+    "base": 13,
+    "cali2d_id": "",
+    "cur_id": "P0103",
+    "mat": 1,
+    "tar_id": ""
+   },
+   "bed": {
+    "info": {
+     "temp": 3604535
+    },
+    "state": 2
+   },
+   "extruder": {
+    "info": [
+     {
+      "id": 0,
+      "snow": 8200,
+      "temp": 14418140
+     }
+    ],
+    "state": 1
+   }
+  },
+  "ams": {
+   "ams": [
+    {
+     "id": "32",
+     "info": "40002006",
+     "zone_info": [
+      {
+       "humidity": "2",
+       "humidity_raw": "36",
+       "temp": "27.6",
+       "zone_id": 0
+      },
+      {
+       "humidity": "2",
+       "humidity_raw": "37",
+       "temp": "28.7",
+       "zone_id": 1
+      }
+     ],
+     "tray": [
+      {
+       "id": "0",
+       "print_status": 0,
+       "remain": 86,
+       "state": 27,
+       "tray_color": "0090DAFF",
+       "tray_sub_brands": "PLA Palette",
+       "tray_type": "PLA"
+      },
+      {
+       "id": "1",
+       "print_status": 0,
+       "state": 0
+      },
+      {
+       "id": "2",
+       "print_status": 0,
+       "remain": 88,
+       "state": 27,
+       "tray_color": "E24585FF",
+       "tray_sub_brands": "PLA Palette",
+       "tray_type": "PLA"
+      },
+      {
+       "id": "3",
+       "print_status": 0,
+       "state": 0
+      },
+      {
+       "id": "4",
+       "print_status": 0,
+       "remain": 92,
+       "state": 27,
+       "tray_color": "FCE300FF",
+       "tray_sub_brands": "PLA Palette",
+       "tray_type": "PLA"
+      },
+      {
+       "id": "5",
+       "print_status": 0,
+       "state": 0
+      },
+      {
+       "id": "6",
+       "print_status": 0,
+       "remain": 90,
+       "state": 27,
+       "tray_color": "000000FF",
+       "tray_sub_brands": "PLA Palette",
+       "tray_type": "PLA"
+      },
+      {
+       "id": "7",
+       "print_status": 0,
+       "state": 0
+      },
+      {
+       "id": "8",
+       "print_status": 1,
+       "remain": 80,
+       "state": 27,
+       "tray_color": "FFFFFFFF",
+       "tray_sub_brands": "PLA Palette",
+       "tray_type": "PLA"
+      }
+     ]
+    }
+   ],
+   "tray_now": "8",
+   "tray_tar": "8",
+   "tray_pre": "8"
+  }
+ }
+}

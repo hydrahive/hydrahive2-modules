@@ -230,7 +230,31 @@ describe("Drucker (nur lesen)", () => {
     expect(html).toContain("studio.printer_no_code")
     expect(html).toContain("studio.printer_no_start")
     expect(html).not.toMatch(/print_start|Druck starten/)
+    expect(html).toContain("studio.printer_camera")
+    expect(html).not.toContain("<img")                          // Kamerabild erst auf Klick, nie Dauerstrom
     expect(fmtMinutes(5)).toBe("5 min")
+  })
+  it("voller H3C-Status: Kammer, Schicht, Auftrag, Platte, Fehler/HMS, AMS mit aktivem Slot", () => {
+    const html = renderToStaticMarkup(<PrinterTab onChanged={() => {}} printers={[{
+      id: "d1", name: "H3C", host: "192.168.1.50", serial: "ABC", model: "H3C", created_at: 1, last_seen_at: 2,
+      has_access_code: true, status: {
+        gcode_state: "RUNNING", subtask_name: "hh_halter2", layer_num: 12, total_layer_num: 400, mc_percent: 19,
+        mc_remaining_time: 42, nozzle_temper: 220, nozzle_target_temper: 220, bed_temper: 55, bed_target_temper: 55,
+        chamber_temper: 30, plate: { id: "P0103", name: "Textured PEI" }, lights: { chamber_light: "on" },
+        print_error: { code: "0300_400C", text: "Die Aufgabe wurde abgebrochen." },
+        hms: [{ code: "0300_0100_0001_0007", text: "Heizbett defekt", severity: "fatal" }],
+        ams: [
+          { unit: "32", slot: 0, empty: false, material: "PLA", name: "PLA Palette", color: "#0090DA", remain: 86, active: false },
+          { unit: "32", slot: 1, empty: true, material: null, name: null, color: null, remain: null, active: false },
+          { unit: "32", slot: 8, empty: false, material: "PLA", name: null, color: "#FFFFFF", remain: 80, active: true },
+        ],
+      },
+    }]} />)
+    for (const s of ["hh_halter2", "12 / 400", "19 % · 42 min", "30 °C", "Textured PEI", "studio.printer_light_on",
+      "0300_400C: Die Aufgabe wurde abgebrochen.", "HMS 0300_0100_0001_0007: Heizbett defekt", "PLA 86 %", "studio.printer_ams_empty",
+      "background:#0090DA"]) expect(html).toContain(s)
+    expect(html.match(/data-active="true"/g)?.length).toBe(1)
+    expect(html).toMatch(/data-slot="8" data-active="true"/)
   })
 })
 
@@ -241,7 +265,7 @@ describe("Texte", () => {
   })
   it("jeder im Studio benutzte Schlüssel studio.* existiert", () => {
     const dir = new URL(".", import.meta.url).pathname
-    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx",
+    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx", "PrinterDetails.tsx",
       "JobBar.tsx", "ModelProps.tsx", "ModelsTab.tsx"]
     const used = new Set<string>()
     for (const f of files) {

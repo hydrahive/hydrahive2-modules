@@ -5,9 +5,9 @@ Befehls-JSON nach OpenBambuAPI (`mqtt.md`, Context7 `/doridian/openbambuapi`, na
   print.project_file    -> Druckstart von einer schon hochgeladenen Datei (`url: ftp:///<name>`).
   print.pause / .resume / .stop -> ohne Parameter.
 
-Status-Feldnamen werden NICHT geraten: `raw` enthält den vollen Report, `summary` nur die belegten Felder
-(nozzle_temper, bed_temper, mc_percent, gcode_state, ams). H3C-Felder (9-Werkzeug-Wechsler) sind in OpenBambuAPI
-NICHT einzeln dokumentiert -- alles, was im Report sonst noch steht, bleibt in `raw` und wird nicht entfernt.
+Status-Feldnamen werden NICHT geraten: `raw` enthält den vollen Report, `summarize` nur die am echten H3C
+gemessenen Felder (siehe `summary.py`) -- alles, was im Report sonst noch steht, bleibt in `raw` und wird nicht
+entfernt.
 
 `mqtt_port` ist nur für Tests gedacht (Fake-Gerät auf einem freien Port statt 8883); in Betrieb bleibt es beim
 Standard.
@@ -18,15 +18,11 @@ import json
 import logging
 
 from ..errors import Bild3dError
-from . import mqtt
+from . import mqtt, summary
 
 logger = logging.getLogger(__name__)
 
 PUSHALL_SEQ = "0"
-_SUMMARY_KEYS = ("nozzle_temper", "nozzle_target_temper", "bed_temper", "bed_target_temper",
-                  "mc_percent", "mc_remaining_time", "gcode_state", "gcode_file", "layer_num",
-                  "total_layer_num")
-
 
 def _bad(detail: str) -> Bild3dError:
     return Bild3dError("bild3d_printer_protocol_error", detail)
@@ -42,16 +38,9 @@ def _parse_report(payload: bytes) -> dict:
     return data
 
 
-def summarize(raw: dict) -> dict:
-    """Nur die belegten Felder (siehe Modul-Docstring); `ams` wird unverändert durchgereicht (auch H3C-Felder,
-    die OpenBambuAPI nicht einzeln dokumentiert -- nicht wegfiltern, siehe Auftrag)."""
-    report = raw.get("print", raw) if isinstance(raw, dict) else {}
-    if not isinstance(report, dict):
-        report = {}
-    summary = {k: report[k] for k in _SUMMARY_KEYS if k in report}
-    if "ams" in report:
-        summary["ams"] = report["ams"]
-    return summary
+def summarize(raw: dict, model: str = "") -> dict:
+    """Belegte Felder des Reports (Details in `summary.py`); der volle Report bleibt in `raw`/`last_status_json`."""
+    return summary.summarize(raw, model)
 
 
 async def fetch_status(*, host: str, serial: str, password: str, known_fingerprint: str | None,

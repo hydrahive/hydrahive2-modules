@@ -13,7 +13,7 @@ import asyncio
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query, require_session_principal
 from hydrahive.api.middleware.errors import coded
 
@@ -21,7 +21,7 @@ from .. import clock
 from ..errors import Bild3dError
 from ..images import read_regular_file
 from ..paths import resolve_inside
-from . import client, credentials, ftps, net_guard, store
+from . import camera, client, credentials, ftps, net_guard, store
 
 router = APIRouter()
 CAPABILITY = "module.bild3d"
@@ -66,7 +66,7 @@ def _view(p: dict, *, with_code_state: bool = True) -> dict:
     if p.get("last_status_json"):
         import json
         try:
-            out["status"] = client.summarize(json.loads(p["last_status_json"]))
+            out["status"] = client.summarize(json.loads(p["last_status_json"]), p.get("model") or "")
         except ValueError:
             out["status"] = None
     return out
@@ -173,13 +173,28 @@ async def test_connection(printer_id: str, who: Who) -> dict:
         store.update(printer_id, cert_fingerprint=fingerprint)
     import json
     store.update(printer_id, last_status_json=json.dumps(raw)[:200_000], last_seen_at=clock.now())
-    return {"ok": True, "status": client.summarize(raw)}
+    return {"ok": True, "status": client.summarize(raw, printer.get("model") or "")}
 
 
 @router.get("/printers/{printer_id}/status")
 def get_status(printer_id: str, who: Who) -> dict:
     printer = _owned_or_404(who, printer_id)
     return _view(printer)
+
+
+@router.get("/printers/{printer_id}/camera")
+async def camera_snapshot(printer_id: str, who: Who) -> Response:
+    """Ein JPEG-Standbild der Druckerkamera (nur lesen, nie dauerhaft gestreamt). Token auch als Query (`<img>`)."""
+    printer = _owned_or_404(who, printer_id)
+    code = _access_code_or_400(who, printer)
+    try:
+        data, fingerprint = await camera.snapshot(host=printer["host"], serial=printer["serial"], password=code,
+                                                   known_fingerprint=printer["cert_fingerprint"])
+    except Bild3dError as exc:
+        _err(exc, status_code=status.HTTP_502_BAD_GATEWAY)
+    if fingerprint and fingerprint != printer["cert_fingerprint"]:
+        store.update(printer_id, cert_fingerprint=fingerprint)
+    return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/printers/{printer_id}/upload")

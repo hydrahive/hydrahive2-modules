@@ -30,7 +30,7 @@ from hydrahive.tools import REGISTRY, ToolContext, register_module_tools
 MODULE_DIR = Path(__file__).resolve().parents[1]
 ALL3 = sorted(["image_to_3d", "image_to_3d_status", "print_colors", "print_prepare", "print_prepare_status",
                "web3d_vendor"])                                               # bild3d.agents (admin_only)
-ALL_WITH_PRINTER = sorted(ALL3 + ["printer_list", "printer_status", "printer_upload"])  # + bild3d.printer (S4a)
+ALL_WITH_PRINTER = sorted(ALL3 + ["printer_camera", "printer_list", "printer_status", "printer_upload"])  # + bild3d.printer (S4a)
 
 
 def run(coro):
@@ -138,7 +138,7 @@ def test_register_meldet_alle_werkzeuge_und_sie_passen_zum_manifest(registered):
     capability = next(c for c in manifest.capabilities if c.id == "bild3d.agents")
     assert sorted(capability.tools) == ALL3
     printer_capability = next(c for c in manifest.capabilities if c.id == "bild3d.printer")
-    assert sorted(printer_capability.tools) == ["printer_list", "printer_status", "printer_upload"]
+    assert sorted(printer_capability.tools) == ["printer_camera", "printer_list", "printer_status", "printer_upload"]
     assert sorted(manifest.agent_areas[0]["tools"]) == ALL3
     assert REGISTRY["image_to_3d"].module_id == "bild3d" and REGISTRY["image_to_3d_status"].module_id == "bild3d"
     assert REGISTRY["web3d_vendor"].module_id == "bild3d" and REGISTRY["print_colors"].module_id == "bild3d"
