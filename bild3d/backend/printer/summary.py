@@ -34,7 +34,7 @@ def _list(value) -> list:
 def _int(value) -> int | None:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):            # OverflowError: int(float('inf'))
         return None
 
 

@@ -70,8 +70,11 @@ def _status(args: dict, ctx: ToolContext) -> dict:
     if not printer.get("last_status_json"):
         return {"id": printer_id, "status": None, "note": "noch kein Status eingetroffen (Poller läuft alle 30s)"}
     import json
-    return {"id": printer_id, "status": client.summarize(json.loads(printer["last_status_json"]), printer.get("model") or ""),
-            "last_seen_at": printer["last_seen_at"]}
+    try:
+        status = client.summarize(json.loads(printer["last_status_json"]), printer.get("model") or "")
+    except ValueError:                                          # wie routes._view: kaputter Stand -> kein Status
+        status = None
+    return {"id": printer_id, "status": status, "last_seen_at": printer["last_seen_at"]}
 
 
 async def _printer_status(args: dict, ctx: ToolContext) -> ToolResult:

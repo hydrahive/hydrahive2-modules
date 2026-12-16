@@ -30,7 +30,7 @@ def _bad(detail: str) -> Bild3dError:
 
 def _parse_report(payload: bytes) -> dict:
     try:
-        data = json.loads(payload.decode("utf-8", errors="strict"))
+        data = json.loads(payload.decode("utf-8", errors="strict"), parse_constant=lambda _c: None)  # NaN/Infinity -> None
     except (UnicodeDecodeError, ValueError) as exc:
         raise _bad("Report ist kein gültiges JSON") from exc
     if not isinstance(data, dict):

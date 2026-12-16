@@ -174,6 +174,14 @@ def test_printer_status_noch_kein_status_eingetroffen(workspace, admin):
     assert result.success and result.output["status"] is None
 
 
+def test_printer_status_kaputter_gespeicherter_status_ist_kein_absturz(workspace, admin):
+    """Review 780ba4a5: kaputtes `last_status_json` -> status None (wie routes._view), kein Ausnahme-Abbruch."""
+    pid = make_printer(admin)
+    printer_store.update(pid, last_status_json="{kaputt", last_seen_at=1.0)
+    result = run(printer_tools.PRINTER_STATUS.execute({"printer_id": pid}, ctx_for(admin, workspace)))
+    assert result.success and result.output["status"] is None and result.output["last_seen_at"] == 1.0
+
+
 def test_m2_upload_folgt_keinem_symlink(tmp_path):
     """Review #504 M2: Lesen mit O_NOFOLLOW – ein Symlink (auch nach der Prüfung getauscht) wird nicht gelesen."""
     from backend.errors import Bild3dError

@@ -103,3 +103,14 @@ def test_kaputte_felder_brechen_nichts():
 def test_leerer_report():
     assert client.summarize({}) == {"ams": [], "hms": [], "print_error": None, "lights": {}}
     assert client.summarize("kaputt") == {"ams": [], "hms": [], "print_error": None, "lights": {}}
+
+
+def test_summary_uebersteht_unendlich():
+    """M2: `Infinity`/`NaN` im Report (json erlaubt sie) dürfen weder Parser noch Zusammenfassung sprengen."""
+    raw = client._parse_report(b'{"print": {"print_error": Infinity, "layer_num": 3, "hms": [{"attr": NaN, "code": 1}],'
+                               b' "device": {"ctc": {"info": {"temp": -Infinity}}}}}')
+    assert raw["print"]["print_error"] is None
+    out = client.summarize(raw)
+    assert out["layer_num"] == 3 and out["print_error"] is None and out["hms"] == []
+    from backend.printer import summary
+    assert summary._int(float("inf")) is None and summary._int(float("-inf")) is None

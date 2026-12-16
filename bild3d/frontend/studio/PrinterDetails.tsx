@@ -41,7 +41,7 @@ function AmsSlots({ trays }: { trays: PrinterTray[] }) {
             className={`flex items-center gap-1.5 rounded-[4px] border px-1.5 py-1 text-[11px] ${
               tr.active ? "border-[#69d7ff]/70 bg-[#163248]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}
             title={tr.active ? t("studio.printer_ams_active") : undefined}>
-            <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-white/30"
+            <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-[#e8eef8]/30"
               style={{ background: tr.color ?? "transparent" }} />
             <span className="text-[#9aa7bc]">{tr.slot + 1}</span>
             {tr.empty
