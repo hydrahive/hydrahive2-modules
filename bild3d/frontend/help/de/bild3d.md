@@ -76,7 +76,9 @@ AMS-Belegung (je Slot Farbe, Material und Rest in %; der Slot, der gerade in der
 **Verbindung prüfen** fragt den Drucker im LAN ab und aktualisiert den Zustand; dafür muss ein Zugangscode gespeichert
 sein. **Drucker anlegen** öffnet eine Maske mit Name, IP-Adresse (nur im eigenen Netz), Seriennummer und
 **Zugangscode** (Passwortfeld, LAN-Zugangscode vom Druckerdisplay). Der Code wird verschlüsselt im Zugangsdaten-Speicher
-abgelegt und nie wieder angezeigt; ohne Drucker steht die Maske gleich offen. **Drucken starten geht auf der Seite nicht**.
+abgelegt und nie wieder angezeigt; ohne Drucker steht die Maske gleich offen. Knöpfe für Prüfung und Druckstart hat
+der Reiter noch nicht; die Schnittstelle dafür steht (siehe „Drucker: Prüfung vor dem Druck“ unten), die eigene
+Drucker-Seite folgt.
 
 **Meldungen auf der Vitrine:** Ist das Modul Vitrine installiert, erscheint dort eine Karte, wenn ein Druck fertig ist
 („Drucker: <Auftrag> fertig“), abgebrochen wurde oder fehlschlägt, und bei jeder neuen Fehler-/HMS-Meldung des Druckers
@@ -103,7 +105,7 @@ Die ausführliche Liste: Bildname, **Zustand** (*wartet*, *wird berechnet*, *wir
 ## Mit Buddy und Agenten
 
 Der Bereich **3D-Werkstatt** enthält sechs Werkzeuge (`image_to_3d`, `image_to_3d_status`, `web3d_vendor`, `print_colors`,
-`print_prepare`, `print_prepare_status`); die vier Drucker-Werkzeuge (`printer_list`, `printer_status`, `printer_upload`, `printer_camera`) haben eine eigene Freigabe (siehe „Drucker“). Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
+`print_prepare`, `print_prepare_status`); die fünf Drucker-Werkzeuge (`printer_list`, `printer_status`, `printer_upload`, `printer_camera`, `printer_precheck`) haben eine eigene Freigabe (siehe „Drucker“). Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
 **und** sein Besitzer die Freigabe hat (Admin oder freigegeben). Beides ist nötig, auch für Admins.
 
 ### `image_to_3d` – Auftrag starten
@@ -274,42 +276,60 @@ Die Seite muss über einen Webserver geöffnet werden, nicht direkt als Datei. D
   beschädigt), `bild3d_bad_input` (ungültige Eingabe), `bild3d_queue_full` (schon fünf Aufträge aktiv), `bild3d_timeout`
   (Zeitlimit), `bild3d_forbidden` (keine Freigabe).
 
-## Drucker (Vorbereitung)
+## Drucker: hochladen, prüfen, drucken
 
-**Wichtig vorab: Das ist noch nicht am echten Gerät getestet.** Diese Etappe (S4a) ist nur Backend und gegen ein
-nachgebautes Fake-Gerät geprüft, nicht gegen einen echten Bambu Lab H3C. Was unten als „geht“ beschrieben ist, ist der
-Stand nach dem Protokoll (OpenBambuAPI, MQTT/FTPS), nicht am Gerät gemessen. Bis zur echten Messung gilt alles mit
-Vorbehalt.
+Am echten Bambu Lab H3C (ohne SD-Karte, LAN- und Developer-LAN-Modus an) am 16.12.2026 gemessen: Status, AMS,
+Kamera, Upload und Druckstart funktionieren lokal, ohne Bambu-Cloud.
 
-### Was vorbereitet ist
+### Was geht
 
-- Admins können im Projekt einen Drucker anlegen: Name, **IP im eigenen Netz**, Seriennummer, Modell und der
-  **Zugangscode** (LAN Access Code, steht am Display des Druckers). Der Zugangscode landet nie in der normalen
-  Datenbank, sondern im Kern-Credential-Store, und taucht in keiner Antwort und keinem Log auf.
-- Der Drucker-**Status** (Temperaturen, Fortschritt, AMS) wird alle 30 Sekunden automatisch per MQTT abgefragt.
-- Eine Datei (`.3mf` oder `.gcode.3mf`) lässt sich auf den Drucker **hochladen** (FTPS).
-- Ein Druck lässt sich **starten, pausieren, fortsetzen und stoppen** – aber nur über die Seite, mit ausdrücklicher
-  Bestätigung (`confirm=true`, Datei und Druckplatte). Ein Agent hat dafür **kein Werkzeug** und kann nie selbst
-  drucken.
+- Admins legen einen Drucker an: Name, **IP im eigenen Netz**, Seriennummer, Modell und der **Zugangscode** (LAN
+  Access Code vom Display). Der Code liegt nur im Zugangsdaten-Speicher und taucht in keiner Antwort und keinem Log auf.
+- Der **Status** (Temperaturen, Fortschritt, AMS, Hotends, Fehler) wird alle 30 Sekunden per MQTT abgefragt.
+- **Hochladen** (`.3mf`/`.gcode.3mf` aus dem Projekt-Workspace) geht standardmäßig über den **Datei-Tunnel TCP 6000**
+  in den internen Speicher des Druckers. Das braucht **keine SD-Karte**. Der alte Weg über FTPS (Port 990) ist nur
+  noch für Drucker mit SD-Karte da (`transport: ftps`); ohne SD-Karte lehnt der H3C ihn ab (553).
 
-### Was dafür am Drucker nötig ist (nicht bestätigt)
+### Prüfung vor dem Druck
 
-- Der Drucker muss im **Nur-LAN-Modus** oder **Developer-Modus** laufen, damit MQTT/FTPS lokal erreichbar sind. Ohne
-  das geht nichts. Im Nur-LAN-Modus funktionieren Bambu-Handy-App und -Cloud laut Herstellerangaben nicht mehr.
-- Der Host muss in einem **privaten Netz** liegen (RFC1918, Link-Local, ULA oder Loopback) – eine öffentliche Adresse
-  wird vom Modul immer abgelehnt, egal was im Netz tatsächlich erreichbar wäre.
-- Seit Anfang 2025 hat Bambu Lab eine **„Authorization Control“** in der Firmware: Ein Druckstart über das Netz kann
-  eine zusätzliche Freigabe am Drucker selbst verlangen, auch wenn Zugangscode und Netzwerk stimmen. Ob und wie das
-  beim H3C genau greift, ist **nicht bestätigt** – es kann sein, dass ein Druckstart über dieses Modul am Gerät
-  trotzdem scheitert, bis diese Freigabe geklärt ist.
-- Status lesen per MQTT soll laut den bekannten Quellen auch bei aktiver Authorization Control weiter gehen; auch das
-  ist für den H3C nicht eigens bestätigt.
+Bevor gedruckt wird, prüft das Modul die Datei gegen den Drucker, **wie er gerade ist** (Status frisch abgefragt):
+
+- Je Filament steht in der Datei, welche Düse es druckt (Düse = `group_id`+1). Diese Düse muss es geben, sie muss
+  **geladen** sein und die **geladene Farbe** muss zur Filamentfarbe passen.
+- Die **Hotend-Typen** der Datei (Standard, High Flow, TPU) müssen den eingebauten entsprechen, sonst bricht der Drucker
+  ab (Fehler `0500_80D0`).
+- Die Datei muss für den H3C gesliced sein (`printer_model_id` = `N10`) und die **Prüfsumme** des G-Codes muss stimmen.
+- Der Drucker darf nicht gerade drucken.
+- Speist eine Düse ein Filament nicht aus dem AMS 3H, ist das ein Problem (die Zuordnung zum Slot wäre unbekannt).
+
+Ergebnis ist eine Liste „Filament → Düse → geladen?“ mit **grün** oder **rot** und den Problemen in Klartext, z. B.
+„Filament 3 (#FCE300) → Düse 4: LEER“. Hinweise wie eine andere Zahl von Hotend-Plätzen oder eine unbekannte
+Druckplatte (dann wird „Textured PEI“ angenommen) sperren nicht, stehen aber dabei.
+Steht die Modell-ID falsch, legt die Prüfung mit „patchen“ eine Kopie `<name>_n10.gcode.3mf` **neben** der Datei an
+und prüft diese; das Original bleibt unverändert.
+
+### Drucken
+
+Ein Druck startet **nur** über die Seite mit deinem Login (nicht mit einem API-Schlüssel), **nur** mit ausdrücklicher
+Bestätigung **und nur bei grüner Prüfung**. Der Start prüft dieselbe Datei noch einmal live, lädt genau diese Datei
+über den Tunnel hoch und startet sie (`brtc://emmc/<name>`). Die Zuordnung Filament → AMS-Slot (`ams_mapping`) und die
+Druckplatte kommen dabei automatisch aus der Prüfung. Ist sie rot, wird **nichts** hochgeladen und **nichts** gestartet
+(Fehler `bild3d_printer_precheck_failed` mit der Problemliste).
+
+Pausieren, Fortsetzen und Stoppen gehen ebenfalls nur mit Login.
+
+### Was am Drucker nötig ist
+
+- **LAN-Modus** und **Developer-LAN-Modus** müssen an sein, sonst nimmt der Drucker keine Steuerbefehle an.
+- Der Drucker muss in einem **privaten Netz** liegen; eine öffentliche Adresse wird immer abgelehnt.
 
 ### Sicherheit
 
 - Ein zweiter Zugangscode oder ein geändertes Zertifikat gilt immer als Fehler, nie als stilles Weiterverbinden
   (TOFU: der erste Kontakt merkt sich das Zertifikat, jede Abweichung danach bricht ab).
-- Ein Agent darf Drucker nur **lesen** und Dateien **hochladen** – niemals drucken. Das ist bewusst getrennt von der
-  Freigabe für die 3D-Werkstatt selbst (eigene Funktion **„Agentenwerkzeuge des Druckers“**).
+- Alle drei Verbindungen (MQTT 8883, Tunnel 6000, FTPS 990) prüfen dasselbe gemerkte Zertifikat des Druckers.
+- Ein Agent darf Drucker nur **lesen**, Dateien **hochladen** und **prüfen** (`printer_precheck`) – niemals drucken.
+  Ein Werkzeug zum Starten gibt es absichtlich nicht. Das ist getrennt von der Freigabe für die 3D-Werkstatt selbst
+  (eigene Funktion **„Agentenwerkzeuge des Druckers“**).
 
-*Stand: 3D-Werkstatt (bild3d) 0.7.0, 04.12.2026*
+*Stand: 3D-Werkstatt (bild3d) 0.9.0, 16.12.2026*
