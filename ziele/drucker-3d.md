@@ -1,6 +1,6 @@
 # Zieldokument: 3D-Druck-Modul „Druckwerkstatt“ (Bambu Lab H3C)
 
-> **Status:** ENTWURF – wartet auf Tills Freigabe (Entscheidungen D1–D3 unten)
+> **Status:** ENTWURF – D1 und D5 von Till entschieden (16.12.2026, 10:13); D2–D4, D6 Vorschläge Buddy, gelten bis Widerspruch
 > **Verbindlich für:** jeden Auftrag am Modul `druckwerkstatt` in `hydrahive2-modules`.
 > **Regel:** Fertig ist eine Etappe erst, wenn ihre Abnahme-Punkte **an Tills echtem Drucker** erfüllt sind.
 > Grüne Tests allein zählen nicht.
@@ -15,11 +15,13 @@ Drucke **aus HydraHive heraus entstehen lassen**, also Idee/Bild/Maße → 3D-Mo
 
 | Baustein | Ergebnis | Beleg |
 |---|---|---|
-| Drucker | Bambu Lab H3C, `192.168.178.204`, SN `32XC9B06B692100529`, LAN-Modus an, Developer-LAN-Modus **aus** | TLS-Zertifikat, MQTT |
+| Drucker | Bambu Lab H3C, `192.168.178.204`, SN `32XC9B06B692100529`, LAN-Modus + **Developer-LAN-Modus an** (Till, 16.12. 10:13), **keine SD-Karte** | TLS-Zertifikat, MQTT |
 | MQTT lesen (8883, TLS, `bblp` + Access Code) | ✅ `pushall` liefert 102 Felder: Zustand, %, Restzeit, Schicht, Temperaturen, Lüfter, AMS 3H (9 Slots, Typ/Farbe/Rest-%), HMS-Fehler, xcam-KI-Überwachung, Licht, Firmware je Werkzeug | `_work/bambu/probe.py`, `report.json` |
 | Kamera (RTSPS 322, `/streaming/live/1`) | ✅ ffmpeg holt ein Standbild in 1680×1080 | `_work/bambu/frame.jpg` |
-| FTPS (990, vsFTPd 3.0.5) | 🟡 Login klappt, alle Ordner leer; Drucker meldet `sdcard=false`. **Ob Hochladen ohne SD-Karte geht, ist offen** | `ftp_probe*.py` |
-| MQTT steuern | ❓ nicht getestet (Druck lief). Laut ha-bambulab-README braucht die aktuelle Firmware dafür den **Developer-LAN-Modus** | README greghesp/ha-bambulab |
+| FTPS (990, vsFTPd 3.0.5) | ❌ für Upload unbrauchbar ohne SD: Login klappt, `STOR` → `553 Could not create file` | `ftp_up.py` |
+| **Datei-Tunnel TCP :6000** (TLS, Login `bblp`+Code) | ✅ **Upload ohne SD-Karte** in den internen Speicher (`storage:"emmc"` → `/userdata/model/history/<name>`): 434 KB in 0,12 s, `result 0`; `REQUEST_MEDIA_ABILITY` meldet `storage:[emmc,udisk]`, `allow_internal_model_download:true`; `LIST_INFO type:model` listet die Dateien (auch Tills eigene Drucke) | `_work/bambu/t6000.py` (eigener Code nach Protokollbeschreibung) |
+| MQTT steuern | ✅ mit Developer-LAN-Modus: `system.ledctrl` Kammerlicht aus/an → `result: success`, `lights_report` folgt. Druckstart (`print.project_file`) **nicht** getestet – braucht Tills Ja | `_work/bambu/ctrl.py` |
+| CAD-Sandbox ohne Incus | ✅ `bwrap` 0.11.1 (vorhanden): `--unshare-all` → kein Netz; nur eigenes venv + Ausgabeordner sichtbar, übrige Workspaces/`/srv` unsichtbar; CadQuery-Halter läuft darin | Test 16.12. |
 | Slicer | ✅ BambuStudio v02.09.02.65 (AGPL, AppImage) läuft **headless per CLI** mit H3C-Profilen: STL → `.gcode.3mf` in < 1 s (Halter 50 min, Axolotl 1 h 7 min geschätzt) | `_work/bambu/slicer/` |
 | CadQuery (Apache-2.0) | ✅ parametrischer Wandhalter per Python → STL, maßgenau | `_work/bambu/cad/halter.py` |
 | TRELLIS-image-large (MIT) | ✅ auf RTX 5060 Ti: **17,5 s** Generierung, **Spitze 10,7 GB VRAM**, Laden 86 s (erstmalig mit Download), Mesh wasserdicht. Qualität: Pose und Grundform stimmen, feine Teile (Kiemen, Zehen) klumpig/verschmolzen, Oberfläche körnig. **Als Figur mit Stützen druckbar, aber nur mit Nachbearbeitung schön** | `generated/trellis-axolotl-test2.jpg` |
@@ -71,20 +73,20 @@ BambuStudio nur als **externes Programm** aufrufen (AGPL), nicht einbinden/verä
   Reports), Zustand im Speicher + Verlauf in DB. Kamera-Standbilder per ffmpeg auf Abruf, nie dauerhaft streamen.
 - **Werkstatt-Worker** (Ort siehe D5; nicht im Kern-venv): Jobs „CAD ausführen“, „Bild→3D“, „Aufbereiten“,
   „Slicen“. Warteschlange mit genau **einem** GPU-Job gleichzeitig; Modell nach Leerlauf entladen (VRAM freigeben).
-- **CAD-Ausführung:** Agent schreibt CadQuery-Code → Ausführung **in einer Sandbox** (kein Netz, Zeit-/Speicherlimit,
-  nur Arbeitsordner), Ergebnis STL + Vorschaubild.
+- **CAD-Ausführung:** Agent schreibt CadQuery-Code → Ausführung in **bubblewrap** (`--unshare-all`, `--tmpfs /var`, nur venv
+  read-only + Ausgabeordner rw, Zeit-/Speicherlimit per `timeout`/`prlimit`), Ergebnis STL + Vorschaubild.
 - **Aufbereiten:** Ausrichten (Z-oben), auf Zielmaß skalieren, Standfläche planen, wasserdicht prüfen/reparieren,
   Mindestwandstärke prüfen, Vorschau aus 4 Ansichten.
 - **Slicen:** BambuStudio-CLI mit H3C-Profilen (Düse/Prozess/Filament wählbar, Filament aus AMS-Belegung vorschlagen).
-- **Auftrag:** `.gcode.3mf` hochladen (FTPS) → Druck starten (MQTT `project_file`) – nur nach Bestätigung.
+- **Auftrag:** `.gcode.3mf` über **TCP :6000** hochladen (chunked, `storage:"emmc"`, Pipeline ohne Zwischen-Antworten, MD5 im letzten Chunk) → Druck starten per MQTT `print.project_file` (Vorlage `PRINT_PROJECT_FILE_TEMPLATE` in ha-bambulab `commands.py`; URL-Schema für emmc-Dateien beim ersten Start klären) – nur nach Bestätigung.
 - **Geheimnisse:** Access Code im Credential-/Secret-Store, nie in Ausgaben.
 - **Abhängigkeiten im Installer:** apt-Pakete aus Stolperstein 1, BambuStudio-AppImage (Version festnageln, Prüfsumme),
   Worker-venv mit torch cu128 + TRELLIS-Abhängigkeiten nur **optional** (Schalter „3D aus Bild“), Modelle ~4,3 GB
   (TRELLIS 3,1 GB + DINOv2 1,13 GB + u2net 176 MB) lazy laden.
 
 **Reihenfolge-Abhängigkeiten:** Etappe 1 braucht nur Python (`paho-mqtt`) + ffmpeg (vorhanden) und kann sofort
-starten. Etappe 2/3 hängen an D1. Etappe 3 und 4 hängen an D5 (Werkstatt-Ort). P10 hängt zusätzlich an einem
-FTPS-Upload-Test **ohne SD-Karte** – ist das nicht möglich, braucht der Drucker eine microSD (Till).
+starten. D1 und D5 sind entschieden. P10 hängt nur noch an einem
+dem ersten echten Druckstart per MQTT (Upload über :6000 ist bewiesen).
 
 ## 6. Etappen und Abnahme
 
@@ -103,14 +105,14 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 ### Etappe 2 – Steuern (setzt D1 voraus)
 | # | Till kann … | Prüfung | Stand |
 |---|---|---|---|
-| P7 | Licht an/aus, Pause, Fortsetzen, Abbrechen, Geschwindigkeitsstufe | jede Aktion einmal am Drucker sichtbar; Abbrechen nur mit Rückfrage | ❌ |
+| P7 | Licht an/aus, Pause, Fortsetzen, Abbrechen, Geschwindigkeitsstufe | jede Aktion einmal am Drucker sichtbar; Abbrechen nur mit Rückfrage | 🟡 Licht ✅ (Spike) |
 | P8 | Agenten-Steuerung nur mit Freigabe `druckwerkstatt.control` und Bestätigung | Agent ohne Freigabe wird abgelehnt (Test + einmal live) | ❌ |
 
 ### Etappe 3 – Slicen und Drucken
 | # | Till kann … | Prüfung | Stand |
 |---|---|---|---|
 | P9 | eine STL/3MF hochladen und mit H3C-Profil slicen lassen (Düse, Qualität, Filament wählbar) | Ergebnis mit Druckzeit + Vorschau-PNG; Zeit plausibel zu BambuStudio am PC | ✅ Spike (CLI) |
-| P10 | den Auftrag an den Drucker schicken und nach Bestätigung starten | Druck startet real; erscheint in Etappe-1-Status | ❌ (FTPS-Upload ohne SD offen) |
+| P10 | den Auftrag an den Drucker schicken und nach Bestätigung starten | Druck startet real; erscheint in Etappe-1-Status | 🟡 Upload ✅ (:6000), Start ungetestet |
 | P11 | einen Druck nach Ende als Zeitraffer bekommen (Drucker-Zeitraffer oder eigene Standbilder je Schicht → Video) | Video eines echten Drucks im Modul | ❌ |
 
 ### Etappe 4 – Erzeugen
@@ -131,11 +133,11 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 
 | # | Frage | Wer | Stand |
 |---|---|---|---|
-| D1 | **Developer-LAN-Modus einschalten?** Nötig für Etappe 2/3 (Steuern, Druck starten). Preis: Bambu Handy und Cloud-Fernüberwachung gehen nicht mehr | Till | offen |
+| D1 | Developer-LAN-Modus | Till | **an** (16.12.) |
 | D2 | Druck **starten** nur durch Tills Klick/„ja“, Agenten bereiten nur vor | Vorschlag Buddy | offen |
 | D3 | Modulname „Druckwerkstatt“ (id `druckwerkstatt`) | Vorschlag Buddy | offen |
 | D4 | TRELLIS-Teil optional (eigener Schalter, ~15 GB Platte für venv + Modelle) | Vorschlag Buddy | offen |
-| D5 | **Wo läuft die Werkstatt?** (a) Worker-Prozess mit eigenem venv auf dem Host, GPU direkt; CAD-Code in Sandbox (bubblewrap/nsjail) – oder (b) eigener Incus-Container mit durchgereichter GPU (Muster `zerlegewerkstatt`), Slicer + TRELLIS + CadQuery darin, Host bleibt sauber. **Vorschlag Buddy: (b)** – Agenten-Code (CadQuery) und 15 GB GPU-Stack gehören nicht auf den Host; apt-Pakete für BambuStudio auch nicht. Kostet: GPU-Passthrough einrichten (Admin), Container-Start ~Sekunden | Till | offen |
+| D5 | **Wo läuft die Werkstatt?** (a) Worker-Prozess mit eigenem venv auf dem Host, GPU direkt; CAD-Code in Sandbox (bubblewrap/nsjail) – oder (b) eigener Incus-Container mit durchgereichter GPU (Muster `zerlegewerkstatt`), Slicer + TRELLIS + CadQuery darin, Host bleibt sauber. **Vorschlag Buddy: (b)** – Agenten-Code (CadQuery) und 15 GB GPU-Stack gehören nicht auf den Host; apt-Pakete für BambuStudio auch nicht. Kostet: GPU-Passthrough einrichten (Admin), Container-Start ~Sekunden | Till | **ohne Incus → Host** (16.12.): Worker-Prozess mit eigenem venv unter dem Moduldatenordner, CAD in bwrap; BambuStudio-apt-Pakete (Stolperstein 1) über den Installer |
 | D6 | Wohin gehen Meldungen (P5) standardmäßig? Vorschlag: Vitrine-Display + Discord-DM; Mail nur bei Fehler | Vorschlag Buddy | offen |
 
 ## 8. Lizenzen (geprüft über GitHub-API/LICENSE-Dateien, 16.12.2026)
@@ -151,4 +153,5 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 | xformers | GitHub meldet NOASSERTION – **nicht geprüft** | Worker; vor Release prüfen |
 | CadQuery | Apache-2.0 | CAD-Sandbox |
 | nvdiffrast | NVIDIA, nur nicht-kommerziell | **nicht verwenden** |
+| ClusterM/open-bamboo-networking | AGPL-3.0 | nur **Protokollbeschreibung** (research/06.04, 08.14, 09.06) gelesen; Code selbst geschrieben, nichts übernommen |
 | Hunyuan3D 2.x | schließt EU aus | **nicht verwenden** |
