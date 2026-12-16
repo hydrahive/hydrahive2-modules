@@ -140,7 +140,7 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 | # | Till kann … | Prüfung | Stand |
 |---|---|---|---|
 | P7 | Licht an/aus, Pause, Fortsetzen, Abbrechen, Geschwindigkeitsstufe | jede Aktion einmal am Drucker sichtbar; Abbrechen nur mit Rückfrage | 🟡 Licht ✅ (Spike) |
-| P8 | Agenten-Steuerung nur mit Freigabe `druckwerkstatt.control` und Bestätigung | Agent ohne Freigabe wird abgelehnt (Test + einmal live) | ❌ |
+| P8 | Agenten-Steuerung nur mit Freigabe `bild3d.printer` (bzw. neue `bild3d.printer_control`) und Bestätigung | Agent ohne Freigabe wird abgelehnt (Test + einmal live) | ❌ |
 
 ### Etappe 3 – Slicen und Drucken
 | # | Till kann … | Prüfung | Stand |
