@@ -61,8 +61,9 @@ def test_gleicher_fingerprint_geht_weiter_normal(bambu_device):
 
 def test_pause_resume_stop_und_project_file_kommen_beim_fake_an(bambu_device):
     run(client.start_print(host="127.0.0.1", serial=bambu_device.serial, password=bambu_device.access_code,
-                            known_fingerprint=None, remote_file="modell.3mf",
-                            plate_gcode="Metadata/plate_1.gcode", mqtt_port=bambu_device.mqtt_port))
+                            known_fingerprint=None, remote_file="modell.gcode.3mf", ams_mapping=[34, 36],
+                            ams_mapping2=[{"ams_id": 32, "slot_id": 6}, {"ams_id": 32, "slot_id": 8}],
+                            bed_type="textured_plate", mqtt_port=bambu_device.mqtt_port))
     run(client.pause_print(host="127.0.0.1", serial=bambu_device.serial, password=bambu_device.access_code,
                             known_fingerprint=None, mqtt_port=bambu_device.mqtt_port))
     run(client.resume_print(host="127.0.0.1", serial=bambu_device.serial, password=bambu_device.access_code,
@@ -71,8 +72,21 @@ def test_pause_resume_stop_und_project_file_kommen_beim_fake_an(bambu_device):
                            known_fingerprint=None, mqtt_port=bambu_device.mqtt_port))
     commands = [c["command"] for c in bambu_device.mqtt_broker.commands]
     assert commands == ["project_file", "pause", "resume", "stop"]
-    assert bambu_device.mqtt_broker.commands[0]["url"] == "ftp:///modell.3mf"
-    assert bambu_device.mqtt_broker.commands[0]["param"] == "Metadata/plate_1.gcode"
+    first = bambu_device.mqtt_broker.commands[0]
+    assert first["url"] == "brtc://emmc/modell.gcode.3mf" and first["file"] == "modell.gcode.3mf"
+    assert first["md5"] == "from_sd_card" and first["param"] == "Metadata/plate_1.gcode"
+    assert first["use_ams"] is True and first["ams_mapping"] == [34, 36] and first["subtask_name"] == "modell"
+    assert first["ams_mapping2"] == [{"ams_id": 32, "slot_id": 6}, {"ams_id": 32, "slot_id": 8}]
+    assert first["bed_type"] == "textured_plate"
+
+
+def test_start_print_ohne_ams_mapping_sendet_nichts(bambu_device):
+    with pytest.raises(Bild3dError) as err:
+        run(client.start_print(host="127.0.0.1", serial=bambu_device.serial, password=bambu_device.access_code,
+                                known_fingerprint=None, remote_file="modell.gcode.3mf", ams_mapping=[],
+                                ams_mapping2=[], bed_type="textured_plate", mqtt_port=bambu_device.mqtt_port))
+    assert err.value.code == "bild3d_printer_precheck_failed"
+    assert bambu_device.mqtt_broker.commands == []
 
 
 def test_upload_zertifikatswechsel_ist_fehler(bambu_device):
