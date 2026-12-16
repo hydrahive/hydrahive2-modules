@@ -1,6 +1,6 @@
 # Zieldokument: 3D-Druck mit dem Bambu Lab H3C – Ausbau des Moduls `bild3d` („3D-Werkstatt“)
 
-> **Status:** ENTWURF – D1 und D5 von Till entschieden (16.12.2026, 10:13); D2–D4, D6 Vorschläge Buddy, gelten bis Widerspruch
+> **Status:** gültig – Etappe 1 als bild3d 0.8.0 gemergt (#519). **Ab 16.12. 20:20: Modul „komplett fertig“ (Till), Reihenfolge Stufe 1→5 aus `drucker-3d-maximal.md`, eigene Drucker-Seite, alle Materialien.** Neue Abnahme-Punkte §9 (D-Punkte).
 > **Verbindlich für:** jeden Auftrag am Drucker-/Druck-Teil des Moduls `bild3d` in `hydrahive2-modules`.
 > **Korrektur 16.12. 10:40 (Buddy):** Es gibt **kein** neues Modul `druckwerkstatt`. `bild3d` 0.7.1 (live) hat schon einen
 > Drucker-Teil (`backend/printer/`, Etappe S4 aus `ziele/bild3d-studio.md`). Dieses Dokument **ergänzt S4** um alles, was am
@@ -189,3 +189,61 @@ Legende: ✅ geht schon (Spike) · 🟡 teilweise · ❌ fehlt
 | nvdiffrast | NVIDIA, nur nicht-kommerziell | **nicht verwenden** |
 | ClusterM/open-bamboo-networking | AGPL-3.0 | nur **Protokollbeschreibung** (research/06.04, 08.14, 09.06) gelesen; Code selbst geschrieben, nichts übernommen |
 | Hunyuan3D 2.x | schließt EU aus | **nicht verwenden** |
+
+## 9. Lehren vom 16.12. (Druck-Tag) – verbindlich für alle Aufträge
+
+Referenz-Werkzeug (funktioniert am echten Drucker, ist die Vorlage für das Modul): `_work/bambu/h3c/h3c.py`
+und `_work/bambu/h3c/ANLEITUNG.md` (Workspace des Projekts Hydrahive DEV). Daten: `_work/bambu/report.json` (pushall-Mitschnitt).
+
+| # | Erkenntnis | Beleg |
+|---|---|---|
+| L1 | **Hotend-Typen:** `print.device.nozzle.info[]`: 9 Einträge, id 16..23 + id 0 (= gerade am Kopf). Typcode 2. Zeichen: `S`=Standard, `H`/`E`=High Flow, `U`=TPU High Flow; Tills H3C: 8× `HS01`, 1× `HT01` (TPU, Platz 8). **Display-Düse = `addr_id`+1.** `snow = 0x2000+Slot` → gespeist aus AMS-Slot, `0xFExx`/`0xFFxx` = leer | ha-bambulab (MIT) `models.py`; Messung |
+| L2 | Slice muss `extruder_nozzle_volume_type` = eingebaute Hotends haben (Tills: `Standard×7, TPU285, Standard`), sonst Abbruch `0500_80D0` | Druck 1 Hydra |
+| L3 | **Düsenwahl macht NICHT die Firmware:** `<filament group_id=N>` in `slice_info.config` = Werkzeug `TN` = Display-Düse N+1. Die BambuStudio-CLI 02.09.02.65 liest die Zuordnung aus **`Metadata/model_settings.config` `<plate>` `filament_map_mode`** – steht dort `Auto For Flush`, verteilt sie selbst 0..n (→ Druck mit leeren Düsen). Richtig: dort UND in `project_settings` `Nozzle Manual` + `filament_nozzle_map` (0-basierter Platz je Filament, Mischfilament = Platz der 1. Komponente) + `filament_volume_maps` | Druck 2 Hydra (leere Düsen 2/4), Farbtest danach korrekt; BambuStudio `MultiNozzleUtils.cpp` |
+| L4 | **Vor-Druck-Prüfung Pflicht:** je Filament Düse (`group_id`+1) muss genau diese Farbe geladen haben (Farbabstand), Hotend-Typen passen, `printer_model_id`=N10, G-Code-MD5 stimmt. Start nur wenn grün | `h3c.py check` |
+| L5 | `ams_mapping` = 28 + Slot je echtem Filament (AMS 3H `ams_id` 32), `ams_mapping2` = `[{ams_id:32, slot_id}]`; Mischfarben bekommen keinen Eintrag. Tills Belegung: Düse 1 blau (Slot 0), 3 pink (2), 5 gelb (4), 7 schwarz (6), 9 weiß (8) | Bambuddy `tray_ids.py` (nur gelesen, AGPL) bestätigt 28+Slot |
+| L6 | Mischfarben: bis 2–3 Komponenten, max 64 Mischfarben/Druck (`MAX_MIXED_FILAMENT_COUNT`), Sublayer (`enable_mixed_color_sublayer`), Z-Verlauf (`filament_mixed_gradient`, Bereich 0.1–0.9). **Gemessene Mischfarben** liegen dem Slicer bei: `resources/filament_mixing/standard_color_recipes.json` (Modus CMYKW = exakt Bambu PLA Palette C/M/Y/K/W = Tills Spulen). Farbmodell `FilamentMixerModel.hpp` ist **MIT** (übernehmbar) | Farbstreifen-Druck 16.12. (66 Kacheln + 3 Verläufe, sauber); Till: Mischen läuft über Nacht zuverlässig |
+| L7 | Phasen-Texte `stg_cur`: Liste aus pybambu `CURRENT_STAGE_IDS` (MIT), z. B. 39 = Düsen-Versatz kalibrieren (bei Mehrfarb-Drucken ~5–15 min) | `h3c/stages.json` |
+| L8 | Kamera: Standbild via ffconcat über stdin (URL nie als Argument) | `bild3d/backend/printer/camera.py` (schon gemergt) |
+| L9 | Bild→3D-Figuren (Hunyuan/TRELLIS) sind als Form zu grob für schöne Figuren; Bemalung nach Regeln wirkt wie Farbkleckse (Hydra v2 von Till verworfen). Figuren-Pfad nur mit klarer Qualitätswarnung | Till 16.12. 20:17 |
+
+## 10. Etappen „Modul komplett“ (D-Punkte, je Auftrag eine Etappe)
+
+Legende wie §6. Jede Etappe = eigener PR auf `hydrahive2-modules`, CI grün, **Beleg am echten Drucker**.
+Druckstart/stop/pause durch Agenten **nur nach Tills ausdrücklichem Ja** im Chat (D2 gilt).
+
+### D-Etappe A – Sicher drucken (Stufe 1)
+| # | Till kann … | Prüfung |
+|---|---|---|
+| D1 | eine fertige `.gcode.3mf` über das Modul an den Drucker schicken – Upload über **TCP :6000** (emmc), kein FTPS mehr nötig | Upload einer echten Datei, `result 0`, Datei erscheint in der Dateiliste des Druckers |
+| D2 | vor dem Start sieht er die **Vor-Druck-Prüfung** (L4) mit klarer Liste „Farbe → Düse → geladen?“; rot = Start gesperrt | Test mit Tills Fehlerdatei (Düse 2/4 leer → rot) und der korrigierten (grün) – beide liegen in `_work/bambu/slicer/outMC4` bzw. `outMC5` |
+| D3 | den Druck **starten** (`brtc://emmc/…`, `ams_mapping` automatisch aus Belegung, L5) – nur nach Bestätigung | ein echter kurzer Druck (Farbtest-Datei `_work/bambu/slicer/outFT/farbtest_n10.gcode.3mf`, 23 min) startet und läuft, nach Tills Ja |
+| D4 | Pause/Weiter/Stop/Licht/Geschwindigkeit aus dem Modul | jede Aktion einmal am Gerät, Stop mit Rückfrage |
+| D5 | **Hotend-Regal** (9 Plätze: Typ, Flow, geladene Farbe, Quelle, Verschleiß) und **Phase** deutsch im Status | Werte = Display |
+
+### D-Etappe B – Eigene Drucker-Seite (Till: „mit eigener Seite“)
+| # | Till kann … | Prüfung |
+|---|---|---|
+| D6 | eine eigene Seite „Drucker“ im Modul öffnen: Live-Status, **Live-Kamera** (Standbild-Folge reicht, z. B. alle 2 s, nur solange die Seite offen ist), AMS 3H mit 9 Slots + Hotend-Regal wie am Gerät angeordnet, Fortschritt/Restzeit/Schicht/Phase, Fehler deutsch | Screenshot der Seite während eines echten Drucks |
+| D7 | auf der Seite: Datei wählen → Prüfung → Start (mit Bestätigungsdialog), Steuerknöpfe | Bedienung einmal live |
+| D8 | Druckverlauf (Archiv): Name, Dauer, Ergebnis, Gramm je Farbe, Endbild der Kamera | 2 echte Drucke im Verlauf |
+
+### D-Etappe C – Auto-Slicen (Stufe 2)
+| # | Till kann … | Prüfung |
+|---|---|---|
+| D9 | STL/3MF/STEP hochladen → automatisch ausrichten/anordnen → slicen mit H3C-Profil; Qualität, Material (PLA/PETG/TPU/… „alle die gehen“), Stützen, Füllung wählbar | Halter-STL wird gesliced, Zeit/Gramm/Vorschau-PNG plausibel |
+| D10 | Hotend-Typen und Düsen-Zuordnung kommen **automatisch aus dem Live-Drucker** (L1–L3); Material nur auf passende Hotends (TPU → HT01) | Slice + Prüfung (D2) grün ohne Handarbeit |
+| D11 | gespeicherte **Rezepte** (Profil+Material+Platte) → „mit Rezept X drucken“ | ein Rezept anlegen und nutzen |
+
+### D-Etappe D – Farben (Stufe 3)
+| # | Till kann … | Prüfung |
+|---|---|---|
+| D12 | bemalte 3MF / Modellfarben werden automatisch auf geladene Spulen gemappt; fehlende Farben → Vorschlag Mischung aus **gemessener** Tabelle (L6) oder Hinweis „lade Farbe X in Düse Y“ | eine bunte 3MF mit 1 fehlenden Farbe |
+| D13 | Mischfarben-Editor (Komponenten, Verhältnis, Verlauf) mit Vorschaufarbe aus dem MIT-Farbmodell/der Messtabelle | eine Mischung anlegen, slicen, drucken |
+| D14 | Farbtest-Streifen per Knopf (alle geladenen Spulen + Mischungen) | wie Druck 16.12. |
+
+### D-Etappe E – Leitstand (Stufe 4)
+D15 Warteschlange mit „Platte leer?“-Bestätigung · D16 AMS-3H-Trocknen · D17 Spulenlager (Rest aus `remain_g`, Verbrauch aus `used_g`) · D18 Zeitraffer (P11) · D19 Temperaturen/Lüfter/Kammerheizung.
+
+### D-Etappe F – KI (Stufe 5)
+D20 Agent-Werkzeuge für alles oben (Start immer mit Bestätigung) · D21 CadQuery-Funktionsteile (P12) · D22 Fehlererkennung auf dem Kamerabild (Spaghetti, „druckt ohne Filament“) → Pause + Vitrine · D23 Platte-leer-Erkennung vor dem Start.
