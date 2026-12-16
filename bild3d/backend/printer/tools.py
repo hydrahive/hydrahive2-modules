@@ -1,7 +1,7 @@
 """Agentenwerkzeuge der Drucker-Anbindung: NUR lesend + vorbereitend (Zieldokument §4: „Agenten dürfen höchstens
 vorbereiten und Status lesen“).
 
-`printer_list`, `printer_status`: lesen.
+`printer_list`, `printer_status`, `printer_camera` (Standbild nach `bild3d/printer/` im Workspace): lesen.
 `printer_upload`: lädt eine Datei aus dem Workspace auf den Drucker hoch, startet aber NICHTS. Ein Werkzeug
 zum Druckstart gibt es absichtlich NICHT -- das geht nur über die Seite (`printer/routes.py` `start_print`)
 mit `confirm=true` durch einen Menschen.
@@ -18,8 +18,8 @@ from hydrahive.tools.base import Tool, ToolContext, ToolResult
 
 from ..errors import Bild3dError
 from ..images import read_regular_file
-from ..paths import resolve_inside
-from . import client, credentials, ftps, net_guard, store
+from ..paths import printer_snaps_dir, relative_to_workspace, resolve_inside
+from . import camera, client, credentials, ftps, net_guard, store
 
 CAPABILITY = "bild3d.printer"
 MAX_UPLOAD_BYTES = ftps.MAX_UPLOAD_BYTES
@@ -70,8 +70,11 @@ def _status(args: dict, ctx: ToolContext) -> dict:
     if not printer.get("last_status_json"):
         return {"id": printer_id, "status": None, "note": "noch kein Status eingetroffen (Poller läuft alle 30s)"}
     import json
-    return {"id": printer_id, "status": client.summarize(json.loads(printer["last_status_json"])),
-            "last_seen_at": printer["last_seen_at"]}
+    try:
+        status = client.summarize(json.loads(printer["last_status_json"]), printer.get("model") or "")
+    except ValueError:                                          # wie routes._view: kaputter Stand -> kein Status
+        status = None
+    return {"id": printer_id, "status": status, "last_seen_at": printer["last_seen_at"]}
 
 
 async def _printer_status(args: dict, ctx: ToolContext) -> ToolResult:
@@ -125,6 +128,53 @@ async def _printer_upload(args: dict, ctx: ToolContext) -> ToolResult:
     })
 
 
+def _prepare_camera(args: dict, ctx: ToolContext) -> tuple[dict, str]:
+    user_id = _require_allowed(ctx)
+    printer_id = (args.get("printer_id") or "").strip()
+    if not printer_id:
+        raise Bild3dError("bild3d_printer_bad_input", "printer_id fehlt")
+    printer = _owned_or_fail(user_id, ctx.user_id, printer_id)
+    code = credentials.get_access_code(ctx.user_id, printer_id)
+    if not code:
+        raise Bild3dError("bild3d_printer_code_missing")
+    return printer, code
+
+
+def _save_snapshot(workspace: Path, data: bytes) -> Path:
+    """Exklusiv anlegen (`O_EXCL|O_NOFOLLOW`) in `bild3d/printer/`, nie über eine vorhandene Datei oder einen Link."""
+    import os
+    import time
+
+    folder = printer_snaps_dir(workspace)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    for n in range(1, 50):
+        path = folder / (f"kamera-{stamp}.jpg" if n == 1 else f"kamera-{stamp}-{n}.jpg")
+        try:
+            fd = os.open(path, flags, 0o644)
+        except FileExistsError:
+            continue
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        return path
+    raise Bild3dError("bild3d_post_failed", "zu viele Kamerabilder in derselben Sekunde")
+
+
+async def _printer_camera(args: dict, ctx: ToolContext) -> ToolResult:
+    try:
+        printer, code = await asyncio.to_thread(_prepare_camera, args or {}, ctx)
+        data, fingerprint = await camera.snapshot(host=printer["host"], serial=printer["serial"], password=code,
+                                                   known_fingerprint=printer["cert_fingerprint"])
+        if fingerprint and fingerprint != printer["cert_fingerprint"]:
+            store.update(printer["id"], cert_fingerprint=fingerprint)
+        workspace = Path(ctx.workspace)
+        path = await asyncio.to_thread(_save_snapshot, workspace, data)
+    except Bild3dError as err:
+        return _fail(err)
+    return ToolResult.ok({"ok": True, "output_file": str(path),
+                          "path": relative_to_workspace(workspace, path), "bytes": len(data)})
+
+
 PRINTER_LIST = Tool(
     name="printer_list",
     description="Listet die eigenen Bambu-Drucker (nur lesen).",
@@ -135,8 +185,9 @@ PRINTER_LIST = Tool(
 
 PRINTER_STATUS = Tool(
     name="printer_status",
-    description="Liest den zuletzt bekannten Status eines eigenen Druckers (Temperaturen, Fortschritt, AMS). "
-                "Der Status kommt aus dem periodischen Poller (alle 30s), nicht live.",
+    description="Liest den zuletzt bekannten Status eines eigenen Druckers: Zustand, Fortschritt, Restzeit, "
+                "Schicht, Dateiname, Düse/Bett/Kammer, AMS-Slots (Material, Farbe, Rest-%, aktiv), Platte, Licht, "
+                "Fehler/HMS mit deutschem Text. Kommt aus dem Poller (alle 30s), nicht live.",
     schema={"type": "object", "properties": {
         "printer_id": {"type": "string", "description": "ID des Druckers (siehe printer_list)."},
     }, "required": ["printer_id"]},
@@ -156,4 +207,15 @@ PRINTER_UPLOAD = Tool(
     category="3d",
 )
 
-PRINTER_TOOLS = [PRINTER_LIST, PRINTER_STATUS, PRINTER_UPLOAD]
+PRINTER_CAMERA = Tool(
+    name="printer_camera",
+    description="Holt ein aktuelles Standbild der Druckerkamera (nur lesen) und legt es als JPEG im Workspace "
+                "unter bild3d/printer/ ab; das Bild erscheint im Chat.",
+    schema={"type": "object", "properties": {
+        "printer_id": {"type": "string", "description": "ID des Druckers (siehe printer_list)."},
+    }, "required": ["printer_id"]},
+    execute=_printer_camera,
+    category="3d",
+)
+
+PRINTER_TOOLS = [PRINTER_LIST, PRINTER_STATUS, PRINTER_UPLOAD, PRINTER_CAMERA]

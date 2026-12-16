@@ -55,6 +55,9 @@ TEXTS: dict[str, str] = {
     "bild3d_printer_confirm_required": (
         "Ein Druckstart braucht `confirm=true` sowie Datei und Platte. Ein Agent darf nie selbst drucken."),
     "bild3d_printer_file_too_large": "Die Datei ist größer als das Limit für den Upload.",
+    "bild3d_printer_camera_failed": (
+        "Das Kamerabild des Druckers ließ sich nicht holen. Läuft der Drucker und ist LAN-Liveview an?"),
+    "bild3d_printer_ffmpeg_missing": "`ffmpeg` fehlt auf diesem Server. Ein Admin muss es installieren.",
 }
 
 CODES = frozenset(TEXTS)

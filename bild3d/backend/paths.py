@@ -103,8 +103,17 @@ def print_dir(workspace: Path) -> Path:
 
 def uploads_dir(workspace: Path) -> Path:
     """`<workspace>/bild3d/uploads` – wird (inkl. `bild3d`) angelegt; jede Ebene darf kein Symlink und keine Datei sein."""
+    return _bild3d_subdir(workspace, "uploads")
+
+
+def printer_snaps_dir(workspace: Path) -> Path:
+    """`<workspace>/bild3d/printer` – Kamera-Standbilder des Werkzeugs `printer_camera`, Absicherung wie `uploads_dir`."""
+    return _bild3d_subdir(workspace, "printer")
+
+
+def _bild3d_subdir(workspace: Path, name: str) -> Path:
     base = workspace.resolve() / "bild3d"
-    target = base / "uploads"
+    target = base / name
     for level in (base, target):
         try:
             info = os.lstat(level)
@@ -112,5 +121,5 @@ def uploads_dir(workspace: Path) -> Path:
             level.mkdir(mode=0o755)
             continue
         if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-            raise _fail("`bild3d/uploads` ist kein normaler Ordner")
+            raise _fail(f"`bild3d/{name}` ist kein normaler Ordner")
     return target

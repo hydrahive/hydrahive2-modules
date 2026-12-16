@@ -3,7 +3,8 @@
 Fragt jeden angelegten Drucker einmal je Lauf ab und legt den Rohstatus in `last_status_json`/`last_seen_at`
 ab. Fehler je Drucker werden zurückhaltend geloggt (kein Zugangscode, keine rohen Fehlertexte vom Drucker) und
 beenden nicht den Lauf -- ein kaputter Drucker darf die anderen nicht aufhalten. Läuft kein Drucker, kehrt der
-Tick sofort zurück (kein unnötiger Aufwand).
+Tick sofort zurück (kein unnötiger Aufwand). Nach jeder Abfrage prüft `notify.check`, ob eine Vitrine-Karte fällig
+ist (Druckende, Abbruch, neuer Fehler/HMS).
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import logging
 
 from .. import clock
 from ..errors import Bild3dError
-from . import client, credentials, store
+from . import client, credentials, notify, store
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,10 @@ async def _poll_one(printer: dict) -> None:
     if fingerprint and fingerprint != printer["cert_fingerprint"]:
         fields["cert_fingerprint"] = fingerprint
     store.update(pid, **fields)
+    try:
+        notify.check(printer, raw)
+    except Exception as exc:                                        # noqa: BLE001 -- Meldungen nie wichtiger als der Status
+        logger.warning("bild3d: Meldungen für Drucker %s fehlgeschlagen (%s)", pid, type(exc).__name__)
 
 
 async def tick() -> None:

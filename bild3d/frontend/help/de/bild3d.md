@@ -69,9 +69,19 @@ Strg+Z / Strg+Y außerhalb der Eingabefelder) nehmen Änderungen an den Einstell
 
 ### Drucker
 
-Zeigt deine eingetragenen Drucker mit dem zuletzt gelesenen Zustand (Düse und Bett in °C, Fortschritt und Restzeit).
+Zeigt deine eingetragenen Drucker mit dem zuletzt gelesenen Zustand: Auftrag (Dateiname), Fortschritt und Restzeit,
+Schicht, Düse, Bett und Kammer in °C, Platte, Kammerlicht, Fehler und HMS-Meldungen mit deutschem Text und die
+AMS-Belegung (je Slot Farbe, Material und Rest in %; der Slot, der gerade in der Düse steckt, ist hervorgehoben).
+**Kamerabild** holt ein einzelnes Standbild der Druckerkamera (kein Dauerstrom).
 **Verbindung prüfen** fragt den Drucker im LAN ab und aktualisiert den Zustand; dafür muss ein Zugangscode gespeichert
-sein. Einen Drucker eintragen geht im Moment über einen Agenten oder die API, **Drucken starten geht auf der Seite nicht**.
+sein. **Drucker anlegen** öffnet eine Maske mit Name, IP-Adresse (nur im eigenen Netz), Seriennummer und
+**Zugangscode** (Passwortfeld, LAN-Zugangscode vom Druckerdisplay). Der Code wird verschlüsselt im Zugangsdaten-Speicher
+abgelegt und nie wieder angezeigt; ohne Drucker steht die Maske gleich offen. **Drucken starten geht auf der Seite nicht**.
+
+**Meldungen auf der Vitrine:** Ist das Modul Vitrine installiert, erscheint dort eine Karte, wenn ein Druck fertig ist
+(„Drucker: <Auftrag> fertig“), abgebrochen wurde oder fehlschlägt, und bei jeder neuen Fehler-/HMS-Meldung des Druckers
+(z. B. „mögliche Spaghetti entdeckt“). Jede Meldung kommt nur einmal, auch nach einem Neustart nicht erneut. Discord oder
+Mail gibt es dafür nicht.
 
 ### Alle Aufträge
 
@@ -93,7 +103,7 @@ Die ausführliche Liste: Bildname, **Zustand** (*wartet*, *wird berechnet*, *wir
 ## Mit Buddy und Agenten
 
 Der Bereich **3D-Werkstatt** enthält sechs Werkzeuge (`image_to_3d`, `image_to_3d_status`, `web3d_vendor`, `print_colors`,
-`print_prepare`, `print_prepare_status`); die drei Drucker-Werkzeuge haben eine eigene Freigabe (siehe „Drucker“). Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
+`print_prepare`, `print_prepare_status`); die vier Drucker-Werkzeuge (`printer_list`, `printer_status`, `printer_upload`, `printer_camera`) haben eine eigene Freigabe (siehe „Drucker“). Ein Agent bekommt sie nur, wenn der Bereich im Agenten eingeschaltet ist
 **und** sein Besitzer die Freigabe hat (Admin oder freigegeben). Beides ist nötig, auch für Admins.
 
 ### `image_to_3d` – Auftrag starten

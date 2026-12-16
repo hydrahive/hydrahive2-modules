@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
-import { bild3dApi } from "../api"
+import { bild3dApi, printerCameraUrl } from "../api"
 import { errText } from "../errors"
-import { fmtMinutes } from "./studioView"
+import { PrinterAddForm } from "./PrinterAddForm"
+import { PrinterDetails } from "./PrinterDetails"
 import type { Printer } from "./types"
 import { Note, Row, Section } from "./ui"
 
@@ -12,12 +13,13 @@ interface Props {
   onChanged: () => void
 }
 
-/** Reiter „Drucker“ (S4, nur lesen): eingetragene Drucker, letzter Status, „Verbindung prüfen“.
- *  Druckstart gibt es hier bewusst noch nicht – er kommt als eigener Dialog mit Bestätigung, wenn der H3C da ist. */
+/** Reiter „Drucker“: Drucker anlegen (Maske, Code nur hin), eingetragene Drucker, letzter Status mit AMS/HMS, „Verbindung prüfen“ und ein
+ *  Kamerabild auf Klick (nie Dauerstrom). Druckstart gibt es hier bewusst noch nicht (eigener Dialog mit Bestätigung). */
 export function PrinterTab({ printers, onChanged }: Props) {
   const { t } = useTranslation("bild3d")
   const [busy, setBusy] = useState("")
   const [msg, setMsg] = useState<{ id: string; tone: "info" | "bad"; text: string } | null>(null)
+  const [cam, setCam] = useState<{ id: string; nonce: number; state: "loading" | "ok" | "bad" } | null>(null)
 
   async function test(p: Printer) {
     setBusy(p.id)
@@ -34,7 +36,12 @@ export function PrinterTab({ printers, onChanged }: Props) {
   }
 
   if (printers.length === 0) {
-    return <Section title={t("studio.printer_title")}><Note>{t("studio.printer_none")}</Note></Section>
+    return (
+      <Section title={t("studio.printer_title")}>
+        <Note>{t("studio.printer_none")}</Note>
+        <PrinterAddForm onAdded={onChanged} startOpen />
+      </Section>
+    )
   }
   return (
     <Section title={t("studio.printer_title")}>
@@ -48,22 +55,29 @@ export function PrinterTab({ printers, onChanged }: Props) {
                 <span className="text-[11px] text-[#9aa7bc]">{p.model || "Bambu Lab"}</span>
               </div>
               <Row k={t("studio.printer_state")} v={s?.gcode_state ?? t("studio.printer_unknown")} />
-              {s && (
-                <>
-                  <Row k={t("studio.printer_nozzle")} v={`${s.nozzle_temper ?? "–"} / ${s.nozzle_target_temper ?? "–"} °C`} />
-                  <Row k={t("studio.printer_bed")} v={`${s.bed_temper ?? "–"} / ${s.bed_target_temper ?? "–"} °C`} />
-                  {typeof s.mc_percent === "number" && <Row k={t("studio.printer_progress")} v={`${s.mc_percent} % · ${fmtMinutes(s.mc_remaining_time)}`} />}
-                </>
-              )}
+              {s && <PrinterDetails s={s} />}
               {!p.has_access_code && <Note tone="warn">{t("studio.printer_no_code")}</Note>}
-              <CockpitButton disabled={busy === p.id || !p.has_access_code} onClick={() => test(p)}>
-                {busy === p.id ? t("studio.busy") : t("studio.printer_test")}
-              </CockpitButton>
+              <div className="flex flex-wrap gap-2">
+                <CockpitButton disabled={busy === p.id || !p.has_access_code} onClick={() => test(p)}>
+                  {busy === p.id ? t("studio.busy") : t("studio.printer_test")}
+                </CockpitButton>
+                <CockpitButton disabled={!p.has_access_code || (cam?.id === p.id && cam.state === "loading")}
+                  onClick={() => setCam({ id: p.id, nonce: Date.now(), state: "loading" })}>
+                  {cam?.id === p.id && cam.state === "loading" ? t("studio.busy") : t("studio.printer_camera")}
+                </CockpitButton>
+              </div>
               {msg?.id === p.id && <Note tone={msg.tone}>{msg.text}</Note>}
+              {cam?.id === p.id && cam.state !== "bad" && (
+                <img src={printerCameraUrl(p.id, cam.nonce)} alt={t("studio.printer_camera_alt", { name: p.name })}
+                  className="w-full rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))]"
+                  onLoad={() => setCam({ ...cam, state: "ok" })} onError={() => setCam({ ...cam, state: "bad" })} />
+              )}
+              {cam?.id === p.id && cam.state === "bad" && <Note tone="bad">{t("studio.printer_camera_failed")}</Note>}
             </li>
           )
         })}
       </ul>
+      <PrinterAddForm onAdded={onChanged} />
       <Note>{t("studio.printer_no_start")}</Note>
     </Section>
   )

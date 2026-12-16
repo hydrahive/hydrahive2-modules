@@ -14,6 +14,8 @@ const de = {
   bild3d_printer_unreachable: "Der Drucker ist nicht erreichbar oder antwortet nicht rechtzeitig.",
   bild3d_printer_auth_failed: "Der Drucker hat den Zugangscode abgelehnt.",
   bild3d_printer_cert_mismatch: "Das Zertifikat des Druckers hat sich geändert – Verbindung abgebrochen. Bitte prüfen.",
+  bild3d_printer_camera_failed: "Das Kamerabild des Druckers ließ sich nicht holen.",
+  bild3d_printer_ffmpeg_missing: "ffmpeg fehlt auf dem Server. Ein Admin muss es installieren.",
 }
 const en = {
   bild3d_job_not_found: "This job does not exist.",
@@ -28,6 +30,8 @@ const en = {
   bild3d_printer_unreachable: "The printer is not reachable or does not answer in time.",
   bild3d_printer_auth_failed: "The printer rejected the access code.",
   bild3d_printer_cert_mismatch: "The printer certificate changed – connection aborted. Please check.",
+  bild3d_printer_camera_failed: "Could not fetch the printer camera image.",
+  bild3d_printer_ffmpeg_missing: "ffmpeg is missing on the server. An admin has to install it.",
 }
 
 let done = false

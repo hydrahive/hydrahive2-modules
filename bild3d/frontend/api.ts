@@ -12,6 +12,14 @@ export interface CreateJobOptions {
   quality?: "fast" | "good"
 }
 
+/** Neuer Drucker (P1). `access_code` geht nur hin, die Antwort meldet nur `has_access_code`. */
+export interface PrinterCreate {
+  name: string
+  host: string
+  serial: string
+  access_code: string
+}
+
 export const bild3dApi = {
   jobs: (pid: string): Promise<Job[]> => api.get<Job[]>(`${P(pid)}/jobs`),
   cancel: (pid: string, id: string): Promise<{ ok: boolean }> =>
@@ -36,6 +44,7 @@ export const bild3dApi = {
     api.post(`${P(pid)}/printprep/${encodeURIComponent(id)}/cancel`, {}),
 
   printers: (): Promise<Printer[]> => api.get<Printer[]>(`${BASE}/printers`),
+  printerCreate: (body: PrinterCreate): Promise<Printer> => api.post<Printer>(`${BASE}/printers`, body),
   printerTest: (id: string): Promise<{ ok: boolean }> => api.post(`${BASE}/printers/${encodeURIComponent(id)}/test`, {}),
 }
 
@@ -43,6 +52,11 @@ function withToken(path: string): string {
   const token = useAuthStore.getState().token
   if (!token) return path
   return `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`
+}
+
+/** Kamera-Standbild eines Druckers für `<img>` (Token als Query); `nonce` erzwingt ein frisches Bild. */
+export function printerCameraUrl(id: string, nonce: number): string {
+  return withToken(`/api${BASE}/printers/${encodeURIComponent(id)}/camera?n=${nonce}`)
 }
 
 /** Kleine JPEG-Vorschau eines Bilds im Workspace (für `<img>`, darum Token als Query). */

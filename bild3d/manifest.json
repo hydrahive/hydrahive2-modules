@@ -1,8 +1,8 @@
 {
   "id": "bild3d",
   "name": "3D-Werkstatt",
-  "version": "0.7.1",
-  "description": "Wandelt ein Bild in ein 3D-Modell (.glb) im Workspace um und bereitet es für den 3D-Druck vor. Seite „3D-Werkstatt“ als 3D-Studio: Reiter, Szene mit H3C-Druckbett, Erzeugen, Druck vorbereiten, Drucker (nur lesen).",
+  "version": "0.8.0",
+  "description": "Wandelt ein Bild in ein 3D-Modell (.glb) im Workspace um und bereitet es für den 3D-Druck vor. Seite „3D-Werkstatt“ als 3D-Studio: Reiter, Szene mit H3C-Druckbett, Erzeugen, Druck vorbereiten, Drucker (nur lesen: Status, AMS, Kamerabild).",
   "icon": "Box",
   "nav_group": "working",
   "permissions": [],
@@ -32,7 +32,8 @@
       "tools": [
         "printer_list",
         "printer_status",
-        "printer_upload"
+        "printer_upload",
+        "printer_camera"
       ]
     }
   ],
@@ -70,13 +71,14 @@
         "en": "3D printer (read-only)"
       },
       "sentence": {
-        "de": "Drucker-Status lesen und Dateien hochladen (nur lokal, kein Druckstart durch den Agenten)",
-        "en": "Read printer status and upload files (local only, agent never starts a print)"
+        "de": "Drucker-Status und Kamerabild lesen, Dateien hochladen (nur lokal, kein Druckstart durch den Agenten)",
+        "en": "Read printer status and camera image, upload files (local only, agent never starts a print)"
       },
       "tools": [
         "printer_list",
         "printer_status",
-        "printer_upload"
+        "printer_upload",
+        "printer_camera"
       ]
     }
   ],

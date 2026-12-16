@@ -37,17 +37,43 @@ export interface PrepParams {
   hollow_mm: number
 }
 
+/** Ein AMS-Slot, wie `printer/summary.py` ihn liefert. */
+export interface PrinterTray {
+  unit: string
+  slot: number
+  empty: boolean
+  material: string | null
+  name: string | null
+  color: string | null
+  remain: number | null
+  active: boolean
+}
+
+export interface PrinterNotice {
+  code: string
+  text: string | null
+  severity?: string
+}
+
 export interface PrinterStatus {
   nozzle_temper?: number
   nozzle_target_temper?: number
   bed_temper?: number
   bed_target_temper?: number
+  chamber_temper?: number
+  chamber_target_temper?: number
   mc_percent?: number
   mc_remaining_time?: number
   gcode_state?: string
   gcode_file?: string
+  subtask_name?: string
   layer_num?: number
   total_layer_num?: number
+  plate?: { id: string; name: string | null }
+  ams?: PrinterTray[]
+  hms?: PrinterNotice[]
+  print_error?: PrinterNotice | null
+  lights?: Record<string, string>
 }
 
 export interface Printer {
