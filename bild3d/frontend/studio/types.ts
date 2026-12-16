@@ -49,6 +49,17 @@ export interface PrinterTray {
   active: boolean
 }
 
+/** Ein Hotend-Platz im Regal (D5), wie `printer/summary.py` ihn liefert. `nozzle` = Display-Nummer 1..9. */
+export interface PrinterHotend {
+  nozzle: number
+  type: string | null
+  flow: string
+  loaded: boolean
+  color: string | null
+  source_slot: number | null
+  wear: number | null
+}
+
 export interface PrinterNotice {
   code: string
   text: string | null
@@ -69,11 +80,16 @@ export interface PrinterStatus {
   subtask_name?: string
   layer_num?: number
   total_layer_num?: number
+  /** Geschwindigkeitsstufe 1..4 (leise/normal/sport/turbo). */
+  spd_lvl?: number
   plate?: { id: string; name: string | null }
   ams?: PrinterTray[]
   hms?: PrinterNotice[]
   print_error?: PrinterNotice | null
   lights?: Record<string, string>
+  hotends?: PrinterHotend[]
+  stage_id?: number | null
+  stage?: string | null
 }
 
 export interface Printer {

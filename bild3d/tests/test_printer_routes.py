@@ -179,47 +179,21 @@ def test_aendern_auf_oeffentlichen_host_wird_abgelehnt(client, world):
 
 def test_druckstart_ohne_confirm_wird_abgelehnt(client, world):
     printer = create_printer(client, world["h"], access_code=SECRET_CODE)
-    r = client.post(url(f"{printer['id']}/print"),
-                     json={"remote_file": "modell.3mf", "plate_gcode": "Metadata/plate_1.gcode"},
-                     headers=world["h"])
+    r = client.post(url(f"{printer['id']}/print"), json={"project_id": "p", "path": "a.gcode.3mf"},
+                    headers=world["h"])
     assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_printer_confirm_required"
 
 
-def test_druckstart_mit_confirm_aber_ohne_datei_oder_platte_wird_abgelehnt(client, world):
+def test_druckstart_mit_confirm_aber_ohne_datei_wird_abgelehnt(client, world):
     printer = create_printer(client, world["h"], access_code=SECRET_CODE)
     r = client.post(url(f"{printer['id']}/print"), json={"confirm": True}, headers=world["h"])
-    assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_printer_confirm_required"
-
-
-def test_druckstart_mit_confirm_gegen_fake_geraet_ist_ok(client, world, bambu_device, monkeypatch):
-    from backend.printer import routes as printer_routes
-
-    printer = create_printer(client, world["h"], host="127.0.0.1", serial=bambu_device.serial,
-                              access_code=bambu_device.access_code)
-
-    original_start_print = printer_routes.client.start_print       # vor dem Patchen sichern, sonst Rekursion
-
-    async def start_print_on_fake(*, host, serial, password, known_fingerprint, remote_file, plate_gcode,
-                                   use_ams=False):
-        return await original_start_print(host=host, serial=serial, password=password,
-                                           known_fingerprint=known_fingerprint, remote_file=remote_file,
-                                           plate_gcode=plate_gcode, use_ams=use_ams,
-                                           mqtt_port=bambu_device.mqtt_port)
-
-    monkeypatch.setattr(printer_routes.client, "start_print", start_print_on_fake)
-    r = client.post(url(f"{printer['id']}/print"),
-                     json={"confirm": True, "remote_file": "modell.3mf", "plate_gcode": "Metadata/plate_1.gcode"},
-                     headers=world["h"])
-    assert r.status_code == 200 and r.json() == {"ok": True}
-    commands = [c["command"] for c in bambu_device.mqtt_broker.commands]
-    assert commands == ["project_file"]
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_printer_bad_input"
 
 
 def test_druckstart_ohne_gespeicherten_code_ist_400(client, world):
     printer = create_printer(client, world["h"])                 # ohne access_code
     r = client.post(url(f"{printer['id']}/print"),
-                     json={"confirm": True, "remote_file": "a.3mf", "plate_gcode": "Metadata/plate_1.gcode"},
-                     headers=world["h"])
+                     json={"confirm": True, "project_id": "p", "path": "a.gcode.3mf"}, headers=world["h"])
     assert r.status_code == 400 and r.json()["detail"]["code"] == "bild3d_printer_code_missing"
 
 
@@ -277,7 +251,7 @@ def own_keys_file(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("action,body", [
-    ("print", {"confirm": True, "remote_file": "modell.3mf", "plate_gcode": "Metadata/plate_1.gcode"}),
+    ("print", {"confirm": True, "project_id": "x", "path": "a.gcode.3mf"}),
     ("resume", None), ("pause", None), ("stop", None),
     ("upload", {"project_id": "x", "path": "a.3mf"}),
 ])
@@ -294,15 +268,6 @@ def test_m1_api_key_darf_lesen(client, world, own_keys_file):
     create_printer(client, world["h"])
     key = _api_key(client, world["h"])
     assert client.get(url(), headers=key).status_code == 200
-
-
-@pytest.mark.parametrize("bad", [{"remote_file": "../x.3mf"}, {"remote_file": "a\r\nb.3mf"},
-                                 {"plate_gcode": "Metadata/plate_1.gcode;rm"}])
-def test_n7_druckstart_eingaben_nach_muster(client, world, bad):
-    printer = create_printer(client, world["h"], access_code="12345678")
-    body = {"confirm": True, "remote_file": "modell.3mf", "plate_gcode": "Metadata/plate_1.gcode", **bad}
-    r = client.post(url(f"{printer['id']}/print"), json=body, headers=world["h"])
-    assert r.status_code == 400
 
 
 def test_n8_seriennummer_nach_muster(client, world):

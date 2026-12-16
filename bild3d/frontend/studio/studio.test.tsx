@@ -20,6 +20,8 @@ import { ModelStrip } from "./ModelStrip"
 import { PrintBox } from "./PrintBox"
 import { SceneStatus } from "./SceneStatus"
 import { PrinterTab } from "./PrinterTab"
+import { flowShort } from "./PrinterHotends"
+import { controlsFor, PrinterControls, StopConfirm } from "./PrinterControls"
 import { bedLines, fitsH3C, fmtLength, fmtSize, frameFor, H3C, modelScale, viewPosition, volumeLines } from "./sceneMath"
 import { studioDe, studioEn } from "./i18n"
 import {
@@ -256,6 +258,77 @@ describe("Drucker (nur lesen)", () => {
     expect(html.match(/data-active="true"/g)?.length).toBe(1)
     expect(html).toMatch(/data-slot="8" data-active="true"/)
   })
+  it("D5: Phase deutsch und Hotend-Regal mit 9 Kacheln (Tills H3C: 1/3/5/7/9 belegt, 8 = TPU)", () => {
+    const farben: Record<number, [string, number]> = { 1: ["#0090DA", 0], 3: ["#E24585", 2], 5: ["#FCE300", 4], 7: ["#000000", 6], 9: ["#FFFFFF", 8] }
+    const hotends = Array.from({ length: 9 }, (_, i) => {
+      const n = i + 1
+      const f = farben[n]
+      return { nozzle: n, type: n === 8 ? "HT01" : "HS01", flow: n === 8 ? "TPU" : "Standard", loaded: !!f,
+        color: f ? f[0] : null, source_slot: f ? f[1] : null, wear: 0 }
+    })
+    const html = renderToStaticMarkup(<PrinterTab onChanged={() => {}} printers={[{
+      id: "d1", name: "H3C", host: "192.168.1.50", serial: "ABC", model: "H3C", created_at: 1, last_seen_at: 2,
+      has_access_code: true, status: { gcode_state: "RUNNING", stage: "Düsen-Versatz kalibrieren", stage_id: 39, hotends },
+    }]} />)
+    expect(html).toContain("studio.printer_stage")
+    expect(html).toContain("Düsen-Versatz kalibrieren")
+    expect(html).toContain("data-hotends")
+    expect(html.match(/data-nozzle="/g)?.length).toBe(9)
+    expect(html.match(/data-loaded="true"/g)?.length).toBe(5)
+    expect(html.match(/studio\.printer_hotend_empty/g)?.length).toBe(4)
+    for (const c of ["#0090DA", "#E24585", "#FCE300", "#000000", "#FFFFFF"]) expect(html).toContain(`background:${c}`)
+    expect(html).toMatch(/data-nozzle="8"[^>]*title="HT01 · TPU/)
+    expect(html).toContain(">TPU<")
+    expect(html).toContain(">S9<")                                // Düse 9 aus AMS-Slot 9 (Index 8)
+  })
+  it("D5: ohne Phase und ohne Regal (Leerlauf, alter Status) keine Zeile, keine Kacheln", () => {
+    const html = renderToStaticMarkup(<PrinterTab onChanged={() => {}} printers={[{
+      id: "d1", name: "H3C", host: "192.168.1.50", serial: "ABC", model: "H3C", created_at: 1, last_seen_at: 2,
+      has_access_code: true, status: { gcode_state: "FINISH", stage: null, stage_id: -1 },
+    }]} />)
+    expect(html).not.toContain("studio.printer_stage")
+    expect(html).not.toContain("data-hotends")
+    expect(flowShort("High Flow")).toBe("HF")
+    expect(flowShort("Standard")).toBe("S")
+  })
+})
+
+describe("Drucker steuern (DA4)", () => {
+  const base = { id: "d1", name: "H3C", host: "192.168.1.50", serial: "ABC", model: "H3C", created_at: 1, last_seen_at: 2, has_access_code: true }
+  it("Knöpfe je Zustand: läuft → Pause/Abbrechen/Tempo, pausiert → Weiter/Abbrechen/Tempo, fertig → nur Licht", () => {
+    expect(controlsFor("RUNNING")).toEqual({ pause: true, resume: false, stop: true, speed: true })
+    expect(controlsFor("PAUSE")).toEqual({ pause: false, resume: true, stop: true, speed: true })
+    expect(controlsFor("FINISH")).toEqual({ pause: false, resume: false, stop: false, speed: false })
+    expect(controlsFor(undefined)).toEqual({ pause: false, resume: false, stop: false, speed: false })
+    const run = renderToStaticMarkup(<PrinterControls onChanged={() => {}} p={{ ...base,
+      status: { gcode_state: "RUNNING", spd_lvl: 3, lights: { chamber_light: "on" } } }} />)
+    for (const k of ["studio.printer_pause", "studio.printer_stop", "studio.printer_speed", "studio.printer_light_switch_off"]) expect(run).toContain(k)
+    expect(run).not.toContain("studio.printer_resume")
+    expect(run.match(/<option/g)?.length).toBe(4)
+    expect(run).toMatch(/<option value="3" selected="">studio.printer_speed_3/)
+    expect(run).not.toContain("data-stop-confirm")                 // Rückfrage erst nach Klick
+    const paused = renderToStaticMarkup(<PrinterControls onChanged={() => {}} p={{ ...base, status: { gcode_state: "PAUSE", lights: { chamber_light: "off" } } }} />)
+    expect(paused).toContain("studio.printer_resume")
+    expect(paused).not.toContain("studio.printer_pause<")
+    expect(paused).toContain("studio.printer_light_switch_on")
+    const idle = renderToStaticMarkup(<PrinterControls onChanged={() => {}} p={{ ...base, status: { gcode_state: "FINISH" } }} />)
+    expect(idle).toContain("studio.printer_light_switch_on")
+    for (const k of ["studio.printer_pause", "studio.printer_resume", "studio.printer_stop", "data-speed"]) expect(idle).not.toContain(k)
+  })
+  it("Abbrechen: Rückfrage mit Ja/Nein; Stop geht nur mit confirm: true raus", () => {
+    const html = renderToStaticMarkup(<StopConfirm busy={false} onYes={() => {}} onNo={() => {}} />)
+    for (const k of ['role="alertdialog"', "studio.printer_stop_confirm", "studio.printer_stop_yes", "studio.printer_stop_no"]) expect(html).toContain(k)
+    const api = readFileSync(new URL("../api.ts", import.meta.url).pathname, "utf8")
+    expect(api).toMatch(/printerStop: [^\n]*\n\s*api\.post\(`\$\{BASE\}\/printers\/\$\{encodeURIComponent\(id\)\}\/stop`, \{ confirm: true \}\)/)
+    expect(api).toContain("/speed`, { level })")
+    expect(api).toContain("/light`, { on })")
+  })
+  it("ohne Zugangscode keine Steuerung im Reiter", () => {
+    const html = renderToStaticMarkup(<PrinterTab onChanged={() => {}} printers={[{ ...base, has_access_code: false, status: { gcode_state: "RUNNING" } }]} />)
+    expect(html).not.toContain("data-printer-controls")
+    const mit = renderToStaticMarkup(<PrinterTab onChanged={() => {}} printers={[{ ...base, status: { gcode_state: "RUNNING" } }]} />)
+    expect(mit).toContain("data-printer-controls")
+  })
 })
 
 describe("Texte", () => {
@@ -265,7 +338,7 @@ describe("Texte", () => {
   })
   it("jeder im Studio benutzte Schlüssel studio.* existiert", () => {
     const dir = new URL(".", import.meta.url).pathname
-    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx", "PrinterDetails.tsx", "PrinterAddForm.tsx",
+    const files = ["StudioPage.tsx", "StudioScene.tsx", "CreateTab.tsx", "ImagePicker.tsx", "PrepareTab.tsx", "PrintBox.tsx", "SceneStatus.tsx", "ModelStrip.tsx", "PrinterTab.tsx", "PrinterDetails.tsx", "PrinterHotends.tsx", "PrinterControls.tsx", "PrinterAddForm.tsx",
       "JobBar.tsx", "ModelProps.tsx", "ModelsTab.tsx"]
     const used = new Set<string>()
     for (const f of files) {

@@ -101,8 +101,9 @@ def test_kaputte_felder_brechen_nichts():
 
 
 def test_leerer_report():
-    assert client.summarize({}) == {"ams": [], "hms": [], "print_error": None, "lights": {}}
-    assert client.summarize("kaputt") == {"ams": [], "hms": [], "print_error": None, "lights": {}}
+    leer = {"ams": [], "hms": [], "print_error": None, "lights": {}, "hotends": [], "stage_id": None, "stage": None}
+    assert client.summarize({}) == leer
+    assert client.summarize("kaputt") == leer
 
 
 def test_summary_uebersteht_unendlich():

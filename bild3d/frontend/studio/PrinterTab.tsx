@@ -4,6 +4,7 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { bild3dApi, printerCameraUrl } from "../api"
 import { errText } from "../errors"
 import { PrinterAddForm } from "./PrinterAddForm"
+import { PrinterControls } from "./PrinterControls"
 import { PrinterDetails } from "./PrinterDetails"
 import type { Printer } from "./types"
 import { Note, Row, Section } from "./ui"
@@ -13,8 +14,9 @@ interface Props {
   onChanged: () => void
 }
 
-/** Reiter „Drucker“: Drucker anlegen (Maske, Code nur hin), eingetragene Drucker, letzter Status mit AMS/HMS, „Verbindung prüfen“ und ein
- *  Kamerabild auf Klick (nie Dauerstrom). Druckstart gibt es hier bewusst noch nicht (eigener Dialog mit Bestätigung). */
+/** Reiter „Drucker“: Drucker anlegen (Maske, Code nur hin), eingetragene Drucker, letzter Status mit AMS/HMS, „Verbindung prüfen“,
+ *  ein Kamerabild auf Klick (nie Dauerstrom) und die Steuerung (DA4: Licht, Pause/Weiter, Abbrechen mit Rückfrage, Tempo).
+ *  Druckstart gibt es hier bewusst noch nicht (eigener Dialog mit Bestätigung). */
 export function PrinterTab({ printers, onChanged }: Props) {
   const { t } = useTranslation("bild3d")
   const [busy, setBusy] = useState("")
@@ -67,6 +69,7 @@ export function PrinterTab({ printers, onChanged }: Props) {
                 </CockpitButton>
               </div>
               {msg?.id === p.id && <Note tone={msg.tone}>{msg.text}</Note>}
+              {p.has_access_code && <PrinterControls p={p} onChanged={onChanged} />}
               {cam?.id === p.id && cam.state !== "bad" && (
                 <img src={printerCameraUrl(p.id, cam.nonce)} alt={t("studio.printer_camera_alt", { name: p.name })}
                   className="w-full rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))]"

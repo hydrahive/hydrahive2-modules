@@ -53,7 +53,12 @@ TEXTS: dict[str, str] = {
     "bild3d_printer_protocol_error": "Der Drucker hat unerwartet geantwortet (Protokollfehler).",
     "bild3d_printer_upload_failed": "Die Datei konnte nicht auf den Drucker hochgeladen werden.",
     "bild3d_printer_confirm_required": (
-        "Ein Druckstart braucht `confirm=true` sowie Datei und Platte. Ein Agent darf nie selbst drucken."),
+        "Ein Druckstart braucht `confirm=true` (Bestätigung durch einen Menschen). Ein Agent darf nie selbst drucken."),
+    "bild3d_printer_stop_confirm_required": (
+        "Abbrechen braucht `confirm=true` (Rückfrage bestätigt): der laufende Druck ist danach verloren."),
+    "bild3d_printer_precheck_failed": (
+        "Die Vor-Druck-Prüfung ist rot: Düse, geladene Farbe, Hotend-Typ, Modell-ID oder Prüfsumme passen nicht zum "
+        "Drucker, oder er ist beschäftigt. Es wurde nichts hochgeladen und nichts gestartet."),
     "bild3d_printer_file_too_large": "Die Datei ist größer als das Limit für den Upload.",
     "bild3d_printer_camera_failed": (
         "Das Kamerabild des Druckers ließ sich nicht holen. Läuft der Drucker und ist LAN-Liveview an?"),

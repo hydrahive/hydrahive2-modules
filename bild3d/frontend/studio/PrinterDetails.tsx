@@ -1,9 +1,10 @@
 import { useTranslation } from "react-i18next"
+import { PrinterHotends } from "./PrinterHotends"
 import { fmtMinutes } from "./studioView"
 import type { PrinterStatus, PrinterTray } from "./types"
 import { Note, Row } from "./ui"
 
-/** Voller Status eines Druckers (P2/P4): Zustand, Druckauftrag, Temperaturen, Platte, Licht, Fehler/HMS, AMS-Slots. */
+/** Voller Status eines Druckers (P2/P4/D5): Zustand, Phase, Druckauftrag, Temperaturen, Platte, Licht, Fehler/HMS, AMS-Slots, Hotend-Regal. */
 export function PrinterDetails({ s }: { s: PrinterStatus }) {
   const { t } = useTranslation("bild3d")
   const temp = (now?: number, target?: number) => `${now ?? "–"}${target ? ` / ${target}` : ""} °C`
@@ -11,6 +12,7 @@ export function PrinterDetails({ s }: { s: PrinterStatus }) {
   const light = s.lights?.chamber_light
   return (
     <>
+      {s.stage && <Row k={t("studio.printer_stage")} v={s.stage} />}
       {s.subtask_name && <Row k={t("studio.printer_job")} v={s.subtask_name} />}
       {typeof s.mc_percent === "number" && <Row k={t("studio.printer_progress")} v={`${s.mc_percent} % · ${fmtMinutes(s.mc_remaining_time)}`} />}
       {layers && <Row k={t("studio.printer_layer")} v={layers} />}
@@ -26,6 +28,7 @@ export function PrinterDetails({ s }: { s: PrinterStatus }) {
         </Note>
       ))}
       {s.ams && s.ams.length > 0 && <AmsSlots trays={s.ams} />}
+      {s.hotends && s.hotends.length > 0 && <PrinterHotends hotends={s.hotends} />}
     </>
   )
 }

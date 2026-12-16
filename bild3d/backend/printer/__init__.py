@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from .poller import POLL_INTERVAL_SECONDS, tick
 from .routes import router
-from .tools import PRINTER_TOOLS
+from .tools import PRINTER_TOOLS as _READ_TOOLS
+from .tools_precheck import PRINTER_PRECHECK
+
+PRINTER_TOOLS = [*_READ_TOOLS, PRINTER_PRECHECK]     # Weg a: KEIN Start-Werkzeug, nur lesen + hochladen + prüfen
 
 __all__ = ["router", "tick", "POLL_INTERVAL_SECONDS", "PRINTER_TOOLS"]

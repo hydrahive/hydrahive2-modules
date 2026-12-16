@@ -46,6 +46,15 @@ export const bild3dApi = {
   printers: (): Promise<Printer[]> => api.get<Printer[]>(`${BASE}/printers`),
   printerCreate: (body: PrinterCreate): Promise<Printer> => api.post<Printer>(`${BASE}/printers`, body),
   printerTest: (id: string): Promise<{ ok: boolean }> => api.post(`${BASE}/printers/${encodeURIComponent(id)}/test`, {}),
+  /** Steuerung (DA4), nur mit Login-Sitzung. Stop nur mit `confirm: true` (Rückfrage im Reiter). */
+  printerPause: (id: string): Promise<{ ok: boolean }> => api.post(`${BASE}/printers/${encodeURIComponent(id)}/pause`, {}),
+  printerResume: (id: string): Promise<{ ok: boolean }> => api.post(`${BASE}/printers/${encodeURIComponent(id)}/resume`, {}),
+  printerStop: (id: string): Promise<{ ok: boolean }> =>
+    api.post(`${BASE}/printers/${encodeURIComponent(id)}/stop`, { confirm: true }),
+  printerSpeed: (id: string, level: number): Promise<{ ok: boolean }> =>
+    api.post(`${BASE}/printers/${encodeURIComponent(id)}/speed`, { level }),
+  printerLight: (id: string, on: boolean): Promise<{ ok: boolean }> =>
+    api.post(`${BASE}/printers/${encodeURIComponent(id)}/light`, { on }),
 }
 
 function withToken(path: string): string {

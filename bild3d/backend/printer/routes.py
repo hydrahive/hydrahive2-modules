@@ -4,56 +4,26 @@ Freigabe wie der Rest des Moduls: `module.bild3d` (admin_only), zweite Prüfung 
 (falls der Router je anders eingehängt wird). Drucker sind an einen Nutzer (feste user_id) gebunden -- nie
 projektgebunden wie die Aufträge, weil ein Drucker im Haus steht und nicht zu einem Workspace gehört.
 
-Druckstart ist absichtlich streng: `confirm=true` UND Datei UND Platte müssen explizit mitgegeben werden. Ein
-Agent hat dafür kein Werkzeug (`tools.py`) -- diese Route ist nur über die (künftige) Seite erreichbar.
+Prüfung, Druckstart und Steuerung stehen in `routes_print.py` (Start nur mit Login-Sitzung, `confirm=true` UND grüner
+Vor-Druck-Prüfung). Ein Agent hat dafür kein Werkzeug (`tools.py`, Weg a).
 """
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
-from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query, require_session_principal
-from hydrahive.api.middleware.errors import coded
+from fastapi import APIRouter, Response, status
 
 from .. import clock
 from ..errors import Bild3dError
 from ..images import read_regular_file
 from ..paths import resolve_inside
-from . import camera, client, credentials, ftps, net_guard, store
+from . import camera, client, credentials, ftps, net_guard, store, tunnel6000
+from .routes_common import (CAPABILITY, SessionWho, Who, _access_code_or_400, _err, _owned_or_404,  # noqa: F401
+                            _who, _who_session, _workspace)
 
 router = APIRouter()
-CAPABILITY = "module.bild3d"
-MAX_UPLOAD_BYTES = ftps.MAX_UPLOAD_BYTES
-
-
-def _who(principal: Annotated[AuthPrincipal, Depends(require_principal_or_query)]) -> AuthPrincipal:
-    from hydrahive.access import check
-
-    if check.level(user_id=principal.user_id, role=principal.role, capability=CAPABILITY) is None:
-        raise coded(status.HTTP_403_FORBIDDEN, "capability_denied", capability=CAPABILITY)
-    return principal
-
-
-Who = Annotated[AuthPrincipal, Depends(_who)]
-
-
-def _who_session(principal: Annotated[AuthPrincipal, Depends(require_session_principal)]) -> AuthPrincipal:
-    """Wie `_who`, aber NUR mit Login-Sitzung (JWT): kein API-Key, kein `?token=`.
-
-    Für alles, was den Drucker physisch bewegt oder Dateien auf ihn schiebt (Druck, Fortsetzen, Pause, Stopp,
-    Upload). Sicherheits-Review PR #504, M1: Ein Agent mit einem Credential-Profil auf die eigene HydraHive-API
-    (fetch_url) käme sonst mit `confirm=true` doch zum Druckstart. `confirm` schützt nur vor Versehen.
-    """
-    return _who(principal)
-
-
-SessionWho = Annotated[AuthPrincipal, Depends(_who_session)]
-
-
-def _err(err: Bild3dError, *, status_code: int = status.HTTP_400_BAD_REQUEST):
-    raise coded(status_code, err.code) from None
+MAX_UPLOAD_BYTES = tunnel6000.MAX_UPLOAD_BYTES
+TRANSPORTS = ("tunnel", "ftps")
 
 
 def _view(p: dict, *, with_code_state: bool = True) -> dict:
@@ -70,23 +40,6 @@ def _view(p: dict, *, with_code_state: bool = True) -> dict:
         except ValueError:
             out["status"] = None
     return out
-
-
-def _owned_or_404(who: AuthPrincipal, printer_id: str) -> dict:
-    printer = store.get_owned(who.user_id, printer_id)
-    if printer is None:
-        raise coded(status.HTTP_404_NOT_FOUND, "bild3d_printer_not_found")
-    return printer
-
-
-def _workspace(who: AuthPrincipal, project_id: str) -> Path:
-    """Workspace des Projekts, nur für Mitglieder; sonst 404 (auch bei ungültiger Kennung) -- wie `routes.py`."""
-    from hydrahive.projects._config_io import list_for_user
-    from hydrahive.projects._paths import ensure_workspace
-
-    if not any(p.get("id") == project_id for p in list_for_user(who.username)):
-        raise coded(status.HTTP_404_NOT_FOUND, "project_not_found")
-    return ensure_workspace(project_id).resolve()
 
 
 @router.get("/printers")
@@ -153,13 +106,6 @@ def delete_printer(printer_id: str, who: Who) -> dict:
     return {"ok": True}
 
 
-def _access_code_or_400(who: AuthPrincipal, printer: dict) -> str:
-    code = credentials.get_access_code(who.username, printer["id"])
-    if not code:
-        _err(Bild3dError("bild3d_printer_code_missing"))
-    return code
-
-
 @router.post("/printers/{printer_id}/test")
 async def test_connection(printer_id: str, who: Who) -> dict:
     printer = _owned_or_404(who, printer_id)
@@ -201,7 +147,9 @@ async def camera_snapshot(printer_id: str, who: Who) -> Response:
 async def upload_file(printer_id: str, body: dict, who: SessionWho) -> dict:
     """Lädt eine Datei AUS DEM PROJEKT-WORKSPACE (eigene Pfadprüfung, kein `..`, kein Symlink) auf den Drucker.
 
-    `body`: `project_id` (Mitgliedschaft wird geprüft) und `path` (relativ zum Workspace, `.3mf`/`.gcode.3mf`).
+    `body`: `project_id` (Mitgliedschaft wird geprüft), `path` (relativ zum Workspace, `.3mf`/`.gcode.3mf`) und
+    optional `transport`: `tunnel` (Standard, TCP :6000 in den internen Speicher, geht ohne SD-Karte) oder `ftps`
+    (Port 990, nur Drucker mit SD-Karte).
     """
     printer = _owned_or_404(who, printer_id)
     code = _access_code_or_400(who, printer)
@@ -224,66 +172,23 @@ async def upload_file(printer_id: str, body: dict, who: SessionWho) -> dict:
         data = await asyncio.to_thread(read_regular_file, path, MAX_UPLOAD_BYTES)
     except Bild3dError:
         _err(Bild3dError("bild3d_printer_file_too_large"))
-    safe_name = name
+    transport = body.get("transport") or "tunnel"
+    if transport not in TRANSPORTS:
+        _err(Bild3dError("bild3d_printer_bad_input", "transport: tunnel oder ftps"))
+    kw = dict(host=printer["host"], serial=printer["serial"], password=code,
+              known_fingerprint=printer["cert_fingerprint"], remote_name=name, data=data)
     try:
-        fingerprint = await ftps.upload(host=printer["host"], serial=printer["serial"], password=code,
-                                         known_fingerprint=printer["cert_fingerprint"], remote_name=safe_name,
-                                         data=data)
+        if transport == "ftps":      # nur für Drucker MIT SD-Karte; der H3C ohne SD antwortet 553
+            fingerprint, result = await ftps.upload(**kw), {"storage": "sdcard"}
+        else:
+            result, fingerprint = await tunnel6000.upload(**kw)
     except Bild3dError as exc:
         _err(exc, status_code=status.HTTP_502_BAD_GATEWAY)
     if fingerprint and fingerprint != printer["cert_fingerprint"]:
         store.update(printer_id, cert_fingerprint=fingerprint)
-    return {"ok": True, "remote_name": safe_name}
+    return {"ok": True, "remote_name": name, "transport": transport, **result}
 
 
-@router.post("/printers/{printer_id}/print")
-async def start_print(printer_id: str, body: dict, who: SessionWho) -> dict:
-    """Druckstart NUR mit `confirm=true` und Angabe von Datei und Platte -- menschliche Bestätigung Pflicht."""
-    printer = _owned_or_404(who, printer_id)
-    if body.get("confirm") is not True:
-        _err(Bild3dError("bild3d_printer_confirm_required"))
-    remote_file = (body.get("remote_file") or "").strip()
-    plate_gcode = (body.get("plate_gcode") or "").strip()
-    if not remote_file or not plate_gcode:
-        _err(Bild3dError("bild3d_printer_confirm_required", "Datei und Platte sind Pflicht"))
-    if not net_guard.REMOTE_NAME.fullmatch(remote_file) or not net_guard.PLATE_GCODE.fullmatch(plate_gcode):
-        _err(Bild3dError("bild3d_printer_bad_input", "Datei- oder Plattenangabe ungültig"))
-    code = _access_code_or_400(who, printer)
-    try:
-        fingerprint = await client.start_print(host=printer["host"], serial=printer["serial"], password=code,
-                                                 known_fingerprint=printer["cert_fingerprint"],
-                                                 remote_file=remote_file, plate_gcode=plate_gcode,
-                                                 use_ams=bool(body.get("use_ams")))
-    except Bild3dError as exc:
-        _err(exc, status_code=status.HTTP_502_BAD_GATEWAY)
-    if fingerprint and fingerprint != printer["cert_fingerprint"]:
-        store.update(printer_id, cert_fingerprint=fingerprint)
-    return {"ok": True}
+from .routes_print import router as _print_router  # noqa: E402 -- Prüfung/Druck/Steuerung, eigene Datei
 
-
-async def _control(printer_id: str, who: AuthPrincipal, fn) -> dict:
-    printer = _owned_or_404(who, printer_id)
-    code = _access_code_or_400(who, printer)
-    try:
-        fingerprint = await fn(host=printer["host"], serial=printer["serial"], password=code,
-                                known_fingerprint=printer["cert_fingerprint"])
-    except Bild3dError as exc:
-        _err(exc, status_code=status.HTTP_502_BAD_GATEWAY)
-    if fingerprint and fingerprint != printer["cert_fingerprint"]:
-        store.update(printer_id, cert_fingerprint=fingerprint)
-    return {"ok": True}
-
-
-@router.post("/printers/{printer_id}/pause")
-async def pause(printer_id: str, who: SessionWho) -> dict:
-    return await _control(printer_id, who, client.pause_print)
-
-
-@router.post("/printers/{printer_id}/resume")
-async def resume(printer_id: str, who: SessionWho) -> dict:
-    return await _control(printer_id, who, client.resume_print)
-
-
-@router.post("/printers/{printer_id}/stop")
-async def stop(printer_id: str, who: SessionWho) -> dict:
-    return await _control(printer_id, who, client.stop_print)
+router.include_router(_print_router)

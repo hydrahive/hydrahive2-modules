@@ -19,10 +19,10 @@ from hydrahive.tools.base import Tool, ToolContext, ToolResult
 from ..errors import Bild3dError
 from ..images import read_regular_file
 from ..paths import printer_snaps_dir, relative_to_workspace, resolve_inside
-from . import camera, client, credentials, ftps, net_guard, store
+from . import camera, client, credentials, net_guard, store, tunnel6000
 
 CAPABILITY = "bild3d.printer"
-MAX_UPLOAD_BYTES = ftps.MAX_UPLOAD_BYTES
+MAX_UPLOAD_BYTES = tunnel6000.MAX_UPLOAD_BYTES
 
 
 def _fail(err: Bild3dError) -> ToolResult:
@@ -114,17 +114,18 @@ async def _printer_upload(args: dict, ctx: ToolContext) -> ToolResult:
         return _fail(err)
     name = Path(args["path"]).name
     try:
-        fingerprint = await ftps.upload(host=printer["host"], serial=printer["serial"], password=code,
-                                         known_fingerprint=printer["cert_fingerprint"], remote_name=name,
-                                         data=data)
+        result, fingerprint = await tunnel6000.upload(host=printer["host"], serial=printer["serial"],
+                                                      password=code, known_fingerprint=printer["cert_fingerprint"],
+                                                      remote_name=name, data=data)
     except Bild3dError as err:
         return _fail(err)
     if fingerprint and fingerprint != printer["cert_fingerprint"]:
         store.update(printer["id"], cert_fingerprint=fingerprint)
     return ToolResult.ok({
-        "ok": True, "remote_name": name,
-        "note": ("Die Datei liegt jetzt auf dem Drucker. Ein Druckstart braucht eine ausdrückliche "
-                 "Bestätigung durch einen Menschen auf der Seite -- dafür gibt es kein Werkzeug."),
+        "ok": True, "remote_name": name, **result,
+        "note": ("Die Datei liegt jetzt im internen Speicher des Druckers (TCP :6000); es wurde keine Aktion am "
+                 "Drucker ausgelöst. Vor einem Druck erst printer_precheck, danach braucht es das ausdrückliche Ja "
+                 "des Nutzers."),
     })
 
 
@@ -197,8 +198,8 @@ PRINTER_STATUS = Tool(
 
 PRINTER_UPLOAD = Tool(
     name="printer_upload",
-    description="Lädt eine .3mf/.gcode.3mf-Datei aus dem Workspace auf einen eigenen Drucker hoch. "
-                "STARTET KEINEN DRUCK -- dafür ist eine ausdrückliche menschliche Bestätigung auf der Seite nötig.",
+    description="Lädt eine .3mf/.gcode.3mf-Datei aus dem Workspace über den Datei-Tunnel (TCP :6000) in den "
+                "internen Speicher eines eigenen Druckers (geht ohne SD-Karte). STARTET KEINEN DRUCK.",
     schema={"type": "object", "properties": {
         "printer_id": {"type": "string", "description": "ID des Druckers (siehe printer_list)."},
         "path": {"type": "string", "description": "Pfad zur Datei, relativ zum Workspace."},

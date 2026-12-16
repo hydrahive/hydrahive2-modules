@@ -16,6 +16,9 @@ const de = {
   bild3d_printer_cert_mismatch: "Das Zertifikat des Druckers hat sich geändert – Verbindung abgebrochen. Bitte prüfen.",
   bild3d_printer_camera_failed: "Das Kamerabild des Druckers ließ sich nicht holen.",
   bild3d_printer_ffmpeg_missing: "ffmpeg fehlt auf dem Server. Ein Admin muss es installieren.",
+  bild3d_printer_precheck_failed: "Vor-Druck-Prüfung rot (Düse, Farbe, Hotend-Typ, Modell-ID oder Prüfsumme passen nicht, oder der Drucker ist beschäftigt). Nichts gestartet.",
+  bild3d_printer_confirm_required: "Ein Druckstart braucht deine ausdrückliche Bestätigung.",
+  bild3d_printer_stop_confirm_required: "Abbrechen braucht deine Bestätigung – der Druck ist danach verloren.",
 }
 const en = {
   bild3d_job_not_found: "This job does not exist.",
@@ -32,6 +35,9 @@ const en = {
   bild3d_printer_cert_mismatch: "The printer certificate changed – connection aborted. Please check.",
   bild3d_printer_camera_failed: "Could not fetch the printer camera image.",
   bild3d_printer_ffmpeg_missing: "ffmpeg is missing on the server. An admin has to install it.",
+  bild3d_printer_precheck_failed: "Pre-print check failed (nozzle, colour, hotend type, model id or checksum do not match, or the printer is busy). Nothing was started.",
+  bild3d_printer_confirm_required: "Starting a print needs your explicit confirmation.",
+  bild3d_printer_stop_confirm_required: "Stopping needs your confirmation – the print is lost afterwards.",
 }
 
 let done = false

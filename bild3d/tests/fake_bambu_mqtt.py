@@ -20,7 +20,7 @@ class FakeMqttBroker:
         self.serial = serial
         self.access_code = access_code
         self.cert_path, self.key_path = cert_path, key_path
-        self.commands: list[dict] = []           # jeder empfangene print.*-Befehl
+        self.commands: list[dict] = []           # jeder empfangene print.*-/system.*-Befehl (system mit _topic)
         self.reject_auth = False
         self.report_payload: dict = {"print": {"gcode_state": "IDLE", "nozzle_temper": 25.0,
                                                  "bed_temper": 25.0, "mc_percent": 0,
@@ -114,6 +114,8 @@ class FakeMqttBroker:
                 await self._send_report(writer, self.report_payload)
         elif "print" in data:
             self.commands.append(data["print"])
+        elif "system" in data:
+            self.commands.append({"_topic": "system", **data["system"]})
 
     async def _send_report(self, writer, report: dict) -> None:
         payload = json.dumps(report).encode("utf-8")
