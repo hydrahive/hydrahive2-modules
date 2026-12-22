@@ -1,6 +1,11 @@
 # Tonstudio – Spec
 
 Status: **FREIGEGEBEN** durch Till (11.10.2026), Umsetzung ab M1.
+
+> **Teil 2:** [SPEC-STUDIO.md](SPEC-STUDIO.md) (23.12.2026, Entwurf) macht daraus ein MIDI-Studio mit Lyria 4 als Motor.
+> Nach Tills Freigabe gilt Teil 2 vor diesem Dokument, vor allem bei §1 und §9 (MIDI-Einspielen, Instrumente), §5.4 bis
+> §5.6 (Audio als Vorlage) und den Etappen in §6. Gebaut ist bisher nur M1.
+
 Stand: 11.10.2026. Bezug: Tasks `ae837ea0` (Konzept Musikstudio) und `b7b6139a` (Media-Studio, Dach).
 
 ---
