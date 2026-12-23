@@ -97,8 +97,11 @@ export class Scheduler {
       const lane = old.get(t.trackId)
       if (!lane) return new Lane(this.out, t, Math.max(this.horizon, this.startAt), false)
       lane.replace(t, this.horizon, timingChanged, (time) => this.secondAt(time))
+      old.delete(t.trackId)
       return lane
     })
+    // Gelöschte Spuren: Kommt dieselbe gleich zurück (Rückgängig), darf keine alte Note weiterklingen
+    for (const lane of old.values()) lane.finish(Math.max(this.horizon, this.startAt))
     this.plan()
   }
 

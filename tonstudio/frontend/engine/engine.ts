@@ -41,6 +41,9 @@ class Engine implements StudioEngine {
   private readonly voices = new Map<string, Voice>()
   /** Änderungen laufen nacheinander, auch wenn eine Klangbank noch lädt. */
   private queue: Promise<unknown> = Promise.resolve()
+  /** Zuletzt gewünschter Stand. Gilt für die Kanalzüge sofort, für die Klänge nach dem Laden. */
+  private latest: EngineTrack[] = []
+  private audible = new Set<string>()
   private disposed = false
 
   constructor(ctx: AudioContext, lib: SpessaLib, loadBank: LoadBank) {
@@ -51,48 +54,59 @@ class Engine implements StudioEngine {
     this.output.connect(ctx.destination)
   }
 
-  setTracks(tracks: EngineTrack[]): Promise<void> {
+  setTracks(tracks: EngineTrack[]): Promise<boolean> {
+    this.latest = tracks
+    this.audible = audibleIds(tracks)
+    const wanted = new Map(tracks.map((t) => [t.id, t]))
+    for (const [id, { strip }] of this.voices) {
+      const t = wanted.get(id)
+      if (t) strip.set(this.settings(t))
+      else strip.mute()
+    }
     const run = this.queue.then(() => this.apply(tracks))
     this.queue = run.catch(() => undefined)
     return run
   }
 
-  private async apply(tracks: EngineTrack[]): Promise<void> {
-    if (this.disposed) return
-    const slots = assignChannels(tracks, new Map([...this.voices].map(([id, v]) => [id, v.slot])))
-    const audible = audibleIds(tracks)
-    const settings = (t: EngineTrack): StripSettings => ({ gainDb: t.gainDb, pan: t.pan, audible: audible.has(t.id) })
+  private settings(t: EngineTrack): StripSettings {
+    return { gainDb: t.gainDb, pan: t.pan, audible: this.audible.has(t.id) }
+  }
 
-    // Was ohne Laden geht, zuerst: Stumm, Solo und Lautstärke warten nicht auf eine Klangbank.
+  private async apply(tracks: EngineTrack[]): Promise<boolean> {
+    if (this.disposed || tracks !== this.latest) return false
+    const slots = assignChannels(tracks, new Map([...this.voices].map(([id, v]) => [id, v.slot])))
     for (const id of [...this.voices.keys()]) if (!slots.has(id)) this.remove(id)
-    for (const t of tracks) this.voices.get(t.id)?.strip.set(settings(t))
 
     const groups = new Map<number, EngineTrack[]>()
     for (const t of tracks) {
       const { instance } = slots.get(t.id)!
       groups.set(instance, [...(groups.get(instance) ?? []), t])
     }
-    const failures = await Promise.all([...groups].map(([instance, group]) => {
+    const loads = await Promise.all([...groups].map(([instance, group]) => {
       const synth = this.synths.get(instance) ?? new SynthInstance(this.ctx, this.lib)
       this.synths.set(instance, synth)
       return synth.loadBanks(group.map((t) => t.soundfont), this.loadBank)
     }))
-    if (this.disposed) return
+    if (this.disposed) return false
 
+    let switched = loads.some((l) => l.reset)
+    // Während des Ladens kann ein neuerer Stand gekommen sein: Seine Lautstärken gelten schon
+    const wanted = new Map(this.latest.map((t) => [t.id, t]))
     for (const t of tracks) {
       const slot = slots.get(t.id)!
       const synth = this.synths.get(slot.instance)!
-      synth.setInstrument(slot.channel, t)
+      switched = synth.setInstrument(slot.channel, t) || switched
       let voice = this.voices.get(t.id)
       if (!voice) {
-        voice = { slot, synth, strip: new Strip(this.ctx, this.output, settings(t)) }
+        voice = { slot, synth, strip: new Strip(this.ctx, this.output, this.settings(wanted.get(t.id) ?? t)) }
         synth.connect(slot.channel, voice.strip.input)
       }
       voice.slot = slot
       this.voices.set(t.id, voice)
     }
-    const failure = failures.find((f) => f !== null)
-    if (failure) throw failure
+    const failure = loads.find((l) => l.failed !== null)
+    if (failure) throw failure.failed
+    return switched
   }
 
   private remove(id: string): void {

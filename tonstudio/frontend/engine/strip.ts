@@ -52,6 +52,10 @@ export class Strip {
     this.ramp(this.gate.gain, s.audible ? 1 : 0)
   }
 
+  mute(): void {
+    this.ramp(this.gate.gain, 0)
+  }
+
   /** Kurze Rampe statt Sprung, sonst knackst es. */
   private ramp(param: AudioParam, target: number): void {
     const now = this.ctx.currentTime

@@ -21,6 +21,9 @@ export class Transport {
   private readonly cache = new SongEventCache()
   private readonly listeners = new Set<(e: TransportEvent) => void>()
   private events: SongEvents | null = null
+  private songId: string | null = null
+  /** Spuren, die der Motor schon kennt. Neue spielen erst mit, wenn ihr Klang geladen ist. */
+  private live = new Set<string>()
   private loop: Loop | null = null
   /** Position, solange nichts läuft */
   private restTick = 0
@@ -36,16 +39,46 @@ export class Transport {
     this.scheduler = new Scheduler(ctx, engine, { ended: () => this.ended() })
   }
 
-  /** Wirkt ab dem nächsten Start. */
+  /**
+   * Auch im Lauf: Stumm, Solo und Lautstärke wirken sofort, Noten und Tempo nach der Vorausschau. Ein anderer Song
+   * (andere `id`) beendet die Wiedergabe, die Position geht auf 0 und der Loop des alten Songs entfällt.
+   */
   setSong(song: Song): void {
-    this.events = this.cache.read(song)
-    this.ready = this.engine.setTracks(songTracks(song)).catch((error: unknown) => this.emit({ type: "error", error }))
+    if (this.songId !== null && this.songId !== song.id) {
+      this.stop()
+      this.restTick = 0
+      this.loop = null
+      this.live.clear()
+    }
+    this.songId = song.id
+    const before = this.events
+    const events = this.events = this.cache.read(song)
+    const ids = new Set(events.tracks.map((t) => t.trackId))
+    for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
+    const ready: Promise<void> = this.engine.setTracks(songTracks(song)).then(
+      (switched) => this.settled(ready, ids, switched),
+      (error: unknown) => {
+        this.settled(ready, ids, true)
+        if (ready === this.ready) this.emit({ type: "error", error })
+      })
+    this.ready = ready
+    this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
+  }
+
+  /** Der Motor hat einen Stand übernommen. Neue Spuren setzen nur beim jüngsten ein, die Regler stimmen immer. */
+  private settled(ready: Promise<void>, ids: Set<string>, switched: boolean): void {
+    if (switched) this.scheduler.resync()
+    if (ready !== this.ready) return
+    const fresh = ids.size > this.live.size
+    this.live = ids
+    if (fresh) this.scheduler.update(this.arrangement(this.events!), false)
   }
 
   /** Ohne Angabe ab der letzten Position, am Songende wieder von vorn. Wartet, bis die Klänge geladen sind. */
   async play(fromTick?: number): Promise<void> {
     const run = ++this.run
-    await this.ready
+    // Kommt beim Warten ein neuer Stand, zählt der
+    for (let seen: Promise<void> | null = null; seen !== this.ready;) await (seen = this.ready)
     if (run !== this.run || !this.events) return
     const from = fromTick ?? this.position()
     this.begin(fromTick === undefined && from >= this.events.endTick ? 0 : Math.max(0, from))
@@ -111,7 +144,7 @@ export class Transport {
   }
 
   private arrangement({ tracks, clock, endTick }: SongEvents) {
-    return { tracks, clock, loop: this.loop, end: clock.toSeconds(endTick) }
+    return { tracks: tracks.filter((t) => this.live.has(t.trackId)), clock, loop: this.loop, end: clock.toSeconds(endTick) }
   }
 
   private ended(): void {

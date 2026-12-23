@@ -78,6 +78,14 @@ describe("Ablaufplaner", () => {
     s.runTo(1.2)
     expect(s.log).toEqual([["off", 64, 0.55], ["off", 60, 0.8], ["on", 72, 1], ["off", 72, 1.2]])
   })
+  it("beendet die Noten einer gelöschten Spur", () => {
+    const s = setup()
+    s.scheduler.play(song([lane(note(0, 60, 2))]))
+    s.runTo(0.4)
+    s.log.length = 0
+    s.scheduler.update(song([]), false)
+    expect(s.log).toEqual([["off", 60, 0.55], ["cc", 0, 0.55], ["cc", 0, 0.55]])
+  })
   it("wechselt das Tempo ohne Sprung", () => {
     const s = setup()
     s.scheduler.play(song([lane(note(1, 60))]))

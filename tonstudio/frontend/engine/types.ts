@@ -19,8 +19,13 @@ export interface EngineTrack {
 export interface StudioEngine {
   /** Summe aller Spuren. Hängt bereits am Ausgang des Kontexts. */
   readonly output: AudioNode
-  /** Fehlt eine Klangbank, werden trotzdem alle Spuren gesetzt (mit Ersatzklang) und danach der Fehler gemeldet. */
-  setTracks(tracks: EngineTrack[]): Promise<void>
+  /**
+   * Lautstärke, Panorama, Stumm und Solo wirken sofort, auch wenn noch eine Klangbank lädt. Bei mehreren Aufrufen
+   * hintereinander gilt der letzte, überholte werden übersprungen. Fehlt eine Klangbank, werden trotzdem alle Spuren
+   * gesetzt (mit Ersatzklang) und danach der Fehler gemeldet.
+   * `true`: Klänge wurden neu gesetzt. Wer gerade spielt, muss den Reglerstand der Spuren neu senden.
+   */
+  setTracks(tracks: EngineTrack[]): Promise<boolean>
   noteOn(trackId: string, pitch: number, velocity: number, time?: number): void
   noteOff(trackId: string, pitch: number, time?: number): void
   /** Der Tick im Ereignis wird nicht beachtet, es zählt `time`. */

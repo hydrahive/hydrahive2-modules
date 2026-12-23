@@ -29,6 +29,8 @@ export class SynthInstance {
   /** Zuletzt gesetztes Instrument je Kanal. So stört ein Lautstärke-Zug keinen Instrumentwechsel im Song. */
   private readonly applied = new Map<number, Patch>()
   private readonly offsets = new Map<number, number>()
+  /** Vorausgeplante Grundstellung je Kanal: Sie bringt das Instrument mit, das beim Planen galt. */
+  private readonly resets = new Map<number, number>()
   /** Vorausgeplante Noten. Die Bibliothek kann sie nicht zurücknehmen, siehe `silence`. */
   private planned: { channel: number; time: number }[] = []
 
@@ -42,15 +44,22 @@ export class SynthInstance {
     this.synth.setSystemParameter("effectsEnabled", false)
   }
 
-  /** Lädt fehlende Bänke. Gibt den ersten Fehler zurück, statt die übrigen Bänke liegen zu lassen. */
-  async loadBanks(ids: Iterable<string>, load: LoadBank): Promise<unknown> {
+  /**
+   * Lädt fehlende Bänke. Gibt den ersten Fehler zurück, statt die übrigen Bänke liegen zu lassen.
+   * `reset`: Alle Kanäle stehen auf Grundstellung, Instrumente und Regler müssen neu gesetzt werden.
+   */
+  async loadBanks(ids: Iterable<string>, load: LoadBank): Promise<{ failed: unknown; reset: boolean }> {
     const wanted = new Set(ids)
     let failed: unknown = null
+    let reset = false
     await this.synth.isReady
     for (const id of wanted) {
       if (this.banks.has(id)) continue
       try {
         const file = await load(id)
+        // Eine neue Bank setzt alle Kanäle der Instanz zurück: Instrumente danach neu setzen.
+        reset = true
+        this.applied.clear()
         const offset = freeOffset(id, this.banks.values()) ?? (await this.evict(wanted))
         // Kopie, weil der Worklet den Puffer übernimmt und er danach leer ist
         await this.synth.soundBankManager.addSoundBank(file.slice(0), id, offset)
@@ -58,12 +67,10 @@ export class SynthInstance {
       } catch (e) {
         failed ??= e instanceof EngineError ? e : new EngineError("soundfont_unavailable", e)
       }
-      // Eine neue Bank setzt alle Kanäle der Instanz zurück: Instrumente danach neu setzen.
-      this.applied.clear()
     }
     // Ganz ohne Bank bliebe die Instanz stumm: dann spielt die mitgelieferte als Ersatz.
-    if (failed && this.banks.size === 0 && !wanted.has(BUILTIN)) await this.loadBanks([BUILTIN], load)
-    return failed
+    if (failed && this.banks.size === 0 && !wanted.has(BUILTIN)) reset = (await this.loadBanks([BUILTIN], load)).reset || reset
+    return { failed, reset }
   }
 
   /** Alle Plätze belegt: eine Bank entfernen, die keine Spur mehr braucht. Bei 16 Kanälen gibt es immer eine. */
@@ -98,6 +105,7 @@ export class SynthInstance {
     if (!patch) return
     this.selectBank(channel, patch, time)
     this.synth.programChange(channel, patch.program, { time })
+    this.resets.set(channel, Math.max(time, this.resets.get(channel) ?? 0))
   }
 
   private selectBank(channel: number, patch: Patch, time = 0): void {
@@ -105,15 +113,23 @@ export class SynthInstance {
     this.cc(channel, 32, patch.lsb, time)
   }
 
-  setInstrument(channel: number, track: EngineTrack): void {
+  /** Gibt zurück, ob sich etwas geändert hat. */
+  setInstrument(channel: number, track: EngineTrack): boolean {
     const offset = this.banks.get(track.soundfont) ?? 0
     const patch = patchOf(track, offset)
     this.offsets.set(channel, offset)
-    if (JSON.stringify(this.applied.get(channel)) === JSON.stringify(patch)) return
+    if (JSON.stringify(this.applied.get(channel)) === JSON.stringify(patch)) return false
     this.applied.set(channel, patch)
     this.selectBank(channel, patch)
     this.synth.midiChannels[channel].setDrums(patch.drums)
     this.synth.programChange(channel, patch.program)
+    // Eine schon geplante Grundstellung (Loop-Punkt, Stopp) brächte sonst das alte Instrument zurück
+    const time = this.resets.get(channel) ?? 0
+    if (time > this.synth.currentTime) {
+      this.selectBank(channel, patch, time)
+      this.synth.programChange(channel, patch.program, { time })
+    }
+    return true
   }
 
   noteOn(channel: number, pitch: number, velocity: number, time: number): void {
@@ -141,6 +157,8 @@ export class SynthInstance {
         break
       case "program":
         this.synth.programChange(channel, ev[2], at)
+        // Ab hier bestimmt der Song das Instrument
+        if (time >= (this.resets.get(channel) ?? 0)) this.resets.delete(channel)
         break
       case "pressure":
         this.synth.channelPressure(channel, ev[2], at)
