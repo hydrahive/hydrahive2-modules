@@ -146,14 +146,19 @@ export function snapStep(bars: readonly BarStretch[], tick: number, scale: numbe
   return mode === "bar" ? s.length : s.beat / PER_BEAT[mode]
 }
 
-/** Nächstgelegener Rasterpunkt. Ein Taktwechsel ist immer einer, auch wenn er den Takt davor abschneidet. */
-export function snapTick(bars: readonly BarStretch[], tick: number, scale: number, mode: SnapMode = "auto"): number {
-  if (mode === "off") return tick
+/** Rasterfeld, in dem eine Stelle liegt. Ein Taktwechsel ist immer eine Grenze, auch wenn er den Takt davor abschneidet. */
+export function snapCell(bars: readonly BarStretch[], tick: number, scale: number, mode: SnapMode): { from: number; to: number } {
   const s = bars[indexAt(bars, tick)]
   const step = snapStep(bars, tick, scale, mode)
-  const low = s.start + Math.floor((tick - s.start) / step + EPS) * step
-  const high = Math.min(s.end, low + step)
-  return tick - low < high - tick ? low : high
+  const from = s.start + Math.floor((tick - s.start) / step + EPS) * step
+  return { from, to: Math.min(s.end, from + step) }
+}
+
+/** Nächstgelegener Rasterpunkt */
+export function snapTick(bars: readonly BarStretch[], tick: number, scale: number, mode: SnapMode = "auto"): number {
+  if (mode === "off") return tick
+  const { from, to } = snapCell(bars, tick, scale, mode)
+  return tick - from < to - tick ? from : to
 }
 
 /** Eine Rasterlinie weiter oder zurück, mit `whole` ein ganzer Takt */

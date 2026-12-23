@@ -25,9 +25,9 @@ export function freshIds(prefix: string, taken: string[]): () => string {
   let last = taken.reduce((max, id) => Math.max(max, Number(form.exec(id)?.[1] ?? 0)), 0)
   return () => `${prefix}${++last}`
 }
-const partIds = (song: Song) => song.tracks.filter(isMidi).flatMap((t) => t.parts.map((p) => p.id))
-const freshPartIds = (song: Song) => freshIds("b", partIds(song))
-const freshPatternIds = (song: Song) => freshIds("p", Object.keys(song.patterns))
+export const partIds = (song: Song) => song.tracks.filter(isMidi).flatMap((t) => t.parts.map((p) => p.id))
+export const freshPartIds = (song: Song) => freshIds("b", partIds(song))
+export const freshPatternIds = (song: Song) => freshIds("p", Object.keys(song.patterns))
 
 function withParts(song: Song, edit: (parts: Part[], lane: number) => Part[]): Song {
   let lane = 0

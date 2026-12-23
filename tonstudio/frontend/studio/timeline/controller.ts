@@ -5,7 +5,7 @@ import { recall, remember } from "../memory"
 import { selected } from "../selection"
 import { BlockTool, type Preview } from "./blockTool"
 import { drawBlocks, drawHead, drawLanes, type Picture } from "./draw"
-import { barBeat, SNAP_MODES, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
+import { barBeat, SNAP_MODES, snapCell, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
 import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
 import type { Scene } from "./scene"
@@ -49,6 +49,7 @@ export class TimelineController {
   /** Bedienung der Blöcke */
   readonly blocks = new BlockTool(this)
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
+  private penOn = false
   private follow: Follow = "on"
   private speak: (bar: number, beat: number) => string = (bar, beat) => `${bar}.${beat}`
   private spoken = ""
@@ -87,6 +88,26 @@ export class TimelineController {
       tick: Math.round(snapTick(bars, tick, this.view.scale, this.snap)),
       step: Math.max(1, Math.round(snapStep(bars, tick, this.view.scale, this.snap))),
     }
+  }
+
+  /** Rasterfeld um eine Stelle, mit `whole` der ganze Takt */
+  cellAt(at: number, whole = false): { from: number; to: number } {
+    const tick = Math.max(0, at)
+    if (!this.scene) return { from: tick, to: tick }
+    const { from, to } = snapCell(this.scene.bars, tick, this.view.scale, whole ? "bar" : this.snap)
+    return { from: Math.round(from), to: Math.round(to) }
+  }
+
+  /** Stift: Ziehen auf freier Fläche malt einen Block statt des Auswahlrahmens. */
+  get pen(): boolean {
+    return this.penOn
+  }
+  getPen = (): boolean => this.penOn
+  setPen(on: boolean): void {
+    if (this.penOn === on) return
+    this.penOn = on
+    this.setCursor("")
+    this.listeners.forEach((l) => l())
   }
 
   setCursor(cursor: string): void {

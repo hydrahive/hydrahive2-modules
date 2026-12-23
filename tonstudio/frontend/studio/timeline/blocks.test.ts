@@ -19,7 +19,7 @@ import { buildScene } from "./scene"
 const BAR = 1920
 const block = (id: string, pattern_id: string, tick_start: number, length = BAR): Part => ({ id, pattern_id, tick_start, length, offset: 0, mute: false })
 const muster = (pitch: number) => ({ name: "M", kind: "notes", length: BAR, grid: { steps: 16, swing: 0 }, notes: [[0, 240, pitch, 90]], events: [] })
-const spur = (id: string, ...parts: Part[]) => ({ id, kind: "midi", name: id, color: null, mute: false, solo: false, transpose: 0, velocity_offset: 0, delay_ms: 0, parts })
+const spur = (id: string, ...parts: Part[]) => ({ id, kind: "midi", name: id, color: null, mute: false, solo: false, transpose: 0, velocity_offset: 0, delay_ms: 0, parts, instrument: { soundfont: "builtin", bank: 0, program: 0, drums: id === "c", drum_map: "gm" } })
 /** Zeile 0: b1 b2, Zeile 1: Audio, Zeile 2: b3 */
 const lied = (id = "s1") => ({
   id, title: "T", version: 1, tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], chords: [], sections: [],
@@ -207,6 +207,59 @@ describe("Ziehen", () => {
     expect([s().song === vorher, s().past.length]).toEqual([true, 1])
     s().undo()
     expect(useEditNotice.getState().error).toBeNull()
+  })
+
+  describe("Malen", () => {
+    beforeEach(() => z.setPen(true))
+    it("füllt ganze Rasterfelder, erst beim Loslassen, ein Schritt, danach ausgewählt", () => {
+      z.setSnap("beat")
+      ziehen([400, 0], [500, 0])
+      expect([teile(0).length, z.blocks.preview?.scene.lanes[0].blocks[2]]).toMatchObject([2, { start: 2 * BAR, end: 5280 }])
+      z.blocks.up()
+      expect(lage(0)[2]).toEqual(["b4", 2 * BAR, 1440])
+      expect(s().song!.patterns[teile(0)[2].pattern_id]).toMatchObject({ kind: "notes", length: 1440, notes: [], events: [] })
+      expect([wahl(), s().past.map((x) => x.label), z.blocks.preview]).toEqual([["b4"], ["paint"], null])
+      s().undo()
+      z.scene = buildScene(s().song!)
+      ziehen([500, 0], [400, 0], { alt: true }); z.blocks.up()
+      expect(lage(0)[2]).toEqual(["b4", 4000, 1000])
+      z.setSnap("auto")
+    })
+    it("Blöcke begrenzen den Strich, Esc bricht ab, Klick und Doppelklick malen einen Takt", () => {
+      z.setSnap("beat")
+      ziehen([600, 0], [100, 0]); z.blocks.up()
+      expect(lage(0)[2]).toEqual(["b4", 2 * BAR, 2400])
+      s().undo()
+      z.scene = buildScene(s().song!)
+      const vorher = s().song
+      ziehen([600, 0], [700, 0])
+      expect(z.blocks.cancel()).toBe(true)
+      z.blocks.up()
+      expect(s().song).toBe(vorher)
+      klick(700, 2)
+      expect([lage(2)[1], s().song!.patterns[teile(2)[1].pattern_id].kind]).toEqual([["b4", 3 * BAR, BAR], "drums"])
+      z.setPen(false)
+      z.blocks.double(420, zeile(0))
+      expect(lage(0)[2]).toEqual(["b5", 2 * BAR, BAR])
+      z.scene = buildScene(s().song!)
+      const danach = s().song
+      z.blocks.double(420, zeile(0))
+      z.blocks.double(700, zeile(1))
+      expect(s().song).toBe(danach)
+      z.setSnap("auto")
+    })
+    it("stört nicht: Blöcke bleiben greifbar, Strg zieht den Rahmen, die Audiospur nimmt nichts an", () => {
+      ziehen([50, 0], [434, 0]); z.blocks.up()
+      expect(s().past.map((x) => x.label)).toEqual(["move"])
+      s().undo()
+      z.scene = buildScene(s().song!)
+      ziehen([500, 0], [150, 2], { ctrl: true }); z.blocks.up()
+      expect([wahl(), s().past.length]).toEqual([["b1", "b2", "b3"], 0])
+      ziehen([500, 1], [700, 1]); z.blocks.up()
+      z.setPen(false)
+      ziehen([500, 0], [300, 0]); z.blocks.up()
+      expect([wahl(), s().past.length]).toEqual([["b2"], 0])
+    })
   })
 
   describe("Befehle", () => {

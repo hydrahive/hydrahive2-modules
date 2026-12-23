@@ -163,6 +163,10 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
           touch.current = null
         }}
         onPointerCancel={() => { touch.current = null; blocks.cancel() }}
+        onDoubleClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) blocks.double(e.clientX - r.left, e.clientY - r.top)
+        }}
         onContextMenu={openMenu}
       >
         <canvas ref={lanes} role="img" aria-label={names ? `${about} ${t("timeline_sections", { names })}` : about} className="absolute left-0 top-0 block" />

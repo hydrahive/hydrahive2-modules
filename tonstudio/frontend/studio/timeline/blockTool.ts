@@ -1,13 +1,15 @@
 // Maus auf den Blöcken: Klick, Auswahlrahmen und Ziehen. Läuft außerhalb von React, damit ein Bild nur das Zeichnen kostet.
+// Mit dem Stift malt das Ziehen auf freier Fläche einen neuen Block, Blöcke selbst lassen sich weiter anfassen.
 // Beim Ziehen zeigt die Zeitachse eine Vorschau, der Song ändert sich erst beim Loslassen.
 import { EditError } from "../../edit/errors"
+import { paintPart, type Stroke } from "../../edit/paint"
 import { addedParts, copyParts, moveParts, resizeEnd, resizeStart } from "../../edit/parts"
 import { editParts } from "../blockActions"
 import { select, selected } from "../selection"
 import { useStudio } from "../store"
 import type { Song } from "../../types"
 import { blocksIn, hitBlock, type Area, type Hit } from "./hit"
-import { ROW_PITCH } from "./layout"
+import { ROW_HEIGHT, ROW_PITCH } from "./layout"
 import { buildScene, type Scene } from "./scene"
 import { xToTick, type View } from "./view"
 
@@ -17,6 +19,10 @@ export interface BlockHost {
   readonly scene: Scene | null
   /** Nächster Rasterpunkt und der Abstand der Punkte dort */
   snapAt(tick: number): { tick: number; step: number }
+  /** Rasterfeld um eine Stelle, mit `whole` der ganze Takt */
+  cellAt(tick: number, whole?: boolean): { from: number; to: number }
+  /** Der Stift ist gewählt. */
+  readonly pen: boolean
   scrollBy(dx: number): void
   invalidate(): void
   setCursor(cursor: string): void
@@ -37,6 +43,8 @@ interface Press {
   moved: boolean
   /** Auswahl vor dem Drücken */
   before: ReadonlySet<string>
+  /** ID der Spur, auf die der Stift malt */
+  paint: string | null
 }
 
 /** Was beim Loslassen geschieht */
@@ -75,6 +83,7 @@ export class BlockTool {
   area: Area | null = null
   preview: Preview | null = null
   private plan: Plan | null = null
+  private stroke: Stroke | null = null
   private press: Press | null = null
   private held: Held = { ctrl: false, shift: false, alt: false }
   private at = { x: 0, y: 0 }
@@ -93,7 +102,11 @@ export class BlockTool {
     const { scene, view } = this.host
     if (!scene) return
     const hit = hitBlock(scene, view, x, y)
-    this.press = { x, y, tick: xToTick(view, x), hit, moved: false, before: selected() }
+    // Mit Strg oder Umschalt zieht auch der Stift einen Auswahlrahmen auf.
+    const pen = this.host.pen && !hit && !held.ctrl && !held.shift
+    const paint = pen ? this.freeLane(y) : null
+    if (pen && paint === null) return
+    this.press = { x, y, tick: xToTick(view, x), hit, moved: false, before: selected(), paint }
     this.held = held
     // Sofort zeigen, was gemeint ist. Alles andere entscheidet sich beim Loslassen oder Ziehen.
     if (hit && !held.ctrl && !held.shift && !selected().has(hit.block.id)) select([hit.block.id])
@@ -116,7 +129,8 @@ export class BlockTool {
     this.held = held
     const { press } = this
     if (!press?.moved) return
-    if (press.hit) this.show(press, press.hit)
+    if (press.paint !== null) this.draw(press, press.paint)
+    else if (press.hit) this.show(press, press.hit)
     else this.frame(press)
     this.host.invalidate()          // hält auch das Rollen am Rand in Gang
   }
@@ -134,9 +148,10 @@ export class BlockTool {
   }
 
   up(): void {
-    const { press, plan } = this
+    const { press, plan, stroke } = this
     this.reset()
     if (!press) return
+    if (press.paint !== null) return this.paint(press.paint, press.moved && stroke ? stroke : this.wholeBar(press.tick))
     if (!press.moved) return this.click(press)
     if (!plan) return
     const ids = [...selected()]
@@ -161,6 +176,47 @@ export class BlockTool {
     const { scene, view } = this.host
     const hit = scene && hitBlock(scene, view, x, y)
     if (hit && !selected().has(hit.block.id)) select([hit.block.id])
+  }
+
+  /** Doppelklick auf freie Fläche: ein leerer Block über den ganzen Takt, auch ohne Stift */
+  double(x: number, y: number): void {
+    const { scene, view } = this.host
+    const lane = this.freeLane(y)
+    if (scene && lane !== null && !hitBlock(scene, view, x, y)) this.paint(lane, this.wholeBar(xToTick(view, x)))
+  }
+
+  private wholeBar(at: number): Stroke {
+    return { at, ...this.host.cellAt(at, true) }
+  }
+
+  private paint(trackId: string, stroke: Stroke): void {
+    editParts("paint", (song) => paintPart(song, trackId, stroke), true)
+  }
+
+  /** MIDI-Spur in dieser Höhe */
+  private freeLane(y: number): string | null {
+    const lane = this.host.scene?.lanes[Math.floor(y / ROW_PITCH)]
+    return lane?.midi && y % ROW_PITCH < ROW_HEIGHT ? lane.id : null
+  }
+
+  /** Vorschau des Strichs. Er füllt ganze Rasterfelder, mit Alt gilt die genaue Stelle. */
+  private draw(press: Press, trackId: string): void {
+    const { song } = useStudio.getState()
+    if (!song) return
+    const { view } = this.host
+    const tick = xToTick(view, Math.min(Math.max(0, this.at.x), view.width))
+    const [a, b] = [Math.min(tick, press.tick), Math.max(tick, press.tick)]
+    const from = this.held.alt ? Math.round(a) : this.host.cellAt(a).from
+    const to = Math.max(from + LEAST, this.held.alt ? Math.round(b) : this.host.cellAt(b).to)
+    if (this.stroke?.from === from && this.stroke.to === to) return
+    this.stroke = { at: press.tick, from, to }
+    try {
+      const next = paintPart(song, trackId, this.stroke)
+      this.preview = next === song ? null : { scene: buildScene(next), ids: new Set(addedParts(song, next)), copies: true }
+    } catch (e) {
+      if (!(e instanceof EditError)) throw e
+      this.preview = null
+    }
   }
 
   private click({ hit, before }: Press): void {
@@ -231,12 +287,14 @@ export class BlockTool {
   private hover(x: number, y: number): void {
     const { scene, view } = this.host
     const hit = scene && hitBlock(scene, view, x, y)
+    if (!hit && this.host.pen) return this.host.setCursor(this.freeLane(y) === null ? "not-allowed" : "crosshair")
     this.host.setCursor(!hit ? "" : hit.zone === "body" ? "grab" : "ew-resize")
   }
 
   private reset(): void {
     this.press = null
     this.plan = null
+    this.stroke = null
     this.preview = null
     this.area = null
     this.host.setCursor("")

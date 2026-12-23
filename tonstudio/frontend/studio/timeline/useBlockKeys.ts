@@ -39,6 +39,14 @@ export function useBlockKeys(controller: TimelineController): void {
         if (e.key.toLowerCase() !== "a" || e.shiftKey) return
         selectAll()
       } else {
+        if (e.key.toLowerCase() === "b" && !e.shiftKey) {
+          if (!e.repeat) controller.setPen(!controller.pen)
+          return e.preventDefault()
+        }
+        if (e.key === "Escape" && controller.pen && selected().size === 0) {
+          controller.setPen(false)
+          return e.preventDefault()
+        }
         if (selected().size === 0) return
         const action = actionFor(e)
         if (e.key === "Escape") select([])

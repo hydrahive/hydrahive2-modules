@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react"
 import { useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
@@ -12,11 +13,18 @@ export function TimelineTools({ controller }: { controller: TimelineController }
   const { t } = useTranslation("tonstudio")
   const follow = useSyncExternalStore(controller.subscribe, controller.getFollow)
   const snap = useSyncExternalStore(controller.subscribe, controller.getSnap)
+  const pen = useSyncExternalStore(controller.subscribe, controller.getPen)
   const count = useSelection((s) => s.ids.size)
   const hint = follow === "paused" ? t("follow_paused") : t("follow_hint")
   return (
     <>
       <span role="status" className="mr-2 text-xs text-[#c8f2ff]">{count > 0 && t("blocks_selected", { count })}</span>
+      <CockpitButton
+        className={`${small} mr-2 flex items-center gap-1`} tone={pen ? "primary" : "default"} aria-pressed={pen} title={t("paint_hint")}
+        onClick={() => controller.setPen(!pen)}
+      >
+        <Pencil size={12} aria-hidden />{t("paint")}
+      </CockpitButton>
       <label title={t("snap_hint")} className="mr-2 flex items-center gap-1 text-xs text-[#9aa7bc]">{t("snap")}
         <select
           value={snap} onChange={(e) => controller.setSnap(e.target.value as SnapMode)}
