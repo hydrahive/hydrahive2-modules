@@ -23,8 +23,8 @@ Die Seite hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die **
 - Gib einen Namen in das Feld „Titel des Songs“ ein und klicke auf **Neuer Song**.
 - In der Liste steht zu jedem Song das Tempo (BPM), die Zahl der Spuren und, falls gesetzt, die Tonart.
   Neue Songs haben immer ein Tempo: 120 BPM. Ändern lässt es sich auf dieser Seite noch nicht.
-- Ältere Songs ohne Tempo zeigen ebenfalls 120 BPM. Sie bleiben erhalten und werden beim nächsten Speichern, zum
-  Beispiel beim Umbenennen, auf das neue Song-Format gebracht.
+- Ältere Songs bleiben erhalten. War dort kein Tempo gesetzt, steht auch keins in der Liste. Erst beim nächsten
+  Speichern, zum Beispiel beim Umbenennen, bekommen sie 120 BPM.
 - Mit dem Stift (**Umbenennen**) gibst du einem Song einen neuen Titel.
 - Mit dem Mülleimer (**In den Papierkorb**) legst du einen Song nach einer Rückfrage in den Papierkorb.
   Gibt es dort Songs, erscheint unter der Liste „Papierkorb (Anzahl)“. Ein Klick klappt ihn auf, mit
