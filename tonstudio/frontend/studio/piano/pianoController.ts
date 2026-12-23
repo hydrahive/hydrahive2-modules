@@ -1,4 +1,5 @@
 // Steuert die Pianorolle außerhalb von React: Ausschnitt, Zeichnen, Abspielstrich und Mitlaufen, wie timeline/controller.ts.
+import type { Note } from "../../types"
 import { recall, remember } from "../memory"
 import { SNAP_MODES, snapCell, type SnapMode } from "../timeline/grid"
 import { readPalette, type Palette } from "../timeline/palette"
@@ -30,6 +31,8 @@ export interface PianoLane {
   readonly active: boolean
   readonly cursor: HTMLElement | null
   paint(): void
+  /** Bricht das Zeichnen ab. */
+  cancel(): void
 }
 
 const ROW_MIN = 5
@@ -56,6 +59,8 @@ export class PianoController implements RollHost {
   private player: PianoPlayer | null = null
   /** Beim Abspielen selbst gerollt: Bis zum nächsten Start läuft nichts mehr mit. */
   private paused = false
+  /** Der ganze Block ist eingepasst. Ändert sich die Größe, etwa weil die Leiste aufklappt, wird neu eingepasst. */
+  private fitted = false
   private frame = 0
   private playFrame = 0
   private idle: ReturnType<typeof setInterval> | undefined
@@ -159,16 +164,19 @@ export class PianoController implements RollHost {
     if (notes.length > 0) this.row = Math.min(ROW_START, Math.max(ROW_MIN, this.height / (high - low + 3)))
     this.top = (PITCHES - 0.5 - middle) * this.row - this.height / 2
     this.clamp()
+    this.fitted = true
   }
 
   zoom(factor: number, x = this.view.width / 2): void {
     if (!this.roll) return
+    this.fitted = false
     this.view = zoomAt(this.view, factor, x, this.roll.end)
     this.invalidate()
   }
 
   /** Höhe der Tasten, die Tonhöhe bei `y` bleibt stehen. */
   zoomRows(factor: number, y = this.height / 2): void {
+    this.fitted = false
     const row = Math.min(ROW_MAX, Math.max(ROW_MIN, this.row * factor))
     this.top = ((this.top + y) / this.row) * row - y
     this.row = row
@@ -181,7 +189,21 @@ export class PianoController implements RollHost {
     this.top += dy
     this.clamp()
     if (this.view.scroll !== left && this.player?.playing) this.paused = true
-    return this.view.scroll !== left || this.top !== top
+    const moved = this.view.scroll !== left || this.top !== top
+    if (moved) this.fitted = false
+    return moved
+  }
+
+  /** Rollt nur so weit, dass die Note zu sehen ist. */
+  reveal([tick, length, pitch]: Note): void {
+    const { view, height, row } = this
+    const y = (PITCHES - 1 - pitch) * row - this.top
+    if (y < 0) this.top += y
+    else if (y + row > height) this.top += y + row - height
+    const [left, right] = [tickToX(view, tick), tickToX(view, tick + length)]
+    if (left < 0 || left >= view.width) this.view = { ...view, scroll: view.scroll + left }
+    else if (right > view.width) this.view = { ...view, scroll: view.scroll + Math.min(left, right - view.width) }
+    this.clamp()
   }
 
   // --- Lineal und Klaviatur ---
@@ -230,7 +252,7 @@ export class PianoController implements RollHost {
     const middle = this.top + this.height / 2
     this.view = { ...this.view, width }
     this.height = height
-    if (first) this.fit()
+    if (first || (this.fitted && !this.tool.active)) this.fit()
     else this.top = middle - height / 2
     this.clamp()
   }
@@ -271,7 +293,7 @@ export class PianoController implements RollHost {
     }
     const run = () => {
       this.playFrame = requestAnimationFrame(run)
-      const tick = this.cursorTick()
+      const tick = this.playTick()
       if (tick !== null && this.roll && !this.paused && !this.tool.active && !this.lane?.active) {
         const next = followView(this.view, tick, this.roll.end)
         if (next !== this.view) {
@@ -285,7 +307,7 @@ export class PianoController implements RollHost {
   }
 
   /** Abspielstelle im Pattern, `null` außerhalb des Blocks */
-  private cursorTick(): number | null {
+  playTick(): number | null {
     const { roll, player } = this
     if (!roll || !player) return null
     const { part, pattern, origin } = roll
@@ -295,7 +317,7 @@ export class PianoController implements RollHost {
 
   private placeCursor(): void {
     if (!this.el) return
-    const tick = this.cursorTick()
+    const tick = this.playTick()
     const x = tick === null ? -1 : tickToX(this.view, tick)
     for (const cursor of [this.el.cursor, this.lane?.cursor]) {
       if (!cursor) continue

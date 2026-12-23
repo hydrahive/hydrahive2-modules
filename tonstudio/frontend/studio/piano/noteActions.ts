@@ -5,22 +5,30 @@ import type { Note, Pattern } from "../../types"
 import { editSong } from "../blockActions"
 import { useStudio } from "../store"
 import { applyDrag, type NoteDrag } from "./noteDrag"
-import { chooseNotes, chosenNotes, useNoteSelection } from "./noteSelection"
+import { chooseNotes, chosenNotes, rememberChoice, useNoteSelection } from "./noteSelection"
 
 const notesOf = (patternId: string): Note[] => useStudio.getState().song?.patterns[patternId]?.notes ?? []
 
-/** Ein Werkzeug als ein Schritt. Danach ist ausgewählt, was es liefert. */
-function change(label: string, patternId: string, tool: (pattern: Pattern) => NoteEdit): void {
+/**
+ * Ein Werkzeug als ein Schritt. Danach ist ausgewählt, was es liefert, nach Rückgängig wieder, was es vorher war.
+ * `merge` wie bei `useStudio.change`. `false`: Es hat sich nichts geändert.
+ */
+export function change(label: string, patternId: string, tool: (pattern: Pattern) => NoteEdit, merge?: string): boolean {
   const { song } = useStudio.getState()
   const pattern = song?.patterns[patternId]
-  if (!pattern) return
+  if (!pattern) return false
+  const before = chosenNotes()
   let chosen: NoteSet = new Set()
   editSong(label, (s) => {
     const edit = tool(pattern)
     chosen = edit.chosen
     return withNotes(s, patternId, edit.notes)
-  })
-  if (useStudio.getState().song !== song) chooseNotes(patternId, chosen)
+  }, merge)
+  if (useStudio.getState().song === song) return false
+  if (before.size > 0) rememberChoice(pattern.notes, before)
+  rememberChoice(notesOf(patternId), chosen)
+  chooseNotes(patternId, chosen)
+  return true
 }
 
 /** Schreibt einen Zug mit der Maus in den Song. */
@@ -31,12 +39,12 @@ export function dropDrag(patternId: string, chosen: NoteSet, drag: NoteDrag): vo
   else if (drag.kind === "brush") change("note_brush", patternId, tool)
   else change("note_resize", patternId, tool)
 }
-export const splitAt = (patternId: string, notes: NoteSet, tick: number): void => change("note_split", patternId, (p) => splitNotes(p, notes, tick))
-export const glue = (patternId: string, notes: NoteSet): void => change("note_glue", patternId, (p) => glueNotes(p, notes))
+export const splitAt = (patternId: string, notes: NoteSet, tick: number): boolean => change("note_split", patternId, (p) => splitNotes(p, notes, tick))
+export const glue = (patternId: string, notes: NoteSet): boolean => change("note_glue", patternId, (p) => glueNotes(p, notes))
 
 /** Löscht genau diese Noten. Die übrige Auswahl bleibt. */
-export function erase(patternId: string, notes: NoteSet): void {
-  editSong("note_delete", (s) => (s.patterns[patternId] ? withNotes(s, patternId, eraseNotes(s.patterns[patternId], notes).notes) : s))
+export function erase(patternId: string, notes: NoteSet, label: "note_delete" | "note_cut" = "note_delete"): void {
+  editSong(label, (s) => (s.patterns[patternId] ? withNotes(s, patternId, eraseNotes(s.patterns[patternId], notes).notes) : s))
 }
 
 /** Die neue Note ist danach ausgewählt. */
@@ -46,10 +54,10 @@ export function addNote(patternId: string, note: Note): void {
   if (notesOf(patternId) !== before) chooseNotes(patternId, [note])
 }
 
-export function deleteNotes(): void {
+export function deleteNotes(label?: "note_cut"): void {
   const { patternId } = useNoteSelection.getState()
   const chosen = chosenNotes()
-  if (chosen.size > 0) erase(patternId, chosen)
+  if (chosen.size > 0) erase(patternId, chosen, label)
 }
 
 export const chooseAllNotes = (patternId: string): void => chooseNotes(patternId, notesOf(patternId))
