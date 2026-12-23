@@ -6,19 +6,20 @@ import { VELOCITY, type Roll } from "../piano/roll"
 import { openWindow } from "../piano/toolWindows"
 import { useRoll } from "../piano/useRoll"
 import { audition, position, usePlayer } from "../player"
-import { BeatStroke, keepRow, rowsId, toggleAccent, useBeatRows, type CellAt } from "./beatActions"
+import { BeatStroke, keepRow, toggleAccent, type CellAt } from "./beatActions"
 import { BeatLane } from "./BeatLane"
 import { BeatRow } from "./BeatRow"
 import { CELL_MIN_PX, focus, HEAD_PX, LANE_PX, LINES, NAME_PX, ROW_PX } from "./beatLook"
-import { moreRows, quietRows, readCells, rowCells, rowsOf, stepMarks, type Mark } from "./beatModel"
+import { moreRows, quietRows, readCells, rowCells, stepMarks, type Mark } from "./beatModel"
 import { BeatTools } from "./BeatTools"
 import { rowName } from "./drumNames"
 import { pickRow, useBeatLane } from "./laneStore"
+import { useRowChoice } from "./rowChoice"
+import { useRowSamples } from "./rowSamples"
 import { RowSwing, type SwingSpot } from "./RowSwing"
 
 /** Kopf, vier Zeilen und die Leiste: Ab dieser Höhe steht sie von selbst offen. */
 const ROOM_PX = HEAD_PX + 4 * ROW_PX + LANE_PX
-const NO_ROWS: readonly number[] = []
 
 /** Beatcomputer des ausgewählten Blocks. `tools`: Platz für die Kopfzeile neben den Reitern */
 export function BeatEditor({ tools }: { tools: HTMLElement | null }) {
@@ -49,8 +50,8 @@ function BeatGrid({ roll }: { roll: Roll }) {
   const { steps } = pattern.grid
   const patternId = part.pattern_id
   const { drums } = track.instrument
-  const extra = useBeatRows((s) => s.rows[rowsId(patternId)]) ?? NO_ROWS
-  const rows = useMemo(() => rowsOf(roll, extra), [roll, extra])
+  const { rows, chosen } = useRowChoice(roll)
+  const sampleOf = useRowSamples(track)
   const cells = useMemo(() => rowCells(pattern), [pattern])
   // Text statt Objekte: Er bleibt gleich, solange sich Raster und Takte nicht ändern.
   const marks = JSON.stringify(stepMarks(pattern, bars))
@@ -67,8 +68,6 @@ function BeatGrid({ roll }: { roll: Roll }) {
   useLamp(lamp, roll)
   const sound = useCallback((pitch: number) => void audition(trackId, pitch, VELOCITY), [trackId])
   const pickName = useCallback((pitch: number) => { pickRow(pitch); sound(pitch) }, [sound])
-  const wanted = useBeatLane((s) => s.pitch)
-  const chosen = wanted !== null && rows.includes(wanted) ? wanted : rows[0]
   const roomy = useRoomy(root)
   const laneOpen = useBeatLane((s) => s.open) ?? roomy
 
@@ -132,7 +131,7 @@ function BeatGrid({ roll }: { roll: Roll }) {
             return (
               <BeatRow
                 key={pitch} patternId={patternId} pitch={pitch} name={rowName(pitch, drums, i18n.language)} color={color} steps={steps} cells={cells.get(pitch) ?? ""} marks={marks}
-                mute={own?.mute ?? false} solo={own?.solo ?? false} swing={own?.swing} quiet={quiet(pitch)} chosen={pitch === chosen} onSound={pickName} onSwing={setSwingAt}
+                mute={own?.mute ?? false} solo={own?.solo ?? false} swing={own?.swing} quiet={quiet(pitch)} chosen={pitch === chosen} onSound={pickName} onSwing={setSwingAt} {...sampleOf(pitch)}
               />
             )
           })}

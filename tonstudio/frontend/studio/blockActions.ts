@@ -13,7 +13,7 @@ import { BUILTIN, isMissing, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank"
+export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank" | "paste_pads" | "paste_bank_pads"
   | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_unclear" | "chords_same" | "notes_same" | "notes_place" | "notes_clip"
   | "step_full" | "step_tie" | "step_back" | "step_chord"
 interface Notice {
@@ -136,7 +136,12 @@ function paste(tick: number): void {
     return here
   }, isClipFromHere()), true)
   if (useStudio.getState().song !== before && usePlayer.getState().state === "stopped") seek(tick + clip.length)
-  if (replaced && useStudio.getState().song !== before) useEditNotice.setState({ error: null, hint: "paste_bank" })
+  const after = useStudio.getState().song
+  if (!before || !after || after === before) return
+  // Neu angelegte Spuren gehören zu den letzten des Kopierten. Eigene Samples kommen nicht in ein anderes Projekt mit.
+  const added = after.tracks.length - before.tracks.length
+  const dropped = !isClipFromHere() && added > 0 && clip.tracks.slice(-added).some(({ source }) => source.pads)
+  if (replaced || dropped) useEditNotice.setState({ error: null, hint: replaced && dropped ? "paste_bank_pads" : dropped ? "paste_pads" : "paste_bank" })
 }
 
 /** Solange die Klangbänke des Projekts nicht bekannt sind, zählt, ob das Kopierte von hier stammt. */
