@@ -1,5 +1,5 @@
 // Grenzen aus backend/song_model.py und Aufräumen unbenutzter Patterns.
-import type { Song } from "../types"
+import type { SlotName, Song } from "../types"
 import { EditError, type EditLimit } from "./errors"
 
 /** Letzter Tick im Song (MAX_TICK in backend/song_model_midi.py) */
@@ -8,6 +8,9 @@ export const LIMITS: Record<EditLimit, number> = {
   parts: 2_000, patterns: 5_000, notes: 100_000, events: 200_000,
   tracks: 64, sections: 200, clips: 5_000, points: 20_000, loose: 4_000_000, ticks: MAX_TICK,
 }
+
+/** Pattern-Plätze einer MIDI-Spur (SlotName in backend/song_model_midi.py) */
+export const SLOTS: readonly SlotName[] = ["A", "B", "C", "D", "E", "F", "G", "H"]
 
 /** Bei jeder Änderung gezählt. `loose` und `ticks` prüft nur, wer Texte verdoppelt oder den Song verlängert. */
 type Counted = Exclude<EditLimit, "loose" | "ticks">

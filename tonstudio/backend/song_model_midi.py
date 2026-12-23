@@ -21,6 +21,8 @@ Tick = Annotated[int, Field(ge=0, le=MAX_TICK)]
 Length = Annotated[int, Field(ge=1, le=MAX_TICK)]
 Midi7 = Annotated[int, Field(ge=0, le=127)]
 Id = Annotated[str, Field(min_length=1, max_length=64)]
+# Pattern-Plätze einer MIDI-Spur, wie SLOTS in frontend/edit/limits.ts
+SlotName = Literal["A", "B", "C", "D", "E", "F", "G", "H"]
 Role = Literal["full", "vocals", "drums", "bass", "other", "fx", "guide"]
 
 
@@ -173,10 +175,10 @@ class TrackBase(BaseModel):
 
     @model_serializer(mode="wrap")
     def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """``group`` und ``frozen`` fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen
+        """``group``, ``frozen`` und ``slots`` fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen
         solchen Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
         out = handler(self)
-        for field in ("group", "frozen"):
+        for field in ("group", "frozen", "slots"):
             if not out.get(field):
                 out.pop(field, None)
         return out
@@ -192,6 +194,8 @@ class MidiTrack(TrackBase):
     parts: FastList[Part] = Field(default_factory=list)
     # Eingefroren: Den Klang rechnet der Browser selbst, hier steht nur, dass es so ist
     frozen: StrictBool = False
+    # Platz → Pattern-ID. Ein Platz hält sein Pattern im Song, auch wenn kein Block es benutzt
+    slots: FastDict[SlotName, Id] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod

@@ -1,7 +1,7 @@
 // Prüft einen Song, der nicht vom Server kommt, sondern aus dem Browser: Er kann alt oder kaputt sein, und die Oberfläche
 // verlässt sich auf seine Form. Bereiche wie in backend/song_model.py und song_model_midi.py, das letzte Wort hat der
 // Server beim Speichern. Bekommt das Format neue Pflichtfelder, gehören sie auch hierher.
-import { MAX_TICK } from "../edit/limits"
+import { MAX_TICK, SLOTS } from "../edit/limits"
 import type { Song } from "../types"
 
 type Bag = Record<string, unknown>
@@ -48,6 +48,10 @@ const clip = (c: Bag) => text(c.id) && text(c.source_rel) && num(c.gain_db, -60,
 const part = (p: Bag, patterns: Bag) => text(p.id) && text(p.pattern_id) && Object.hasOwn(patterns, p.pattern_id)
   && tick(p.tick_start) && length(p.length) && tick(p.offset) && flag(p.mute)
 
+/** Pattern-Plätze: nur A bis H, jeder zeigt auf ein Pattern im Song */
+const slots = (v: unknown, patterns: Bag) => v === undefined || (bag(v) && Object.entries(v).every(([name, id]) => (
+  (SLOTS as readonly string[]).includes(name) && text(id) && Object.hasOwn(patterns, id))))
+
 const instrument = (v: unknown) => bag(v) && text(v.soundfont) && int(v.bank, 0, 16383) && midi(v.program)
   && flag(v.drums) && text(v.drum_map)
 
@@ -58,6 +62,7 @@ function track(t: Bag, patterns: Bag): boolean {
   if (t.kind === "audio") return bags(t.clips, clip)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
     && num(t.delay_ms, -1000, 1000) && (t.frozen === undefined || t.frozen === true) && bags(t.parts, (p) => part(p, patterns))
+    && slots(t.slots, patterns)
 }
 
 /** Eine Karte (Tempo, Takt) beginnt bei Tick 0 und steigt an. */

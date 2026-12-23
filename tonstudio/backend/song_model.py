@@ -221,6 +221,9 @@ class SongIn(BaseModel):
             for part in getattr(t, "parts", ()):
                 if part.pattern_id not in self.patterns:
                     raise ValueError(f"Block {part.id} zeigt auf das Pattern {part.pattern_id}, das im Song fehlt")
+            for slot, pattern_id in getattr(t, "slots", {}).items():
+                if pattern_id not in self.patterns:
+                    raise ValueError(f"Platz {slot} der Spur {t.id} zeigt auf das Pattern {pattern_id}, das im Song fehlt")
         _check_depth([dict(self.lyrics), dict(self.score), *([t.inserts, t.automation] for t in self.tracks)])
         loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.automation, t.sends] for t in self.tracks]]
         try:

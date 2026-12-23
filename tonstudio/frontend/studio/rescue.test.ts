@@ -207,6 +207,22 @@ it("prüft die Zeilen des Beatcomputers wie der Server", () => {
   for (const rows of [null, [], "36", true]) expect(mit(rows)).toBe(false)
 })
 
+it("prüft die Pattern-Plätze wie der Server", () => {
+  const mit = (slots: unknown) => {
+    const song = lied()
+    const spur = {
+      id: "t", name: "", role: "drums", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "midi",
+      instrument: { soundfont: "builtin", bank: 0, program: 0, drums: true, drum_map: "gm" }, transpose: 0, velocity_offset: 0, delay_ms: 0, parts: [], slots,
+    }
+    return isSong({ ...song, tracks: [spur] })
+  }
+  const alle = Object.fromEntries([..."ABCDEFGH"].map((x) => [x, "p1"]))
+  for (const slots of [undefined, {}, { C: "p1" }, alle]) expect(mit(slots), JSON.stringify(slots)).toBe(true)
+  for (const slots of [{ I: "p1" }, { a: "p1" }, { "A\n": "p1" }, { A: "fehlt" }, { A: "toString" }, { A: null }, { A: 1 }, null, [], "A", true]) {
+    expect(mit(slots), JSON.stringify(slots)).toBe(false)
+  }
+})
+
 it("prüft Gruppen: vorhanden, einmalig, Spuren beieinander", () => {
   const spur = (id: string, group?: string) => ({
     id, name: id, role: "full", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "audio", clips: [], ...(group && { group }),

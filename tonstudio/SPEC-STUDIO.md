@@ -94,6 +94,9 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
   gespeichert, ohne Gruppen fehlen beide Felder. Stumm: Eine Spur klingt nicht, wenn sie oder ihre Gruppe stumm ist. Solo:
   Steht irgendwo eine Spur oder Gruppe auf Solo, klingen nur Spuren, die selbst oder deren Gruppe auf Solo stehen. Stumm
   gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
+- **Pattern-Plätze:** `slots` an einer MIDI-Spur nennt zu den Buchstaben `A` bis `H` je ein Pattern aus `patterns`. Ein Platz
+  hält sein Pattern im Song, auch wenn kein Block es benutzt. Verkettet wird mit gewöhnlichen Blöcken, eine zweite
+  Ablauf-Ebene gibt es nicht. Ohne Plätze fehlt das Feld.
 - **Eingefrorene Spur:** `"frozen": true` an einer MIDI-Spur heißt, sie spielt fertig gerechneten Klang statt über den
   Synthesizer. Den Klang rechnet der Browser selbst und hält ihn im Speicher, er wird nie gespeichert oder hochgeladen.
   Fehlt er noch oder passt er nicht mehr (Neuladen, neues Tempo, umgebauter Songablauf), spielt solange der Synthesizer.

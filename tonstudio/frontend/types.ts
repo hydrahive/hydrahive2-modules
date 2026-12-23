@@ -107,6 +107,9 @@ export interface AudioTrack extends TrackBase {
   clips: Clip[]
 }
 
+/** Pattern-Platz einer MIDI-Spur, alle stehen in `SLOTS` (edit/limits.ts). */
+export type SlotName = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H"
+
 export interface MidiTrack extends TrackBase {
   kind: "midi"
   instrument: Instrument
@@ -116,6 +119,8 @@ export interface MidiTrack extends TrackBase {
   parts: Part[]
   /** Eingefroren: spielt fertig gerechneten Klang, den der Browser selbst rechnet. Sonst fehlt das Feld. */
   frozen?: true
+  /** Platz → Pattern-ID. Ein Platz hält sein Pattern im Song, auch ohne Block. Ohne Plätze fehlt das Feld. */
+  slots?: Partial<Record<SlotName, string>>
 }
 
 export type Track = AudioTrack | MidiTrack

@@ -246,6 +246,49 @@ def test_zeilen_sind_ein_woerterbuch(rows):
 
 # ── Gruppen ────────────────────────────────────────────────────────────────────
 
+def _mit_plaetzen(slots, **spur) -> dict:
+    return {"patterns": {"p": {"length": 1920}, "q": {"length": 960}},
+            "tracks": [{"id": "t1", "kind": "midi", "slots": slots, **spur}]}
+
+
+def test_plaetze_schreiben_und_lesen(ws):
+    alle = dict.fromkeys("ABCDEFGH", "p") | {"H": "q"}
+    S = _songs()
+    s = S.create(PROJECT_ID, _mit_plaetzen(alle, group="g1", frozen=True) | {"groups": [{"id": "g1"}]})
+    gelesen = S.get(PROJECT_ID, s["id"])
+    spur = gelesen["tracks"][0]
+    assert gelesen == s and spur["slots"] == alle and spur["group"] == "g1" and spur["frozen"] is True
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+
+
+def test_spur_ohne_plaetze_bleibt_beim_speichern_unveraendert(ws):
+    ohne = _mit_plaetzen({})
+    del ohne["tracks"][0]["slots"]
+    S = _songs()
+    s = S.create(PROJECT_ID, ohne)
+    assert "slots" not in s["tracks"][0]
+    leer = copy.deepcopy(s)
+    leer["tracks"][0]["slots"] = {}
+    s2 = S.save(PROJECT_ID, s["id"], leer, expected_version=1)
+    assert s2["version"] == 1 and "slots" not in s2["tracks"][0]
+
+
+@pytest.mark.parametrize("slots", [
+    {"I": "p"}, {"a": "p"}, {"": "p"}, {"AB": "p"}, {"A\n": "p"}, {"A": ""}, {"A": None}, {"A": 1}, {"A": ["p"]}, None, [], "A", True])
+def test_kaputte_plaetze_werden_abgelehnt(slots):
+    with pytest.raises(ValueError, match="slots"):
+        _song_in(_mit_plaetzen(slots))
+
+
+def test_platz_ohne_pattern_wird_abgelehnt():
+    with pytest.raises(ValueError, match="Platz B der Spur t1 zeigt auf das Pattern x"):
+        _song_in(_mit_plaetzen({"A": "p", "B": "x"}))
+
+
+def test_audiospur_kennt_keine_plaetze():
+    assert "slots" not in _song_in({"tracks": [{"id": "a", "kind": "audio", "slots": {"A": "p"}}]})["tracks"][0]
+
+
 def _gruppiert(*gruppen: str | None, groups=("g1", "g2")) -> dict:
     """Eine Spur je Angabe, ``None`` ist ohne Gruppe."""
     return {"tracks": [{"id": f"t{i}", "kind": "midi", **({"group": g} if g else {})} for i, g in enumerate(gruppen)],
