@@ -166,9 +166,26 @@ gehört zu einem Projekt.
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
 - Das Feld **Editoren** unten hat Reiter für Pianorolle, Beatcomputer, Liste, Noten, Mischpult und Produzieren.
-  Bisher gibt es davon die Pianorolle und den Beatcomputer.
+  Bisher gibt es davon Pianorolle, Beatcomputer und Produzieren.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
+
+### Produzieren: aus deinem Song eine fertige Aufnahme machen
+- Öffne unten den Reiter **Produzieren**. Wähle einen **Stil**, zum Beispiel Rock oder Orchester, und schreib eigene
+  Wünsche dazu.
+- **Eng an meinem Song** behält Melodie, Akkorde und Rhythmus möglichst bei. **Nur als Anregung** lässt der KI freie Hand.
+  Notengetreu ist beides nicht garantiert.
+- **Mit Gesang** fügt eine Stimme hinzu. Den **Liedtext** schreibst du mit Marken wie [Verse 1] und [Chorus], ohne Text
+  schreibt die KI selbst einen. Mit Gesang weicht die Aufnahme stärker von deinem Song ab.
+- Als Vorlage dienen alle hörbaren MIDI-Spuren. Was stumm ist, bleibt draußen. Ist ein **Loop** gesetzt, geht nur dieser Teil
+  hinaus. Erlaubt sind 3 Sekunden bis 5:07 Minuten.
+- Der Knopf **Produzieren** zeigt vorher den Preis für alle gewählten **Fassungen**. Eine dauert meist unter einer Minute.
+  Du kannst weiterarbeiten oder die Seite schließen.
+- Die Fassung liegt danach als oberste Spur im Song und ist allein zu hören. **Anhören** und **Meine Skizze** schalten
+  beim Abspielen um. Deine Noten bleiben, wie sie sind.
+- Warst du auf einer anderen Seite, legst du die Fassung mit **In den Song legen** selbst hinein. Der Pfeil lädt sie als
+  MP3 herunter. Alle Fassungen stehen auch in der Bibliothek, dort bleiben sie auch nach einem Neustart von HydraHive.
+- Bekannte Stücke lehnt das Modell oft ab. Mit eigenen Melodien klappt es.
 
 ### Pianorolle: Noten schreiben und ändern
 - Ein Doppelklick auf einen Block öffnet unten seine Noten, bei kurzen Schlagzeug-Blöcken den Beatcomputer. Über die Reiter
@@ -237,7 +254,7 @@ gehört zu einem Projekt.
 - Ein Sample klingt immer ganz aus, egal wie lang die Note ist. Transponieren verschiebt es nicht.
 - **Entfernen** bringt den Klang der Spur zurück, die Datei bleibt in der Bibliothek. Löschst du sie dort, spielt ebenfalls
   wieder der Klang der Spur, und das Studio sagt es dir.
-- Grenzen: 50 MB und 5 Minuten je Datei. Zusammen dürfen die Samples eines Songs 256 MB Arbeitsspeicher belegen.
+- Grenzen: 50 MB und 5:30 Minuten je Datei. Zusammen dürfen Samples und Audiospuren eines Songs 256 MB Arbeitsspeicher belegen.
 - In eine MIDI-Datei passen keine Samples. Beim Einfügen in ein anderes Projekt kommen sie nicht mit.
 
 ### Pads zum Anspielen
@@ -324,7 +341,8 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Effekte und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren lassen sich noch nicht anlegen.
+Effekte und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
+entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
 ## Die Bibliothek
 
@@ -350,7 +368,7 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   - **Von Agenten erzeugt**: Musik, die Agenten im Projekt erzeugt haben.
   - **Medien (Musicplayer)**: Musik aus dem Medienordner des Projekts.
 - Ein kleines Zeichen vor dem Namen zeigt die Herkunft: ✨ **Erzeugt**, ⬆️ **Hochgeladen**,
-  📁 **Aus dem Projekt**.
+  📁 **Aus dem Projekt**, 🎼 **Vorlage** (deine Skizze, die beim Produzieren hinausging).
 - Jede Kachel zeigt Name, Länge, Modell und Datum. Erzeugte Clips heißen nach der ersten Zeile deiner
   Beschreibung bzw. deines Stils. Dateien ohne bekannten Namen erscheinen kursiv als „Song vom …“ mit Datum und Uhrzeit.
 - Mit ▶ (**Abspielen**) hörst du einen Clip, mit ❚❚ (**Pause**) hältst du an. Es spielt immer nur ein Clip.
@@ -372,7 +390,8 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   zum Beispiel Lyria von Google. Laut Modul-Angaben liefert die Pro-Variante ganze Stücke von etwa 2:30 bis
   3:00 Minuten, die Clip-Variante immer etwa 30 Sekunden.
 - Unter dem Modell steht, was es kann, zum Beispiel „eigener Liedtext“ oder „Bild-Referenz“, und ein Hinweis zu
-  den Kosten. Eine Bild- oder Audio-Referenz kannst du im Tonstudio selbst nicht mitgeben.
+  den Kosten. Eine Referenz kannst du hier nicht mitgeben, deinen eigenen Song dagegen im Studio
+  unter **Produzieren**.
 - Fülle aus, was du möchtest: Stil (zum Beispiel Epic Orchestral, Folk Rock), Beschreibung (Stimmung,
   Instrumente, Aufbau), BPM, Tonart und Länge in Sekunden.
 - **Instrumental (ohne Gesang)** bestellt Musik ohne Stimme. Ist das Häkchen aus und kann das Modell eigenen
@@ -386,10 +405,10 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   „Tonstudio nutzen“ unter **Freigaben** an andere vergeben. Auf Songs und Dateien eines Projekts haben nur dessen
   Mitglieder Zugriff.
 - Datenschutz: Zum Erzeugen gehen Stil, Beschreibung, Tempo, Tonart, Länge und Liedtext an OpenRouter und von dort
-  an den Anbieter des Modells. MIDI-Dateien, Klangbänke und hochgeladene Dateien bleiben im Projekt, abgespielt wird
+  an den Anbieter des Modells. Beim Produzieren gehen der Auftrag und deine Vorlage als
+  Tonaufnahme hinaus. MIDI-Dateien, Klangbänke und andere hochgeladene Dateien bleiben im Projekt, abgespielt wird
   im Browser.
-- Kosten: Das Tonstudio zeigt „Kosten unbekannt – OpenRouter meldet 0“. Was ein Clip kostet, siehst du bei
-  OpenRouter selbst.
+- Kosten: Das Tonstudio zeigt den Preis je Anfrage, den OpenRouter gerade nennt. Abgerechnet wird bei OpenRouter.
 - Wünsche, keine Garantie: BPM, Tonart und Länge gehen nur als Wunsch an das Modell. Ob es sie genau trifft,
   ist nicht sicher. Das steht auch im Formular.
 - Kommt vom Modell ohne erkennbaren Grund kein Ton zurück, fragt das Tonstudio einmal von selbst neu an. Klappt
@@ -404,4 +423,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.9.0, 23.12.2026*
+*Stand: Tonstudio 0.10.0, 24.12.2026*
