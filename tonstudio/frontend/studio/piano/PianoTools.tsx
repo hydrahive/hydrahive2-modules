@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react"
+import { Brush, Eraser, Link2, MousePointer2, Pencil, Scissors, type LucideIcon } from "lucide-react"
 import { useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
@@ -8,29 +8,41 @@ import { useNoteSelection } from "./noteSelection"
 import type { PianoController } from "./pianoController"
 import { QuantizeMenu } from "./QuantizeMenu"
 import type { Roll } from "./roll"
+import { ROLL_TOOLS, type RollToolName } from "./rollTool"
 import { TransformMenu } from "./TransformMenu"
 
 const small = "px-2 py-0.5"
+const ICONS: Record<RollToolName, LucideIcon> = { select: MousePointer2, pen: Pencil, brush: Brush, erase: Eraser, split: Scissors, glue: Link2 }
 
-/** Block, Auswahl, Stift, Raster und Zoom der Pianorolle */
+/** Block, Auswahl, Werkzeuge, Raster und Zoom der Pianorolle */
 export function PianoTools({ controller, roll }: { controller: PianoController; roll: Roll }) {
   const { t } = useTranslation("tonstudio")
   const snap = useSyncExternalStore(controller.subscribe, controller.getSnap)
-  const pen = useSyncExternalStore(controller.subscribe, controller.getPen)
+  const tool = useSyncExternalStore(controller.subscribe, controller.getTool)
   const count = useNoteSelection((s) => s.chosen.size)
   const name = roll.pattern.name || t("piano_unnamed")
   return (
     <div data-piano-tools className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
-      <span title={`${roll.track.name || t("track_unnamed")} · ${name}`} className="mr-2 min-w-0 max-w-64 truncate text-xs text-[#9aa7bc]">
-        <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: roll.color }} />
-        {roll.track.name || t("track_unnamed")} · <b className="text-[#e8eef8]">{name}</b>
-      </span>
-      {roll.others > 0 && <span className="mr-2 text-xs text-[#fbbf24]" title={t("piano_shared_hint")}>{t("piano_shared", { count: roll.others })}</span>}
-      <span role="status" className="mr-2 text-xs text-[#c8f2ff]">{count > 0 && t("notes_selected", { count })}</span>
-      <CockpitButton
-        className={`${small} mr-2 flex items-center gap-1`} tone={pen ? "primary" : "default"} aria-pressed={pen} title={t("piano_pen_hint")}
-        onClick={() => controller.setPen(!pen)}
-      ><Pencil size={12} aria-hidden />{t("piano_pen")}</CockpitButton>
+      {/* Feste Grundbreite: Bräche die Zeile mit der Auswahl um, rutschten die Noten unter der Maus weg. */}
+      <div className="mr-2 flex min-w-0 grow basis-56 items-center justify-end gap-2 text-xs">
+        <span title={`${roll.track.name || t("track_unnamed")} · ${name}`} className="min-w-0 truncate text-[#9aa7bc]">
+          <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: roll.color }} />
+          {roll.track.name || t("track_unnamed")} · <b className="text-[#e8eef8]">{name}</b>
+        </span>
+        {roll.others > 0 && <span className="min-w-0 truncate text-[#fbbf24]" title={`${t("piano_shared", { count: roll.others })}. ${t("piano_shared_hint")}`}>{t("piano_shared", { count: roll.others })}</span>}
+        <span role="status" className="shrink-0 whitespace-nowrap text-[#c8f2ff]">{count > 0 && t("notes_selected", { count })}</span>
+      </div>
+      <div role="group" aria-label={t("piano_tools")} className="mr-2 flex gap-0.5">
+        {ROLL_TOOLS.map((name) => {
+          const Icon = ICONS[name]
+          return (
+            <CockpitButton
+              key={name} className="px-1.5 py-1" tone={tool === name ? "primary" : "default"} aria-pressed={tool === name}
+              aria-label={t(`piano_tool_${name}`)} title={`${t(`piano_tool_${name}`)}: ${t(`piano_tool_hint_${name}`)}`} onClick={() => controller.setTool(name)}
+            ><Icon size={13} aria-hidden /></CockpitButton>
+          )
+        })}
+      </div>
       <QuantizeMenu roll={roll} />
       <TransformMenu roll={roll} />
       <label title={t("piano_snap_hint")} className="mr-2 flex items-center gap-1 text-xs text-[#9aa7bc]">{t("piano_snap")}

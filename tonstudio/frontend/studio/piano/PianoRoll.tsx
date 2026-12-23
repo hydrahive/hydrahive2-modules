@@ -133,7 +133,10 @@ function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
     }
     controller.hover(y < 0 ? -1 : controller.pitchAt(y))
     if (zone.current === "notes" || (x >= 0 && y >= 0)) controller.tool.move(x, y, held(e))
-    else controller.setCursor("pointer")
+    else {
+      controller.tool.leave()
+      controller.setCursor("pointer")
+    }
   }
   function release(e: PointerEvent) {
     const [x, y] = at(e)

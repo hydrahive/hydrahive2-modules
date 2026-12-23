@@ -5,6 +5,7 @@ import { gridLines } from "../timeline/grid"
 import type { Palette } from "../timeline/palette"
 import { tickToX, xToTick, type View } from "../timeline/view"
 import { isBlack, notesBetween, pitchName, PITCHES, type Roll } from "./roll"
+import type { NotePreview } from "./noteDrag"
 import type { NoteArea } from "./rollTool"
 
 type Ctx = CanvasRenderingContext2D
@@ -24,6 +25,9 @@ export interface RollPicture {
   chosen: NoteSet
   area: NoteArea | null
   draft: Note | null
+  preview: NotePreview | null
+  /** Schnittstelle der Schere */
+  cut: { note: Note; tick: number } | null
   /** Tonhöhe unter dem Zeiger, −1 ohne */
   hover: number
 }
@@ -73,7 +77,13 @@ export function drawRoll(ctx: Ctx, picture: RollPicture): void {
     ctx.globalAlpha = kind === "bar" ? 0.9 : kind === "beat" ? 0.9 : 0.45
     ctx.fillRect(Math.round(tickToX(view, tick)), 0, 1, height)
   }
-  drawNotes(ctx, picture, notesBetween(roll.pattern, from, to), low, high, yOf)
+  drawNotes(ctx, picture, visibleNotes(picture, from, to), low, high, yOf)
+  if (picture.cut) {
+    const { note, tick } = picture.cut
+    ctx.globalAlpha = 1
+    ctx.fillStyle = MARK
+    ctx.fillRect(Math.round(tickToX(view, tick)) - 1, yOf(note[2]) - 2, 2, row + 3)
+  }
   const end = tickToX(view, roll.pattern.length)
   if (end < width) {
     ctx.globalAlpha = 0.5
@@ -98,8 +108,18 @@ export function drawRoll(ctx: Ctx, picture: RollPicture): void {
   drawRuler(ctx, picture, lines)
 }
 
-function drawNotes(ctx: Ctx, { view, row, roll, chosen, draft }: RollPicture, notes: Note[], low: number, high: number, yOf: (pitch: number) => number): void {
+/** Beim Ziehen stehen die neuen Noten anstelle der alten. Ohne Sortieren: Das kostete bei vielen Noten jedes Bild Zeit. */
+function visibleNotes({ roll, preview }: RollPicture, from: number, to: number): Note[] {
+  const notes = notesBetween(roll.pattern, from, to)
+  if (!preview) return notes
+  const out = preview.hidden.size > 0 ? notes.filter((n) => !preview.hidden.has(n)) : notes
+  for (const n of preview.shown) if (n[0] < to && n[0] + n[1] > from) out.push(n)
+  return out
+}
+
+function drawNotes(ctx: Ctx, { view, row, roll, chosen: before, draft, preview }: RollPicture, notes: Note[], low: number, high: number, yOf: (pitch: number) => number): void {
   const tall = Math.max(2, row - 1)
+  const chosen = preview && preview.shown.length > 0 ? new Set(preview.shown) : before
   const box = ([tick, length]: Note) => {
     const left = Math.max(-2, tickToX(view, tick))
     return [left, Math.max(2, Math.min(view.width + 2, tickToX(view, tick + length)) - left - 0.5)] as const
