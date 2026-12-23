@@ -179,9 +179,9 @@ let heard = 0
 
 /**
  * Lässt einen Ton oder Akkord mit Klang und Reglern der Spur hören, auch während der Wiedergabe. Wie `play` direkt aus einem Klick
- * oder Tastendruck aufrufen.
+ * oder Tastendruck aufrufen. `mix`: Eigene Samples auf anderen Tönen klingen weiter.
  */
-export async function audition(trackId: string, pitches: number | readonly number[], velocity: number): Promise<void> {
+export async function audition(trackId: string, pitches: number | readonly number[], velocity: number, mix = false): Promise<void> {
   const { song, projectId } = useStudio.getState()
   if (!song) return
   const mine = ++heard
@@ -200,7 +200,7 @@ export async function audition(trackId: string, pitches: number | readonly numbe
   const loud = Math.min(127, Math.max(1, velocity + track.velocity_offset))
   const all = typeof pitches === "number" ? [pitches] : pitches
   // Töne mit eigenem Sample spielt der Transport, für die übrigen klingt die Klangbank.
-  for (const pitch of s.transport?.audition(trackId, all, loud) ?? all) {
+  for (const pitch of s.transport?.audition(trackId, all, loud, mix) ?? all) {
     const key = pitch + track.transpose
     if (key < 0 || key > 127) continue
     s.engine.noteOff(trackId, key, now)

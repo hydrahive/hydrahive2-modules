@@ -1,7 +1,7 @@
 # Tonstudio – MIDI-Songs bauen, bearbeiten und abspielen, Musik-Clips mit KI erzeugen
 
 Im Tonstudio öffnest du MIDI-Dateien, hörst sie mit eingebauten Klängen an und baust sie um: Spuren, Blöcke, Songablauf,
-Akkorde und Tempo. In der Pianorolle schreibst und änderst du einzelne Noten. Außerdem lässt du kurze Musikstücke von einer KI erzeugen, lädst eigene Audiodateien hoch und sammelst alles in einer Bibliothek. Alles
+Akkorde und Tempo. In der Pianorolle schreibst und änderst du einzelne Noten, im Beatcomputer baust du Schlagzeug-Muster. Außerdem lässt du kurze Musikstücke von einer KI erzeugen, lädst eigene Audiodateien hoch und sammelst alles in einer Bibliothek. Alles
 gehört zu einem Projekt.
 
 ## So startest du
@@ -131,12 +131,13 @@ gehört zu einem Projekt.
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
 - Das Feld **Editoren** unten hat Reiter für Pianorolle, Beatcomputer, Liste, Noten, Mischpult und Produzieren.
-  Bisher gibt es davon die Pianorolle.
+  Bisher gibt es davon die Pianorolle und den Beatcomputer.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
 
 ### Pianorolle: Noten schreiben und ändern
-- Ein Doppelklick auf einen Block öffnet unten seine Noten. **Editor groß** gibt ihnen den Platz der Zeitachse dazu.
+- Ein Doppelklick auf einen Block öffnet unten seine Noten, bei kurzen Schlagzeug-Blöcken den Beatcomputer. Über die Reiter
+  wechselst du zwischen beiden, sie zeigen dieselben Noten. **Editor groß** gibt ihnen den Platz der Zeitachse dazu.
 - Ein Doppelklick auf eine freie Stelle setzt eine Note. Ziehen verschiebt sie, am Rand ändert es die Länge, mit Strg
   entsteht eine Kopie. Mit gehaltener Alt-Taste rastet nichts ein.
 - Die Werkzeuge: **Auswählen**, **Zeichnen**, **Pinsel** (malt eine Reihe von Noten), **Radierer**, **Schere**,
@@ -164,6 +165,50 @@ gehört zu einem Projekt.
   Pianorolle an oder tippe die Tonnamen. Die gelbe Linie zeigt, wo die nächste Note hinkommt, ein Klick ins Lineal
   versetzt sie. Mit **Akkord sammeln** wählst du erst mehrere Töne und setzt sie dann zusammen.
 - Bei einem Schlagzeug steht jede Taste für ein Instrument, deshalb gibt es dort keine Tonleiter.
+
+### Beatcomputer: Schlagzeug Schritt für Schritt
+- Jede Zeile ist ein Klang, jedes Feld ein Schritt. Ein Klick setzt oder leert ein Feld, Ziehen malt mehrere. Läuft der
+  Song, hörst du die Änderung sofort.
+- **Schritte** teilt den Block in 8 bis 64 Schritte, **gerade** und **Triole** wechseln die Art. Die Noten bleiben dabei
+  liegen. **Swing** lässt jeden zweiten Schritt später kommen.
+- **Beats** setzt einen von 15 fertigen Beats ein. Dort würfelst du auch eine Variante oder setzt einen Füller, also einen
+  kurzen Übergang, ans Ende. Das Tempo des Songs ändert sich dabei nicht.
+- In jeder Zeile schaltest du mit **M** und **S** stumm oder solo, daneben stellst du einen eigenen Swing ein. Das gilt nur
+  in diesem Pattern. Mit **Zeile hinzufügen** holst du weitere Klänge dazu.
+- Die Leiste unter dem Raster zeigt die gewählte Zeile. Du zeichnest dort **Anschlag**, **Wahrscheinlichkeit** (wie oft ein
+  Schritt klingt), **Wirbel** (mehrere schnelle Schläge) und **Verschiebung** (etwas früher oder später). Ein Doppelklick
+  setzt eine Säule zurück.
+- Umschalt+Klick auf ein gesetztes Feld macht es zum Akzent.
+- Bei der Wahrscheinlichkeit wird einmal gewürfelt: Derselbe Song klingt jedes Mal gleich, auch als MIDI-Datei.
+
+### Patterns A bis H
+- Der Knopf mit dem Buchstaben oder „A–H“ steht in Pianorolle und Beatcomputer. Er öffnet das Fenster **Patterns A–H**. Jede
+  MIDI-Spur merkt sich dort bis zu acht Patterns, auch solche, die noch in keinem Block liegen.
+- **Auf Platz … merken** legt das gezeigte Pattern auf den nächsten freien Platz. **Kopie**, **Variante** und **Mit Füller**
+  legen eine neue Fassung daneben, das Original bleibt. Varianten und Füller gibt es nur für Schlagzeug.
+- Ein Klick auf einen Buchstaben zeigt das Pattern, auf einem leeren Platz beginnt ein neues.
+- **Folge:** Tippe zum Beispiel AABA und klicke auf **In den Song legen**. Die Blöcke beginnen an dem Takt, in dem der
+  Abspielstrich steht, und ersetzen dort die Blöcke der Spur. Auf der Zeitachse steht der Buchstabe vor dem Namen.
+- **Live:** Klicke beim Abspielen auf einen Buchstaben. Er wird gelb und übernimmt am Taktende, **Song** führt zurück zu den
+  Blöcken. Der Song ändert sich dabei nicht, und nach **Stopp** spielt er wieder wie vorher. In sehr kurzen Loops unter
+  einer halben Sekunde klappt das Umschalten nicht zuverlässig.
+
+### Eigene Samples
+- Wähle im Beatcomputer eine Zeile und klicke auf **Sample**. Dort nimmst du eine Datei aus der Bibliothek oder lädst mit
+  **Hochladen** eine neue. Sie ersetzt auf dieser Zeile den Klang der Spur, in allen Patterns.
+- In der Wellenform ziehst du Anfang (weiß) und Ende (gelb). Darunter stellst du Tonhöhe, Lautstärke und Panorama ein.
+- Samples mit derselben **Gruppe** schneiden sich gegenseitig ab, zum Beispiel offene und geschlossene Hi-Hat.
+- Ein Sample klingt immer ganz aus, egal wie lang die Note ist. Transponieren verschiebt es nicht.
+- **Entfernen** bringt den Klang der Spur zurück, die Datei bleibt in der Bibliothek. Löschst du sie dort, spielt ebenfalls
+  wieder der Klang der Spur, und das Studio sagt es dir.
+- Grenzen: 50 MB und 5 Minuten je Datei. Zusammen dürfen die Samples eines Songs 256 MB Arbeitsspeicher belegen.
+- In eine MIDI-Datei passen keine Samples. Beim Einfügen in ein anderes Projekt kommen sie nicht mit.
+
+### Pads zum Anspielen
+- Die Hand in der Werkzeugzeile des Beatcomputers öffnet 16 Pads. Du spielst sie mit Maus, Finger oder Tastatur, das erste
+  liegt unten links. Oben im Pad klingt es lauter als unten.
+- **−** und **+** blättern zu tieferen und höheren Klängen. Aufgenommen wird dabei nichts.
+  Liegt ein eigenes Sample auf einem Klang, steht sein Name auf dem Pad.
 
 ### Tasten
 
@@ -215,11 +260,18 @@ Solange die **Schritt-Eingabe** offen ist:
 | Eingabe | gesammelten Akkord setzen |
 | Esc | Schritt-Eingabe beenden |
 
+Solange die **Pads** offen sind und du dort oder im Raster arbeitest:
+
+| Taste | Wirkung |
+|---|---|
+| 1 bis 4, Q bis R, A bis F, Y bis V | die vier Reihen der Pads von oben nach unten, mit Umschalt laut |
+| Esc im Fenster | Pads schließen |
+
 Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen ist. Liegt der Fokus auf einem
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Schlagzeug-Muster im Beatcomputer bauen, mit einem MIDI-Keyboard einspielen, Effekte und das Sichern als Audiodatei gibt
+Mit einem MIDI-Keyboard einspielen, gespielte Pads aufnehmen, Effekte und das Sichern als Audiodatei gibt
 es noch nicht. Audiospuren lassen sich noch nicht anlegen.
 
 ## Die Bibliothek
@@ -300,4 +352,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.7.0, 23.12.2026*
+*Stand: Tonstudio 0.8.0, 23.12.2026*

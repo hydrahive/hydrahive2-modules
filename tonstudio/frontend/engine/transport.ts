@@ -144,9 +144,12 @@ export class Transport {
     for (let seen: Promise<void>[] = []; seen[0] !== this.sampled || seen[1] !== this.ready;) await Promise.all(seen = [this.sampled, this.ready])
   }
 
-  /** Lässt Töne mit eigenem Sample hören und gibt die übrigen zurück. `pitches` wie im Pattern. */
-  audition(trackId: string, pitches: readonly number[], velocity: number): number[] {
-    this.pads.endAudition()
+  /**
+   * Lässt Töne mit eigenem Sample hören und gibt die übrigen zurück. `pitches` wie im Pattern. `mix`: Andere Töne klingen
+   * dabei weiter, zum Trommeln auf den Pads.
+   */
+  audition(trackId: string, pitches: readonly number[], velocity: number, mix = false): number[] {
+    this.pads.endAudition(mix ? pitches : undefined)
     return pitches.filter((pitch) => !this.pads.hit(trackId, pitch, velocity, this.ctx.currentTime + 0.005, true))
   }
 

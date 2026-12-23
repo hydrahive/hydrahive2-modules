@@ -1,3 +1,4 @@
+import { AudioWaveform } from "lucide-react"
 import { memo, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { ACCENT, setRowMute, setRowSolo } from "./beatActions"
@@ -23,6 +24,10 @@ interface RowProps {
   quiet: boolean
   /** Ihre Werte stehen in der Leiste darunter. */
   chosen: boolean
+  /** Name des eigenen Samples */
+  sample: string | undefined
+  /** Die Datei dazu gibt es nicht mehr. */
+  lost: boolean
   onSound: (pitch: number) => void
   onSwing: (spot: SwingSpot) => void
 }
@@ -31,19 +36,28 @@ const toggle = `h-5 shrink-0 rounded-[4px] border text-[10px] font-black ${focus
 const off = "border-[rgb(var(--hh-s-rand,42_54_75))] text-[#9aa7bc] hover:text-[#e8eef8]"
 
 /** Nur Texte, Zahlen und Schalter als Eigenschaften: So zeichnet React beim Malen allein die Zeile, die sich ändert. */
-export const BeatRow = memo(function BeatRow({ patternId, pitch, name, color, steps, cells, marks, mute, solo, swing, quiet, chosen, onSound, onSwing }: RowProps) {
+export const BeatRow = memo(function BeatRow({ patternId, pitch, name, color, steps, cells, marks, mute, solo, swing, quiet, chosen, sample, lost, onSound, onSwing }: RowProps) {
   const { t } = useTranslation("tonstudio")
   const lines = useMemo(() => JSON.parse(marks) as Mark[], [marks])
   const percent = swing === undefined ? null : Math.round(swing * 100)
   const swingName = percent === null ? t("beat_row_swing_grid", { name }) : t("beat_row_swing_own", { name, percent })
+  const listen = quiet && !mute ? `${t("beat_listen", { name })} (${t("quiet_solo")})` : t("beat_listen", { name })
+  const about = sample === undefined ? undefined : lost ? t("beat_row_sample_lost", { name }) : t("beat_row_sample", { name, sample })
   return (
-    <div role="row" aria-current={chosen || undefined} data-pitch={pitch} data-quiet={quiet || undefined} className="flex border-b border-[rgb(var(--hh-s-box,23_32_48))]" style={{ height: ROW_PX }}>
+    <div role="row" aria-current={chosen || undefined} data-pitch={pitch} data-quiet={quiet || undefined} data-pad={sample === undefined ? undefined : lost ? "lost" : "ok"} className="flex border-b border-[rgb(var(--hh-s-box,23_32_48))]" style={{ height: ROW_PX }}>
       <div className={`sticky left-0 z-[2] flex shrink-0 items-center bg-[rgb(var(--hh-s-box,23_32_48))] ${chosen ? "shadow-[inset_3px_0_0_#69d7ff]" : ""}`} style={{ width: NAME_PX }}>
         <div role="rowheader" className="h-full min-w-0 flex-1">
           <button
-            type="button" title={quiet && !mute ? `${t("beat_listen", { name })} (${t("quiet_solo")})` : t("beat_listen", { name })} onClick={() => onSound(pitch)}
+            type="button" aria-label={about} title={about ? `${about}. ${listen}` : listen} onClick={() => onSound(pitch)}
             className={`block h-full w-full truncate px-2 text-left text-xs font-bold hover:bg-[#69d7ff]/15 ${quiet ? "text-[#9aa7bc] opacity-60" : chosen ? "text-[#c8f2ff]" : "text-[#e8eef8]"} ${focus}`}
-          >{name}</button>
+          >
+            {sample === undefined ? name : (
+              <>
+                <span className={`flex items-center gap-1 text-[11px] leading-[13px] ${lost ? "text-[#fbbf24]" : "text-[#69d7ff]"}`}><AudioWaveform size={10} aria-hidden className="shrink-0" /><span className="min-w-0 truncate">{lost && "⚠ "}{sample}</span></span>
+                <span className="block truncate text-[9px] font-normal leading-[11px] text-[#9aa7bc]">{name}</span>
+              </>
+            )}
+          </button>
         </div>
         <div role="gridcell" className="flex shrink-0 gap-0.5 pr-1">
           <button

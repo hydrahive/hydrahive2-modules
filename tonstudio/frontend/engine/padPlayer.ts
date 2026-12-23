@@ -23,16 +23,27 @@ interface Bus {
   gain: GainNode
   pan: StereoPannerNode
 }
+/** Pegel zu einer Uhrzeit. Dazwischen verläuft er gerade. */
+type Point = readonly [time: number, level: number]
+
+function levelAt(points: readonly Point[], time: number): number {
+  const next = points.findIndex(([t]) => t > time)
+  if (next < 0) return points[points.length - 1][1]
+  if (next === 0) return points[0][1]
+  const [[t0, a], [t1, b]] = [points[next - 1], points[next]]
+  return a + ((b - a) * (time - t0)) / (t1 - t0)
+}
+
 interface Voice {
   trackId: string
+  pitch: number
   choke: number
   source: AudioBufferSourceNode
   envelope: GainNode
-  level: number
+  /** Hüllkurve, wie sie geplant ist. Der Browser verrät sie nicht im Voraus. */
+  points: Point[]
   start: number
   end: number
-  /** Ab hier blendet sie bis `end` aus */
-  fade: number
   audition: boolean
 }
 
@@ -85,20 +96,13 @@ export class PadPlayer implements SampleOutput {
     const envelope = new GainNode(this.ctx, { gain: level })
     const pan = new StereoPannerNode(this.ctx, { pan: pad.pan })
     source.connect(envelope).connect(pan).connect(bus.gain)
-    const { gain } = envelope
-    if (pad.start_s > 0) {
-      gain.setValueAtTime(0, start)
-      gain.linearRampToValueAtTime(level, start + Math.min(FADE_IN_S, seconds / 2))
-    }
     const end = start + seconds
-    const cut = pad.end_s !== null && pad.end_s < buffer.duration
-    const fade = cut ? end - Math.min(CUT_S, seconds / 2) : end
-    if (cut) {
-      gain.setValueAtTime(level, fade)
-      gain.linearRampToValueAtTime(0, end)
-    }
+    const points: Point[] = pad.start_s > 0 ? [[start, 0], [start + Math.min(FADE_IN_S, seconds / 2), level]] : [[start, level]]
+    if (pad.end_s !== null && pad.end_s < buffer.duration) points.push([end - Math.min(CUT_S, seconds / 2), level], [end, 0])
+    envelope.gain.setValueAtTime(points[0][1], start)
+    for (const [time, value] of points.slice(1)) envelope.gain.linearRampToValueAtTime(value, time)
     source.start(start, pad.start_s, seconds * rate)
-    const voice: Voice = { trackId, choke: pad.choke, source, envelope, level, start, end, fade, audition }
+    const voice: Voice = { trackId, pitch, choke: pad.choke, source, envelope, points, start, end, audition }
     this.voices.add(voice)
     source.onended = () => {
       pan.disconnect()
@@ -132,9 +136,9 @@ export class PadPlayer implements SampleOutput {
     for (const v of this.voices) this.end(v, this.ctx.currentTime + TAIL_S, LOOP_FADE_S)
   }
 
-  /** Beendet, was nur vorgehört wird: Lange Samples stapeln sich sonst. */
-  endAudition(): void {
-    for (const v of this.voices) if (v.audition) this.end(v, this.ctx.currentTime, CUT_S)
+  /** Beendet, was nur vorgehört wird: Lange Samples stapeln sich sonst. `only`: nur diese Töne */
+  endAudition(only?: readonly number[]): void {
+    for (const v of this.voices) if (v.audition && (only?.includes(v.pitch) ?? true)) this.end(v, this.ctx.currentTime, CUT_S)
   }
 
   /** Sofort still, auch was erst geplant ist. Die Regler stehen wieder in Grundstellung. */
@@ -194,12 +198,13 @@ export class PadPlayer implements SampleOutput {
       this.voices.delete(v)
       return
     }
+    // Löschen nimmt auch die Blende weg, die gerade läuft: Der Klang spränge auf vollen Pegel zurück. Deshalb bis hierher neu.
+    const now = levelAt(v.points, time)
+    v.points = [...v.points.filter(([t]) => t < time), [time, now], [time + fade, 0]]
     gain.cancelScheduledValues(time)
-    // Blendet sie schon aus, geht es von dort weiter statt noch einmal vom vollen Pegel.
-    gain.setValueAtTime(time > v.fade ? (v.level * (v.end - time)) / (v.end - v.fade) : v.level, time)
+    gain.linearRampToValueAtTime(now, time)
     gain.linearRampToValueAtTime(0, time + fade)
     v.source.stop(time + fade)
-    v.fade = time
     v.end = time + fade
   }
 }
