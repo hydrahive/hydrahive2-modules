@@ -19,6 +19,8 @@ export async function recorder(ctx, source) {
   node.port.onmessage = (e) => blocks.push(e.data)
   source.connect(node).connect(ctx.destination)
   return {
+    /** Fehlende Stücke zwischen den aufgezeichneten Blöcken */
+    missing: () => blocks.filter((b, i) => i > 0 && b.frame !== blocks[i - 1].frame + blocks[i - 1].left.length).length,
     /** Ausschnitt ab einer Uhrzeit des Kontexts */
     cut(from, seconds) {
       const first = Math.round(from * ctx.sampleRate), length = Math.round(seconds * ctx.sampleRate)

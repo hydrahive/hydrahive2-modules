@@ -17,3 +17,22 @@ def test_takt_kommt_aus_dem_worker(browser, port):  # noqa: F811
     assert o["nachStopp"] == o["nachEnde"] == 0
     assert o["ersatz"] > 25, "ohne Worker taktet die Seite"
     page.close()
+
+
+def test_15000_noten_ohne_aussetzer(seite):  # noqa: F811
+    page = seite(path="load")
+    page.set_default_timeout(180_000)
+    o = page.evaluate("run.wiedergabe()")
+    print("\nWiedergabe:", o)
+    assert o["noten"] == 15_000 and o["sent"] > 30_000 and o["state"] == "stopped", "der ganze Song ist gelaufen"
+    assert o["late"] == 0 and min(o["minAhead"], o["minAheadStart"]) > 0
+    assert o["dicht"] >= 60
+    assert o["aussetzer"] == 0, "die Audio-Ausgabe hat Blöcke verpasst"
+    assert o["fehlendeBloecke"] == 0 and o["stilleLive"] == o["stilleRender"] == 0
+    assert -3 < o["dbMin"] <= o["dbMax"] < 3, "in jeder Zehntelsekunde so laut wie der Offline-Render"
+
+
+def test_messung_erkennt_eine_stehende_seite(seite):  # noqa: F811
+    late = seite(path="load").evaluate("run.gegenprobe(400)")
+    print("\nVerspätet nach 400 ms Stillstand der Seite:", late)
+    assert late > 0
