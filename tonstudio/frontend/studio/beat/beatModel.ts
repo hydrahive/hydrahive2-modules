@@ -5,6 +5,7 @@ import type { Pattern } from "../../types"
 import type { Roll } from "../piano/roll"
 import { barBeat, gridLines, type BarStretch } from "../timeline/grid"
 import { FIRST_DRUM, LAST_DRUM } from "./drumNames"
+import { percentOf } from "./laneModel"
 
 /** Bassdrum, Snare, geschlossene und offene Hi-Hat stehen bei Schlagzeug immer da, und zwar oben. */
 export const BASIC_ROWS: readonly number[] = [36, 38, 42, 46]
@@ -16,8 +17,16 @@ export function rowsOf({ pattern, track }: Roll, extra: readonly number[]): numb
   const { drums } = track.instrument
   const all = new Set(extra)
   for (const [tick, , pitch] of pattern.notes) if (tick < pattern.length) all.add(pitch)
+  // Eine Zeile mit Solo bringt alle anderen zum Schweigen. Sie muss zu sehen sein, auch wenn sie leer ist.
+  for (const [pitch, row] of Object.entries(pattern.grid.rows ?? {})) if (row.mute || row.solo || row.swing !== undefined) all.add(Number(pitch))
   if (!drums) return all.size > 0 ? [...all].sort((a, b) => b - a) : [MIDDLE_C]
   return [...BASIC_ROWS, ...[...all].filter((p) => !BASIC_ROWS.includes(p)).sort((a, b) => a - b)]
+}
+
+/** Welche Zeilen schweigen, nach derselben Regel wie beim Abspielen (`silentRows` in core/place.ts) */
+export function quietRows({ grid: { rows } }: Pattern): (pitch: number) => boolean {
+  const anySolo = Object.values(rows ?? {}).some((row) => row.solo)
+  return (pitch) => (rows?.[pitch]?.mute ?? false) || (anySolo && !rows?.[pitch]?.solo)
 }
 
 /** Zeilen, die sich noch hinzufügen lassen */
@@ -31,29 +40,37 @@ export interface Cell {
   velocity: number
   /** Die lauteste Note liegt vor (−1) oder hinter (1) dem Schritt */
   off: -1 | 0 | 1
+  /** Wahrscheinlichkeit in Prozent */
+  chance: number
+  /** Schläge des Wirbels */
+  roll: number
 }
 
 /**
- * Felder je Zeile als Text, ein Eintrag je Schritt: „100“, „90<“ liegt davor, „90>“ dahinter, leer ohne Note. Ein Text,
- * damit React nur Zeilen neu zeichnet, in denen sich etwas geändert hat.
+ * Felder je Zeile als Text, ein Eintrag je Schritt: „100“, „90<“ liegt davor, „90>“ dahinter, leer ohne Note. Dahinter nur,
+ * was vom Üblichen abweicht: „p50“ Wahrscheinlichkeit, „r3“ Wirbel. Ein Text, damit React nur Zeilen neu zeichnet, in
+ * denen sich etwas geändert hat.
  */
 export function rowCells(pattern: Pattern): Map<number, string> {
   const rows = new Map<number, Cell[]>()
-  for (const [tick, , pitch, velocity] of pattern.notes) {
+  for (const [tick, , pitch, velocity, extra] of pattern.notes) {
     const step = stepOf(pattern, tick)
     if (step < 0) continue
     let row = rows.get(pitch)
     if (!row) rows.set(pitch, row = [])
-    if ((row[step]?.velocity ?? 0) < velocity) row[step] = { velocity, off: Math.sign(tick - stepTick(pattern, step)) as Cell["off"] }
+    if ((row[step]?.velocity ?? 0) >= velocity) continue
+    row[step] = { velocity, off: Math.sign(tick - stepTick(pattern, step)) as Cell["off"], chance: percentOf(extra?.p ?? 1), roll: extra?.r ?? 1 }
   }
-  const text = (cell?: Cell) => (cell ? `${cell.velocity}${cell.off < 0 ? "<" : cell.off > 0 ? ">" : ""}` : "")
+  const text = (cell?: Cell) => (cell
+    ? `${cell.velocity}${cell.off < 0 ? "<" : cell.off > 0 ? ">" : ""}${cell.chance < 100 ? `p${cell.chance}` : ""}${cell.roll > 1 ? `r${cell.roll}` : ""}` : "")
   return new Map([...rows].map(([pitch, row]) => [pitch, Array.from({ length: pattern.grid.steps }, (_, i) => text(row[i])).join()]))
 }
+const CELL = /^(\d+)([<>]?)(?:p(\d+))?(?:r(\d+))?$/
 export const readCells = (text: string, steps: number): Cell[] => {
   const parts = text.split(",")
   return Array.from({ length: steps }, (_, i) => {
-    const part = parts[i] ?? ""
-    return { velocity: parseInt(part, 10) || 0, off: part.endsWith("<") ? -1 : part.endsWith(">") ? 1 : 0 }
+    const [, velocity, off, chance, roll] = CELL.exec(parts[i] ?? "") ?? []
+    return { velocity: Number(velocity ?? 0), off: off === "<" ? -1 : off === ">" ? 1 : 0, chance: Number(chance ?? 100), roll: Number(roll ?? 1) }
   })
 }
 

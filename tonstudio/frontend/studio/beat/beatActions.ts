@@ -1,11 +1,12 @@
 // Änderungen aus dem Beatcomputer. Ein Strich mit der Maus ist ein Schritt im Verlauf, auch wenn er schon beim Ziehen klingt.
 import { create } from "zustand"
-import { clearStep, setGrid, setStep } from "../../edit/beat"
+import { cellNotes, clearStep, setGrid, setRow, setStep } from "../../edit/beat"
 import type { Pattern } from "../../types"
 import { editSong } from "../blockActions"
 import { change } from "../piano/noteActions"
 import { VELOCITY } from "../piano/roll"
 import { useStudio } from "../store"
+import { LANE_DEFAULT, withLane, type LaneKind } from "./laneModel"
 
 export interface CellAt {
   step: number
@@ -56,6 +57,17 @@ export class BeatStroke {
   }
 }
 
+/** Höchster Anschlag, siehe Spec: kein eigenes Feld an der Note */
+export const ACCENT = 127
+/** Wechselt ein gesetztes Feld zwischen Akzent und normalem Anschlag. */
+export function toggleAccent(patternId: string, { step, pitch }: CellAt): void {
+  change("beat_accent", patternId, (p) => {
+    const loud = cellNotes(p, step, pitch).reduce((most, n) => Math.max(most, n[3]), 0)
+    const notes = loud === 0 ? p.notes : setStep(p, step, pitch, loud === ACCENT ? VELOCITY : ACCENT).notes
+    return { notes, chosen: new Set() }
+  })
+}
+
 function paint(pattern: Pattern, cells: readonly CellAt[], fills: boolean) {
   let next = pattern
   for (const { step, pitch } of cells) {
@@ -68,12 +80,77 @@ function paint(pattern: Pattern, cells: readonly CellAt[], fills: boolean) {
   return { notes: next.notes, chosen: new Set<Pattern["notes"][number]>() }
 }
 
-function withGrid(patternId: string, grid: Parameters<typeof setGrid>[1]) {
-  return (song: NonNullable<ReturnType<typeof useStudio.getState>["song"]>) => {
-    const pattern = song.patterns[patternId]
-    const next = pattern && setGrid(pattern, grid)
-    return next === pattern ? song : { ...song, patterns: { ...song.patterns, [patternId]: next } }
+/**
+ * Ein Strich in der Leiste. Gerechnet wird immer vom Stand vor dem Strich aus: So behalten mehrere Noten in einem Feld ihr
+ * Verhältnis, auch wenn die Maus zwischendurch ganz unten war.
+ */
+export class LaneStroke {
+  private readonly patternId: string
+  private readonly base: Pattern
+  private readonly pitch: number
+  private readonly kind: LaneKind
+  private readonly values = new Map<number, number>()
+  private last: { step: number; value: number } | null = null
+
+  constructor(patternId: string, base: Pattern, pitch: number, kind: LaneKind) {
+    this.patternId = patternId
+    this.base = base
+    this.pitch = pitch
+    this.kind = kind
+  }
+
+  fits(patternId: string, pitch: number, kind: LaneKind): boolean {
+    return patternId === this.patternId && pitch === this.pitch && kind === this.kind
+  }
+
+  press(step: number, value: number): void {
+    this.last = null
+    this.to(step, value)
+  }
+
+  /** Zeichnet eine Linie von der letzten Säule bis zu dieser. */
+  to(step: number, value: number): void {
+    const from = this.last ?? { step, value }
+    if (this.last?.step === step && this.last.value === value) return
+    this.last = { step, value }
+    const count = Math.abs(step - from.step)
+    for (let i = count === 0 ? 0 : 1; i <= count; i++) {
+      const way = count === 0 ? 1 : i / count
+      const between = from.value + (value - from.value) * way
+      this.values.set(from.step + Math.sign(step - from.step) * i, this.kind === "chance" ? Math.round(between * 100) / 100 : Math.round(between))
+    }
+    this.write()
+  }
+
+  /** Doppelklick: diese Säule auf den Standard */
+  reset(step: number): void {
+    this.values.set(step, LANE_DEFAULT[this.kind])
+    this.write()
+  }
+
+  private write(): void {
+    const { patternId, base, pitch, kind, values } = this
+    const tool = () => ({ notes: withLane(base, pitch, kind, values), chosen: new Set<Pattern["notes"][number]>() })
+    const merge = `beat-lane-${kind}-${pitch}`
+    if (kind === "velocity") change("beat_velocity", patternId, tool, merge)
+    else if (kind === "chance") change("beat_chance", patternId, tool, merge)
+    else if (kind === "roll") change("beat_roll", patternId, tool, merge)
+    else change("beat_shift", patternId, tool, merge)
   }
 }
-export const setSteps = (patternId: string, steps: number): void => editSong("beat_steps", withGrid(patternId, { steps }))
-export const setSwing = (patternId: string, swing: number): void => editSong("beat_swing", withGrid(patternId, { swing }), "beat-swing")
+
+type SongEdit = Parameters<typeof editSong>[1]
+/** Ändert Raster oder Zeilen, die Noten bleiben. Ohne Änderung bleibt auch der Song derselbe. */
+const onPattern = (patternId: string, edit: (pattern: Pattern) => Pattern): SongEdit => (song) => {
+  const pattern = song.patterns[patternId]
+  const next = pattern && edit(pattern)
+  return next === pattern ? song : { ...song, patterns: { ...song.patterns, [patternId]: next } }
+}
+export const setSteps = (patternId: string, steps: number): void => editSong("beat_steps", onPattern(patternId, (p) => setGrid(p, { steps })))
+export const setSwing = (patternId: string, swing: number): void => editSong("beat_swing", onPattern(patternId, (p) => setGrid(p, { swing })), "beat-swing")
+
+export const setRowMute = (patternId: string, pitch: number, mute: boolean): void => editSong("beat_row_mute", onPattern(patternId, (p) => setRow(p, pitch, { mute })))
+export const setRowSolo = (patternId: string, pitch: number, solo: boolean): void => editSong("beat_row_solo", onPattern(patternId, (p) => setRow(p, pitch, { solo })))
+/** `null`: wieder wie das Raster */
+export const setRowSwing = (patternId: string, pitch: number, swing: number | null): void =>
+  editSong("beat_row_swing", onPattern(patternId, (p) => setRow(p, pitch, { swing })), `beat-row-swing-${pitch}`)

@@ -12,6 +12,7 @@ import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
+import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
@@ -61,6 +62,9 @@ const VORLAGEN: Record<string, string[]> = {
   "scale_mode_${m}": [...SCALE_MODES],
   "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
   "arp_mode_${mode}": [...ARPEGGIO_MODES],
+  "beat_lane_${k}": [...LANE_KINDS],
+  "beat_lane_${kind}": [...LANE_KINDS],
+  "beat_lane_hint_${k}": [...LANE_KINDS],
   "startbeat_${id}": startBeats.map((b) => b.id),
   "startbeat_${b.id}": startBeats.map((b) => b.id),
   "lane_name_${id}": [...NAMED_LANES],
