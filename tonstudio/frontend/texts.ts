@@ -3,7 +3,7 @@ import i18n from "@/i18n"
 // Texte der Seite. Sie laden mit ihr nach; im Start-Bundle des Kerns stehen nur die Menü-Texte (index.tsx).
 export const de = {
   project: "Projekt", library_count_one: "{{count}} Clip", library_count_other: "{{count}} Clips", select_project: "Projekt wählen", no_projects: "Keine Projekte",
-  m1_hint: "Zurzeit: Songs verwalten, Bibliothek, Clips erzeugen. Noten, Zeitachse und Mischen folgen.",
+  m1_hint: "Hier verwaltest du Songs und Clips. MIDI-Dateien öffnen, Songs abspielen und Klänge wählen geht oben unter „Studio“. Noten bearbeiten und Mischen folgen.",
   songs: "Songs", songs_empty: "Noch keine Songs.", song_new: "Neuer Song", song_title_placeholder: "Titel des Songs",
   song_rename: "Umbenennen", song_trash: "In den Papierkorb", song_trash_confirm: "„{{title}}“ in den Papierkorb legen?",
   song_restore: "Wiederherstellen", song_tracks_one: "{{count}} Spur", song_tracks_other: "{{count}} Spuren",
@@ -57,7 +57,7 @@ export const de = {
 }
 export const en = {
   project: "Project", library_count_one: "{{count}} clip", library_count_other: "{{count}} clips", select_project: "Select a project", no_projects: "No projects",
-  m1_hint: "For now: manage songs, library, generate clips. Notes, timeline and mixing follow.",
+  m1_hint: "Manage songs and clips here. Open MIDI files, play songs and choose sounds in the “Studio” view above. Editing notes and mixing follow.",
   songs: "Songs", songs_empty: "No songs yet.", song_new: "New song", song_title_placeholder: "Song title",
   song_rename: "Rename", song_trash: "Move to trash", song_trash_confirm: "Move “{{title}}” to the trash?",
   song_restore: "Restore", song_tracks_one: "{{count}} track", song_tracks_other: "{{count}} tracks",

@@ -1,38 +1,117 @@
-# Tonstudio – Musik-Clips mit KI erzeugen und sammeln
+# Tonstudio – MIDI-Dateien abspielen, Musik-Clips mit KI erzeugen
 
-Im Tonstudio lässt du kurze Musikstücke und ganze Songs von einer KI erzeugen, lädst eigene Audiodateien hoch und
-hörst alles in einer Bibliothek an. Alles gehört zu einem Projekt. Es hilft allen, die für ein Projekt Musik
-brauchen, etwa für einen Film, ein Hörspiel oder einfach zum Ausprobieren.
+Im Tonstudio öffnest du MIDI-Dateien, hörst sie mit eingebauten Klängen an und stellst jede Spur ein. Außerdem lässt du
+kurze Musikstücke von einer KI erzeugen, lädst eigene Audiodateien hoch und sammelst alles in einer Bibliothek. Alles
+gehört zu einem Projekt.
 
 ## So startest du
 
 1. Ein Admin installiert das Modul unter **Module** mit **Installieren**.
-2. Für das Erzeugen braucht HydraHive einen OpenRouter-Schlüssel. Ohne ihn meldet das Tonstudio
-   „Kein OpenRouter-Schlüssel eingerichtet (Einstellungen → KI-Modelle).“
-3. Öffne das **Tonstudio** in der Navigation (Gruppe **Arbeiten**, auf der Startseite im Bereich **Medienstudio**).
-4. Wähle links oben unter **Projekt** dein Projekt. Hast du noch keins, lege zuerst unter **Projekte** eines an.
-5. Schreib rechts unter **Clip erzeugen** einen Stil oder eine Beschreibung und klicke auf **Erzeugen**.
-   Ist der Clip fertig, steht dort „Fertig: …“ und er erscheint in der **Bibliothek**.
+2. Öffne das **Tonstudio** in der Navigation (Gruppe **Arbeiten**, auf der Startseite im Bereich **Medienstudio**).
+3. Oben links schaltest du zwischen **Studio** und **Bibliothek** um. Die Seite merkt sich, wo du zuletzt warst.
+4. Wähle unter **Projekt** dein Projekt. Hast du noch keins, lege zuerst unter **Projekte** eines an.
+5. **Musik anhören:** Klicke im **Studio** auf **MIDI öffnen**, wähle eine Datei und dann **Abspielen**.
+6. **Musik erzeugen:** Schreib in der **Bibliothek** rechts unter **Clip erzeugen** einen Stil oder eine Beschreibung
+   und klicke auf **Erzeugen**. Ist der Clip fertig, steht dort „Fertig: …“ und er erscheint in der Mitte.
+   Dafür braucht HydraHive einen OpenRouter-Schlüssel. Ohne ihn meldet das Tonstudio „Kein OpenRouter-Schlüssel
+   eingerichtet (Einstellungen → KI-Modelle).“ Das Studio läuft auch ohne Schlüssel.
 
-## Was du damit machen kannst
+## Das Studio
 
-Die Seite hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die **Bibliothek**, rechts
+### MIDI öffnen und sichern
+- **MIDI öffnen** liest eine Datei mit der Endung .mid, .midi oder .kar. Du kannst sie auch einfach in das Fenster
+  ziehen. Daraus entsteht ein neuer Song, die Originaldatei wird im Projekt abgelegt.
+- Danach zeigt ein Bericht, wie viele Spuren und Noten übernommen wurden, was nicht übernommen oder angepasst wurde und
+  ob in der Datei ein Urheberhinweis steht. Der Hinweis bleibt am Song und steht auch in jeder gesicherten MIDI-Datei.
+- Grenzen: 10 MB je Datei, 64 Spuren, 100.000 Noten. Ist eine Datei kaputt, leer oder zu groß, sagt eine Meldung warum.
+  Es entsteht dann kein Song.
+- **MIDI sichern** oben rechts lädt den ganzen Song als MIDI-Datei herunter, der gleiche Knopf in einer Spur nur diese
+  Spur. Lautstärke, Panorama, Stumm und Solo stehen nicht in der Datei. Eigene Klangbänke auch nicht: Andere Programme
+  spielen dann ihren eigenen Klang.
+
+### Song wählen und speichern
+- Unter **Song** wechselst du zu einem anderen Song des Projekts, unter **Titel** benennst du ihn um.
+- Gespeichert wird von selbst, etwa zwei Sekunden nach der letzten Änderung. Daneben steht der Stand, zum Beispiel
+  „Gespeichert“ oder „Noch nicht gespeichert“.
+- Wurde der Song woanders geändert, etwa in einem zweiten Fenster, fragt das Studio, welcher Stand gelten soll. Du
+  kannst deinen Stand als neuen Song speichern.
+- **Angaben zum Stück** klappt Tempo, Takt, Tonart, Länge, Abschnitte und Dateinamen auf, soweit bekannt.
+
+### Abspielen
+- **Abspielen** startet, **Stopp** hält an der Stelle an. Beim ersten Start lädt der Browser die Klänge, das kann einen
+  Moment dauern. Danach liegen sie im Browser-Speicher.
+- Die Pfeile springen an den Anfang, einen Takt zurück oder vor. Hat der Song Abschnitte, gibt es zusätzlich Doppelpfeile
+  für **Ein Abschnitt zurück** und **Ein Abschnitt vor**. Abschnitte entstehen aus den Marken der MIDI-Datei.
+- Daneben stehen Takt.Schlag.Tick, Zeit, Tempo und Taktart der aktuellen Stelle.
+- **Loop** wiederholt den ganzen Song, ein zweiter Klick schaltet das aus. Einen kürzeren Bereich ziehst du im Taktlineal.
+- **Klick** schaltet das Metronom ein, der Regler daneben stellt die Lautstärke von Klick und Vorzähler. Der
+  **Vorzähler** zählt vor dem Start einen oder zwei Takte vor, auch wenn der Klick aus ist.
+- **Tempo tippen:** Klicke im Takt auf den Knopf oder drücke im Takt die Taste T. Ab dem dritten Schlag gilt das Mittel
+  aus höchstens acht Schlägen. Nach mehr als zwei Sekunden Pause beginnt das Zählen neu. Hat der Song mehrere Tempi,
+  ändert sich nur das an der aktuellen Stelle, bis zum nächsten Tempowechsel. Getippt wird in der Zählzeit des Takts,
+  bei 6/8 also in Achteln.
+- **Panik** schaltet alle Töne sofort aus.
+- Wechselst du in die Bibliothek oder auf eine andere Seite, stoppt die Wiedergabe.
+
+### Spuren und Klänge
+- **M** schaltet eine Spur stumm. **S** (Solo) lässt nur die Spuren mit Solo klingen, die anderen zeigen „still (Solo)“.
+- Die zwei Regler stellen Lautstärke und Panorama (links/rechts). Ein Doppelklick setzt sie zurück.
+- Ein Klick auf den Klangnamen öffnet die Auswahl: Instrumente nach Familien und Schlagzeug-Kits, mit Suche.
+- Wechselt die Spur mitten im Stück das Instrument, fragt das Studio, ob dein Klang für die ganze Spur gelten soll oder
+  nur am Anfang bis zum ersten Wechsel.
+- Alles wirkt auch während der Wiedergabe.
+
+### Eigene Klangbänke
+- In der Klang-Auswahl lädst du mit **Klangbank hochladen** eine SF2- oder SF3-Datei bis 60 MB hoch. Sie gehört zum
+  Projekt und steht dann unter **Klangbank** neben **Mitgeliefert**.
+- **Klangbank löschen** geht nur, wenn kein Song sie mehr benutzt, auch keiner im Papierkorb.
+- Steht bei einer Spur „Klangbank fehlt“, wähle einen anderen Klang oder lade die Klangbank neu hoch und weise sie zu.
+
+### Zeitachse
+- Rechts neben den Spuren siehst du Takte, Abschnitte und Blöcke mit ihren Noten. In schmalen Fenstern steht sie darunter.
+- Im Taktlineal springt ein Klick an die Stelle, Ziehen setzt den Loop-Bereich. Beides rastet ein, mit gedrückter
+  Alt-Taste nicht.
+- **−** und **+** ändern die Vergrößerung, auch mit Strg und Mausrad. **Alles zeigen** zeigt den ganzen Song.
+- **Mitlaufen** folgt beim Abspielen der Songstelle. Rollst du selbst, hält es an, ein Klick darauf läuft wieder mit.
+
+### Tasten
+
+| Taste | Wirkung |
+|---|---|
+| Leertaste | Abspielen und Stopp |
+| T | Tempo tippen |
+| Pfeiltasten im Taktlineal | eine Rasterlinie weiter oder zurück, mit Umschalt einen Takt |
+| Bild auf / Bild ab im Taktlineal | einen Takt vor oder zurück |
+| Pos1 / Ende im Taktlineal | an den Anfang oder das Ende |
+| Entf im Taktlineal | Loop-Bereich entfernen |
+| + / − / 0 in der Zeitachse | vergrößern, verkleinern, alles zeigen |
+| 0 oder Entf auf einem Regler der Spur | zurück auf 0 dB oder Mitte |
+
+Leertaste und T wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen ist. Liegt der Fokus auf einem
+Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
+
+### Was noch nicht geht
+Noten eingeben oder ändern, Blöcke verschieben, Spuren anlegen oder löschen, aufnehmen, Effekte und das Sichern als
+Audiodatei gibt es noch nicht. Ein leer angelegter Song bleibt deshalb vorerst leer.
+
+## Die Bibliothek
+
+Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die **Bibliothek**, rechts
 **Clip erzeugen**.
 
 ### Songs
 - Gib einen Namen in das Feld „Titel des Songs“ ein und klicke auf **Neuer Song**.
 - In der Liste steht zu jedem Song das Tempo (BPM), die Zahl der Spuren und, falls gesetzt, die Tonart.
-  Neue Songs haben immer ein Tempo: 120 BPM. Ändern lässt es sich auf dieser Seite noch nicht.
+  Neue Songs haben immer ein Tempo: 120 BPM.
 - Ältere Songs bleiben erhalten. War dort kein Tempo gesetzt, steht auch keins in der Liste. Erst beim nächsten
   Speichern, zum Beispiel beim Umbenennen, bekommen sie 120 BPM.
 - Mit dem Stift (**Umbenennen**) gibst du einem Song einen neuen Titel.
 - Mit dem Mülleimer (**In den Papierkorb**) legst du einen Song nach einer Rückfrage in den Papierkorb.
   Gibt es dort Songs, erscheint unter der Liste „Papierkorb (Anzahl)“. Ein Klick klappt ihn auf, mit
   **Wiederherstellen** holst du einen Song zurück.
-- Songs lassen sich zurzeit nur anlegen und verwalten. Noten eingeben, Spuren anordnen, einen Song abspielen und
-  mischen geht auf dieser Seite noch nicht. Das steht auch als Hinweis unter der Projektauswahl.
+- Abspielen und einstellen kannst du Songs im **Studio**.
 
-### Bibliothek
+### Clips
 - Hier liegen alle Audiodateien des Projekts als kleine Kacheln, gegliedert nach Herkunft:
   - **Tonstudio-Clips**: was du im Tonstudio erzeugt oder hochgeladen hast.
   - **Atelier**: Ton aus dem Atelier.
@@ -75,7 +154,8 @@ Die Seite hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die **
   „Tonstudio nutzen“ unter **Freigaben** an andere vergeben. Auf Songs und Dateien eines Projekts haben nur dessen
   Mitglieder Zugriff.
 - Datenschutz: Zum Erzeugen gehen Stil, Beschreibung, Tempo, Tonart, Länge und Liedtext an OpenRouter und von dort
-  an den Anbieter des Modells. Hochgeladene Dateien bleiben im Projekt.
+  an den Anbieter des Modells. MIDI-Dateien, Klangbänke und hochgeladene Dateien bleiben im Projekt, abgespielt wird
+  im Browser.
 - Kosten: Das Tonstudio zeigt „Kosten unbekannt – OpenRouter meldet 0“. Was ein Clip kostet, siehst du bei
   OpenRouter selbst.
 - Wünsche, keine Garantie: BPM, Tonart und Länge gehen nur als Wunsch an das Modell. Ob es sie genau trifft,
@@ -85,9 +165,11 @@ Die Seite hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die **
 - Ein Clip wird nur gespeichert, wenn er wirklich lesbares Audio enthält. Das gilt auch für Uploads, sonst kommt
   „Upload abgelehnt: Die Datei enthält kein lesbares Audio“.
 - Songs im Papierkorb lassen sich wiederherstellen. Ein gelöschter Clip ist dagegen weg.
-- „Der Song wurde inzwischen woanders geändert … Bitte neu laden.“ heißt: Jemand hat den Song gleichzeitig
-  geändert. Lade die Seite neu und versuche es dann noch einmal.
-- Das Modul **Studio** beschreibt sich selbst als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“.
-  Clips aus dem Tonstudio erscheinen dort automatisch in der Bibliothek und lassen sich in Filme einbauen.
+- „Der Song wurde inzwischen woanders geändert … Bitte neu laden.“ in der Bibliothek heißt: Jemand hat den Song
+  gleichzeitig geändert. Lade die Seite neu und versuche es dann noch einmal.
+- Kein Ton im Studio? Der Browser erlaubt Klang nur über HTTPS. Fehlt das, sagt es die Meldung beim Abspielen.
+- Nicht verwechseln: Neben der Ansicht **Studio** hier gibt es ein eigenes Modul **Studio**. Es beschreibt sich selbst
+  als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
+  in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.4.0, 23.12.2026*
+*Stand: Tonstudio 0.5.0, 23.12.2026*
