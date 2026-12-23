@@ -10,11 +10,13 @@ import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
 import { recall, remember } from "./memory"
+import { close as closePlayer } from "./player"
 import { SongFacts } from "./SongFacts"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { StudioHeader } from "./StudioHeader"
 import { TrackList } from "./TrackList"
+import { TransportBar } from "./TransportBar"
 
 export interface StudioProps {
   projects: Project[]
@@ -35,7 +37,7 @@ function download(data: ArrayBuffer, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** Studio: ein Song mit seinen Spuren. Transportleiste und Zeitachse folgen, ihre Plätze stehen schon. */
+/** Studio: ein Song mit seinen Spuren. Die Zeitachse folgt, ihr Platz steht schon. */
 export function StudioView(props: StudioProps) {
   const { t, i18n } = useTranslation("tonstudio")
   const { projectId, songs, onChanged } = props
@@ -55,6 +57,9 @@ export function StudioView(props: StudioProps) {
       failed(e)
     }
   }
+
+  // Bibliothek, andere Seite oder Abmelden: Stille
+  useEffect(() => closePlayer, [])
 
   // Beim Öffnen der Ansicht: offenen Song auffrischen, sonst den zuletzt benutzten holen
   useEffect(() => {
@@ -126,9 +131,7 @@ export function StudioView(props: StudioProps) {
       {error && <p role="alert" className="rounded-[4px] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
       {song ? (
         <>
-          <section aria-label={t("transport")} className="shrink-0 rounded-[6px] border border-dashed border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-2 text-sm text-[#9aa7bc]">
-            {t("transport_soon")}
-          </section>
+          <TransportBar song={song} />
           <div className="grid gap-[10px] lg:min-h-0 lg:flex-1 lg:grid-cols-[480px_minmax(0,1fr)]">
             <CockpitPanel eyebrow={t("tracks")} bodyClassName="overflow-y-auto"><TrackList song={song} onSave={save} /></CockpitPanel>
             <CockpitPanel eyebrow={t("overview")} bodyClassName="overflow-y-auto"><SongFacts song={song} /></CockpitPanel>
