@@ -35,8 +35,9 @@ export const useLane = create<LaneState>()(() => ({
 export const isLaneShown = ({ open, forced, fits }: LaneState): boolean => open && (fits || forced)
 
 export function toggleLane(): void {
-  const open = !isLaneShown(useLane.getState())
-  useLane.setState({ open, forced: open })
+  const now = useLane.getState()
+  const open = !isLaneShown(now)
+  useLane.setState({ open, forced: open && !now.fits })
   remember("lane", open ? "open" : "closed")
 }
 export function pickLane(id: LaneId): void {

@@ -11,7 +11,7 @@ import { chooseNotes, chosenNotes, clearNotes } from "../noteSelection"
 import { buildRoll, type Roll } from "../roll"
 import { clearLane } from "./laneActions"
 import { laneBefore, laneChoice, laneFits, laneHeight, laneOf, laneRaster, laneSteps, LANE_HEAD, NOTES_MIN } from "./laneModel"
-import { isLaneShown, useLane } from "./laneStore"
+import { isLaneShown, toggleLane, useLane } from "./laneStore"
 import { LaneTool } from "./laneTool"
 
 const BAR = 1920
@@ -133,5 +133,11 @@ describe("Raster und Platz", () => {
     for (const space of [166, 168, 200, 300, 418, 900]) expect(space - LANE_HEAD - laneHeight(space)).toBeGreaterThanOrEqual(NOTES_MIN)
     const zustand = { ...useLane.getState(), fits: false }
     expect([isLaneShown(zustand), isLaneShown({ ...zustand, forced: true })]).toEqual([false, true])
+    // Bei genug Platz geöffnet: Wird das Fenster kleiner, klappt sie wieder ein.
+    toggleLane(); toggleLane()
+    useLane.setState({ fits: false })
+    expect(isLaneShown(useLane.getState())).toBe(false)
+    toggleLane()
+    expect(isLaneShown(useLane.getState())).toBe(true)
   })
 })
