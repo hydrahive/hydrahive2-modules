@@ -18,11 +18,14 @@ export function chooseNotes(patternId: string, notes: Iterable<Note>): void {
   if (now.patternId === patternId && next.size === now.chosen.size && [...next].every((n) => now.chosen.has(n))) return
   useNoteSelection.setState({ patternId, chosen: next })
 }
+/** Auswahl zu einem Stand der Noten. Führt Rückgängig oder Wiederholen dorthin zurück, gilt sie wieder. */
+const choices = new WeakMap<readonly Note[], NoteSet>()
+export const rememberChoice = (notes: readonly Note[], chosen: NoteSet): void => void choices.set(notes, chosen)
 export const clearNotes = (): void => chooseNotes("", [])
 
 useStudio.subscribe(({ song }, { song: before }) => {
   const { patternId, chosen } = useNoteSelection.getState()
   if (chosen.size === 0 || song === before) return
   if (song?.id !== before?.id) clearNotes()
-  else if (song?.patterns[patternId] !== before?.patterns[patternId]) chooseNotes(patternId, chosen)
+  else if (song?.patterns[patternId] !== before?.patterns[patternId]) chooseNotes(patternId, choices.get(song?.patterns[patternId]?.notes ?? []) ?? chosen)
 })
