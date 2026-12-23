@@ -1,4 +1,4 @@
-// Zugriff auf MIDI-Geräte (Web MIDI, ohne SysEx) und die Liste der Eingänge. Gefragt wird erst nach einem Klick.
+// Zugriff auf MIDI-Geräte (Web MIDI, ohne SysEx) und die Listen der Ein- und Ausgänge. Gefragt wird erst nach einem Klick.
 import { create } from "zustand"
 import { noControls, oneLine } from "../../midi/text"
 
@@ -12,7 +12,7 @@ export interface MidiDevice {
   id: string
   /** Fremdtext vom Gerät, gesäubert. Kann leer sein. */
   name: string
-  /** Ein anderes Programm hält das Gerät, es kommt nichts an. */
+  /** Ein anderes Programm hält das Gerät, es kommt nichts an und nichts hinaus. */
   busy: boolean
 }
 
@@ -22,6 +22,8 @@ interface MidiAccessState {
   broken: boolean
   /** Nur angesteckte Eingänge */
   devices: readonly MidiDevice[]
+  /** Nur angesteckte Ausgänge */
+  outputs: readonly MidiDevice[]
 }
 
 /** Was der Browser hergibt, ohne zu fragen: So steht der Grund schon vor dem ersten Klick da. */
@@ -30,7 +32,7 @@ export function support(): "off" | "unsupported" | "insecure" {
   return typeof globalThis.navigator?.requestMIDIAccess === "function" ? "off" : "unsupported"
 }
 
-export const useMidi = create<MidiAccessState>()(() => ({ state: support(), broken: false, devices: [] }))
+export const useMidi = create<MidiAccessState>()(() => ({ state: support(), broken: false, devices: [], outputs: [] }))
 const set = useMidi.setState
 
 export interface DeviceHook {
@@ -46,7 +48,11 @@ const MAX_NAME = 80
 const cleanName = (name: string | null): string => [...oneLine(noControls(name ?? ""))].slice(0, MAX_NAME).join("")
 
 let access: MIDIAccess | null = null
-const inputs = new Map<string, { port: MIDIInput; device: MidiDevice }>()
+interface Entry<P extends MIDIPort> { port: P; device: MidiDevice }
+const inputs = new Map<string, Entry<MIDIInput>>()
+const outputs = new Map<string, Entry<MIDIOutput>>()
+/** Erst danach schließt ein Ausgang: Das Ende vorausgeplanter Töne muss noch hinaus. */
+const CLOSE_AFTER_MS = 400
 /** Zählt Ein- und Ausschalten: Eine späte Antwort auf eine alte Frage gilt nicht mehr. */
 let turn = 0
 
@@ -79,7 +85,9 @@ export function disconnect(): void {
   if (access) access.onstatechange = null
   access = null
   for (const id of [...inputs.keys()]) drop(id)
-  set({ state: support(), broken: false, devices: [] })
+  // Erst melden, dann schließen: Wer sendet, beendet dabei seine Töne.
+  set({ state: support(), broken: false, devices: [], outputs: [] })
+  for (const id of [...outputs.keys()]) dropOutput(id)
 }
 
 /** Nach jedem An- und Abstecken. Chrome behält abgesteckte Geräte in seiner Liste, Firefox nicht. */
@@ -89,27 +97,37 @@ function refresh(): void {
   access.inputs.forEach((port) => { if (port.state === "connected") ports.push(port) })
   for (const [id, { port }] of [...inputs]) if (!ports.includes(port)) drop(id)
   for (const port of ports) if (!inputs.has(port.id)) add(port)
-  publish(ports.map((port) => port.id))
+  publish("devices", inputs, ports.map((port) => port.id))
+  const targets: MIDIOutput[] = []
+  access.outputs.forEach((port) => { if (port.state === "connected") targets.push(port) })
+  for (const [id, { port }] of [...outputs]) if (!targets.includes(port)) dropOutput(id)
+  for (const port of targets) if (!outputs.has(port.id)) open(port, "outputs", outputs)
+  publish("outputs", outputs, targets.map((port) => port.id))
 }
 
-/** Meldet die Liste nur, wenn sich etwas geändert hat: Auch das Öffnen eines Geräts löst `statechange` aus. */
-function publish(ids: Iterable<string> = inputs.keys()): void {
-  const devices = [...ids].flatMap((id) => inputs.get(id)?.device ?? [])
-  const old = useMidi.getState().devices
-  if (devices.length !== old.length || devices.some((d, i) => d !== old[i])) set({ devices })
+/** Meldet eine Liste nur, wenn sich etwas geändert hat: Auch das Öffnen eines Geräts löst `statechange` aus. */
+function publish(list: "devices" | "outputs", from: ReadonlyMap<string, Entry<MIDIPort>>, ids: Iterable<string>): void {
+  const devices = [...ids].flatMap((id) => from.get(id)?.device ?? [])
+  const old = useMidi.getState()[list]
+  if (devices.length !== old.length || devices.some((d, i) => d !== old[i])) set({ [list]: devices })
+}
+
+function open<P extends MIDIPort>(port: P, list: "devices" | "outputs", entries: Map<string, Entry<P>>): Entry<P> {
+  const { id } = port
+  const entry = { port, device: { id, name: cleanName(port.name), busy: false } }
+  entries.set(id, entry)
+  const busy = (value: boolean) => {
+    if (entries.get(id) !== entry || entry.device.busy === value) return
+    entry.device = { ...entry.device, busy: value }
+    publish(list, entries, useMidi.getState()[list].map((d) => d.id))
+  }
+  port.open().then(() => busy(false), () => busy(true))
+  return entry
 }
 
 function add(port: MIDIInput): void {
-  const { id } = port
-  const entry = { port, device: { id, name: cleanName(port.name), busy: false } }
-  inputs.set(id, entry)
+  const entry = open(port, "devices", inputs)
   port.onmidimessage = (e) => { if (e.data) hook?.message(entry.device, e.data, e.timeStamp) }
-  const busy = (value: boolean) => {
-    if (inputs.get(id) !== entry || entry.device.busy === value) return
-    entry.device = { ...entry.device, busy: value }
-    publish(useMidi.getState().devices.map((d) => d.id))
-  }
-  port.open().then(() => busy(false), () => busy(true))
 }
 
 function drop(id: string): void {
@@ -119,4 +137,33 @@ function drop(id: string): void {
   entry.port.onmidimessage = null
   entry.port.close().catch(() => undefined)          // abgesteckt ist es schon zu
   hook?.gone(id)
+}
+
+function dropOutput(id: string): void {
+  const port = outputs.get(id)?.port
+  outputs.delete(id)
+  setTimeout(() => {
+    if (port && outputs.get(id)?.port !== port) port.close().catch(() => undefined)
+  }, CLOSE_AFTER_MS)
+}
+
+/** Sendet an einen Ausgang, `stamp` in der Uhr der Seite (ms). Ein verschwundenes oder belegtes Gerät ist kein Fehler. */
+export function sendTo(deviceId: string, bytes: readonly number[], stamp: number): void {
+  try {
+    outputs.get(deviceId)?.port.send(bytes as number[], stamp)
+  } catch {
+    // gerade abgesteckt, die Liste folgt gleich
+  }
+}
+
+/** Nimmt zurück, was für später gesendet ist, auch das anderer Spuren. `false`: Der Browser kann es nicht. */
+export function clearOutput(deviceId: string): boolean {
+  const port = outputs.get(deviceId)?.port as (MIDIOutput & { clear?: () => void }) | undefined
+  if (typeof port?.clear !== "function") return false
+  try {
+    port.clear()
+    return true
+  } catch {
+    return false
+  }
 }
