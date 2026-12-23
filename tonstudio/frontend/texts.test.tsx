@@ -61,7 +61,7 @@ const VORLAGEN: Record<string, string[]> = {
   "scale_mode_${m}": [...SCALE_MODES],
   "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
   "arp_mode_${mode}": [...ARPEGGIO_MODES],
-  "beat_${id}": startBeats.map((b) => b.id),
+  "startbeat_${id}": startBeats.map((b) => b.id),
   "lane_name_${id}": [...NAMED_LANES],
   "lane_shape_${s}": [...LANE_SHAPES],
   "lane_shape_hint_${s}": [...LANE_SHAPES],
@@ -100,9 +100,9 @@ describe("Texte (tonstudio)", () => {
   })
 
   it("jeder Start-Beat hat einen eigenen Namen, und kein Name ist übrig", () => {
-    const schluessel = VORLAGEN["beat_${id}"].map((id) => `beat_${id}`).sort()
+    const schluessel = VORLAGEN["startbeat_${id}"].map((id) => `startbeat_${id}`).sort()
     for (const texte of [de, en] as Record<string, string>[]) {
-      expect(Object.keys(texte).filter((k) => k.startsWith("beat_")).sort()).toEqual(schluessel)
+      expect(Object.keys(texte).filter((k) => k.startsWith("startbeat_")).sort()).toEqual(schluessel)
       expect(new Set(schluessel.map((k) => texte[k])).size).toBe(schluessel.length)
     }
   })

@@ -193,8 +193,8 @@ export const de = {
   follow: "Mitlaufen", follow_hint: "Beim Abspielen der Songstelle folgen", follow_paused: "Angehalten, weil du selbst gerollt hast. Ein Klick läuft wieder mit.",
   fact_tempo: "Tempo", fact_tempo_changes_one: "{{count}} Wechsel", fact_tempo_changes_other: "{{count}} Wechsel", fact_signature: "Takt", fact_key: "Tonart", fact_length: "Länge", fact_sections: "Abschnitte", fact_file: "Aus der Datei",
   copyright: "Urheberhinweis", copyright_none: "In der Datei steht kein Urheberhinweis.", copyright_hint: "Steht in der Datei und bleibt im Song und beim Sichern als MIDI erhalten.",
-  beat_rock: "Rock", beat_pop: "Pop", beat_house: "Disco / House", beat_techno: "Techno", beat_boom_bap: "Hip-Hop (Boom Bap)", beat_trap: "Trap", beat_funk: "Funk", beat_reggae: "Reggae (One Drop)",
-  beat_bossa: "Bossa Nova", beat_swing: "Swing / Jazz", beat_shuffle: "Shuffle-Blues", beat_drum_and_bass: "Drum and Bass", beat_march: "Marsch", beat_waltz: "Walzer (3/4)", beat_seven_eight: "Progressive (7/8)",
+  startbeat_rock: "Rock", startbeat_pop: "Pop", startbeat_house: "Disco / House", startbeat_techno: "Techno", startbeat_boom_bap: "Hip-Hop (Boom Bap)", startbeat_trap: "Trap", startbeat_funk: "Funk", startbeat_reggae: "Reggae (One Drop)",
+  startbeat_bossa: "Bossa Nova", startbeat_swing: "Swing / Jazz", startbeat_shuffle: "Shuffle-Blues", startbeat_drum_and_bass: "Drum and Bass", startbeat_march: "Marsch", startbeat_waltz: "Walzer (3/4)", startbeat_seven_eight: "Progressive (7/8)",
   studio_empty_title: "Womit fangen wir an?", studio_empty_text: "Öffne eine MIDI-Datei (.mid, .midi oder .kar) über den Knopf oder zieh sie einfach in dieses Fenster. Daraus wird ein Song mit allen Spuren. Vorhandene Songs findest du oben in der Auswahl.",
 }
 export const en = {
@@ -389,8 +389,8 @@ export const en = {
   follow: "Follow", follow_hint: "Follow the song position during playback", follow_paused: "Paused because you scrolled. Click to follow again.",
   fact_tempo: "Tempo", fact_tempo_changes_one: "{{count}} change", fact_tempo_changes_other: "{{count}} changes", fact_signature: "Time signature", fact_key: "Key", fact_length: "Length", fact_sections: "Sections", fact_file: "From the file",
   copyright: "Copyright notice", copyright_none: "The file contains no copyright notice.", copyright_hint: "It is part of the file and stays with the song and with every saved MIDI file.",
-  beat_rock: "Rock", beat_pop: "Pop", beat_house: "Disco / House", beat_techno: "Techno", beat_boom_bap: "Hip-Hop (Boom Bap)", beat_trap: "Trap", beat_funk: "Funk", beat_reggae: "Reggae (One Drop)",
-  beat_bossa: "Bossa nova", beat_swing: "Swing / Jazz", beat_shuffle: "Shuffle blues", beat_drum_and_bass: "Drum and bass", beat_march: "March", beat_waltz: "Waltz (3/4)", beat_seven_eight: "Progressive (7/8)",
+  startbeat_rock: "Rock", startbeat_pop: "Pop", startbeat_house: "Disco / House", startbeat_techno: "Techno", startbeat_boom_bap: "Hip-Hop (Boom Bap)", startbeat_trap: "Trap", startbeat_funk: "Funk", startbeat_reggae: "Reggae (One Drop)",
+  startbeat_bossa: "Bossa nova", startbeat_swing: "Swing / Jazz", startbeat_shuffle: "Shuffle blues", startbeat_drum_and_bass: "Drum and bass", startbeat_march: "March", startbeat_waltz: "Waltz (3/4)", startbeat_seven_eight: "Progressive (7/8)",
   studio_empty_title: "Where do we start?", studio_empty_text: "Open a MIDI file (.mid, .midi or .kar) with the button, or simply drag it into this window. It becomes a song with all its tracks. Existing songs are in the selection above.",
 }
 

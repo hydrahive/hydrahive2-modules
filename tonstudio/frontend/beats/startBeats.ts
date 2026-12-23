@@ -197,7 +197,7 @@ export const BEATS = {
 export type BeatId = keyof typeof BEATS
 
 export interface StartBeat {
-  /** Name in der Oberfläche: `beat_${id}` in texts.ts */
+  /** Name in der Oberfläche: `startbeat_${id}` in texts.ts */
   id: BeatId
   style: string
   /** Vorschlag in Vierteln je Minute, auch bei Achtel-Takten. Das Pattern selbst kennt kein Tempo. */
