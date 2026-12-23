@@ -134,9 +134,14 @@ export function close(): void {
   clearTimeout(seekTimer)
   seekTimer = undefined
   turn++
+  release()
+  set({ state: "stopped", ready: false, loading: false })
+}
+
+/** Gibt Motor und AudioContext frei. Lässt `turn` stehen, damit ein wartendes Play seinen Fehler noch melden kann. */
+function release(): void {
   const s = session
   session = null
-  set({ state: "stopped", ready: false, loading: false })
   if (!s) return
   s.transport?.dispose()
   void (s.engine?.dispose() ?? Promise.resolve()).catch(() => undefined).then(() => s.ctx.close()).catch(() => undefined)
@@ -165,6 +170,12 @@ function open(projectId: string): Session {
     transport.setLoop(loop)
     transport.setClick(click)
     transport.seek(rest)
+  })
+  // Auch wenn nach einem Stopp niemand mehr wartet: Sonst träfe das nächste Play auf den gescheiterten Motor
+  s.opened.catch(() => {
+    if (session !== s) return
+    rest = position()
+    release()
   })
   return s
 }

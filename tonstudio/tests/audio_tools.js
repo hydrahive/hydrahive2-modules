@@ -12,9 +12,15 @@ export const loadBank = async (id) => {
 }
 
 const PROBE_HZ = 997
+/** Zeitstempel eines Blocks. Passen beide Nachbarn lückenlos zusammen, gilt ihr Wert und nicht der eigene. */
+function stamp(blocks, k) {
+  const { frame, left } = blocks[k], before = blocks[k - 1]?.frame, after = blocks[k + 1]?.frame
+  return after - before === 2 * left.length ? before + left.length : frame
+}
 function lost(blocks, rate) {
-  const c = 2 * Math.cos((2 * Math.PI * PROBE_HZ) / rate), [first, last] = [blocks[0], blocks.at(-1)]
-  const count = Math.abs((last.frame - first.frame) / first.left.length + 1 - blocks.length)
+  const c = 2 * Math.cos((2 * Math.PI * PROBE_HZ) / rate), size = blocks[0].left.length, end = blocks.length - 1
+  // Auch der erste oder letzte Zeitstempel kann falsch sein: Es zählt das Paar vom Rand, das am besten passt
+  const count = Math.min(...[0, 1].flatMap((i) => [end, end - 1].map((k) => Math.abs((blocks[k].frame - blocks[i].frame) / size - (k - i)))))
   let breaks = 0
   // Die ersten Blöcke auslassen: Dort setzt der Prüfton erst ein
   for (let i = 60; i < blocks.length; i++) {
@@ -47,8 +53,8 @@ export async function recorder(ctx, source) {
     cut(from, seconds) {
       const first = Math.round(from * ctx.sampleRate), length = Math.round(seconds * ctx.sampleRate)
       const out = [new Float32Array(length), new Float32Array(length)]
-      for (const b of blocks) for (let i = 0; i < b.left.length; i++) {
-        const at = b.frame + i - first
+      for (const [k, b] of blocks.entries()) for (let i = 0, start = stamp(blocks, k) - first; i < b.left.length; i++) {
+        const at = start + i
         if (at >= 0 && at < length) { out[0][at] = b.left[i]; out[1][at] = b.right[i] }
       }
       return out
