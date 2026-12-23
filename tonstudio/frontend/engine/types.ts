@@ -27,7 +27,11 @@ export interface StudioEngine {
   event(trackId: string, ev: MidiEvent, time?: number): void
   /** Spitzenpegel 0..1 am Ende des Kanalzugs (nach Lautstärke, Stumm und Solo), rund die letzten 45 ms. */
   level(trackId: string): number
-  /** Sofort still, auch bereits vorausgeplante Noten. Regler und Tonhöhenrad gehen auf Grundstellung. */
+  /**
+   * Sofort still, auch bereits vorausgeplante Noten. Regler und Tonhöhenrad gehen auf Grundstellung.
+   * Die Bibliothek kann geplante Noten nicht zurücknehmen, sie werden zu ihrem Zeitpunkt abgeschnitten. Wer gleich
+   * danach weiterspielt, setzt den neuen Anfang deshalb hinter die letzte vorher geplante Note.
+   */
   panic(): void
   /** Gibt alles frei. Den AudioContext schließt, wer ihn angelegt hat. */
   dispose(): Promise<void>
