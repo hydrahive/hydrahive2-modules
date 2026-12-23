@@ -24,7 +24,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
