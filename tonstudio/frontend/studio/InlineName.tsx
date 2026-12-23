@@ -33,8 +33,9 @@ export function InlineName({ value, label, maxLength, className = "", onDone }: 
       onKeyDown={(e) => {
         e.stopPropagation()
         if (e.nativeEvent.isComposing) return
-        if (e.key === "Enter") finish(draft.trim())
-        else if (e.key === "Escape") finish(null)
+        if (e.key !== "Enter" && e.key !== "Escape") return
+        e.preventDefault()          // sonst drückt dasselbe Enter den Knopf, der danach den Fokus bekommt
+        finish(e.key === "Enter" ? draft.trim() : null)
       }}
     />
   )

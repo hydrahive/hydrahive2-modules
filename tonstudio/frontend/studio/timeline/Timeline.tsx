@@ -7,6 +7,7 @@ import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./contr
 import { barBeat } from "./grid"
 import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
 import { buildScene, sameScene } from "./scene"
+import { SectionBar } from "./SectionBar"
 import { useBlockKeys } from "./useBlockKeys"
 
 interface Props {
@@ -111,7 +112,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   }
 
   const bars = barBeat(scene.bars, scene.end - 1).bar
-  const names = scene.sections.slice(0, 50).map((s) => s.name || s.kind).join(", ")
+  const names = scene.sections.slice(0, 50).map((s) => s.name || t(`kind_${s.kind}`)).join(", ")
   const about = t("timeline_about", { tracks: scene.lanes.length, bars })
   return (
     <div ref={root} role="group" aria-label={t("overview")} data-timeline onKeyDown={keys} className="relative flex min-w-0 flex-col">
@@ -134,6 +135,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
           onPointerUp={() => controller.rulerUp()}
           onPointerCancel={() => controller.rulerCancel()}
         />
+        <SectionBar controller={controller} />
       </div>
       <div
         ref={box} role="application" tabIndex={0} aria-label={t("blocks")} title={t("blocks_hint")} className={`relative min-w-0 flex-1 touch-pan-y overflow-hidden ${focus}`} style={{ minHeight: scene.lanes.length * ROW_PITCH - ROW_GAP }}

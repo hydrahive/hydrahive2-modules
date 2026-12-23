@@ -25,7 +25,7 @@ export const SongFacts = memo(function SongFacts({ song }: { song: Song }) {
     [t("fact_signature"), song.time_signature],
     [t("fact_key"), song.key ?? ""],
     [t("fact_length"), fmtDuration(songSeconds(song))],
-    [t("fact_sections"), song.sections.map((s) => s.name || s.kind).join(", ")],
+    [t("fact_sections"), song.sections.map((s) => s.name || t(`kind_${s.kind}`)).join(", ")],
     [t("fact_file"), song.score.file_name ?? ""],
   ]
   return (

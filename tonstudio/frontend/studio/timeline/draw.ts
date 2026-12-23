@@ -21,6 +21,8 @@ export interface Picture {
   selected: ReadonlySet<string>
   /** Auswahlrahmen */
   area: Area | null
+  /** Beschriftung für Abschnitte ohne Namen */
+  kindName: (kind: Section["kind"]) => string
 }
 
 const FONT = "11px system-ui, sans-serif"
@@ -28,7 +30,7 @@ const TEXT = "#e8eef8"
 const SOFT = "#9aa7bc"
 const LOOP = "#69d7ff"
 const MARK = "#ffffff"
-const SECTION_COLORS: Record<Section["kind"], string> = {
+export const SECTION_COLORS: Record<Section["kind"], string> = {
   intro: "#60a5fa", verse: "#34d399", prechorus: "#fbbf24", chorus: "#f472b6",
   bridge: "#a78bfa", solo: "#fb923c", outro: "#60a5fa", other: "#9aa7bc",
 }
@@ -53,7 +55,7 @@ function label(ctx: Ctx, text: string, left: number, right: number, y: number): 
   ctx.fillText(text.length > fits ? `${text.slice(0, Math.max(1, fits - 1))}…` : text, x, y, room)
 }
 
-export function drawHead(ctx: Ctx, { scene, view, loop, colors }: Picture): void {
+export function drawHead(ctx: Ctx, { scene, view, loop, colors, kindName }: Picture): void {
   const { width } = view
   const from = xToTick(view, 0)
   const to = xToTick(view, width)
@@ -100,7 +102,7 @@ export function drawHead(ctx: Ctx, { scene, view, loop, colors }: Picture): void
     ctx.globalAlpha = 1
     ctx.fillRect(left, RULER_HEIGHT + 1, 2, SECTION_HEIGHT - 2)
     ctx.fillStyle = TEXT
-    label(ctx, s.name || s.kind, left, right, RULER_HEIGHT + SECTION_HEIGHT / 2)
+    label(ctx, s.name || kindName(s.kind), left, right, RULER_HEIGHT + SECTION_HEIGHT / 2)
   }
 }
 

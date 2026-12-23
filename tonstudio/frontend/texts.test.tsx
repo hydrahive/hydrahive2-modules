@@ -7,6 +7,7 @@ import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { BLOCK_ACTIONS } from "./studio/blockActions"
+import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
@@ -28,6 +29,11 @@ const VORLAGEN: Record<string, string[]> = {
   "block_key_${action}": [...BLOCK_ACTIONS],
   "track_${action}": [...TRACK_ACTIONS],
   "track_key_${action}": [...TRACK_ACTIONS],
+  "section_${action}": [...SECTION_ACTIONS],
+  "section_key_${action}": [...SECTION_ACTIONS],
+  "kind_${kind}": [...SECTION_KINDS],
+  "kind_${s.kind}": [...SECTION_KINDS],
+  "kind_${section.kind}": [...SECTION_KINDS],
   "edit_hint_${hint}": ["split", "glue", "release"],
   "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
