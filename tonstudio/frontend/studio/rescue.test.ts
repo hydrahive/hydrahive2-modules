@@ -193,6 +193,20 @@ it.each(["kaputt", "haengt"] as const)("Browserspeicher %s: Öffnen, Ändern und
   expect(s()).toMatchObject({ status: "saved", song: { title: "Neu" } })
 })
 
+it("prüft die Zeilen des Beatcomputers wie der Server", () => {
+  const mit = (rows: unknown) => {
+    const song = lied()
+    return isSong({ ...song, patterns: { p1: { ...song.patterns.p1, grid: { steps: 16, swing: 0, rows } } } })
+  }
+  const alle = Object.fromEntries(Array.from({ length: 128 }, (_, i) => [String(i), { mute: true }]))
+  for (const rows of [undefined, {}, alle, { 36: {} }, { 42: { mute: false, solo: true, swing: 0 } }]) expect(mit(rows)).toBe(true)
+  for (const name of ["128", "-1", "007", "00", "36 ", "36\n", "٣", "1.5", "", "kick"]) expect(mit({ [name]: {} }), name).toBe(false)
+  for (const row of [{ mute: 1 }, { mute: null }, { solo: "true" }, { swing: -0.1 }, { swing: 1.1 }, { swing: null }, { swing: NaN }, [], null]) {
+    expect(mit({ 36: row }), JSON.stringify(row)).toBe(false)
+  }
+  for (const rows of [null, [], "36", true]) expect(mit(rows)).toBe(false)
+})
+
 it("prüft Gruppen: vorhanden, einmalig, Spuren beieinander", () => {
   const spur = (id: string, group?: string) => ({
     id, name: id, role: "full", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "audio", clips: [], ...(group && { group }),

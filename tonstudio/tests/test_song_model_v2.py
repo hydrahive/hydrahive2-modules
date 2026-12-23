@@ -192,6 +192,58 @@ def test_karten_beginnen_bei_null_und_steigen_an(karte, ticks):
         _song_in({karte: [{"tick": t, **wert} for t in ticks]})
 
 
+# ── Zeilen des Beatcomputers ──────────────────────────────────────────────────
+
+def _mit_zeilen(rows) -> dict:
+    return {"patterns": {"p": {"length": 1920, "grid": {"steps": 16, "swing": 0.25, "rows": rows}}}}
+
+
+ZEILEN = {"36": {"mute": True}, "42": {"swing": 0.0, "solo": False}, "0": {"swing": 1.0}, "127": {"solo": True}}
+
+
+def test_zeilen_schreiben_und_lesen(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _mit_zeilen(copy.deepcopy(ZEILEN)))
+    gelesen = S.get(PROJECT_ID, s["id"])
+    assert gelesen == s and gelesen["patterns"]["p"]["grid"] == {"steps": 16, "swing": 0.25, "rows": ZEILEN}
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+
+
+def test_muster_ohne_zeilen_bleibt_beim_speichern_unveraendert(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, {"patterns": {"p": {"length": 1920, "grid": {"steps": 16, "swing": 0}}}})
+    assert s["patterns"]["p"]["grid"] == {"steps": 16, "swing": 0.0}
+    leer = copy.deepcopy(s)
+    leer["patterns"]["p"]["grid"]["rows"] = {}
+    s2 = S.save(PROJECT_ID, s["id"], leer, expected_version=1)
+    assert s2["version"] == 1 and "rows" not in s2["patterns"]["p"]["grid"]
+
+
+def test_alle_128_zeilen_passen():
+    alle = {str(i): {"mute": True} for i in range(128)}
+    assert _song_in(_mit_zeilen(alle))["patterns"]["p"]["grid"]["rows"] == alle
+
+
+@pytest.mark.parametrize("name", ["128", "-1", "007", "00", "36 ", "36\n", "٣", "1.5", "", "kick"])
+def test_zeilen_heissen_nur_null_bis_127(name):
+    with pytest.raises(ValueError, match="rows"):
+        _song_in(_mit_zeilen({"36": {"mute": True}, name: {"mute": True}}))
+
+
+@pytest.mark.parametrize("zeile", [
+    {"mute": 1}, {"mute": "true"}, {"mute": None}, {"solo": 0}, {"solo": None}, {"swing": -0.1}, {"swing": 1.1},
+    {"swing": None}, {"swing": float("nan")}, [], None, True])
+def test_kaputte_zeilen_werden_abgelehnt(zeile):
+    with pytest.raises(ValueError, match="rows"):
+        _song_in(_mit_zeilen({"36": zeile}))
+
+
+@pytest.mark.parametrize("rows", [None, [], "36", True])
+def test_zeilen_sind_ein_woerterbuch(rows):
+    with pytest.raises(ValueError, match="rows"):
+        _song_in(_mit_zeilen(rows))
+
+
 # ── Gruppen ────────────────────────────────────────────────────────────────────
 
 def _gruppiert(*gruppen: str | None, groups=("g1", "g2")) -> dict:

@@ -32,8 +32,15 @@ function event(v: unknown): boolean {
   return (v[1] === "program" || v[1] === "pressure") && v.length === 3 && midi(v[2])
 }
 
+/** Zeilen des Beatcomputers: Tonhöhe als Text ohne führende Null, dadurch höchstens 128 */
+const ROW_NAME = /^(0|[1-9][0-9]?|1[01][0-9]|12[0-7])$/
+const row = (v: unknown) => bag(v) && (v.mute === undefined || flag(v.mute)) && (v.solo === undefined || flag(v.solo))
+  && (v.swing === undefined || num(v.swing, 0, 1))
+const rows = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => ROW_NAME.test(name) && row(x)))
+
 const pattern = (v: unknown) => bag(v) && text(v.name) && (v.kind === "notes" || v.kind === "drums") && length(v.length)
-  && bag(v.grid) && int(v.grid.steps, 1, 256) && num(v.grid.swing, 0, 1) && list(v.notes, note) && list(v.events, event)
+  && bag(v.grid) && int(v.grid.steps, 1, 256) && num(v.grid.swing, 0, 1) && rows(v.grid.rows)
+  && list(v.notes, note) && list(v.events, event)
 
 const clip = (c: Bag) => text(c.id) && text(c.source_rel) && num(c.gain_db, -60, 24)
   && [c.t_start, c.src_start, c.src_end, c.fade_in, c.fade_out].every((n) => num(n, 0, Number.MAX_VALUE))
