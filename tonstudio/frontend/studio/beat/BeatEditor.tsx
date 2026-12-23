@@ -5,7 +5,7 @@ import { stepTicks } from "../../edit/beat"
 import { VELOCITY, type Roll } from "../piano/roll"
 import { useRoll } from "../piano/useRoll"
 import { audition, position, usePlayer } from "../player"
-import { BeatStroke, keepRow, rowsId, useBeatRows, type CellAt } from "./beatActions"
+import { BeatStroke, keepRow, rowsId, toggleAccent, useBeatRows, type CellAt } from "./beatActions"
 import { BeatLane } from "./BeatLane"
 import { BeatRow } from "./BeatRow"
 import { CELL_MIN_PX, focus, HEAD_PX, LANE_PX, LINES, NAME_PX, ROW_PX } from "./beatLook"
@@ -88,9 +88,13 @@ function BeatGrid({ roll }: { roll: Roll }) {
   }
   function press(e: PointerEvent) {
     if (e.button !== 0 || !(e.target as Element).closest("[data-step]")) return
-    e.currentTarget.setPointerCapture(e.pointerId)
     const at = cellAt(e)
     const filled = readCells(cells.get(at.pitch) ?? "", steps)[at.step].velocity > 0
+    if (e.shiftKey && filled) {
+      pickRow(at.pitch)
+      return toggleAccent(patternId, at)
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
     const next = new BeatStroke(patternId, !filled)
     if (e.pointerType === "touch") waiting.current = { stroke: next, at }
     else begin(next, at)

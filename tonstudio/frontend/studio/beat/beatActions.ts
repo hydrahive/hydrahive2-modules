@@ -1,6 +1,6 @@
 // Änderungen aus dem Beatcomputer. Ein Strich mit der Maus ist ein Schritt im Verlauf, auch wenn er schon beim Ziehen klingt.
 import { create } from "zustand"
-import { clearStep, setGrid, setRow, setStep } from "../../edit/beat"
+import { cellNotes, clearStep, setGrid, setRow, setStep } from "../../edit/beat"
 import type { Pattern } from "../../types"
 import { editSong } from "../blockActions"
 import { change } from "../piano/noteActions"
@@ -55,6 +55,17 @@ export class BeatStroke {
     if (this.fills) change("beat_set", this.patternId, (p) => paint(p, cells, true), this.merge)
     else change("beat_clear", this.patternId, (p) => paint(p, cells, false), this.merge)
   }
+}
+
+/** Höchster Anschlag, siehe Spec: kein eigenes Feld an der Note */
+export const ACCENT = 127
+/** Wechselt ein gesetztes Feld zwischen Akzent und normalem Anschlag. */
+export function toggleAccent(patternId: string, { step, pitch }: CellAt): void {
+  change("beat_accent", patternId, (p) => {
+    const loud = cellNotes(p, step, pitch).reduce((most, n) => Math.max(most, n[3]), 0)
+    const notes = loud === 0 ? p.notes : setStep(p, step, pitch, loud === ACCENT ? VELOCITY : ACCENT).notes
+    return { notes, chosen: new Set() }
+  })
 }
 
 function paint(pattern: Pattern, cells: readonly CellAt[], fills: boolean) {

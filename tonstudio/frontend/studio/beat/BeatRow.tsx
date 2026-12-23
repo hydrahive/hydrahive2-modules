@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { setRowMute, setRowSolo } from "./beatActions"
+import { ACCENT, setRowMute, setRowSolo } from "./beatActions"
 import { focus, LINES, NAME_PX, ROW_PX } from "./beatLook"
 import { readCells, type Mark } from "./beatModel"
 import type { SwingSpot } from "./RowSwing"
@@ -60,16 +60,20 @@ export const BeatRow = memo(function BeatRow({ patternId, pitch, name, color, st
           >{percent ?? "Sw"}</button>
         </div>
       </div>
-      {readCells(cells, steps).map(({ velocity, off: aside }, i) => {
-        const label = velocity > 0 ? t("beat_cell_on", { name, step: i + 1, velocity }) : t("beat_cell", { name, step: i + 1 })
+      {readCells(cells, steps).map(({ velocity, off: aside, chance, roll }, i) => {
         const place = aside < 0 ? t("beat_early") : aside > 0 ? t("beat_late") : ""
+        const special = [velocity === ACCENT && t("beat_accent"), chance < 100 && t("beat_chance", { percent: chance }), roll > 1 && t("beat_roll", { count: roll }), place].filter(Boolean).join(" ")
+        const label = velocity > 0 ? t("beat_cell_on", { name, step: i + 1, velocity }) : t("beat_cell", { name, step: i + 1 })
         return (
           <div
-            key={i} role="gridcell" aria-selected={velocity > 0} aria-label={place ? `${label}. ${place}` : label} title={place || undefined} data-step={i} data-off={aside || undefined}
-            className={`relative min-w-0 flex-1 cursor-pointer touch-pan-y border-l p-px hover:bg-[#69d7ff]/20 ${LINES[lines[i]?.kind ?? ""]} ${lines[i]?.even ? "bg-white/[0.07]" : ""}`}
+            key={i} role="gridcell" aria-selected={velocity > 0} aria-label={special ? `${label}. ${special}` : label} title={special || undefined} data-step={i} data-off={aside || undefined}
+            data-accent={velocity === ACCENT || undefined} className={`relative min-w-0 flex-1 cursor-pointer touch-pan-y border-l p-px hover:bg-[#69d7ff]/20 ${LINES[lines[i]?.kind ?? ""]} ${lines[i]?.even ? "bg-white/[0.07]" : ""}`}
           >
-            <div className={`h-full rounded-[3px] bg-white/[0.06] ${quiet ? "opacity-35" : ""}`}>
+            <div className={`relative h-full overflow-hidden rounded-[3px] bg-white/[0.06] ${quiet ? "opacity-35" : ""}`}>
               {velocity > 0 && <div className="h-full rounded-[3px]" style={{ backgroundColor: color, opacity: 0.25 + (0.75 * velocity) / 127 }} />}
+              {velocity === ACCENT && <span aria-hidden className="absolute inset-0 rounded-[3px] border-2 border-white" />}
+              {roll > 1 && <span aria-hidden className="absolute right-0.5 top-0.5 rounded-[2px] bg-black/70 px-0.5 text-[9px] font-black leading-[11px] text-white">{roll}</span>}
+              {chance < 100 && <span aria-hidden className="absolute inset-x-0.5 bottom-0.5 h-1 rounded-full bg-black/70"><span className="block h-full rounded-full bg-white" style={{ width: `${chance}%` }} /></span>}
             </div>
             {aside !== 0 && <span aria-hidden className={`absolute inset-y-1 w-[3px] rounded-full bg-white ${aside < 0 ? "left-0.5" : "right-0.5"}`} />}
           </div>

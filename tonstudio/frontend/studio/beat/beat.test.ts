@@ -9,7 +9,7 @@ import { chooseNotes, chosenNotes } from "../piano/noteSelection"
 import { buildRoll } from "../piano/roll"
 import { useStudio } from "../store"
 import { barStretches } from "../timeline/grid"
-import { BeatStroke, setRowMute, setRowSolo, setRowSwing, setSteps, setSwing, useBeatRows } from "./beatActions"
+import { BeatStroke, setRowMute, setRowSolo, setRowSwing, setSteps, setSwing, toggleAccent, useBeatRows } from "./beatActions"
 import { BASIC_ROWS, fittingSteps, moreRows, quietRows, readCells, rowCells, rowsOf, stepMarks, stepsFor, stepValue } from "./beatModel"
 import { FIRST_DRUM, LAST_DRUM, rowName } from "./drumNames"
 
@@ -50,9 +50,16 @@ describe("Anzeige", () => {
   })
   it("Felder: der lauteste Anschlag, neben dem Raster gekennzeichnet", () => {
     const cells = rowCells(p())
-    expect(readCells(cells.get(36)!, 16)[0]).toEqual({ velocity: 100, off: 0 })
-    expect(readCells(cells.get(38)!, 16)[4]).toEqual({ velocity: 80, off: 1 })
+    expect(readCells(cells.get(36)!, 16)[0]).toEqual({ velocity: 100, off: 0, chance: 100, roll: 1 })
+    expect(readCells(cells.get(38)!, 16)[4]).toEqual({ velocity: 80, off: 1, chance: 100, roll: 1 })
     expect([cells.has(70), readCells("", 16).every((c) => c.velocity === 0)]).toEqual([false, true])
+  })
+  it("Felder: Wahrscheinlichkeit und Wirbel überstehen den Weg durch den Text", () => {
+    const text = rowCells(muster([[0, 9, 42, 90, { p: 0.5, r: 3 }], [125, 9, 42, 127, { p: 0.999 }], [235, 9, 42, 5, { r: 8, s: 4 }], [360, 9, 42, 7, { p: 0 }]])).get(42)!
+    expect(text.split(",").slice(0, 5)).toEqual(["90p50r3", "127>p99", "5<r8", "7p0", ""])
+    expect(readCells(text, 16).slice(0, 4)).toEqual([
+      { velocity: 90, off: 0, chance: 50, roll: 3 }, { velocity: 127, off: 1, chance: 99, roll: 1 }, { velocity: 5, off: -1, chance: 100, roll: 8 }, { velocity: 7, off: 0, chance: 0, roll: 1 },
+    ])
   })
   it("Taktstriche und Schläge aus dem Song: 4/4, Triolen, 7/8, versetzter Block, riesiges Pattern", () => {
     const art = (pattern: Pattern, bars = barStretches([{ tick: 0, num: 4, den: 4 }])) => stepMarks(pattern, bars).map((m) => ({ bar: "T", beat: "s", "": "." })[m.kind]).join("")
@@ -106,6 +113,16 @@ describe("Malen", () => {
     setSteps("p", 12); setSteps("p", 12); setSwing("p", 0.3); setSwing("p", 0.5)
     expect([p().grid, p().notes === notes, s().past.map((x) => x.label)]).toEqual([{ steps: 12, swing: 0.5 }, true, ["beat_steps", "beat_swing"]])
   })
+})
+
+it("Akzent: 127 und zurück auf normal, je ein Schritt; Vorschläge im Feld gehen mit, leere Felder bleiben leer", () => {
+  const laut = () => p().notes.filter((n) => n[2] === 38).map((n) => n[3])
+  toggleAccent("p", { step: 4, pitch: 38 })
+  expect(laut()).toEqual([127, 48])
+  toggleAccent("p", { step: 4, pitch: 38 })
+  expect(laut()).toEqual([100, 38])
+  toggleAccent("p", { step: 7, pitch: 38 })
+  expect([laut().length, s().past.map((x) => x.label)]).toEqual([2, ["beat_accent", "beat_accent"]])
 })
 
 describe("Zeilen", () => {
