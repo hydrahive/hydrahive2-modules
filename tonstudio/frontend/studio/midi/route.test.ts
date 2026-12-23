@@ -9,6 +9,7 @@ import type { Song } from "../../types"
 import type { PlayEvent } from "../record/playEvents"
 import { useStudio } from "../store"
 import { connect, disconnect, useMidi } from "./access"
+import { audioTime } from "./clock"
 import { FakeAccess, fakeBrowser, FakeInput } from "./fakeMidi.test.helper"
 import { listen } from "./route"
 import { chooseSource, chosenDevice, EVERYTHING, parseSources, sourceOf } from "./sources"
@@ -49,6 +50,14 @@ it("ohne Auswahl kommt alles an, mit der umgerechneten Uhrzeit des Geräts", () 
   b.send([0x85, 60, 0, 0xe3, 0, 64], 1600)          // nie gedrückt: kein Loslassen
   a.send([60, 0], 1750)                             // laufender Status über Pakete
   expect(got).toEqual([{ type: "on", pitch: 60, velocity: 100, time: 1.5 }, { type: "bend", value: 8192, time: 1.6 }, { type: "off", pitch: 60, time: 1.75 }])
+})
+
+it("mit der echten Uhr liegt ein spät zugestellter Ton dort, wo er gespielt wurde", () => {
+  const ctx = { state: "running" as const, currentTime: 10, baseLatency: 0.01, getOutputTimestamp: () => ({ contextTime: 9.97, performanceTime: performance.now() }) }
+  const got: PlayEvent[] = []
+  stops.push(listen({ trackId: "x", clock: (stamp) => audioTime(ctx, stamp), play: (e) => { got.push(e) } }))
+  a.send([0x90, 60, 100], performance.now() - 40)
+  expect(got[0].time).toBeCloseTo(9.93, 2)
 })
 
 it("Gerät und Kanal je Spur, gemerkt je Song", () => {
