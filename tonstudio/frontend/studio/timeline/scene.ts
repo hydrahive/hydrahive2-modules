@@ -12,6 +12,8 @@ export interface Block {
   end: number
   name: string
   mute: boolean
+  /** Teilt sich sein Pattern mit anderen Blöcken (Geister-Kopie) */
+  shared: boolean
   /** Fehlt bei Audio-Clips */
   notes?: { part: Part; pattern: Pattern }
 }
@@ -19,6 +21,7 @@ export interface Block {
 export interface Lane {
   id: string
   color: string
+  midi: boolean
   /** Stumm oder still, weil eine andere Spur auf Solo steht */
   quiet: boolean
   transpose: number
@@ -58,14 +61,16 @@ export function buildScene(song: Song): Scene {
   const clock = tempoClock(song.tempo_map)
   const audible = audibleIds(song.tracks)
   const bars = barStretches(song.signature_map)
+  const users = new Map<string, number>()
+  for (const t of song.tracks) if (t.kind === "midi") for (const p of t.parts) users.set(p.pattern_id, (users.get(p.pattern_id) ?? 0) + 1)
   const lanes = song.tracks.map((track, i): Lane => {
     const lane: Lane = {
-      id: track.id, color: trackColor(track, i), quiet: !audible.has(track.id), transpose: transposeOf(track), low: 127, high: 0, blocks: [],
+      id: track.id, color: trackColor(track, i), midi: track.kind === "midi", quiet: !audible.has(track.id), transpose: transposeOf(track), low: 127, high: 0, blocks: [],
     }
     if (track.kind === "audio") {
       lane.blocks = track.clips.map((c) => ({
         id: c.id, start: clock.toTicks(c.t_start), end: clock.toTicks(c.t_start + c.src_end - c.src_start),
-        name: c.source_rel.split("/").pop() ?? "", mute: false,
+        name: c.source_rel.split("/").pop() ?? "", mute: false, shared: false,
       }))
       return lane
     }
@@ -75,7 +80,10 @@ export function buildScene(song: Song): Scene {
       const { low, high } = noteIndex(pattern)
       lane.low = Math.min(lane.low, low)
       lane.high = Math.max(lane.high, high)
-      lane.blocks.push({ id: part.id, start: part.tick_start, end: part.tick_start + part.length, name: pattern.name, mute: part.mute, notes: { part, pattern } })
+      lane.blocks.push({
+        id: part.id, start: part.tick_start, end: part.tick_start + part.length, name: pattern.name, mute: part.mute,
+        shared: users.get(part.pattern_id)! > 1, notes: { part, pattern },
+      })
     }
     return lane
   })

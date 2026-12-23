@@ -1,10 +1,13 @@
-import { memo, useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { Song } from "../../types"
+import { selected, useSelection } from "../selection"
+import { BlockMenu, type MenuPlace } from "./BlockMenu"
 import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./controller"
 import { barBeat } from "./grid"
 import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
 import { buildScene, sameScene } from "./scene"
+import { useBlockKeys } from "./useBlockKeys"
 
 interface Props {
   song: Song
@@ -16,6 +19,9 @@ interface Props {
 const samePlayer = (a: TimelinePlayer | null, b: TimelinePlayer | null) => a === b || (a !== null && b !== null
   && a.state === b.state && a.loop === b.loop && a.position === b.position && a.seek === b.seek && a.setLoop === b.setLoop)
 
+/** Ein Finger, der weniger weit wandert, tippt. */
+const TAP_PX = 8
+const held = (e: PointerEvent) => ({ ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey })
 const line = "pointer-events-none absolute left-0 top-0 h-full"
 const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff]"
 
@@ -32,9 +38,17 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   const barContent = useRef<HTMLDivElement>(null)
   const headCursor = useRef<HTMLDivElement>(null)
   const laneCursor = useRef<HTMLDivElement>(null)
-  const touch = useRef<number | null>(null)
+  const touch = useRef<{ x: number; from: number } | null>(null)
+  const { blocks } = controller
+  const [menu, setMenu] = useState<MenuPlace | null>(null)
+  const closeMenu = useCallback(() => {
+    setMenu(null)
+    box.current?.focus({ preventScroll: true })
+  }, [])
 
   useEffect(() => controller.setScene(scene), [controller, scene])
+  useEffect(() => useSelection.subscribe(() => controller.invalidate()), [controller])
+  useBlockKeys(controller)
   useEffect(() => controller.setPlayer(player), [controller, player])
   useEffect(() => controller.attach({
     head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,
@@ -64,8 +78,22 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
 
   const at = (e: PointerEvent) => e.clientX - e.currentTarget.getBoundingClientRect().left
 
+  function openMenu(e: MouseEvent) {
+    const r = e.currentTarget.getBoundingClientRect()
+    // Menü-Taste oder Umschalt+F10: Es gibt keine Stelle, es gilt die Auswahl
+    const byKey = e.button !== 2 && !(e.nativeEvent as globalThis.PointerEvent).pointerType
+    if (!byKey) blocks.pick(e.clientX - r.left, e.clientY - r.top)
+    if (selected().size === 0) return
+    e.preventDefault()
+    setMenu({ x: byKey ? r.left + 20 : e.clientX, y: byKey ? Math.max(0, r.top) + 20 : e.clientY, tick: controller.splitTick() })
+  }
+
+  const below = (e: PointerEvent) => e.clientY - e.currentTarget.getBoundingClientRect().top
+
   function keys(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === "Escape") controller.rulerCancel()
+    // Schon vergeben: Entf löscht ausgewählte Blöcke, erst ohne Auswahl den Loop
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     const onRuler = e.target === ruler.current
     if (e.key === "+" || e.key === "=") controller.zoom(ZOOM_STEP)
     else if (e.key === "-") controller.zoom(1 / ZOOM_STEP)
@@ -77,7 +105,6 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
     else if (e.key === "PageDown") controller.step(-1, true)
     else if (e.key === "Home") controller.jump("start")
     else if (e.key === "End") controller.jump("end")
-    else if (e.key === "Escape") controller.rulerCancel()
     else if (e.key === "Delete") controller.clearLoop()
     else return
     e.preventDefault()
@@ -109,15 +136,34 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
         />
       </div>
       <div
-        ref={box} className="relative min-w-0 flex-1 touch-pan-y overflow-hidden" style={{ minHeight: scene.lanes.length * ROW_PITCH - ROW_GAP }}
-        onPointerDown={(e) => { if (e.pointerType === "touch") touch.current = e.clientX }}
-        onPointerMove={(e) => {
-          if (touch.current === null) return
-          controller.scrollBy(touch.current - e.clientX)
-          touch.current = e.clientX
+        ref={box} role="application" tabIndex={0} aria-label={t("blocks")} title={t("blocks_hint")} className={`relative min-w-0 flex-1 touch-pan-y overflow-hidden ${focus}`} style={{ minHeight: scene.lanes.length * ROW_PITCH - ROW_GAP }}
+        onPointerDown={(e) => {
+          if (e.pointerType === "touch") touch.current = { x: e.clientX, from: e.clientX }
+          else if (e.button === 0) {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            blocks.down(at(e), below(e), held(e))
+          }
         }}
-        onPointerUp={() => { touch.current = null }}
-        onPointerCancel={() => { touch.current = null }}
+        onPointerMove={(e) => {
+          if (e.pointerType !== "touch") return blocks.move(at(e), below(e), held(e))
+          if (!touch.current) return
+          controller.scrollBy(touch.current.x - e.clientX)
+          touch.current.x = e.clientX
+        }}
+        onPointerUp={(e) => {
+          if (e.pointerType !== "touch") {
+            if (e.button === 0) blocks.up()
+            return
+          }
+          // Der Finger rollt, ein Tippen wählt aus
+          if (touch.current && Math.abs(e.clientX - touch.current.from) < TAP_PX) {
+            blocks.down(at(e), below(e), held(e))
+            blocks.up()
+          }
+          touch.current = null
+        }}
+        onPointerCancel={() => { touch.current = null; blocks.cancel() }}
+        onContextMenu={openMenu}
       >
         <canvas ref={lanes} role="img" aria-label={names ? `${about} ${t("timeline_sections", { names })}` : about} className="absolute left-0 top-0 block" />
         <div ref={laneCursor} aria-hidden className={line} style={{ visibility: "hidden" }}>
@@ -130,6 +176,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
       >
         <div ref={barContent} className="h-px" />
       </div>
+      {menu && <BlockMenu place={menu} onClose={closeMenu} />}
     </div>
   )
 }, (a, b) => a.controller === b.controller && samePlayer(a.player, b.player) && sameScene(a.song, b.song))

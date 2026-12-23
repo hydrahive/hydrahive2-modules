@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { beatsBetween } from "../../core/meter"
 import { Budget, placeTrack } from "../../core/place"
 import type { MidiTrack, Note, Part, Pattern, SignaturePoint, Song } from "../../types"
-import { barBeat, barEnd, barStretches, gridLines, snapTick, stepTick } from "./grid"
+import { barBeat, barEnd, barStretches, gridLines, SNAP_MODES, snapStep, snapTick, stepTick } from "./grid"
 import { noteIndex, repeatTicks, visibleNotes } from "./notes"
 import { buildScene, sameScene, visibleBlocks } from "./scene"
 import { clampView, contentWidth, fitView, followView, MAX_CONTENT, tickToX, xToTick, zoomAt } from "./view"
@@ -90,11 +90,20 @@ describe("Raster", () => {
     const viele = barStretches(Array.from({ length: 20_000 }, (_, i) => ({ tick: i * 480, num: 1 + (i % 2), den: 4 })))
     expect(gridLines(viele, 0, 20_000 * 480, 1000 / (20_000 * 480)).length).toBeLessThan(300)
   })
+  it("rastet auf Takt, Schlag und Teile davon ein, passend zur Taktart", () => {
+    const rast = (tick: number) => SNAP_MODES.map((m) => Math.round(snapTick(bars, tick, 0.001, m)))
+    // Reihenfolge: wie sichtbar (hier Takte), Takt, Schlag, 1/2, 1/4, 1/8, 1/3, aus
+    expect(rast(700)).toEqual([0, 0, 480, 720, 720, 720, 640, 700])
+    expect(rast(3700)).toEqual([3840, 3840, 3840, 3600, 3720, 3720, 3680, 3700])
+    // 6/8: Der Schlag ist ein Achtel
+    expect(rast(6190)).toEqual([6000, 6000, 6240, 6240, 6180, 6180, 6160, 6190])
+    expect(snapStep(bars, 4000, 1, "bar")).toBe(1440)
+  })
   it("rastet auf die feinste sichtbare Linie ein und geht schrittweise", () => {
     expect(snapTick(bars, 500, 0.1)).toBe(480)
     expect(snapTick(bars, 700, 0.03)).toBe(480)
     expect(snapTick(bars, 1000, 0.01)).toBe(1920)
-    expect(snapTick(bars, 5900, 0.001)).toBe(5280)
+    expect([5500, 5900].map((t) => snapTick(bars, t, 0.001))).toEqual([5280, 6000])
     expect(stepTick(bars, 5280, 0.001, 1)).toBe(6000)
     expect(stepTick(bars, 6000, 0.001, -1)).toBe(5280)
     expect(stepTick(bars, 3840, 0.03, -1)).toBe(3360)

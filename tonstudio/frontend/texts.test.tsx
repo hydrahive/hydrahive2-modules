@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest"
 import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
+import { BLOCK_ACTIONS } from "./studio/blockActions"
+import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
 const DATEIEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
@@ -14,13 +16,17 @@ const DATEIEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync
 
 const QUELLEN = DATEIEN.filter(({ text }) => text.includes('useTranslation("tonstudio")'))
 /** Bezeichnungen aller Änderungen am Song, `change("…"`: Jede steht im Tooltip von Rückgängig. */
-const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\bchange\("(\w+)"/g)].map((m) => m[1]) : [])))]
+const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts)\("(\w+)"/g)].map((m) => m[1]) : [])))]
 
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
   "group_${g}": GROUPS,
   "origin_${item.origin}": ["generated", "upload", "project"],
   "midi_step_${step}": ["read", "upload", "create"],
+  "block_${action}": [...BLOCK_ACTIONS],
+  "block_key_${action}": [...BLOCK_ACTIONS],
+  "edit_hint_${hint}": ["split", "glue", "release"],
+  "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
   "view_${v}": ["studio", "library"],
 }
@@ -44,7 +50,7 @@ describe("Texte (tonstudio)", () => {
     const da = new Set([...Object.keys(de), ...Object.keys(startTexte.de.tonstudio)])
     const schluessel = [...new Set(benutzt())]
     expect(QUELLEN.length).toBeGreaterThanOrEqual(5)
-    expect(SCHRITTE).toContain("gain")
+    expect(SCHRITTE).toEqual(expect.arrayContaining(["gain", "move", "block_mute"]))
     expect(schluessel.length).toBeGreaterThan(40)
     expect(schluessel.filter((k) => !da.has(k) && !(da.has(`${k}_one`) && da.has(`${k}_other`)))).toEqual([])
   })
