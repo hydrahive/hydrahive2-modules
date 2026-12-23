@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TempoPoint } from "../types"
-import { secondsToTicks, tempoAt, tempoClock, tempoIndex, ticksToSeconds } from "./time"
+import { cutTempo, secondsToTicks, tempoAt, tempoClock, tempoIndex, ticksToSeconds } from "./time"
 
 const MAP = [{ tick: 0, bpm: 120 }, { tick: 960, bpm: 60 }, { tick: 1440, bpm: 240 }, { tick: 2400, bpm: 90 }]
 
@@ -79,5 +79,32 @@ describe("Tempo-Rampe", () => {
     // Steigung der Zeit und Tempo gehören zusammen
     const clock = tempoClock(map)
     for (const t of [1000, 1700, 2500]) expect(60 / (480 * (clock.toSeconds(t + 0.5) - clock.toSeconds(t - 0.5)))).toBeCloseTo(tempoAt(map, t), 5)
+  })
+})
+
+describe("Tempokarte schneiden", () => {
+  const map = rampe(100, 140, 1920)          // Rampe von 960 bis 2880, 90 BPM ab 4800
+  it("mitten in der Rampe beginnt das Stück mit dem Tempo dieser Stelle und läuft gleich weiter", () => {
+    const teil = cutTempo(map, 1920)
+    expect(teil).toEqual([{ tick: 1920, bpm: 120, ramp: true }, ...map.slice(2)])
+    const [ganz, stueck] = [tempoClock(map), tempoClock(teil.map((p) => ({ ...p, tick: p.tick - 1920 })))]
+    for (let t = 1920; t < 6000; t += 113) expect(stueck.toSeconds(t - 1920)).toBeCloseTo(ganz.toSeconds(t) - ganz.toSeconds(1920), 10)
+  })
+  it("endet das Stück in der Rampe, läuft sie nicht auf das zu, was danach folgt", () => {
+    const teil = cutTempo(map, 0, 1920)
+    expect(teil).toEqual([map[0], map[1], { tick: 1919, bpm: tempoAt(map, 1919) }])
+    const [ganz, stueck] = [tempoClock(map), tempoClock([...teil, { tick: 1920, bpm: 33 }])]
+    for (let t = 0; t <= 1920; t += 60) expect(Math.abs(stueck.toSeconds(t) - ganz.toSeconds(t))).toBeLessThan(1e-6)
+    // Auch genau am Ziel der Rampe fehlt dem Stück sonst ihr Endtempo
+    expect(cutTempo(map, 960, 2880)).toEqual([map[1], { tick: 2879, bpm: tempoAt(map, 2879) }])
+  })
+  it("ohne Rampe wie bisher, und Grenzfälle", () => {
+    expect(cutTempo(map, 0)).toEqual(map)
+    expect(cutTempo(map, 0)[1]).toBe(map[1])
+    expect(cutTempo(MAP, 1000, 2400)).toEqual([{ tick: 1000, bpm: 60 }, MAP[2]])
+    expect(cutTempo(map, 1920, 1921)).toEqual([{ tick: 1920, bpm: 120 }])
+    // Rampe am letzten Punkt der Karte: Sie hat kein Ziel und bekommt durch den Schnitt keins
+    expect(cutTempo([{ tick: 0, bpm: 80, ramp: true }], 0, 960)).toEqual([{ tick: 0, bpm: 80 }])
+    expect(cutTempo([], 480)).toEqual([{ tick: 480, bpm: 120 }])
   })
 })

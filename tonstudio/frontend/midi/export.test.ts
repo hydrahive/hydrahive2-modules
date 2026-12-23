@@ -1,6 +1,7 @@
 // Song als MIDI-Datei (B2, B8). Der Import ist die Gegenprobe: Was wir schreiben, muss er wieder genauso lesen.
 import { describe, expect, it } from "vitest"
-import type { MidiEvent, MidiTrack, Note, Part, SongDraft } from "../types"
+import type { MidiEvent, MidiTrack, Note, Part, SongDraft, TempoPoint } from "../types"
+import { tempoClock } from "../core/time"
 import { songToMidi } from "./fromSong"
 import { readMidi } from "./read"
 import { cc, meta, note, off, on, program, smf, takt, tempo, text, textLatin1, track } from "./testfile"
@@ -205,5 +206,56 @@ describe("Ausschnitt", () => {
     const file = await readMidi(songToMidi(s(), { from: 960, to: 1920 }), "")
     expect(file).toMatchObject({ format: 1, division: 480 })
     for (const events of file.tracks) expect(events.at(-1)).toMatchObject({ ticks: 960, statusByte: 0x2f })
+  })
+})
+
+describe("Tempo-Rampe: MIDI bekommt feine Stufen", () => {
+  const karte = (a: number, b: number, len: number, vor = 960): TempoPoint[] =>
+    [{ tick: 0, bpm: 110 }, { tick: vor, bpm: a, ramp: true }, { tick: vor + len, bpm: b }]
+  const noten = (bis: number): Note[] => Array.from({ length: 64 }, (_, i) => [Math.round((bis * i) / 64), 20, 40 + i, 1 + i])
+  const mit = (tempo_map: TempoPoint[], bis: number) =>
+    song([{ notes: noten(bis), length: bis, events: [[7, "cc", 7, 90], [bis - 9, "bend", 1234]] }], { tempo_map, bpm: tempo_map[0].bpm })
+  /** Größte Abweichung in ms über die ganze Rampe und dahinter, jeden Tick geprüft */
+  const abweichung = (soll: TempoPoint[], ist: TempoPoint[], von: number, bis: number, step = 1) => {
+    const [a, b] = [tempoClock(soll), tempoClock(ist)]
+    let max = 0
+    for (let t = von; t <= bis; t += step) max = Math.max(max, Math.abs(b.toSeconds(t) - a.toSeconds(t)) * 1000)
+    return max
+  }
+
+  it.each([[60, 180, 3840], [180, 60, 3840], [120, 118, 1920], [100, 100.001, 7680], [40, 240, 480], [30, 400, 76_800], [90, 140, 480 * 400]])(
+    "von %d auf %d BPM über %d Ticks: höchstens 0,2 ms daneben, Noten gleich", async (a, b, len) => {
+      const map = karte(a, b, len), s = mit(map, 960 + len + 1920)
+      const r = await hin(s)
+      const max = abweichung(map, r.tempo_map, 0, 960 + len + 1920)
+      expect(max).toBeLessThan(0.2)
+      expect(r.tempo_map.some((p) => p.ramp)).toBe(false)
+      expect(spur(r).notes).toEqual(s.patterns.p0.notes)
+      expect(spur(r).events).toEqual(s.patterns.p0.events)
+    })
+  it("Import → Export → Import: Aus der Rampe werden einmal Stufen, danach bleibt alles gleich", async () => {
+    const s = await rundreise(songToMidi(mit([...karte(60, 180, 3840), { tick: 9600, bpm: 97.5, ramp: true }], 11_520)))
+    expect(s.tempo_map.at(-1)).toEqual({ tick: 9600, bpm: 97.5 })
+    expect(s.tempo_map.length).toBeGreaterThan(20)
+  })
+  it("ein Ausschnitt mitten aus der Rampe hat dort ihr Tempo", async () => {
+    const map = karte(60, 180, 3840)
+    const r = await hin(mit(map, 7680), { from: 1920, to: 3840 })
+    const [ganz, teil] = [tempoClock(map), tempoClock(r.tempo_map)]
+    for (let t = 0; t <= 1920; t += 10) expect(Math.abs(teil.toSeconds(t) - ganz.toSeconds(1920 + t) + ganz.toSeconds(1920))).toBeLessThan(2e-4)
+  })
+  it("schreibt nie mehr Stufen, als ein Song fasst, auch bei vielen oder riesigen Rampen", async () => {
+    const viele = Array.from({ length: 15_000 }, (_, i): TempoPoint => ({ tick: i * 960, bpm: i % 2 ? 60 : 180, ramp: true }))
+    for (const map of [viele, karte(4, 400, 900_000_000)]) {
+      const r = await hin(mit(map, 1920))
+      expect(r.tempo_map.length).toBeLessThanOrEqual(20_000)
+      expect(r.tempo_map.length).toBeGreaterThan(14_999)
+    }
+  })
+  it("Grenzen von MIDI: unter 3,58 BPM fehlt Zeit, bis 400 BPM meldet der Import nichts", async () => {
+    const { song: r, report } = await lesen(songToMidi(mit(karte(1, 400, 1920), 4800)))
+    expect(report.changed).toEqual({})
+    expect(Math.max(...r.tempo_map.map((p) => p.bpm))).toBeLessThanOrEqual(400)
+    expect(r.tempo_map.every((p) => p.bpm >= 3.576)).toBe(true)
   })
 })

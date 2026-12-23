@@ -94,3 +94,20 @@ export function tempoAt(map: readonly TempoPoint[], tick: number): number {
   const share = Math.min(1, Math.max(0, tick - point.tick) / (next.tick - point.tick))
   return point.bpm + (next.bpm - point.bpm) * share
 }
+
+/**
+ * Schneidet `from` bis vor `to` aus der Karte, die Ticks bleiben. Der erste Punkt steht bei `from` mit dem Tempo, das
+ * dort gilt, auch mitten in einer Rampe. Läuft am Ende eine Rampe, steht ihr Endtempo einen Tick vor `to` als eigener
+ * Punkt: Sonst liefe sie auf das zu, was hinter dem Schnitt folgt. Dieser letzte Tick hat festes Tempo.
+ */
+export function cutTempo(map: readonly TempoPoint[], from: number, to = Infinity): TempoPoint[] {
+  const first = map[tempoIndex(map, from)]
+  const start: TempoPoint = first?.tick === from ? first : { ...first, tick: from, bpm: tempoAt(map, from) }
+  const out = [start, ...map.filter((p) => p.tick > from && p.tick < to)]
+  const last = out[out.length - 1]
+  if (!last.ramp || to === Infinity) return out
+  const { ramp: _, ...fixed } = last
+  const runs = map.some((p) => p.tick >= to)
+  if (!runs || to - 1 <= last.tick) return [...out.slice(0, -1), fixed]
+  return [...out, { tick: to - 1, bpm: tempoAt(map, to - 1) }]
+}
