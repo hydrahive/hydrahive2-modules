@@ -79,6 +79,19 @@ interface TrackBase {
   inserts: Record<string, unknown>[]
   sends: Record<string, number>
   automation: Record<string, unknown>[]
+  /** ID aus `Song.groups`. Ohne Gruppe fehlt das Feld. */
+  group?: string
+}
+
+/** Spuren unter einer gemeinsamen Kopfzeile. In `Song.tracks` stehen sie direkt hintereinander. */
+export interface TrackGroup {
+  id: string
+  name: string
+  /** `null`: die Farbe der ersten Spur */
+  color: string | null
+  /** Wirken zusätzlich zu den Schaltern der Spuren, siehe `audibleIds` */
+  mute: boolean
+  solo: boolean
 }
 
 export interface AudioTrack extends TrackBase {
@@ -93,6 +106,8 @@ export interface MidiTrack extends TrackBase {
   velocity_offset: number
   delay_ms: number
   parts: Part[]
+  /** Eingefroren: spielt fertig gerechneten Klang, den der Browser selbst rechnet. Sonst fehlt das Feld. */
+  frozen?: true
 }
 
 export type Track = AudioTrack | MidiTrack
@@ -109,6 +124,8 @@ export interface Section {
 export interface TempoPoint {
   tick: number
   bpm: number
+  /** Das Tempo läuft gleichmäßig über die Ticks bis zum nächsten Punkt. Sonst fehlt das Feld, und es springt dort. */
+  ramp?: true
 }
 
 export interface SignaturePoint {
@@ -135,6 +152,8 @@ export interface Song {
   sections: Section[]
   patterns: Record<string, Pattern>
   tracks: Track[]
+  /** Ohne Gruppen fehlt das Feld. Gruppen ohne Spur gibt es nicht. */
+  groups?: TrackGroup[]
   master: { gain_db: number; loudness_lufs: number }
   lyrics: { ref: unknown }
   score: Score

@@ -62,7 +62,7 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
 ```jsonc
 {
   "format": "hydrahive.song", "format_version": 2, "ppq": 480,
-  "tempo_map":     [ { "tick": 0, "bpm": 104.0 } ],
+  "tempo_map":     [ { "tick": 0, "bpm": 104.0 }, { "tick": 15360, "bpm": 104.0, "ramp": true }, { "tick": 19200, "bpm": 88.0 } ],
   "signature_map": [ { "tick": 0, "num": 4, "den": 4 } ],
   "chords":        [ { "tick": 0, "name": "Em" } ],
   "sections":      [ { "id": "s1", "name": "Refrain", "kind": "chorus", "tick_start": 15360, "tick_end": 30720, "lyrics_section": "Chorus" } ],
@@ -72,22 +72,38 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
             "events": [ [0, "cc", 64, 127], [0, "bend", 8192], [0, "program", 48] ] }
   },
   "tracks": [
-    { "id": "t1", "kind": "midi", "name": "Drums", "role": "drums", "color": "#…",
+    { "id": "t1", "kind": "midi", "name": "Drums", "role": "drums", "color": "#…", "group": "g1",
       "instrument": { "soundfont": "builtin", "bank": 0, "program": 0, "drums": true, "drum_map": "gm" },
       "transpose": 0, "velocity_offset": 0, "delay_ms": 0,
       "parts": [ { "id": "b1", "pattern_id": "p1", "tick_start": 0, "length": 7680, "offset": 0, "mute": false } ],
       "inserts": [], "sends": {}, "automation": [] },
     { "id": "t9", "kind": "audio", "name": "Produktion 3", "clips": [ /* wie v1 */ ] }
-  ]
+  ],
+  "groups": [ { "id": "g1", "name": "Rhythmus", "color": null, "mute": false, "solo": false } ]
 }
 ```
 
 - Ist ein Block länger als sein Pattern, wiederholt es sich.
+- **Tempo-Rampe:** `"ramp": true` an einem Tempopunkt heißt, das Tempo läuft von ihm gleichmäßig über die Ticks bis zum
+  nächsten Punkt (halber Weg in Takten = halber Tempounterschied). Ohne das Feld gilt das Tempo bis zum nächsten Punkt
+  und springt dort. Eine Rampe am letzten Punkt hat kein Ziel, sein Tempo gilt weiter. `false` wird nicht gespeichert.
+  Bei Tempo `b` am Punkt und Steigung `k` in BPM je Tick vergehen bis `x` Ticks danach `60 / (480·k) · ln(1 + k·x / b)`
+  Sekunden. MIDI kennt keine Rampen: Der Export schreibt feine Stufen, beim Einlesen bleiben es Stufen.
+- **Gruppen:** `group` an einer Spur nennt ihre Gruppe aus `groups`, jede Spur gehört zu höchstens einer. Die Spuren einer
+  Gruppe stehen in `tracks` direkt hintereinander, sonst lehnt der Server den Song ab. Gruppen ohne Spur werden nicht
+  gespeichert, ohne Gruppen fehlen beide Felder. Stumm: Eine Spur klingt nicht, wenn sie oder ihre Gruppe stumm ist. Solo:
+  Steht irgendwo eine Spur oder Gruppe auf Solo, klingen nur Spuren, die selbst oder deren Gruppe auf Solo stehen. Stumm
+  gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
+- **Eingefrorene Spur:** `"frozen": true` an einer MIDI-Spur heißt, sie spielt fertig gerechneten Klang statt über den
+  Synthesizer. Den Klang rechnet der Browser selbst und hält ihn im Speicher, er wird nie gespeichert oder hochgeladen.
+  Fehlt er noch oder passt er nicht mehr (Neuladen, neues Tempo, umgebauter Songablauf), spielt solange der Synthesizer.
+  `false` wird nicht gespeichert. Gemessen bei 4,5 Minuten ohne Pausen: rund 2 s Rechenzeit je Spur, 48 MB (links und
+  rechts gleich) oder 95 MB (stereo). Grenze: 512 MB für alle eingefrorenen Spuren zusammen.
 - `bpm` und `time_signature` aus v1 bleiben als Anzeige-Werte und folgen dem ersten Eintrag der Karten.
 - Anheben von v1: Tempo-Karte aus `bpm` (sonst 120), Sekunden der Abschnitte werden in Ticks umgerechnet, Spuren
   bekommen `kind: "audio"`. Doppelte Spur-IDs werden eindeutig (`t`, `t-2`), v2 lehnt sie ab. Der v1-Stand bleibt als
   Version liegen.
-- Grenzen: 64 Spuren, 100.000 Noten, 200.000 Ereignisse und 2.000 Blöcke je Song, je 20.000 Akkorde, Tempo- und Taktwechsel, je 5.000 Patterns und Clips, 4 MB für Effekte, Automation, Liedtext und Noten zusammen, 16 MB je Anfrage. Darüber eine klare Meldung statt eines trägen Studios.
+- Grenzen: 64 Spuren und Gruppen, 100.000 Noten, 200.000 Ereignisse und 2.000 Blöcke je Song, je 20.000 Akkorde, Tempo- und Taktwechsel, je 5.000 Patterns und Clips, 4 MB für Effekte, Automation, Liedtext und Noten zusammen, 16 MB je Anfrage. Darüber eine klare Meldung statt eines trägen Studios.
 - **Versionen ausdünnen:** Automatisches Speichern erzeugt viele Stände. Behalten werden die letzten 50, dazu einer je
   Tag und jeder von Hand benannte Stand.
 - **Notenvorlage aus Teil 1 (§5.4):** Importierte MIDI-Dateien liegen unverändert unter `scores/`, der Song merkt sich die Herkunft.

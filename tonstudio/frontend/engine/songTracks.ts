@@ -4,7 +4,7 @@ import type { EngineTrack } from "./types"
 
 /** MIDI-Spuren eines Songs für den Motor. Solo gilt über alle Spuren, auch eine Audiospur auf Solo schaltet MIDI stumm. */
 export function songTracks(song: Song): EngineTrack[] {
-  const audible = audibleIds(song.tracks)
+  const audible = audibleIds(song.tracks, song.groups)
   return song.tracks.filter((t): t is MidiTrack => t.kind === "midi").map((t) => ({
     id: t.id,
     soundfont: t.instrument.soundfont,

@@ -2,6 +2,8 @@
 import { countInBeats } from "../core/meter"
 import type { Song } from "../types"
 import { Click, type ClickSettings } from "./click"
+import { isCurrent, type FrozenSound } from "./freeze"
+import { FrozenPlayer } from "./frozenPlayer"
 import { LOOKAHEAD_S, Scheduler } from "./scheduler"
 import { SongEventCache, type SongEvents } from "./songEvents"
 import { songTracks } from "./songTracks"
@@ -21,6 +23,10 @@ export class Transport {
   private readonly engine: StudioEngine
   private readonly scheduler: Scheduler
   private readonly click: Click
+  private readonly frozen: FrozenPlayer
+  /** Gerechnete Klänge eingefrorener Spuren. Es spielen nur die, die noch zum Song passen. */
+  private sounds: readonly FrozenSound[] = []
+  private song: Song | null = null
   private readonly cache = new SongEventCache()
   private readonly listeners = new Set<(e: TransportEvent) => void>()
   private events: SongEvents | null = null
@@ -43,10 +49,12 @@ export class Transport {
     this.ctx = ctx
     this.engine = engine
     this.click = new Click(ctx, clickTo)
+    this.frozen = new FrozenPlayer(ctx, engine)
     this.scheduler = new Scheduler(ctx, engine, {
       ended: () => this.ended(),
       planned: (line, limit) => {
         this.click.plan(line, limit)
+        this.frozen.plan(line, limit)
         if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
       },
     })
@@ -64,12 +72,14 @@ export class Transport {
       this.live.clear()
     }
     this.songId = song.id
+    this.song = song
     const before = this.events
     const events = this.events = this.cache.read(song)
     this.click.map = song.signature_map
+    this.frozen.set(this.sounds.filter((s) => isCurrent(s, song)), this.scheduler.horizon)
     const ids = new Set(events.tracks.map((t) => t.trackId))
     for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
-    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks).then(
+    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks.map((t) => (this.frozen.has(t.trackId) ? { ...t, events: [] } : t))).then(
       (switched) => this.settled(ready, ids, switched),
       (error: unknown) => {
         this.settled(ready, ids, true)
@@ -77,6 +87,17 @@ export class Transport {
       })
     this.ready = ready
     this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
+  }
+
+  /**
+   * Klänge eingefrorener Spuren, auch im Lauf. Eine eingefrorene Spur ohne passenden Klang spielt der Synthesizer, bis er
+   * da ist.
+   */
+  setFrozen(sounds: readonly FrozenSound[]): void {
+    this.sounds = sounds
+    const { song, events } = this
+    if (!song || !events) return
+    if (this.frozen.set(sounds.filter((s) => isCurrent(s, song)), this.scheduler.horizon)) this.scheduler.update(this.arrangement(events), false)
   }
 
   /** Der Motor hat einen Stand übernommen. Neue Spuren setzen nur beim jüngsten ein, die Regler stimmen immer. */
@@ -103,6 +124,7 @@ export class Transport {
     this.run++
     this.restTick = this.position()
     this.scheduler.stop()
+    this.frozen.stop()
     this.click.stop()
     this.notify()
   }
@@ -173,6 +195,7 @@ export class Transport {
     const here = Math.floor(tick + 1e-6)
     const rate = clock.toSeconds(here + 1) - clock.toSeconds(here)
     if (!counting) this.click.stop()
+    this.frozen.stop()
     this.restTick = tick
     const start = this.scheduler.play(song, clock.toSeconds(tick), length * rate, counting ? this.countUntil : 0)
     this.countUntil = bars > 0 || counting ? start : 0
@@ -185,7 +208,7 @@ export class Transport {
   }
 
   private arrangement({ tracks, clock, endTick }: SongEvents) {
-    return { tracks: tracks.filter((t) => this.live.has(t.trackId)), clock, loop: this.loop, end: clock.toSeconds(endTick) }
+    return { tracks: tracks.filter((t) => this.live.has(t.trackId) && !this.frozen.has(t.trackId)), clock, loop: this.loop, end: clock.toSeconds(endTick) }
   }
 
   private ended(): void {

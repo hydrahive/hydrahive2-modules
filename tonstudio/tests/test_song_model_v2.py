@@ -117,12 +117,135 @@ def test_nur_bpm_geaendert_wirkt_auf_den_ersten_karteneintrag():
     assert s2["signature_map"][1:] == s["signature_map"][1:]
 
 
+RAMPE = [{"tick": 0, "bpm": 100.0, "ramp": True}, {"tick": 1920, "bpm": 140.0}, {"tick": 3840, "bpm": 90.5, "ramp": True}]
+
+
+def test_tempo_rampe_schreiben_und_lesen(ws):
+    """Auch am letzten Punkt bleibt das Feld stehen: Kommt später ein Punkt dahinter, gilt die Rampe."""
+    S = _songs()
+    s = S.create(PROJECT_ID, {**_full(), "tempo_map": copy.deepcopy(RAMPE)})
+    gelesen = S.get(PROJECT_ID, s["id"])
+    assert gelesen == s and gelesen["tempo_map"] == RAMPE and gelesen["bpm"] == 100
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+    ohne = [{k: v for k, v in p.items() if k != "ramp"} for p in RAMPE]
+    assert S.save(PROJECT_ID, s["id"], {**gelesen, "tempo_map": ohne}, expected_version=1)["tempo_map"] == ohne
+
+
+def test_song_ohne_rampe_bekommt_kein_neues_feld():
+    d = _song_in({"tempo_map": [{"tick": 0, "bpm": 100}, {"tick": 960, "bpm": 90, "ramp": False}]})
+    assert d["tempo_map"] == [{"tick": 0, "bpm": 100.0}, {"tick": 960, "bpm": 90.0}]
+
+
+@pytest.mark.parametrize("wert", [1, 0, "true", None, "linear", {}])
+def test_rampe_ist_nur_ja_oder_nein(wert):
+    with pytest.raises(ValueError, match="ramp"):
+        _song_in({"tempo_map": [{"tick": 0, "bpm": 100, "ramp": wert}]})
+
+
+def test_nur_bpm_geaendert_behaelt_die_rampe():
+    S = _songs()
+    s = S.create(PROJECT_ID, {**_full(), "tempo_map": copy.deepcopy(RAMPE)})
+    s2 = S.save(PROJECT_ID, s["id"], {**s, "bpm": 110}, expected_version=1)
+    assert s2["tempo_map"] == [{"tick": 0, "bpm": 110.0, "ramp": True}, *RAMPE[1:]]
+
+
+def _eingefroren(wert) -> dict:
+    song = _full()
+    song["tracks"][0]["frozen"] = wert
+    return song
+
+
+def test_eingefrorene_spur_schreiben_lesen_und_auftauen(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _eingefroren(True))
+    gelesen = S.get(PROJECT_ID, s["id"])
+    assert gelesen == s and gelesen["tracks"][0]["frozen"] is True
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+    auf = S.save(PROJECT_ID, s["id"], _eingefroren(False), expected_version=1)
+    assert auf["version"] == 2 and "frozen" not in auf["tracks"][0]
+
+
+def test_song_ohne_eingefrorene_spur_bleibt_beim_speichern_unveraendert(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _full())
+    assert all("frozen" not in t for t in s["tracks"])
+    assert S.save(PROJECT_ID, s["id"], _eingefroren(False), expected_version=1)["version"] == 1
+
+
+@pytest.mark.parametrize("wert", [1, 0, "true", None, {}])
+def test_eingefroren_ist_nur_ja_oder_nein(wert):
+    with pytest.raises(ValueError, match="frozen"):
+        _song_in(_eingefroren(wert))
+
+
+def test_audiospur_kennt_kein_einfrieren():
+    song = _full()
+    song["tracks"][1]["frozen"] = True
+    assert "frozen" not in _song_in(song)["tracks"][1]
+
+
 @pytest.mark.parametrize("ticks", [[10], [0, 0], [0, 960, 480]])
 @pytest.mark.parametrize("karte", ["tempo_map", "signature_map"])
 def test_karten_beginnen_bei_null_und_steigen_an(karte, ticks):
     wert = {"bpm": 100} if karte == "tempo_map" else {"num": 4, "den": 4}
     with pytest.raises(ValidationError):
         _song_in({karte: [{"tick": t, **wert} for t in ticks]})
+
+
+# ── Gruppen ────────────────────────────────────────────────────────────────────
+
+def _gruppiert(*gruppen: str | None, groups=("g1", "g2")) -> dict:
+    """Eine Spur je Angabe, ``None`` ist ohne Gruppe."""
+    return {"tracks": [{"id": f"t{i}", "kind": "midi", **({"group": g} if g else {})} for i, g in enumerate(gruppen)],
+            "groups": [{"id": g} for g in groups]}
+
+
+def test_gruppen_schreiben_und_lesen(ws):
+    S = _songs()
+    g = {"id": "g1", "name": "Rhythmus", "color": "#f472b6", "mute": True, "solo": False}
+    s = S.create(PROJECT_ID, {**_gruppiert(None, "g1", "g1"), "groups": [g]})
+    gelesen = S.get(PROJECT_ID, s["id"])
+    assert gelesen == s and gelesen["groups"] == [g] and [t.get("group") for t in s["tracks"]] == [None, "g1", "g1"]
+    assert "group" not in s["tracks"][0]
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+
+
+def test_song_ohne_gruppe_bekommt_kein_neues_feld(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _full())
+    assert "groups" not in s and all("group" not in t for t in s["tracks"])
+    leer = {**s, "groups": [], "tracks": [{**t, "group": None} for t in s["tracks"]]}
+    assert S.save(PROJECT_ID, s["id"], leer, expected_version=1)["version"] == 1
+
+
+def test_aufgeloeste_gruppen_kommen_nicht_zurueck(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _gruppiert("g1", "g1", groups=["g1"]))
+    ohne = {k: v for k, v in s.items() if k != "groups"}
+    ohne["tracks"] = [{k: v for k, v in t.items() if k != "group"} for t in s["tracks"]]
+    s2 = S.save(PROJECT_ID, s["id"], ohne, expected_version=1)
+    assert s2["version"] == 2 and "groups" not in s2 and "groups" not in S.get(PROJECT_ID, s["id"])
+    assert S.restore_version(PROJECT_ID, s["id"], 1, expected_version=2)["groups"] == s["groups"]
+
+
+def test_leere_gruppen_werden_nicht_gespeichert():
+    assert [g["id"] for g in _song_in(_gruppiert("g2"))["groups"]] == ["g2"]
+    assert "groups" not in _song_in(_gruppiert(None))
+
+
+@pytest.mark.parametrize("body, meldung", [
+    (_gruppiert("g1", None, "g1"), "nicht beieinander"),
+    (_gruppiert("g1", "g2", "g1"), "nicht beieinander"),
+    (_gruppiert("g3"), "die im Song fehlt"),
+    (_gruppiert("g1", groups=["g1", "g1"]), "dieselbe ID g1"),
+    (_gruppiert("g1", groups=[f"g{i}" for i in range(65)]), "Zu viele Gruppen"),
+    ({**_gruppiert("g1"), "groups": [{"id": "g1", "color": "rot"}]}, "color"),
+    ({**_gruppiert("g1"), "groups": [{"id": "g1", "name": "x" * 121}]}, "name"),
+    ({**_gruppiert("g1"), "groups": [{"id": ""}]}, "id"),
+])
+def test_kaputte_gruppen_werden_abgelehnt(body, meldung):
+    with pytest.raises(ValueError, match=meldung):
+        _song_in(body)
 
 
 # ── Noten, Ereignisse, Blöcke ──────────────────────────────────────────────────
@@ -374,3 +497,13 @@ def test_umbenennen_ueber_die_route_behaelt_noten_und_bloecke(client, auth_heade
     assert r.status_code == 200 and r.json()["title"] == "Neu"
     for k in ("patterns", "tracks", "tempo_map", "signature_map", "chords", "sections", "score"):
         assert r.json()[k] == _full()[k]
+
+
+def test_eingefroren_und_gruppe_zusammen():
+    """Beide Felder fehlen, wenn sie nichts sagen, und jedes für sich bleibt erhalten."""
+    from backend.song_model_midi import MidiTrack
+    spur = {"id": "a", "kind": "midi"}
+    felder = [{}, {"group": "g"}, {"frozen": True}, {"group": "g", "frozen": True}]
+    for extra in felder:
+        out = MidiTrack.model_validate({**spur, **extra}).model_dump()
+        assert {k: out[k] for k in ("group", "frozen") if k in out} == extra

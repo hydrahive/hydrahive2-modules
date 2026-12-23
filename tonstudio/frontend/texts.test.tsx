@@ -6,18 +6,52 @@ import { describe, expect, it } from "vitest"
 import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
+import { BLOCK_ACTIONS } from "./studio/blockActions"
+import { GROUP_ACTIONS } from "./studio/groupActions"
+import { LOWER_TABS } from "./studio/LowerPanel"
+import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
+import { TRACK_ACTIONS } from "./studio/trackActions"
+import { STRIPS } from "./studio/strips"
+import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const QUELLEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
-  .filter(({ text }) => text.includes('useTranslation("tonstudio")'))
+
+const QUELLEN = DATEIEN.filter(({ text }) => text.includes('useTranslation("tonstudio")'))
+/** Bezeichnungen aller Änderungen am Song, `change("…"`: Jede steht im Tooltip von Rückgängig. */
+const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong|added)\("(\w+)"/g)].map((m) => m[1]) : [])))]
 
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
   "group_${g}": GROUPS,
   "origin_${item.origin}": ["generated", "upload", "project"],
   "midi_step_${step}": ["read", "upload", "create"],
+  "block_${action}": [...BLOCK_ACTIONS],
+  "block_key_${action}": [...BLOCK_ACTIONS],
+  "track_${action}": [...TRACK_ACTIONS],
+  "track_key_${action}": [...TRACK_ACTIONS],
+  "group_${action}": [...GROUP_ACTIONS],
+  "group_key_${action}": [...GROUP_ACTIONS],
+  "quiet_${quietBy}": ["solo", "group"],
+  "quiet_${quietBy}_short": ["solo", "group"],
+  "section_${action}": [...SECTION_ACTIONS],
+  "section_key_${action}": [...SECTION_ACTIONS],
+  "kind_${kind}": [...SECTION_KINDS],
+  "kind_${s.kind}": [...SECTION_KINDS],
+  "kind_${section.kind}": [...SECTION_KINDS],
+  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same"],
+  "strip_${kind}": [...STRIPS],
+  "strip_hint_${kind}": [...STRIPS],
+  "strip_add_${kind}": [...STRIPS],
+  "strip_edit_${spot.kind}": [...STRIPS],
+  "frozen_${state}": ["ready", "working", "waiting", "memory", "failed"],
+  "snap_${mode}": [...SNAP_MODES],
+  "step_${label}": SCHRITTE,
+  "lower_${id}": [...LOWER_TABS],
+  "lower_${tab}": [...LOWER_TABS],
+  "lower_about_${tab}": [...LOWER_TABS],
   "view_${v}": ["studio", "library"],
 }
 
@@ -40,6 +74,7 @@ describe("Texte (tonstudio)", () => {
     const da = new Set([...Object.keys(de), ...Object.keys(startTexte.de.tonstudio)])
     const schluessel = [...new Set(benutzt())]
     expect(QUELLEN.length).toBeGreaterThanOrEqual(5)
+    expect(SCHRITTE).toEqual(expect.arrayContaining(["gain", "move", "block_mute"]))
     expect(schluessel.length).toBeGreaterThan(40)
     expect(schluessel.filter((k) => !da.has(k) && !(da.has(`${k}_one`) && da.has(`${k}_other`)))).toEqual([])
   })

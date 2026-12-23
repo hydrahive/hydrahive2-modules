@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { beatsBetween } from "../../core/meter"
 import { Budget, placeTrack } from "../../core/place"
 import type { MidiTrack, Note, Part, Pattern, SignaturePoint, Song } from "../../types"
-import { barBeat, barEnd, barStretches, gridLines, snapTick, stepTick } from "./grid"
+import { barBeat, barEnd, barStretches, gridLines, SNAP_MODES, snapStep, snapTick, stepTick } from "./grid"
 import { noteIndex, repeatTicks, visibleNotes } from "./notes"
 import { buildScene, sameScene, visibleBlocks } from "./scene"
 import { clampView, contentWidth, fitView, followView, MAX_CONTENT, tickToX, xToTick, zoomAt } from "./view"
@@ -16,7 +16,7 @@ const spur = (id: string, parts: Part[], o: Partial<MidiTrack> = {}) => ({
   id, kind: "midi", name: id, color: null, gain_db: 0, pan: 0, mute: false, solo: false, transpose: 0, velocity_offset: 0, delay_ms: 0, parts, ...o,
 }) as MidiTrack
 const song = (o: Partial<Song>) => ({
-  tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], sections: [], patterns: {}, tracks: [], ...o,
+  tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], chords: [], sections: [], patterns: {}, tracks: [], ...o,
 }) as unknown as Song
 
 describe("Ausschnitt", () => {
@@ -90,11 +90,20 @@ describe("Raster", () => {
     const viele = barStretches(Array.from({ length: 20_000 }, (_, i) => ({ tick: i * 480, num: 1 + (i % 2), den: 4 })))
     expect(gridLines(viele, 0, 20_000 * 480, 1000 / (20_000 * 480)).length).toBeLessThan(300)
   })
+  it("rastet auf Takt, Schlag und Teile davon ein, passend zur Taktart", () => {
+    const rast = (tick: number) => SNAP_MODES.map((m) => Math.round(snapTick(bars, tick, 0.001, m)))
+    // Reihenfolge: wie sichtbar (hier Takte), Takt, Schlag, 1/2, 1/4, 1/8, 1/3, aus
+    expect(rast(700)).toEqual([0, 0, 480, 720, 720, 720, 640, 700])
+    expect(rast(3700)).toEqual([3840, 3840, 3840, 3600, 3720, 3720, 3680, 3700])
+    // 6/8: Der Schlag ist ein Achtel
+    expect(rast(6190)).toEqual([6000, 6000, 6240, 6240, 6180, 6180, 6160, 6190])
+    expect(snapStep(bars, 4000, 1, "bar")).toBe(1440)
+  })
   it("rastet auf die feinste sichtbare Linie ein und geht schrittweise", () => {
     expect(snapTick(bars, 500, 0.1)).toBe(480)
     expect(snapTick(bars, 700, 0.03)).toBe(480)
     expect(snapTick(bars, 1000, 0.01)).toBe(1920)
-    expect(snapTick(bars, 5900, 0.001)).toBe(5280)
+    expect([5500, 5900].map((t) => snapTick(bars, t, 0.001))).toEqual([5280, 6000])
     expect(stepTick(bars, 5280, 0.001, 1)).toBe(6000)
     expect(stepTick(bars, 6000, 0.001, -1)).toBe(5280)
     expect(stepTick(bars, 3840, 0.03, -1)).toBe(3360)
@@ -155,6 +164,13 @@ describe("Bild des Songs", () => {
     expect(visibleBlocks(lanes[0], BAR, 4 * BAR)).toEqual([])
     expect(visibleBlocks(lanes[0], BAR - 1, 4 * BAR + 1)).toHaveLength(2)
     expect(buildScene(song({})).end).toBe(4 * BAR)
+  })
+  it("Clips stehen auch auf einer Tempo-Rampe an ihrer Songstelle", () => {
+    // Von 60 auf 120 über vier Viertel: 4·ln 1,5 s bis zur Mitte, 4·ln 2 s bis zum Ende, dann 0,5 s je Viertel
+    const clip = { id: "k", source_rel: "a.wav", t_start: 4 * Math.log(1.5), src_start: 0, src_end: 4 * Math.log(2 / 1.5) + 1 }
+    const { lanes } = buildScene(song({ tempo_map: [{ tick: 0, bpm: 60, ramp: true }, { tick: BAR, bpm: 120 }], tracks: [{ ...spur("t", []), kind: "audio", clips: [clip] } as never] }))
+    expect(lanes[0].blocks[0].start).toBeCloseTo(960, 6)
+    expect(lanes[0].blocks[0].end).toBeCloseTo(BAR + 960, 6)
   })
   it("Regler ändern das Bild nicht, Stumm und neue Blöcke schon", () => {
     const mit = (o: Partial<MidiTrack>) => ({ ...s, title: "neu", tracks: s.tracks.map((x, i) => (i === 0 ? { ...x, ...o } as MidiTrack : x)) })

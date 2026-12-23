@@ -28,6 +28,8 @@ export interface StudioEngine {
    * `true`: Klänge wurden neu gesetzt. Wer gerade spielt, muss den Reglerstand der Spuren neu senden.
    */
   setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[]): Promise<boolean>
+  /** Eingang des Kanalzugs, für fertigen Klang statt Noten. `null`, solange der Motor die Spur nicht kennt. */
+  input(trackId: string): AudioNode | null
   noteOn(trackId: string, pitch: number, velocity: number, time?: number): void
   noteOff(trackId: string, pitch: number, time?: number): void
   /** Der Tick im Ereignis wird nicht beachtet, es zählt `time`. */

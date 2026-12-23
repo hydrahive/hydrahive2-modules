@@ -11,6 +11,7 @@ import { tap } from "./tapTempo"
 
 const lied = (id: string) => ({
   id, bpm: 120, tempo_map: [{ tick: 0, bpm: 120 }, { tick: 1920, bpm: 90 }], signature_map: [{ tick: 0, num: 4, den: 4 }],
+  chords: [], sections: [], patterns: {}, tracks: [],
 }) as unknown as Song
 const tempi = () => useStudio.getState().song!.tempo_map.map((p) => p.bpm)
 
@@ -42,4 +43,29 @@ it("nimmt keine Schläge in einen anderen Song mit und braucht einen offenen Son
   expect(tempi()).toEqual([120, 90])
   useStudio.setState({ song: null })
   expect(() => tap(31_200)).not.toThrow()
+})
+it("macht aus einer Reihe einen Schritt, auch bei langsamen Schlägen, und aus der nächsten Reihe einen neuen", () => {
+  useStudio.setState({ past: [], future: [] })
+  const steps = () => useStudio.getState().past.length
+  /** Ungleichmäßig wie von Hand: Jeder Schlag ab dem dritten ändert das Tempo. */
+  const series = (start: number, gaps: number[]) => {
+    const seen: number[] = []
+    let now = start
+    for (const gap of [0, ...gaps]) {
+      now += gap
+      vi.setSystemTime(now)
+      tap(now)
+      seen.push(tempi()[0])
+    }
+    return new Set(seen.slice(2)).size
+  }
+  expect(series(100_000, [1500, 1400, 1200, 1700])).toBeGreaterThan(1)
+  const slow = tempi()[0]
+  expect(steps()).toBe(1)
+  expect(series(110_000, [500, 450, 400, 550])).toBeGreaterThan(1)
+  expect(steps()).toBe(2)
+  useStudio.getState().undo()
+  expect(tempi()[0]).toBe(slow)
+  useStudio.getState().undo()
+  expect(tempi()[0]).toBe(120)
 })

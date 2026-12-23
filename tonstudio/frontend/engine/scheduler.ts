@@ -42,8 +42,8 @@ export class Scheduler {
   private end = Infinity
   private line: Timeline | null = null
   private startAt = 0
-  /** Bis hierhin haben alle Spuren ohne Versatz geplant */
-  private horizon = 0
+  /** Bis hierhin haben alle Spuren ohne Versatz geplant. Änderungen wirken ab hier. */
+  horizon = 0
   /** Spätester Zeitpunkt, für den schon etwas gesendet ist */
   private plannedUntil = 0
 

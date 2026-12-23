@@ -1,3 +1,5 @@
+import { CLICK_PAUSE_MS, grab } from "./history"
+
 const RESET_CODES = ["Digit0", "Numpad0", "Delete"]
 
 interface Props {
@@ -11,8 +13,8 @@ interface Props {
   reset: number
   /** Wert in Worten für Vorleser */
   spoken: string
-  /** Kurzer Wert neben dem Regler */
-  shown: string
+  /** Kurzer Wert neben dem Regler. Fehlt er, steht der Wert schon in einem Feld daneben. */
+  shown?: string
   hint: string
   className: string
   onChange: (value: number) => void
@@ -25,11 +27,12 @@ export function Slider({ label, value, min, max, step, reset, spoken, shown, hin
       <input
         type="range" aria-label={label} aria-valuetext={spoken} min={min} max={max} step={step} value={value}
         onChange={(e) => onChange(e.target.valueAsNumber)}
+        onPointerDown={() => grab(CLICK_PAUSE_MS)}
         onDoubleClick={() => onChange(reset)}
-        onKeyDown={({ code }) => { if (RESET_CODES.includes(code)) onChange(reset) }}
+        onKeyDown={({ code }) => { grab(); if (RESET_CODES.includes(code)) onChange(reset) }}
         className={`h-4 cursor-pointer accent-[#69d7ff] ${className}`}
       />
-      <span aria-hidden className="w-11 text-right text-[11px] tabular-nums text-[#9aa7bc]">{shown}</span>
+      {shown !== undefined && <span aria-hidden className="w-11 text-right text-[11px] tabular-nums text-[#9aa7bc]">{shown}</span>}
     </span>
   )
 }

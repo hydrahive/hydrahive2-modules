@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, TypedDict, TypeVar
 
-from pydantic import BaseModel, ConfigDict, FailFast, Field, WrapValidator, model_validator
+from pydantic import (
+    BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
+    model_validator)
 
 PPQ = 480
 MAX_TICK = 1_000_000_000          # rund 290 Stunden bei 120 BPM; hält Rechnungen im Browser exakt
@@ -56,9 +58,20 @@ Event = (
 
 
 class TempoPoint(BaseModel):
+    """Mit ``ramp`` läuft das Tempo gleichmäßig über die Ticks bis zum nächsten Punkt, sonst springt es dort. Nach dem
+    letzten Punkt gibt es kein Ziel, sein Tempo gilt dann einfach weiter."""
     model_config = ConfigDict(extra="ignore")
     tick: Tick = 0
     bpm: float = Field(gt=0, le=400)
+    ramp: StrictBool = False
+
+    @model_serializer(mode="wrap")
+    def _only_real_ramps(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Ohne Rampe fehlt das Feld. Sonst wäre jeder ältere Song beim nächsten Speichern „geändert“."""
+        out = handler(self)
+        if not self.ramp:
+            out.pop("ramp", None)
+        return out
 
 
 class SignaturePoint(BaseModel):
@@ -111,6 +124,16 @@ class Instrument(BaseModel):
     drum_map: str = Field(default="gm", min_length=1, max_length=64)
 
 
+class TrackGroup(BaseModel):
+    """Spuren unter einer gemeinsamen Kopfzeile. Welche dazugehören, steht an der Spur (``TrackBase.group``)."""
+    model_config = ConfigDict(extra="ignore")
+    id: Id
+    name: str = Field(default="", max_length=120)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    mute: bool = False
+    solo: bool = False
+
+
 class TrackBase(BaseModel):
     """Kanalzug-Felder, die Audio- und MIDI-Spuren gemeinsam haben. Effekte (``inserts``, ``automation``) bekommen
     ihre genaue Form mit dem Mischpult (Paket J) und werden bis dahin unverändert durchgereicht."""
@@ -126,6 +149,17 @@ class TrackBase(BaseModel):
     inserts: FastList[dict[str, Any]] = Field(default_factory=list, max_length=64)
     sends: FastDict[str, float] = Field(default_factory=dict)
     automation: FastList[dict[str, Any]] = Field(default_factory=list)
+    group: Id | None = None            # ID aus ``groups``
+
+    @model_serializer(mode="wrap")
+    def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """``group`` und ``frozen`` fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen
+        solchen Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
+        out = handler(self)
+        for field in ("group", "frozen"):
+            if not out.get(field):
+                out.pop(field, None)
+        return out
 
 
 class MidiTrack(TrackBase):
@@ -136,6 +170,8 @@ class MidiTrack(TrackBase):
     velocity_offset: int = Field(default=0, ge=-127, le=127)
     delay_ms: float = Field(default=0.0, ge=-1000, le=1000)
     parts: FastList[Part] = Field(default_factory=list)
+    # Eingefroren: Den Klang rechnet der Browser selbst, hier steht nur, dass es so ist
+    frozen: StrictBool = False
 
     @model_validator(mode="before")
     @classmethod

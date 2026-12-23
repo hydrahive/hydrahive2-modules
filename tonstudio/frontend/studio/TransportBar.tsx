@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { barAt, barBefore } from "../core/bars"
 import { sectionAfter, sectionBefore, sectionStarts } from "../core/sections"
-import { PPQ, tempoClock } from "../core/time"
+import { PPQ, tempoAt, tempoClock } from "../core/time"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
 import { failureText } from "./failure"
@@ -79,7 +79,7 @@ export function TransportBar({ song }: { song: Song }) {
   return (
     <section aria-label={t("transport")} className="flex shrink-0 flex-col gap-2 rounded-[6px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-box,17_24_39))] px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label={t("transport_play_group")} className="flex gap-1">
+        <div role="group" aria-label={t("transport_play_group")} className="flex flex-wrap gap-1">
           <CockpitButton disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seek(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
           {sections.length > 0 && (
             <CockpitButton aria-label={t("section_back")} title={t("section_back")} onClick={() => seek(sectionBefore(sections, position(), grace))}><ChevronsLeft size={14} aria-hidden /></CockpitButton>
@@ -165,16 +165,15 @@ function Position({ song }: { song: Song }) {
     const draw = () => {
       const tick = position()
       const at = barAt(song.signature_map, tick)
-      const bpm = song.tempo_map.findLast((p) => p.tick <= tick + 1e-6)?.bpm ?? song.bpm
       write(place, `${at.bar}.${at.beat}.${String(at.tick).padStart(3, "0")}`)
       write(time, timeText(clock.toSeconds(tick)))
-      write(tempo, `${bpm.toLocaleString(i18n.language, { maximumFractionDigits: 2 })} BPM`)
+      write(tempo, `${tempoAt(song.tempo_map, tick).toLocaleString(i18n.language, { maximumFractionDigits: 2 })} BPM`)
       write(meter, `${at.signature.num}/${at.signature.den}`)
       if (running) frame = requestAnimationFrame(draw)
     }
     draw()
     return () => cancelAnimationFrame(frame)
-  }, [song.signature_map, song.tempo_map, song.bpm, clock, running, jumps, i18n.language])
+  }, [song.signature_map, song.tempo_map, clock, running, jumps, i18n.language])
 
   return (
     <dl className="flex items-baseline gap-4">
