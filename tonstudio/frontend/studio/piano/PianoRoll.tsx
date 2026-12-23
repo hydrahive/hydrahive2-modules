@@ -6,6 +6,7 @@ import { audition, position, seek, usePlayer } from "../player"
 import { useSelection } from "../selection"
 import { useStudio } from "../store"
 import { KEYS_WIDTH, RULER } from "./drawRoll"
+import { LaneStrip } from "./lanes/LaneStrip"
 import { useNoteSelection } from "./noteSelection"
 import { PianoController } from "./pianoController"
 import { pianoKeys } from "./pianoKeys"
@@ -149,7 +150,7 @@ function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
   return (
     <div data-piano className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => pianoKeys(e, controller)} onKeyUp={(e) => pianoKeys(e, controller)}>
       {tools && createPortal(<PianoTools controller={controller} roll={roll} />, tools)}
-      <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `minmax(0, 1fr) ${BAR}px`, gridTemplateRows: `minmax(0, 1fr) ${BAR}px` }}>
+      <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `minmax(0, 1fr) ${BAR}px`, gridTemplateRows: `minmax(0, 1fr) auto ${BAR}px` }}>
         <div
           ref={box} role="application" tabIndex={0} aria-label={label} title={t("piano_hint")}
           className={`relative min-h-0 min-w-0 touch-none select-none overflow-hidden ${focus}`}
@@ -167,6 +168,7 @@ function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
           </div>
         </div>
         <div ref={down} tabIndex={-1} aria-hidden className="overflow-x-hidden overflow-y-scroll bg-[rgb(var(--hh-s-tief,13_20_32))]" style={{ scrollbarWidth: "thin" }}><div className="w-px" /></div>
+        <LaneStrip controller={controller} roll={roll} bar={BAR} />
         <div ref={across} tabIndex={-1} aria-hidden className="overflow-x-scroll overflow-y-hidden bg-[rgb(var(--hh-s-tief,13_20_32))]" style={{ marginLeft: KEYS_WIDTH, scrollbarWidth: "thin" }}><div className="h-px" /></div>
       </div>
     </div>

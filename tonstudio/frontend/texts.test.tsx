@@ -14,10 +14,12 @@ import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { STRIPS } from "./studio/strips"
 import { GRID_KINDS, TRANSFORMS } from "./studio/piano/noteCommands"
+import { NAMED_LANES } from "./studio/piano/lanes/laneModel"
+import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -51,6 +53,9 @@ const VORLAGEN: Record<string, string[]> = {
   "frozen_${state}": ["ready", "working", "waiting", "memory", "failed"],
   "transform_${what}": [...TRANSFORMS],
   "grid_${kind}": [...GRID_KINDS],
+  "lane_name_${id}": [...NAMED_LANES],
+  "lane_shape_${s}": [...LANE_SHAPES],
+  "lane_shape_hint_${s}": [...LANE_SHAPES],
   "snap_${mode}": [...SNAP_MODES],
   "piano_tool_${name}": [...ROLL_TOOLS],
   "piano_tool_hint_${name}": [...ROLL_TOOLS],

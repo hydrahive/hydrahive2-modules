@@ -24,6 +24,14 @@ export interface PianoPlayer {
   seek(tick: number): void
 }
 
+/** Leiste unter den Noten: gleicher Ausschnitt, gleicher Abspielstrich */
+export interface PianoLane {
+  /** Es wird gerade gezeichnet. */
+  readonly active: boolean
+  readonly cursor: HTMLElement | null
+  paint(): void
+}
+
 const ROW_MIN = 5
 const ROW_MAX = 32
 const ROW_START = 13
@@ -39,6 +47,7 @@ export class PianoController implements RollHost {
   roll: Roll | null = null
   readonly tool = new RollTool(this)
   sound: RollHost["sound"] = () => undefined
+  lane: PianoLane | null = null
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("piano-snap")) ?? "auto"
   toolName: RollToolName = "select"
   private hoverPitch = -1
@@ -246,6 +255,7 @@ export class PianoController implements RollHost {
     el.across.scrollLeft = view.scroll
     el.down.scrollTop = top
     this.bars = { left: el.across.scrollLeft, top: el.down.scrollTop }
+    this.lane?.paint()
     this.placeCursor()
     if (this.tool.pull()) this.invalidate()
   }
@@ -262,7 +272,7 @@ export class PianoController implements RollHost {
     const run = () => {
       this.playFrame = requestAnimationFrame(run)
       const tick = this.cursorTick()
-      if (tick !== null && this.roll && !this.paused && !this.tool.active) {
+      if (tick !== null && this.roll && !this.paused && !this.tool.active && !this.lane?.active) {
         const next = followView(this.view, tick, this.roll.end)
         if (next !== this.view) {
           this.view = next
@@ -285,10 +295,12 @@ export class PianoController implements RollHost {
 
   private placeCursor(): void {
     if (!this.el) return
-    const { style } = this.el.cursor
     const tick = this.cursorTick()
     const x = tick === null ? -1 : tickToX(this.view, tick)
-    style.visibility = x >= 0 && x <= this.view.width ? "visible" : "hidden"
-    style.transform = `translateX(${(KEYS_WIDTH + x).toFixed(2)}px)`
+    for (const cursor of [this.el.cursor, this.lane?.cursor]) {
+      if (!cursor) continue
+      cursor.style.visibility = x >= 0 && x <= this.view.width ? "visible" : "hidden"
+      cursor.style.transform = `translateX(${(KEYS_WIDTH + x).toFixed(2)}px)`
+    }
   }
 }
