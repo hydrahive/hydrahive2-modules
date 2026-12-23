@@ -4,8 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
 
+import { flattenSong } from "../../core/flatten"
+import { LIMITS } from "../../edit/limits"
 import { deleteParts } from "../../edit/parts"
 import type { MidiTrack, Part, Song } from "../../types"
+import { runAction, useEditNotice } from "../blockActions"
+import { failureText } from "../failure"
 import { select, selectAll, selected } from "../selection"
 import { useStudio } from "../store"
 import { TimelineController } from "./controller"
@@ -100,5 +104,157 @@ describe("Auswahl", () => {
     useStudio.setState({ status: "saved" })
     await s().adopt("p1", lied("s2"))
     expect([teile(0)[0].id, wahl()]).toEqual(["b1", []])
+  })
+})
+
+describe("Ziehen", () => {
+  const lage = (i: number) => teile(i).map((p) => [p.id, p.tick_start, p.length])
+  const klang = () => flattenSong(s().song!)
+  it("verschiebt mit Raster, erst beim Loslassen und als ein Schritt", () => {
+    const vorher = s().song
+    ziehen([50, 0], [160, 0])
+    expect(s().song).toBe(vorher)
+    expect(z.blocks.preview?.scene.lanes[0].blocks[0]).toMatchObject({ id: "b1", start: 1080 })
+    z.blocks.up()
+    expect(lage(0)).toEqual([["b1", 1080, BAR], ["b2", BAR, BAR]])
+    expect([s().past.map((x) => x.label), z.blocks.preview, wahl()]).toEqual([["move"], null, ["b1"]])
+    s().undo()
+    expect(s().song!.tracks).toBe(vorher!.tracks)
+  })
+  it("festes Raster und mit Alt ohne Raster", () => {
+    z.setSnap("bar")
+    ziehen([50, 0], [160, 0]); z.blocks.up()
+    expect(teile(0)[0].tick_start).toBe(BAR)
+    s().undo()
+    ziehen([50, 0], [160, 0], { alt: true }); z.blocks.up()
+    expect(teile(0)[0].tick_start).toBe(1100)
+    // Nur senkrecht: Der Block bleibt neben dem Raster
+    z.scene = buildScene(s().song!)
+    ziehen([150, 0], [151, 2]); z.blocks.up()
+    expect(lage(2)).toEqual([["b3", 0, BAR], ["b1", 1100, BAR]])
+    z.setSnap("auto")
+  })
+  it("eine Auswahl über mehrere Spuren bleibt zusammen, Audiospuren werden übersprungen", () => {
+    klick(50, 0)
+    klick(250, 0, { ctrl: true })
+    ziehen([250, 0], [442, 1]); z.blocks.up()          // über der Audiospur: noch die alte Zeile
+    expect(lage(0)).toEqual([["b1", BAR, BAR], ["b2", 2 * BAR, BAR]])
+    z.scene = buildScene(s().song!)
+    ziehen([442, 0], [442, 2]); z.blocks.up()
+    expect([lage(0), lage(2).map((x) => x[0])]).toEqual([[], ["b3", "b1", "b2"]])
+  })
+  it("Esc bricht ab, ohne den Song zu ändern, ebenso ein Zug zurück an den Anfang", () => {
+    const vorher = s().song
+    ziehen([50, 0], [400, 2])
+    expect(z.blocks.active).toBe(true)
+    z.blocks.cancel()
+    z.blocks.up()
+    ziehen([50, 0], [400, 0])
+    z.blocks.move(50, zeile(0), frei)
+    z.blocks.up()
+    expect([s().song === vorher, s().past.length, s().status]).toEqual([true, 0, "saved"])
+  })
+  it("Anfang und Ende: rastet ein, kürzt bis auf einen Rasterschritt, wiederholt über das Pattern hinaus", () => {
+    ziehen([190, 0], [400, 0]); z.blocks.up()
+    expect(lage(0)[0]).toEqual(["b1", 0, 4080])
+    s().undo()
+    ziehen([194, 0], [250, 0]); z.blocks.up()
+    expect(lage(0)[1]).toEqual(["b2", 2520, 1320])
+    s().undo()
+    ziehen([380, 0], [10, 0]); z.blocks.up()
+    expect(lage(0)[1]).toEqual(["b2", BAR, 120])
+    expect(s().past.map((x) => x.label)).toEqual(["resize"])
+  })
+  it("Strg kopiert, mit Umschalt als Geister-Kopie; es zählt, was beim Loslassen gehalten wird", () => {
+    ziehen([50, 0], [434, 0], { ctrl: true })
+    expect(z.blocks.preview?.scene.lanes[0].blocks).toHaveLength(3)
+    z.blocks.up()
+    expect(teile(0)[2]).toMatchObject({ id: "b4", tick_start: 2 * BAR })
+    expect(["p", "q"]).not.toContain(teile(0)[2].pattern_id)
+    expect(wahl()).toEqual(["b4"])
+    s().undo()
+    ziehen([50, 0], [434, 0])
+    z.blocks.hold({ ...frei, ctrl: true, shift: true })
+    z.blocks.up()
+    expect([teile(0)[2].pattern_id, s().past.map((x) => x.label)]).toEqual(["p", ["ghost"]])
+    expect(buildScene(s().song!).lanes[0].blocks.map((b) => b.shared)).toEqual([true, false, true])
+  })
+  it("Kopie auf der Stelle legt nichts doppelt ab", () => {
+    ziehen([50, 0], [54, 0], { ctrl: true }); z.blocks.up()
+    ziehen([50, 0], [10, 0], { ctrl: true }); z.blocks.up()
+    expect([teile(0).length, s().past.length]).toEqual([2, 0])
+  })
+  it("neben dem Rand rollt der Ausschnitt weiter, auch über das Songende hinaus", () => {
+    z.view = { scale: 1000 / (4 * BAR), scroll: 0, width: 1000 }
+    ziehen([260, 0], [1080, 0])
+    for (let i = 0; i < 50; i++) expect(z.blocks.pull()).toBe(true)
+    expect(z.view.scroll).toBeGreaterThan(900)
+    z.blocks.up()
+    expect(teile(0)[1].tick_start).toBeGreaterThan(8 * BAR)
+    expect(z.blocks.pull()).toBe(false)
+  })
+  it("zu viele Blöcke: Meldung statt halbem Ergebnis", () => {
+    const voll = Array.from({ length: LIMITS.parts - 1 }, (_, i) => block(`b${i + 10}`, "p", i * BAR))
+    s().change("x", (x) => ({ ...x, tracks: [{ ...x.tracks[0], parts: voll } as MidiTrack, ...x.tracks.slice(1)] }))
+    z.scene = buildScene(s().song!)
+    const vorher = s().song
+    ziehen([50, 0], [434, 0], { ctrl: true })
+    expect(z.blocks.preview).toBeNull()
+    z.blocks.up()
+    expect(s().song).toBe(vorher)
+    expect(failureText(useEditNotice.getState().error, "de", "")).toContain("Mehr als 2.000 Blöcke")
+    runAction("ghost", 0)
+    expect([s().song === vorher, s().past.length]).toEqual([true, 1])
+    s().undo()
+    expect(useEditNotice.getState().error).toBeNull()
+  })
+
+  describe("Befehle", () => {
+    it("Geister-Kopie auf mehreren Spuren: Eine Änderung klingt in allen, nach dem Lösen nur noch in den anderen", () => {
+      select(["b1", "b3"])
+      runAction("ghost", 0)
+      expect(wahl()).toHaveLength(2)
+      expect([teile(0)[2], teile(2)[1]]).toMatchObject([{ pattern_id: "p", tick_start: BAR }, { pattern_id: "p", tick_start: BAR }])
+      const neueNote = () => s().change("x", (x) => ({ ...x, patterns: { ...x.patterns, p: { ...x.patterns.p, notes: [...x.patterns.p.notes, [960, 100, 99, 100]] } } }))
+      const hoch = () => klang().map((t) => t.events.filter((e) => e.type === "on" && e.pitch === 99).length)
+      neueNote()
+      expect(hoch()).toEqual([2, 2])
+      s().undo()
+      const davor = klang()
+      select([teile(0)[2].id])
+      runAction("release", 0)
+      expect(klang()).toEqual(davor)
+      neueNote()
+      expect(hoch()).toEqual([1, 2])
+      expect(s().past.map((x) => x.label)).toEqual(["ghost", "release", "x"])
+    })
+    it("teilen, kleben, stumm und löschen, je ein Schritt", () => {
+      const davor = klang()
+      select(["b1", "b2", "b3"])
+      runAction("split", 960)
+      expect(lage(0)).toEqual([["b1", 0, 960], ["b4", 960, 960], ["b2", BAR, BAR]])
+      select(["b1", "b4"])
+      runAction("glue", 0)
+      expect([lage(0)[0], klang()]).toEqual([["b1", 0, BAR], davor])
+      runAction("mute", 0)
+      expect(teile(0).map((p) => p.mute)).toEqual([true, false])
+      selectAll()
+      runAction("mute", 0)
+      expect(teile(0).every((p) => p.mute)).toBe(true)
+      runAction("mute", 0)
+      expect(teile(0).some((p) => p.mute)).toBe(false)
+      runAction("delete", 0)
+      expect([lage(0), lage(2), wahl()]).toEqual([[], [], []])
+      expect(s().past.map((x) => x.label)).toEqual(["split", "glue", "block_mute", "block_mute", "block_mute", "delete"])
+    })
+    it("geht etwas nicht, steht da warum, und der Verlauf bleibt leer", () => {
+      select(["b2"])
+      for (const befehl of ["split", "glue", "release"] as const) {
+        runAction(befehl, 5000)
+        expect(useEditNotice.getState().hint).toBe(befehl)
+      }
+      runAction("double", 0)
+      expect([useEditNotice.getState().hint, s().past.length, teile(0).length]).toEqual([null, 1, 3])
+    })
   })
 })

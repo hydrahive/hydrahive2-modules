@@ -1,13 +1,22 @@
 // Maus auf den Blöcken: Klick, Auswahlrahmen und Ziehen. Läuft außerhalb von React, damit ein Bild nur das Zeichnen kostet.
+// Beim Ziehen zeigt die Zeitachse eine Vorschau, der Song ändert sich erst beim Loslassen.
+import { EditError } from "../../edit/errors"
+import { addedParts, copyParts, moveParts, resizeEnd, resizeStart } from "../../edit/parts"
+import { editParts } from "../blockActions"
 import { select, selected } from "../selection"
+import { useStudio } from "../store"
+import type { Song } from "../../types"
 import { blocksIn, hitBlock, type Area, type Hit } from "./hit"
-import type { Scene } from "./scene"
+import { ROW_PITCH } from "./layout"
+import { buildScene, type Scene } from "./scene"
 import { xToTick, type View } from "./view"
 
 /** Was das Werkzeug von der Zeitachse braucht */
 export interface BlockHost {
   readonly view: View
   readonly scene: Scene | null
+  /** Nächster Rasterpunkt und der Abstand der Punkte dort */
+  snapAt(tick: number): { tick: number; step: number }
   scrollBy(dx: number): void
   invalidate(): void
   setCursor(cursor: string): void
@@ -30,14 +39,43 @@ interface Press {
   before: ReadonlySet<string>
 }
 
+/** Was beim Loslassen geschieht */
+interface Plan {
+  kind: "move" | "copy" | "ghost" | "start" | "end"
+  ticks: number
+  tracks: number
+  least: number
+}
+
+export interface Preview {
+  scene: Scene
+  /** Blöcke, die gerade gezogen werden */
+  ids: ReadonlySet<string>
+}
+
 const DRAG_PX = 4
+/** Ohne Raster bleibt ein Block mindestens ein Vierundsechzigstel lang, sonst fände man ihn nicht wieder. */
+const LEAST = 30
+/** Neben der Zeitachse rollt sie von selbst, höchstens so viele Pixel je Bild. */
+const PULL_MAX = 24
+const PULL_SOFT = 4
+const CURSORS: Record<Plan["kind"], string> = { move: "grabbing", copy: "copy", ghost: "alias", start: "ew-resize", end: "ew-resize" }
+
+function apply(song: Song, ids: readonly string[], { kind, ticks, tracks, least }: Plan, ghost: boolean): Song {
+  if (kind === "start") return resizeStart(song, ids, ticks, least)
+  if (kind === "end") return resizeEnd(song, ids, ticks, least)
+  const moved = moveParts(song, ids, { ticks, tracks })
+  // Eine Kopie genau auf dem Original wäre unsichtbar und klänge doppelt
+  return kind === "move" || moved === song ? moved : copyParts(song, ids, { ticks, tracks }, ghost)
+}
 
 export class BlockTool {
   area: Area | null = null
+  preview: Preview | null = null
+  private plan: Plan | null = null
   private press: Press | null = null
   private held: Held = { ctrl: false, shift: false, alt: false }
   private at = { x: 0, y: 0 }
-
   private readonly host: BlockHost
 
   constructor(host: BlockHost) {
@@ -60,30 +98,51 @@ export class BlockTool {
   }
 
   move(x: number, y: number, held: Held): void {
-    const { press, host } = this
+    const { press } = this
     if (!press) return this.hover(x, y)
     if (!press.moved) {
       if (Math.hypot(x - press.x, y - press.y) < DRAG_PX) return
       press.moved = true
-      this.begin(press)
+      if (press.hit && !selected().has(press.hit.block.id)) select([press.hit.block.id])
     }
-    // Über den Rand hinausgezogen: Der Ausschnitt geht mit
-    if (x < 0) host.scrollBy(x)
-    else if (x > host.view.width) host.scrollBy(x - host.view.width)
-    this.at = { x: Math.min(Math.max(0, x), host.view.width), y }
+    this.at = { x, y }
     this.hold(held)
   }
 
   /** Tasten wirken auch ohne Mausbewegung. */
   hold(held: Held): void {
     this.held = held
-    if (this.press?.moved && !this.press.hit) this.frame(this.press)
+    const { press } = this
+    if (!press?.moved) return
+    if (press.hit) this.show(press, press.hit)
+    else this.frame(press)
+    this.host.invalidate()          // hält auch das Rollen am Rand in Gang
+  }
+
+  /** Einmal je Bild: Steht der Zeiger neben der Zeitachse, geht der Ausschnitt mit. `true`: Es ging weiter. */
+  pull(): boolean {
+    if (!this.active) return false
+    const { host, at } = this
+    const over = at.x < 0 ? at.x : Math.max(0, at.x - host.view.width)
+    const before = host.view.scroll
+    if (over !== 0) host.scrollBy(Math.max(-PULL_MAX, Math.min(PULL_MAX, over / PULL_SOFT)))
+    if (host.view.scroll === before) return false
+    this.hold(this.held)
+    return true
   }
 
   up(): void {
-    const { press } = this
+    const { press, plan } = this
     this.reset()
-    if (press && !press.moved) this.click(press)
+    if (!press) return
+    if (!press.moved) return this.click(press)
+    if (!plan) return
+    const ids = [...selected()]
+    const change = (song: Song) => apply(song, ids, plan, plan.kind === "ghost")
+    if (plan.kind === "move") editParts("move", change)
+    else if (plan.kind === "copy") editParts("copy", change, true)
+    else if (plan.kind === "ghost") editParts("ghost", change, true)
+    else editParts("resize", change)
   }
 
   /** Bricht das Ziehen ab. `false`: Es gab nichts abzubrechen. */
@@ -95,7 +154,10 @@ export class BlockTool {
     return true
   }
 
-  private begin({ hit }: Press): void {
+  /** Rechte Maustaste: Ein Block außerhalb der Auswahl wird zur Auswahl. */
+  pick(x: number, y: number): void {
+    const { scene, view } = this.host
+    const hit = scene && hitBlock(scene, view, x, y)
     if (hit && !selected().has(hit.block.id)) select([hit.block.id])
   }
 
@@ -113,23 +175,69 @@ export class BlockTool {
   private frame(press: Press): void {
     const { scene, view } = this.host
     if (!scene) return
-    const tick = xToTick(view, this.at.x)
+    const tick = xToTick(view, Math.min(Math.max(0, this.at.x), view.width))
     this.area = {
       from: Math.min(tick, press.tick), to: Math.max(tick, press.tick),
       top: Math.min(this.at.y, press.y), bottom: Math.max(this.at.y, press.y),
     }
     select([...(this.held.ctrl || this.held.shift ? press.before : []), ...blocksIn(scene, this.area)])
-    this.host.invalidate()
+  }
+
+  /** Rechnet die Vorschau mit denselben Funktionen wie die Änderung. Eine Kopie zeigt sie als Geist, das kostet nichts. */
+  private show(press: Press, hit: Hit): void {
+    const { song } = useStudio.getState()
+    if (!song) return
+    const plan = this.planFor(press, hit)
+    this.host.setCursor(CURSORS[plan.kind])
+    const old = this.plan
+    if (old && old.kind === plan.kind && old.ticks === plan.ticks && old.tracks === plan.tracks && old.least === plan.least) return
+    this.plan = plan
+    try {
+      const ids = selected()
+      const next = apply(song, [...ids], plan, true)
+      const copied = plan.kind === "copy" || plan.kind === "ghost"
+      this.preview = next === song ? null : { scene: buildScene(next), ids: copied ? new Set(addedParts(song, next)) : ids }
+    } catch (e) {
+      if (!(e instanceof EditError)) throw e
+      this.preview = null           // zu viele Blöcke: Die Meldung kommt beim Loslassen
+    }
+  }
+
+  private planFor(press: Press, { lane, block, zone }: Hit): Plan {
+    const { view } = this.host
+    const free = this.held.alt
+    const origin = zone === "end" ? block.end : block.start
+    const target = Math.max(0, origin + (this.at.x + view.scroll) / view.scale - press.tick)
+    const snap = this.host.snapAt(target)
+    // Nur nach oben oder unten gezogen: Die Zeit bleibt, auch wenn der Block neben dem Raster liegt
+    const still = zone === "body" && Math.abs(target - origin) * view.scale < DRAG_PX
+    const ticks = still ? 0 : (free ? Math.round(target) : snap.tick) - origin
+    const least = free ? LEAST : Math.max(LEAST, snap.step)
+    if (zone !== "body") return { kind: zone, ticks, tracks: 0, least }
+    const kind = this.held.ctrl ? (this.held.shift ? "ghost" : "copy") : "move"
+    return { kind, ticks, tracks: this.rows(lane), least: 0 }
+  }
+
+  /** So viele MIDI-Spuren liegt der Zeiger tiefer. Über einer Audiospur gilt die nächstgelegene MIDI-Spur. */
+  private rows(from: number): number {
+    const midi = this.host.scene!.lanes.flatMap((l, i) => (l.midi ? [i] : []))
+    const row = Math.floor(this.at.y / ROW_PITCH)
+    const near = midi.reduce((best, i) => (Math.abs(i - row) < Math.abs(best - row) ? i : best), from)
+    return midi.indexOf(near) - midi.indexOf(from)
   }
 
   private hover(x: number, y: number): void {
     const { scene, view } = this.host
-    this.host.setCursor(scene && hitBlock(scene, view, x, y) ? "pointer" : "")
+    const hit = scene && hitBlock(scene, view, x, y)
+    this.host.setCursor(!hit ? "" : hit.zone === "body" ? "grab" : "ew-resize")
   }
 
   private reset(): void {
     this.press = null
+    this.plan = null
+    this.preview = null
     this.area = null
+    this.host.setCursor("")
     this.host.invalidate()
   }
 }

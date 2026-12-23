@@ -162,10 +162,16 @@ export class TimelineController {
   /** Vom Nutzer gerollt: Das Mitlaufen hält beim Abspielen an. */
   scrollBy(dx: number): void {
     if (!this.scene) return
-    const next = clampView({ ...this.view, scroll: this.view.scroll + dx }, this.scene.end)
+    const next = clampView({ ...this.view, scroll: this.view.scroll + dx }, this.end())
     if (next.scroll === this.view.scroll) return
     if (this.follow === "on" && this.player?.state === "playing") this.setFollow("paused")
     this.show(next)
+  }
+
+  /** Stelle zum Teilen: der Abspielstrich, beim Abspielen auf das Raster gerückt */
+  splitTick(): number {
+    const tick = this.player?.position() ?? 0
+    return this.player?.state === "playing" ? this.snapAt(tick).tick : Math.round(tick)
   }
 
   toggleFollow(): void {
@@ -243,6 +249,11 @@ export class TimelineController {
     this.listeners.forEach((l) => l())
   }
 
+  /** Beim Ziehen über das Songende hinaus wächst die Zeitachse mit. */
+  private end(): number {
+    return Math.max(this.scene?.end ?? 1, this.blocks.preview?.scene.end ?? 0)
+  }
+
   private fitted(): boolean {
     return !this.scene || this.view.scale <= fitScale(this.view.width, this.scene.end) * (1 + 1e-9)
   }
@@ -294,25 +305,30 @@ export class TimelineController {
   }
 
   private paint(): void {
-    const { el, scene, view, colors } = this
-    if (!el || !scene || !colors || view.width < 1) return
+    const { el, scene, colors } = this
+    if (!el || !scene || !colors || this.view.width < 1) return
+    const { preview } = this.blocks
+    const end = this.end()
+    const view = clampView(this.view, end)
+    this.view = view
     const { top, total } = this.visible()
     const height = Math.ceil(Math.min(total, window.innerHeight + 2 * MARGIN))
     this.slab = { top: Math.round(Math.min(Math.max(0, top - MARGIN), Math.max(0, total - height))), height }
     const loop = this.drag?.moved ? this.drag.loop : this.player?.loop ?? null
-    const picture = { scene, view, colors, loop, selected: selected(), area: this.blocks.area }
+    const picture = { scene: preview?.scene ?? scene, view, colors, loop, selected: preview?.ids ?? selected(), area: this.blocks.area }
     const head = surface(el.head, view.width, HEAD_HEIGHT)
     if (head) drawHead(head, picture)
     const lanes = surface(el.lanes, view.width, height)
     if (lanes) drawLanes(lanes, picture, this.slab.top, height)
     el.lanes.style.transform = `translateY(${this.slab.top}px)`
-    const content = `${contentWidth(view, scene.end)}px`
+    const content = `${contentWidth(view, end)}px`
     if (el.barContent.style.width !== content) el.barContent.style.width = content
     if (Math.abs(this.barLeft - view.scroll) >= 0.5) {
       el.bar.scrollLeft = view.scroll
       this.barLeft = el.bar.scrollLeft
     }
     this.placeCursor()
+    if (this.blocks.pull()) this.invalidate()
   }
 
   /** Beim Abspielen je Bild, sonst gemütlich: Auch die Transportleiste kann im Stand springen. */

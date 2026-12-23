@@ -41,6 +41,8 @@ const MIN_SPAN = 12
 /** Mehr Noten je Pixel sind nicht mehr zu unterscheiden */
 const NOTES_PER_PX = 3
 const MIN_REPEAT_PX = 8
+/** Zeichen für Geister-Kopien vor dem Namen: zwei versetzte Kästchen */
+const SHARED_PX = 13
 
 /** Text ab dem sichtbaren Rand, gekürzt auf den Platz */
 function label(ctx: Ctx, text: string, left: number, right: number, y: number): void {
@@ -148,9 +150,17 @@ function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
   }
   ctx.globalAlpha = strength
   drawNotes(ctx, view, lane, block, y, from, to)
+  const sign = block.shared && right - Math.max(0, left) > 2 * SHARED_PX ? SHARED_PX : 0
+  if (sign > 0) {
+    const x = Math.max(left, 0) + 5.5
+    ctx.strokeStyle = TEXT
+    ctx.lineWidth = 1
+    ctx.strokeRect(x, y + 3.5, 6, 6)
+    ctx.strokeRect(x + 3, y + 6.5, 6, 6)
+  }
   if (block.name) {
     ctx.fillStyle = TEXT
-    label(ctx, block.name, left, right, y + NAME_HEIGHT / 2 + 0.5)
+    label(ctx, block.name, Math.max(left, 0) + sign, right, y + NAME_HEIGHT / 2 + 0.5)
   }
   if (marked) {
     ctx.globalAlpha = 0.14

@@ -1,11 +1,24 @@
 import { useEffect } from "react"
+import { runAction, type BlockAction } from "../blockActions"
 import { select, selectAll, selected } from "../selection"
 import type { TimelineController } from "./controller"
 
-/** Eingaben, Regler und Auswahllisten haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. */
-function keysAreTaken(target: EventTarget | null): boolean {
+const LETTERS: Record<string, BlockAction | undefined> = { s: "split", g: "glue", d: "double", l: "release", m: "mute" }
+
+function actionFor(e: KeyboardEvent): BlockAction | undefined {
+  if (e.key === "Delete" || e.key === "Backspace") return "delete"
+  const action = LETTERS[e.key.toLowerCase()]
+  if (!e.shiftKey) return action
+  return action === "double" ? "ghost" : undefined
+}
+
+const inside = (target: EventTarget | null, selector: string) => target instanceof Element && target.closest(selector) !== null
+
+/** Eingaben haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. Ein Regler setzt sich mit Entf zurück. */
+function isTaken(e: KeyboardEvent): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
-  return target instanceof Element && target.closest("input, textarea, select, [contenteditable=true]") !== null
+  return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
+    || (e.key === "Delete" && inside(e.target, "input"))
 }
 
 /** Tasten für Blöcke. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */
@@ -21,13 +34,17 @@ export function useBlockKeys(controller: TimelineController): void {
         e.stopPropagation()         // Strg+Z oder Leertaste nicht mitten im Zug
         return
       }
-      if (!pressed || e.defaultPrevented || e.altKey || keysAreTaken(e.target)) return
-      const letter = e.key.toLowerCase()
+      if (!pressed || e.defaultPrevented || e.altKey || isTaken(e)) return
       if (e.ctrlKey || e.metaKey) {
-        if (letter !== "a" || e.shiftKey) return
+        if (e.key.toLowerCase() !== "a" || e.shiftKey) return
         selectAll()
-      } else if (e.key === "Escape" && selected().size > 0) select([])
-      else return
+      } else {
+        if (selected().size === 0) return
+        const action = actionFor(e)
+        if (e.key === "Escape") select([])
+        else if (!action) return
+        else if (!e.repeat) runAction(action, controller.splitTick())
+      }
       e.preventDefault()
     }
     // Vor allen anderen: Beim Ziehen gehört jede Taste dem Ziehen
