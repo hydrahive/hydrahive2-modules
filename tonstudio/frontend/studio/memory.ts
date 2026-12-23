@@ -1,7 +1,8 @@
 // Merkt sich je Browser, wo man zuletzt war: Ansicht, Projekt und der offene Song je Projekt.
 const PREFIX = "tonstudio-"
 type Slot = "view" | "project" | "snap" | "strips" | "inspector" | "lower" | "lower-height" | "lower-tab" | "piano-snap" | "piano-scale" | "piano-ghosts"
-  | "lane" | "lane-kind" | "lane-shape" | "lane-bend" | "beat-lane" | "beat-lane-kind" | `song-${string}` | `folds-${string}`
+  | "lane" | "lane-kind" | "lane-shape" | "lane-bend" | "beat-lane" | "beat-lane-kind"
+  | "midi-learn" | "midi-clock" | "record-delay" | `midi-in-${string}` | `midi-out-${string}` | `song-${string}` | `folds-${string}`
 
 /** Gesperrter Speicher (privates Fenster) ist kein Fehler, dann merkt sich die Seite eben nichts. */
 export function recall(slot: Slot): string {

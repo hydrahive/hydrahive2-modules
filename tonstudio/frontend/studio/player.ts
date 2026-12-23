@@ -6,11 +6,13 @@ import type { ClickSettings } from "../engine/click"
 import { createEngine } from "../engine/engine"
 import { loadSoundfont } from "../engine/soundfont"
 import type { FrozenSound } from "../engine/freeze"
-import type { Loop } from "../engine/timeline"
+import type { Loop, Timeline } from "../engine/timeline"
 import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
+import { audioTime } from "./midi/clock"
+import { MidiOut } from "./midi/out"
 import { samplesFor } from "./samples"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
@@ -81,11 +83,37 @@ export interface LiveHook {
 let live: LiveHook | null = null
 export const attachLive = (hook: LiveHook): void => { live = hook }
 
-/** Gibt dem Transport den offenen Song neu, nachdem sich Live etwas geändert hat. */
+/** Aufnahme (record/): hört mit, wie die Zeit im Song läuft. */
+export interface PlayerWatch {
+  /** Nach jedem Planen, `null`: Es läuft nichts mehr. `now` ist die Uhr des AudioContext. */
+  planned(line: Timeline | null, now: number): void
+  /** Gleich ist der AudioContext weg, und mit ihm seine Uhr. */
+  closing(): void
+}
+let watch: PlayerWatch | null = null
+export const attachWatch = (next: PlayerWatch): void => { watch = next }
+
+/** Was die Aufnahme schon im Song hätte: Es klingt mit, steht aber noch nicht in `useStudio`. Danach `resend` aufrufen. */
+let overlay: ((song: Song) => Song) | null = null
+export const setOverlay = (next: typeof overlay): void => { overlay = next }
+/** Live-Umschalten baut auf dem auf, was die Aufnahme dazulegt. */
+function heardSong(song: Song | null): Song | null {
+  const all = song && overlay ? overlay(song) : song
+  return live ? live.song(all) : all
+}
+
+let openEnd = false
+/** Die Wiedergabe läuft über das Songende hinaus weiter. */
+export function setOpenEnd(open: boolean): void {
+  openEnd = open
+  session?.transport?.setOpenEnd(open)
+}
+
+/** Gibt dem Transport den offenen Song neu, nachdem sich an Live oder Aufnahme etwas geändert hat. */
 export function resend(): void {
   const { song } = useStudio.getState()
   try {
-    const heard = live ? live.song(song) : song
+    const heard = heardSong(song)
     if (heard) session?.transport?.setSong(heard)
   } catch (error) {
     fail(error)
@@ -149,7 +177,7 @@ export async function play(): Promise<void> {
     await s.opened
     if (mine !== turn) return
     // Live reicht über das Songende hinaus. Der Song beginnt dort trotzdem von vorn, wie sonst auch.
-    if (live && usePlayer.getState().state === "stopped" && position() >= songEnd(useStudio.getState().song ?? song)) seek(0)
+    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= songEnd(useStudio.getState().song ?? song)) seek(0)
     await s.transport!.play()
     if (mine === turn) set({ ready: true, loading: false })
   } catch (error) {
@@ -170,6 +198,32 @@ export function toggle(): void {
   if (loading || state !== "stopped") stop()
   else void play()
 }
+
+export interface StudioAudio {
+  ctx: AudioContext
+  engine: StudioEngine
+  transport: Transport
+}
+/** `null`, solange der Motor noch nicht geladen ist */
+export const audio = (): StudioAudio | null => (session?.engine && session.transport ? { ctx: session.ctx, engine: session.engine, transport: session.transport } : null)
+
+/** Lädt Motor und Klänge, ohne etwas zu spielen. Direkt aus einem Klick oder Tastendruck aufrufen. `null`: ging nicht */
+export async function loadAudio(): Promise<StudioAudio | null> {
+  if (!useStudio.getState().song) return null
+  const s = session ??= open(useStudio.getState().projectId)
+  s.ctx.resume().catch(() => undefined)
+  try {
+    await s.opened
+    await s.transport?.loaded()
+  } catch (error) {
+    set({ error })
+    return null
+  }
+  return session === s ? audio() : null
+}
+
+/** Uhr der Seite (`event.timeStamp`) → was gerade zu hören war, auf der Uhr des AudioContext. 0, solange es ihn nicht gibt. */
+export const heardAt = (stamp = performance.now()): number => (session ? audioTime(session.ctx, stamp) : 0)
 
 /** So lange klingt ein vorgehörter Ton */
 const AUDITION_S = 0.3
@@ -227,6 +281,7 @@ export function close(): void {
 
 /** Gibt Motor und AudioContext frei. Lässt `turn` stehen, damit ein wartendes Play seinen Fehler noch melden kann. */
 function release(): void {
+  if (session) watch?.closing()
   const s = session
   session = null
   if (!s) return
@@ -246,7 +301,7 @@ function open(projectId: string): Session {
     // Während des Ladens geschlossen: `close` kannte den Motor noch nicht
     if (session !== s) return engine.dispose()
     s.engine = engine
-    const transport = s.transport = new Transport(ctx, engine, ctx.destination, samplesFor(projectId, ctx.sampleRate))
+    const transport = s.transport = new Transport(ctx, engine, ctx.destination, samplesFor(projectId, ctx.sampleRate), new MidiOut(ctx))
     transport.subscribe((e) => {
       if (session !== s) return
       if (e.type === "state") set({ state: e.state })
@@ -254,7 +309,9 @@ function open(projectId: string): Session {
     })
     const { loop, click } = usePlayer.getState()
     const now = useStudio.getState().song!
-    transport.setSong(live?.song(now) ?? now)
+    transport.trace = (line) => { if (session === s) watch?.planned(line, ctx.currentTime) }
+    transport.setSong(heardSong(now) ?? now)
+    transport.setOpenEnd(openEnd)
     transport.setFrozen(frozen)
     transport.setLoop(loop)
     transport.setClick(click)

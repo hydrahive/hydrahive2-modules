@@ -14,6 +14,7 @@ import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
+import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
@@ -24,7 +25,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -50,7 +51,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples"],
+  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples", "record_none", "record_full", "live_record"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],
@@ -62,6 +63,9 @@ const VORLAGEN: Record<string, string[]> = {
   "scale_mode_${m}": [...SCALE_MODES],
   "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
   "arp_mode_${mode}": [...ARPEGGIO_MODES],
+  "record_mode_${m}": [...RECORD_MODES],
+  "record_mode_hint_${mode}": [...RECORD_MODES],
+  "midi_state_${state}": ["off", "asking", "denied", "unsupported", "insecure"],
   "beat_lane_${k}": [...LANE_KINDS],
   "beat_lane_${kind}": [...LANE_KINDS],
   "beat_lane_hint_${k}": [...LANE_KINDS],

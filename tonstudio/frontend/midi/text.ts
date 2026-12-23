@@ -4,6 +4,9 @@ import { change, type ImportReport } from "./report"
 // Steuerzeichen (außer Zeilenumbruch) und Zeichen, die die Schreibrichtung umdrehen
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g
 
+/** Auch für Namen von MIDI-Geräten */
+export const noControls = (s: string): string => s.replace(CONTROL, "")
+
 export function decodeText(data: Uint8Array): string {
   let s: string
   try {
@@ -11,7 +14,7 @@ export function decodeText(data: Uint8Array): string {
   } catch {
     s = new TextDecoder("windows-1252").decode(data)
   }
-  return s.replace(/\r\n?/g, "\n").replace(CONTROL, "")
+  return noControls(s.replace(/\r\n?/g, "\n"))
 }
 
 /** Auf `max` Zeichen kürzen, ohne Emojis zu zerteilen (der Server zählt genauso). */

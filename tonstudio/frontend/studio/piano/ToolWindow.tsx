@@ -44,7 +44,7 @@ export function ToolWindow({ label, hint, icon, named, open, onOpen, title, widt
   )
 }
 
-/** Schwebendes Fenster über seinem Knopf (`anchor`) */
+/** Schwebendes Fenster über seinem Knopf (`anchor`), ganz oben auf der Seite darunter */
 export function Frame({ label, title, width, anchor, onClose, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; onClose: () => void }) {
   const { t } = useTranslation("tonstudio")
   const box = useRef<HTMLDivElement>(null)
@@ -53,10 +53,10 @@ export function Frame({ label, title, width, anchor, onClose, children }: Pick<P
   // Über dem Knopf, damit die Noten frei bleiben. Reicht der Platz nicht, rückt das Fenster ins Bild.
   useLayoutEffect(() => {
     const place = () => {
-      const { left, top } = anchor.current!.getBoundingClientRect()
+      const { left, top, bottom } = anchor.current!.getBoundingClientRect()
       const { offsetWidth, offsetHeight } = box.current!
       const fit = (value: number, most: number) => Math.max(GAP, Math.min(value, most - GAP))
-      setAt({ left: fit(left, window.innerWidth - offsetWidth), top: fit(top - offsetHeight - GAP, window.innerHeight - offsetHeight) })
+      setAt({ left: fit(left, window.innerWidth - offsetWidth), top: fit(top < window.innerHeight / 3 ? bottom + GAP : top - offsetHeight - GAP, window.innerHeight - offsetHeight) })
     }
     place()
     const size = new ResizeObserver(place)

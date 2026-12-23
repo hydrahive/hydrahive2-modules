@@ -101,7 +101,7 @@ const EPS = 1e-6
  * dazwischen liegt, wandert anteilig mit. So überholt keine Note eine andere, und es stört nicht, dass Schritte bei
  * krummen Teilungen auf gerundeten Ticks liegen. Bei ungerader Schrittzahl hat der letzte keinen Partner und bleibt gerade.
  */
-function swung({ length, grid }: Pattern, tick: number, pitch: number): number {
+export function swung({ length, grid }: Pattern, tick: number, pitch: number): number {
   const swing = grid.rows?.[pitch]?.swing ?? grid.swing
   if (!swing) return tick
   const step = length / grid.steps
@@ -111,6 +111,18 @@ function swung({ length, grid }: Pattern, tick: number, pitch: number): number {
   const inside = at - pair
   const late = swing / 2
   return Math.round((pair + (inside < 1 ? inside * (1 + late) : 1 + late + (inside - 1) * (1 - late))) * step + EPS)
+}
+
+/** Umkehrung von `swung`: Wo muss eine Note stehen, damit sie bei `heard` klingt? */
+export function unswung({ length, grid }: Pattern, heard: number, pitch: number): number {
+  const late = (grid.rows?.[pitch]?.swing ?? grid.swing) / 2
+  if (!late) return heard
+  const step = length / grid.steps
+  const at = heard / step
+  const pair = 2 * Math.floor(at / 2 + EPS)
+  if (pair + 1 > grid.steps - 1 + EPS) return heard
+  const inside = at - pair
+  return Math.round((pair + (inside < 1 + late ? inside / (1 + late) : 1 + (inside - 1 - late) / (1 - late))) * step + EPS)
 }
 
 /** Startwert aus einem Text (FNV-1a) */

@@ -4,7 +4,7 @@ import { CockpitPanel } from "@/features/cockpit/CockpitPanel"
 import type { Project } from "@/features/projects/types"
 import leerBild from "../assets/leer.webp"
 import { songToMidi } from "../midi/fromSong"
-import type { SongSummary, Track } from "../types"
+import type { Song, SongSummary, Track } from "../types"
 import { Arrange } from "./Arrange"
 import { midiFileName } from "./facts"
 import { useEditNotice } from "./blockActions"
@@ -16,6 +16,9 @@ import { LowerPanel } from "./LowerPanel"
 import { useLower } from "./lowerStore"
 import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
+import { KeysPanel } from "./record/KeysPanel"
+import { useKeys } from "./record/keysModel"
+import { useInputTrack } from "./record/RecordGroup"
 import { SectionFlow } from "./SectionFlow"
 import { SongFacts } from "./SongFacts"
 import { BUILTIN, useSounds } from "./soundStore"
@@ -44,6 +47,12 @@ function download(data: ArrayBuffer, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
+function Keys({ song }: { song: Song }) {
+  const track = useInputTrack(song)
+  const open = useKeys((s) => s.open)
+  return open && track ? <KeysPanel key={track.id} track={track} /> : null
+}
+
 /** Studio: ein Song mit Transportleiste, Spuren und Zeitachse. */
 export function StudioView(props: StudioProps) {
   const { t, i18n } = useTranslation("tonstudio")
@@ -58,6 +67,7 @@ export function StudioView(props: StudioProps) {
   const [over, setOver] = useState(false)
   const wide = useWide()
   const lower = useLower((s) => s.open)
+  const keys = useKeys((s) => s.open)
   const big = useLower((s) => s.open && s.big) && wide
   // Gehört dem Song und nicht der Zeitachse: Macht der Editor sich groß, bleiben Zoom und Stelle erhalten.
   const timeline = useMemo(() => ({ songId: song?.id, controller: new TimelineController() }), [song?.id])
@@ -151,12 +161,13 @@ export function StudioView(props: StudioProps) {
           <SongFacts key={`facts-${song.id}`} song={song} />
           <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
           {!big && (
-            <div key={song.id} className={`flex gap-[10px] ${!wide ? "shrink-0" : lower ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
+            <div key={song.id} className={`flex gap-[10px] ${!wide ? "shrink-0" : lower || keys ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
               <Arrange song={song} controller={timeline.controller} onSave={save} player={player} />
               {wide && <Inspector song={song} />}
             </div>
           )}
           <LowerPanel />
+          <Keys song={song} />
         </>
       ) : (
         <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">

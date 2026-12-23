@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { takeFocus, useLower } from "../lowerStore"
 import { VELOCITY, type Roll } from "../piano/roll"
-import { openWindow } from "../piano/toolWindows"
+import { closeEditorWindow } from "../piano/toolWindows"
 import { useRoll } from "../piano/useRoll"
 import { audition, usePlayer } from "../player"
 import { BeatStroke, keepRow, toggleAccent, type CellAt } from "./beatActions"
@@ -24,7 +24,7 @@ import { RowSwing, type SwingSpot } from "./RowSwing"
 export function BeatEditor({ tools }: { tools: HTMLElement | null }) {
   const { t } = useTranslation("tonstudio")
   const found = useRoll()
-  useEffect(() => () => openWindow(null), [])          // sonst ginge es beim nächsten Öffnen von selbst wieder auf
+  useEffect(() => closeEditorWindow, [])          // sonst ginge es beim nächsten Öffnen von selbst wieder auf
   if (!found) {
     return (
       <div className="grid min-h-0 flex-1 place-items-center p-4 text-center">

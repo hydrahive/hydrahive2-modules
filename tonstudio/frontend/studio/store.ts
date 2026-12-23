@@ -80,6 +80,20 @@ let wish = 0
 /** Wem der offene Song gehört. Nach einem Benutzerwechsel im selben Fenster darf er nicht weiterleben. */
 let owner: string | null = null
 
+/** Beendet, was gerade noch neben dem Song entsteht (die Aufnahme), damit es vorher hineinkommt. */
+let settle: () => void = () => undefined
+export const attachSettle = (fn: () => void): void => { settle = fn }
+/** Sichert alles, bevor ein anderer Song an die Stelle des offenen tritt. */
+async function leave(): Promise<boolean> {
+  for (;;) {
+    settle()
+    if (!(await useStudio.getState().flush())) return false
+    // Während des Speicherns kann eine neue Aufnahme begonnen haben
+    settle()
+    if (!hasUnsaved()) return true
+  }
+}
+
 export const hasUnsaved = (): boolean => useStudio.getState().status !== "saved"
 
 /** Nach dem Anmelden als jemand anderes: nichts vom Vorgänger zeigen oder unter dessen Nachfolger speichern. */
@@ -187,25 +201,25 @@ export const useStudio = create<StudioState>()((set, get) => ({
   async open(projectId, songId) {
     const mine = ++wish
     const user = currentUser()
-    if (!(await get().flush())) return false
+    if (!(await leave())) return false
     const song = await tonstudioApi.getSong(projectId, songId)
     const rescued = await rescue.find(user, projectId, song)
     // Inzwischen etwas anderes geöffnet, am alten Song weitergearbeitet oder jemand anderes angemeldet
-    if (mine !== wish || !(await get().flush()) || user !== currentUser()) return false
+    if (mine !== wish || !(await leave()) || user !== currentUser()) return false
     show(projectId, song, rescued)
     return true
   },
 
   async adopt(projectId, song) {
     const mine = ++wish
-    if (!(await get().flush()) || mine !== wish) return false
+    if (!(await leave()) || mine !== wish) return false
     show(projectId, song)
     return true
   },
 
   async close() {
     wish++
-    if (!(await get().flush())) return false
+    if (!(await leave())) return false
     show("", null)
     return true
   },
@@ -232,6 +246,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
 
   async saveAsNew(title) {
+    settle()
     const { projectId, song } = get()
     if (!song) return
     const copy = await tonstudioApi.importSong(projectId, { ...song, title })
@@ -243,7 +258,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     const [found] = get().rescued
     if (!found) return true
     // Erst den offenen Song sichern: Der Stand ersetzt ihn ganz
-    if (!(await get().flush()) || get().rescued[0] !== found) return false
+    if (!(await leave()) || get().rescued[0] !== found) return false
     set({ rescued: get().rescued.slice(1) })
     rescue.replace(found.key)
     // Mit der Version, auf der er beruht: Hat sich der Song seitdem geändert, lehnt der Server ab (409).
@@ -268,8 +283,12 @@ if (typeof window !== "undefined") {
     rescue.writeNow()
     void useStudio.getState().flush()
   })
-  window.addEventListener("pagehide", rescue.writeNow)
+  window.addEventListener("pagehide", () => {
+    settle()
+    rescue.writeNow()
+  })
   window.addEventListener("beforeunload", (e) => {
+    settle()
     if (!hasUnsaved()) return
     rescue.writeNow()
     void useStudio.getState().flush()

@@ -1,15 +1,16 @@
 // Transport: Start, Stopp, Springen und Loop für die Oberfläche. Rechnet in Ticks, die Position kommt aus der Audio-Uhr.
 import { countInBeats } from "../core/meter"
-import type { Song } from "../types"
+import type { MidiEvent, Song } from "../types"
 import { Click, type ClickSettings } from "./click"
 import { isCurrent, type FrozenSound } from "./freeze"
 import { FrozenPlayer } from "./frozenPlayer"
+import { tapped, type MidiTap } from "./midiTap"
 import { PadPlayer } from "./padPlayer"
 import { keepPads, type SampleStore } from "./samples"
 import { LOOKAHEAD_S, Scheduler } from "./scheduler"
 import { SongEventCache, type SongEvents } from "./songEvents"
 import { songTracks } from "./songTracks"
-import type { Loop } from "./timeline"
+import type { Loop, Timeline } from "./timeline"
 import type { StudioEngine } from "./types"
 
 export type TransportState = "stopped" | "counting" | "playing"
@@ -28,6 +29,7 @@ export class Transport {
   private readonly frozen: FrozenPlayer
   private readonly pads: PadPlayer
   private readonly samples: SampleStore | null
+  private readonly tap: MidiTap | null
   /** Eigene Samples des zuletzt gesetzten Songs sind geladen oder gescheitert */
   private sampled: Promise<void> = Promise.resolve()
   private disposed = false
@@ -50,22 +52,29 @@ export class Transport {
   private ready: Promise<void> = Promise.resolve()
   /** Zählt Start und Stopp, damit ein Stopp auch einen Start abbricht, der noch auf Klänge wartet */
   private run = 0
+  /** Die Wiedergabe endet nicht von selbst am Songende, etwa bei einer Aufnahme */
+  private openEnd = false
+  /** Nach jedem Planen, rund 40-mal je Sekunde, und bei jedem Ende mit `null`. Darin nichts am Transport ändern. */
+  trace: ((line: Timeline | null) => void) | null = null
 
-  /** `clickTo`: wohin der Klick geht. Nie die Summe des Motors, sonst landet er im Mix. Ohne `samples` klingt überall die Klangbank. */
-  constructor(ctx: BaseAudioContext, engine: StudioEngine, clickTo: AudioNode = ctx.destination, samples: SampleStore | null = null) {
+  /** `clickTo`: wohin der Klick geht. Nie die Summe des Motors, sonst landet er im Mix. Ohne `samples` klingt überall die Klangbank. `tap`: Abzweig für MIDI-Geräte. */
+  constructor(ctx: BaseAudioContext, engine: StudioEngine, clickTo: AudioNode = ctx.destination, samples: SampleStore | null = null, tap: MidiTap | null = null) {
     this.ctx = ctx
     this.engine = engine
     this.click = new Click(ctx, clickTo)
     this.frozen = new FrozenPlayer(ctx, engine)
     this.samples = samples
+    this.tap = tap
     this.pads = new PadPlayer(ctx, (id) => engine.input(id), (source) => samples?.get(source))
-    this.scheduler = new Scheduler(ctx, engine, {
+    this.scheduler = new Scheduler(ctx, tap ? tapped(engine, tap) : engine, {
       samples: this.pads,
       ended: () => this.ended(),
       planned: (line, limit) => {
         this.click.plan(line, limit)
         this.frozen.plan(line, limit)
+        this.tap?.plan(line, limit)
         if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
+        this.trace?.(line)
       },
     })
   }
@@ -105,6 +114,7 @@ export class Transport {
     const events = this.events = this.cache.read(heard)
     this.pads.setSong(heard)
     this.click.map = song.signature_map
+    this.tap?.setSong(song)
     this.frozen.set(this.sounds.filter((s) => isCurrent(s, song)), this.scheduler.horizon)
     const ids = new Set(events.tracks.map((t) => t.trackId))
     for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
@@ -153,6 +163,23 @@ export class Transport {
     return pitches.filter((pitch) => !this.pads.hit(trackId, pitch, velocity, this.ctx.currentTime + 0.005, true))
   }
 
+  /** Regler und Tonhöhenrad von Hand, sofort. Der nächste Reglerstand aus dem Song gilt danach wieder. */
+  control(trackId: string, event: MidiEvent): void {
+    this.engine.event(trackId, event, this.ctx.currentTime)
+    this.pads.event(trackId, event, this.ctx.currentTime)
+  }
+
+  /** Läuft gerade etwas, dann die Zeitachse dazu, auch beim Vorzählen. */
+  get timeline(): Timeline | null {
+    return this.scheduler.timeline
+  }
+
+  setOpenEnd(open: boolean): void {
+    if (this.openEnd === open) return
+    this.openEnd = open
+    if (this.events) this.scheduler.update(this.arrangement(this.events), false)
+  }
+
   /** Ohne Angabe ab der letzten Position, am Songende wieder von vorn. Wartet, bis die Klänge geladen sind, zählt dann vor. */
   async play(fromTick?: number): Promise<void> {
     const run = ++this.run
@@ -161,7 +188,7 @@ export class Transport {
     await this.loaded()
     if (run !== this.run || !this.events) return
     const from = fromTick ?? this.position()
-    this.begin(fromTick === undefined && from >= this.events.endTick ? 0 : Math.max(0, from), this.click.settings.countInBars)
+    this.begin(fromTick === undefined && !this.openEnd && from >= this.events.endTick ? 0 : Math.max(0, from), this.click.settings.countInBars)
   }
 
   /** Sofort still, die Position bleibt stehen. */
@@ -169,9 +196,11 @@ export class Transport {
     this.run++
     this.restTick = this.position()
     this.scheduler.stop()
+    this.tap?.stop()
     this.frozen.stop()
     this.pads.stop()
     this.click.stop()
+    this.trace?.(null)
     this.notify()
   }
 
@@ -211,6 +240,7 @@ export class Transport {
   panic(): void {
     this.stop()
     this.engine.panic()
+    this.tap?.stop(true)
   }
 
   /** Gibt die Abmeldung zurück. */
@@ -230,6 +260,7 @@ export class Transport {
     this.stop()
     this.pads.dispose()
     this.scheduler.dispose()
+    this.tap?.dispose()
     this.click.dispose()
     this.listeners.clear()
   }
@@ -246,23 +277,30 @@ export class Transport {
     this.frozen.stop()
     this.pads.stop()
     this.restTick = tick
-    const start = this.scheduler.play(song, clock.toSeconds(tick), length * rate, counting ? this.countUntil : 0)
+    this.scheduler.stop()
+    const free = this.tap?.stop() ?? 0
+    const start = this.scheduler.play(song, clock.toSeconds(tick), length * rate, Math.max(counting ? this.countUntil : 0, free))
     this.countUntil = bars > 0 || counting ? start : 0
     this.click.countIn(beats, tick, start, rate)
     this.click.begin(start)
+    this.tap?.begin(start)
     // Der erste Klick gehört wie die ersten Noten gleich geplant, nicht erst beim nächsten Takt des Planers
     const line = this.scheduler.timeline!
-    this.click.plan(line, Math.min(this.ctx.currentTime + LOOKAHEAD_S, line.reaches(song.end)))
+    const limit = Math.min(this.ctx.currentTime + LOOKAHEAD_S, line.reaches(song.end))
+    this.click.plan(line, limit)
+    this.tap?.plan(line, limit)
     this.notify()
   }
 
   private arrangement({ tracks, clock, endTick }: SongEvents) {
-    return { tracks: tracks.filter((t) => this.live.has(t.trackId) && !this.frozen.has(t.trackId)), clock, loop: this.loop, end: clock.toSeconds(endTick) }
+    return { tracks: tracks.filter((t) => this.live.has(t.trackId) && !this.frozen.has(t.trackId)), clock, loop: this.loop, end: this.openEnd ? Infinity : clock.toSeconds(endTick) }
   }
 
   private ended(): void {
     this.restTick = this.events?.endTick ?? 0
     this.pads.finish()
+    this.trace?.(null)
+    this.tap?.ended()
     this.notify()
     this.emit({ type: "end" })
   }

@@ -45,3 +45,16 @@ export function barBefore(map: readonly SignaturePoint[], tick: number, grace = 
   const { start } = barAt(map, tick)
   return tick - start > grace + 2 * TOLERANCE || start === 0 ? start : barAt(map, start - 1).start
 }
+
+/** Taktstrich, an dem dieser Takt beginnt. Gezählt wird ab 1, wie angezeigt. */
+export function barStart(map: readonly SignaturePoint[], bar: number): number {
+  let left = Math.max(1, bar) - 1
+  for (let i = 0; ; i++) {
+    const { num, den } = map[i] ?? { num: 4, den: 4 }
+    const from = i === 0 ? 0 : map[i].tick
+    const length = (num * PPQ * 4) / den
+    const bars = i + 1 < map.length ? Math.ceil((map[i + 1].tick - from) / length) : Infinity
+    if (left < bars) return from + left * length
+    left -= bars
+  }
+}

@@ -8,12 +8,14 @@ import { useRowSamples } from "../beat/rowSamples"
 import { VELOCITY, type Roll } from "../piano/roll"
 import { openWindow, useToolWindow } from "../piano/toolWindows"
 import { ToolWindow, useKept } from "../piano/ToolWindow"
-import { audition } from "../player"
-import { codeLabel, firstPitch, movePads, PAD_CODES, PAD_COUNT, PAD_ORDER, touchVelocity, type PadCode } from "./padModel"
+import { heardAt } from "../player"
+import { playIn, watchPlayed } from "../record/playIn"
+import { firstPitch, movePads, PAD_CODES, PAD_COUNT, PAD_ORDER, touchVelocity, type PadCode } from "./padModel"
+import { useKeyLabels } from "./useKeyLabels"
 
 const ACCENT = 127
-/** So lange leuchtet ein angeschlagenes Pad */
-const FLASH_MS = 130
+/** So lange klingt ein Pad, das ohne Zeiger ausgelöst wird (Eingabetaste, Vorleser) */
+const TAP_MS = 130
 
 /** Knopf und Fenster mit 16 Pads zum Anspielen der Spur */
 export function PadWindow({ roll }: { roll: Roll }) {
@@ -38,16 +40,23 @@ function Pads({ roll }: { roll: Roll }) {
   const { id, instrument: { drums } } = roll.track
   const [{ first }, keep] = useKept(drums ? "pads-drums" : "pads-notes", { first: firstPitch(drums) })
   const [lit, setLit] = useState<ReadonlySet<number>>(new Set())
-  const labels = useKeyLabels(i18n.language.startsWith("de"))
-  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
-  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  const label = useKeyLabels(i18n.language.startsWith("de"))
+  /** Ton je gedrückter Taste und je Finger: Wer beim Halten blättert, lässt trotzdem den richtigen los. */
+  const down = useRef(new Map<string | number, number>())
+  useEffect(() => watchPlayed((trackId, pitch, on) => {
+    if (trackId === id) setLit((now) => new Set(on ? [...now, pitch] : [...now].filter((p) => p !== pitch)))
+  }), [id])
 
-  const hit = useCallback((pitch: number, velocity: number) => {
-    void audition(id, pitch, velocity, true)
+  const hit = useCallback((from: string | number, pitch: number, velocity: number, stamp?: number) => {
+    down.current.set(from, pitch)
+    playIn(id, { type: "on", pitch, velocity, time: heardAt(stamp) })
     pickRow(pitch)
-    setLit((now) => new Set(now).add(pitch))
-    clearTimeout(timers.current.get(pitch))
-    timers.current.set(pitch, setTimeout(() => setLit((now) => new Set([...now].filter((p) => p !== pitch))), FLASH_MS))
+  }, [id])
+  const lift = useCallback((from: string | number, stamp?: number) => {
+    const pitch = down.current.get(from)
+    if (pitch === undefined) return
+    down.current.delete(from)
+    playIn(id, { type: "off", pitch, time: heardAt(stamp) })
   }, [id])
 
   // Vor allen anderen Tasten der Seite, aber nur ohne Strg, Alt und Cmd: Strg+C bleibt Kopieren.
@@ -57,16 +66,30 @@ function Pads({ roll }: { roll: Roll }) {
       if (nr < 0 || e.ctrlKey || e.metaKey || e.altKey || !plays(e.target)) return
       e.preventDefault()
       e.stopPropagation()
-      if (!e.repeat) hit(first + nr, e.shiftKey ? ACCENT : VELOCITY)
+      if (!e.repeat) hit(e.code, first + nr, e.shiftKey ? ACCENT : VELOCITY, e.timeStamp)
     }
     document.addEventListener("keydown", onKey, { capture: true })
     return () => document.removeEventListener("keydown", onKey, { capture: true })
   }, [first, hit])
+  // Loslassen zählt überall, auch wenn der Fokus inzwischen woanders liegt.
+  useEffect(() => {
+    const held = down.current
+    const onUp = (e: KeyboardEvent) => lift(e.code, e.timeStamp)
+    const all = () => { for (const from of [...held.keys()]) lift(from) }
+    document.addEventListener("keyup", onUp, { capture: true })
+    window.addEventListener("blur", all)
+    return () => {
+      all()
+      document.removeEventListener("keyup", onUp, { capture: true })
+      window.removeEventListener("blur", all)
+    }
+  }, [lift])
 
   function press(e: PointerEvent, pitch: number) {
     if (e.button !== 0) return
     const { top, height } = e.currentTarget.getBoundingClientRect()
-    hit(pitch, e.shiftKey ? ACCENT : touchVelocity(1 - (e.clientY - top) / height))
+    e.currentTarget.setPointerCapture(e.pointerId)
+    hit(e.pointerId, pitch, e.shiftKey ? ACCENT : touchVelocity(1 - (e.clientY - top) / height), e.timeStamp)
   }
   const samples = useRowSamples(roll.track)
   /** Liegt ein eigenes Sample auf dem Pad, heißt es wie dieses. */
@@ -84,14 +107,14 @@ function Pads({ roll }: { roll: Roll }) {
           return (
             <button
               key={nr} type="button" data-pad={pitch} data-lit={lit.has(pitch) || undefined} aria-label={t("pad_play", { name: name(pitch) })}
-              onPointerDown={(e) => press(e, pitch)}
+              onPointerDown={(e) => press(e, pitch)} onPointerUp={(e) => lift(e.pointerId, e.timeStamp)} onPointerCancel={(e) => lift(e.pointerId)}
               // Enter meldet einen Klick ohne Zeiger. Mit Maus und Finger klang das Pad schon beim Drücken.
-              onClick={(e) => { if (e.detail === 0) hit(pitch, VELOCITY) }}
+              onClick={(e) => { if (e.detail === 0) { hit("tap", pitch, VELOCITY); setTimeout(() => lift("tap"), TAP_MS) } }}
               style={lit.has(pitch) ? { backgroundColor: roll.color, color: "#0d1420" } : undefined}
               className="flex h-14 min-w-0 flex-col justify-between rounded-[6px] border border-[rgb(var(--hh-s-rand-hover,70_97_127))] bg-[rgb(var(--hh-s-innen,17_24_39))] p-1 text-left text-[#e8eef8] outline-none hover:border-[#69d7ff]/70 focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
             >
               <span lang={i18n.language} className="line-clamp-2 hyphens-auto break-words text-[10px] font-bold leading-3">{name(pitch)}</span>
-              <kbd aria-hidden className="self-end font-sans text-[10px] opacity-70">{labels[nr]}</kbd>
+              <kbd aria-hidden className="self-end font-sans text-[10px] opacity-70">{label(PAD_CODES[nr])}</kbd>
             </button>
           )
         })}
@@ -104,19 +127,4 @@ function Pads({ roll }: { roll: Roll }) {
       <p>{t("pads_keys")}</p>
     </div>
   )
-}
-
-interface KeyboardLayout {
-  getLayoutMap?: () => Promise<ReadonlyMap<string, string>>
-}
-/** Was auf den Tasten steht. Chrome und Edge wissen es, sonst gilt die Sprache der Oberfläche. */
-function useKeyLabels(german: boolean): string[] {
-  const [map, setMap] = useState<ReadonlyMap<string, string> | null>(null)
-  useEffect(() => {
-    let gone = false
-    const { keyboard } = navigator as Navigator & { keyboard?: KeyboardLayout }
-    keyboard?.getLayoutMap?.().then((found) => { if (!gone) setMap(found) }).catch(() => undefined)
-    return () => { gone = true }
-  }, [])
-  return PAD_CODES.map((code) => map?.get(code)?.toUpperCase() ?? codeLabel(code, german))
 }
