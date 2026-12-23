@@ -75,7 +75,7 @@ export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBy
             </CockpitButton>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-x-2">
+        <div className={`flex flex-wrap items-center justify-end gap-x-2 ${quiet ? "opacity-55" : ""}`}>
           {instrument ? (
             <button
               type="button" aria-label={t("sound_choose", { name, sound: sound() })} title={missing ? t("sound_missing_long") : sound()} onClick={() => onSound(id)}

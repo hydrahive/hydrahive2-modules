@@ -33,6 +33,7 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState("")
   const input = useRef<HTMLInputElement>(null)
+  const listBox = useRef<HTMLDivElement>(null)
   const bank = banks?.find((b) => b.id === bankId)
   const list = presets[bankId]
   const groups = useMemo(() => soundGroups(list ?? [], bankId === BUILTIN, search, i18n.language), [list, bankId, search, i18n.language])
@@ -48,6 +49,11 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
     // Einmal beim Öffnen: Ein anderes Fenster kann Klangbänke geändert haben
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Die Liste beginnt beim gewählten Klang
+  useEffect(() => {
+    listBox.current?.querySelector("[aria-pressed='true']")?.scrollIntoView({ block: "center" })
+  }, [list])
 
   function show(id: string) {
     setBankId(id)
@@ -124,7 +130,7 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
           </div>
         )}
         {error && <p role="alert" className="break-words rounded-[4px] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
-        <div onKeyDown={moveFocus} className="flex h-[52dvh] flex-col gap-3 overflow-y-auto pr-1">
+        <div ref={listBox} onKeyDown={moveFocus} className="flex h-[52dvh] flex-col gap-3 overflow-y-auto pr-1">
           {!list && !error && <p role="status" className="text-sm text-[#9aa7bc]">{t("sound_loading")}</p>}
           {list && groups.length === 0 && <p role="status" className="text-sm text-[#9aa7bc]">{list.length ? t("sound_none") : t("bank_empty")}</p>}
           {groups.map(({ id, sounds }) => (
