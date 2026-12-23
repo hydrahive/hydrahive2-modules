@@ -132,7 +132,7 @@ function sequence(core: SpessaCore, lanes: readonly Lane[], { from, to }: Render
       const tick = Math.round((e.time - from) * TICKS_PER_S)
       if (e.type === "on") add(tick, NOTE_ON | channel, [e.pitch, e.velocity])
       else if (e.type === "off") add(tick, NOTE_OFF | channel, [e.pitch, 64])
-      else {
+      else if (e.type === "event") {
         const [status, data] = message(e.event, offset)
         add(tick, status | channel, data)
       }

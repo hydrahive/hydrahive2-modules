@@ -27,6 +27,9 @@ export interface SchedulerHooks {
   /** Nach jedem Planen. `limit` ist die Uhrzeit, bis zu der geplant ist, höchstens das Songende. */
   planned?(line: Timeline, limit: number): void
   ended?(): void
+  /** Siehe `Output` in lane.ts */
+  hit?: Output["hit"]
+  wrapped?: Output["wrapped"]
 }
 
 export class Scheduler {
@@ -52,7 +55,7 @@ export class Scheduler {
     this.engine = engine
     this.hooks = hooks
     this.ticker = ticker
-    this.out = { engine, sending: (time) => this.sending(time) }
+    this.out = { engine, sending: (time) => this.sending(time), hit: hooks.hit, wrapped: hooks.wrapped }
   }
 
   /** Läuft gerade etwas, dann die Zeitachse dazu. */

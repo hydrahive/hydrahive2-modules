@@ -37,7 +37,8 @@ export class SongEventCache {
     let left = MAX_FLAT_EVENTS
     let endTick = 0
     const tracks = song.tracks.filter((t): t is MidiTrack => t.kind === "midi").map((t): LaneInput => {
-      const inputs = [t.parts, t.transpose, t.velocity_offset, ...t.parts.map((p) => song.patterns[p.pattern_id])]
+      // Von den Samples zählt hier nur, welche Tonhöhen eines haben. Ihre Einstellungen gelten beim nächsten Anschlag.
+      const inputs = [t.parts, t.transpose, t.velocity_offset, Object.keys(t.pads ?? {}).join(), ...t.parts.map((p) => song.patterns[p.pattern_id])]
       let entry = this.entries.get(t.id)
       if (!entry || !same(entry.inputs, inputs)) {
         const [{ events }] = flattenSong({ ...song, tracks: [{ ...t, delay_ms: 0 }] }, left)

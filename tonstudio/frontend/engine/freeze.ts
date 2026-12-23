@@ -57,7 +57,7 @@ const soloSong = (song: Song, track: MidiTrack): Song =>
 /** Sekunden bis zum Ende des Ausklangs, 0 für eine Spur ohne Noten */
 function renderSeconds(alone: Song): number {
   const [{ events }] = flattenSong(alone)
-  return events.some((e) => e.type === "on") ? events[events.length - 1].time + TAIL_S : 0
+  return events.some((e) => e.type === "on" || e.type === "hit") ? events[events.length - 1].time + TAIL_S : 0
 }
 
 /** So viel Speicher braucht das Rechnen, bevor die Stille wegfällt */
