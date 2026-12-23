@@ -165,8 +165,8 @@ export interface SongVersion {
   updated_at: string
 }
 
-/** Eigene Klangbank eines Projekts (backend/soundfonts.py) */
-export interface Soundfont {
+/** Hochgeladene Datei mit Begleitdaten (backend/file_store.py) */
+interface StoredFile {
   id: string
   /** Dateiname beim Hochladen, nur zur Anzeige */
   name: string
@@ -174,6 +174,14 @@ export interface Soundfont {
   sha256: string
   created_at: string
   created_by: string
+}
+
+/** Eigene Klangbank eines Projekts */
+export type Soundfont = StoredFile
+
+/** Original einer importierten MIDI-Datei, `source_rel` kommt in `Score.ref` */
+export interface ScoreFile extends StoredFile {
+  source_rel: string
 }
 
 export interface LibraryItem {

@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, Song, SongSummary, SongVersion, Soundfont } from "./types"
+import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -10,6 +10,7 @@ export const tonstudioApi = {
 
   songs: (pid: string): Promise<SongSummary[]> => api.get<SongSummary[]>(`${P(pid)}/songs`),
   createSong: (pid: string, title: string): Promise<Song> => api.post<Song>(`${P(pid)}/songs`, { title }),
+  importSong: (pid: string, song: SongDraft): Promise<Song> => api.post<Song>(`${P(pid)}/songs`, song),
   getSong: (pid: string, id: string): Promise<Song> => api.get<Song>(`${P(pid)}/songs/${id}`),
   saveSong: (pid: string, song: Song): Promise<Song> =>
     api.put<Song>(`${P(pid)}/songs/${song.id}`, { ...song, expected_version: song.version }),
@@ -38,6 +39,13 @@ export const tonstudioApi = {
     api.post<{ ok: boolean }>(`${P(pid)}/library/label`, { source_rel, name }),
   deleteClip: (pid: string, source_rel: string): Promise<{ ok: boolean }> =>
     api.post<{ ok: boolean }>(`${P(pid)}/library/delete`, { source_rel }),
+
+  scores: (pid: string): Promise<ScoreFile[]> => api.get<ScoreFile[]>(`${P(pid)}/scores`),
+  uploadScore: (pid: string, file: File): Promise<ScoreFile> => {
+    const form = new FormData()
+    form.append("file", file)
+    return api.postForm<ScoreFile>(`${P(pid)}/scores`, form)
+  },
 
   soundfonts: (pid: string): Promise<Soundfont[]> => api.get<Soundfont[]>(`${P(pid)}/soundfonts`),
   uploadSoundfont: (pid: string, file: File): Promise<Soundfont> => {
