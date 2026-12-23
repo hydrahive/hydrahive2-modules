@@ -184,7 +184,7 @@ function writeOut(song: Song, parts: Part[], from: number, length: number): Patt
  * Eigenes Pattern für einen Block. Zeigt er nur einen Ausschnitt, kommt nur der mit: Sonst brächte jedes kurze Stück
  * eines langen Imports alle Noten der Spur noch einmal in den Song.
  */
-function ownPattern(song: Song, part: Part): { pattern: Pattern; offset: number } {
+export function ownPattern(song: Song, part: Part): { pattern: Pattern; offset: number } {
   const pattern = song.patterns[part.pattern_id]
   const offset = wrap(part.offset, pattern.length)
   if (part.length === pattern.length || offset + part.length > pattern.length) return { pattern: { ...pattern }, offset }

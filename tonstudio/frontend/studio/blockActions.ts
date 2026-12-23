@@ -1,14 +1,17 @@
 // Befehle für die ausgewählten Blöcke, gleich für Tasten, Menü und Maus. Gerechnet wird in edit/parts.ts.
 import { create } from "zustand"
+import { clipParts, pasteParts } from "../edit/clipboard"
 import { EditError } from "../edit/errors"
 import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts, splitParts } from "../edit/parts"
 import { EngineError } from "../engine/errors"
 import type { Part, Song } from "../types"
+import { getClip, putClip } from "./clipboard"
+import { seek, usePlayer } from "./player"
 import { select, selected } from "./selection"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "split" | "glue" | "release"
+export type EditHint = "paste" | "split" | "glue" | "release"
 interface Notice {
   error: unknown
   hint: EditHint | null
@@ -41,6 +44,9 @@ export function editParts(label: string, fn: (song: Song) => Song, pickNew = fal
 
 /** Was mit der Auswahl gerade geht */
 export interface Possible {
+  /** Es ist etwas ausgewählt. */
+  any: boolean
+  paste: boolean
   split: boolean
   glue: boolean
   release: boolean
@@ -50,7 +56,7 @@ export interface Possible {
 
 export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Possible {
   const users = new Map<string, number>()
-  const out: Possible = { split: false, glue: false, release: false, allMuted: true }
+  const out: Possible = { any: ids.size > 0, paste: getClip() !== null, split: false, glue: false, release: false, allMuted: true }
   const all: Part[] = []
   for (const track of song.tracks) {
     if (track.kind !== "midi") continue
@@ -69,18 +75,26 @@ export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Po
   return out
 }
 
-export const BLOCK_ACTIONS = ["split", "glue", "double", "ghost", "release", "mute", "delete"] as const
+export const BLOCK_ACTIONS = ["cut", "copy", "paste", "split", "glue", "double", "ghost", "release", "mute", "delete"] as const
 export type BlockAction = (typeof BLOCK_ACTIONS)[number]
 
-/** `tick`: Stelle zum Teilen */
+/** `tick`: Stelle zum Teilen und Einfügen */
 export function runAction(action: BlockAction, tick: number): void {
   const { song } = useStudio.getState()
   const set = selected()
-  if (!song || set.size === 0) return
+  if (!song || (set.size === 0 && action !== "paste")) return
   const ids = [...set]
   const can = possible(song, set, tick)
-  if ((action === "split" || action === "glue" || action === "release") && !can[action]) {
+  if ((action === "paste" || action === "split" || action === "glue" || action === "release") && !can[action]) {
     useEditNotice.setState({ error: null, hint: action })
+    return
+  }
+  if (action === "paste") return paste(tick)
+  if (action === "cut" || action === "copy") {
+    const clip = clipParts(song, ids)
+    if (!clip) return
+    putClip(clip)
+    if (action === "cut") editParts("cut", (s) => deleteParts(s, ids))
     return
   }
   if (action === "split") editParts("split", (s) => splitParts(s, ids, tick))
@@ -90,6 +104,15 @@ export function runAction(action: BlockAction, tick: number): void {
   else if (action === "release") editParts("release", (s) => releaseParts(s, ids))
   else if (action === "mute") editParts("block_mute", (s) => muteParts(s, ids, !can.allMuted))
   else editParts("delete", (s) => deleteParts(s, ids))
+}
+
+/** Danach steht der Abspielstrich hinter dem Eingefügten: Noch einmal einfügen setzt fort, statt darüber zu stapeln. */
+function paste(tick: number): void {
+  const clip = getClip()
+  const before = useStudio.getState().song
+  if (!clip) return
+  editParts("paste", (s) => pasteParts(s, clip, tick), true)
+  if (useStudio.getState().song !== before && usePlayer.getState().state === "stopped") seek(tick + clip.length)
 }
 
 /** Länge vom ersten Anfang bis zum letzten Ende: So weit rückt eine verdoppelte Auswahl nach hinten. */

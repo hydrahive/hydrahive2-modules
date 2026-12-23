@@ -4,6 +4,8 @@ import { select, selectAll, selected } from "../selection"
 import type { TimelineController } from "./controller"
 
 const LETTERS: Record<string, BlockAction | undefined> = { s: "split", g: "glue", d: "double", l: "release", m: "mute" }
+/** Mit Strg oder Cmd */
+const CLIPBOARD: Record<string, BlockAction | undefined> = { x: "cut", c: "copy", v: "paste" }
 
 function actionFor(e: KeyboardEvent): BlockAction | undefined {
   if (e.key === "Delete" || e.key === "Backspace") return "delete"
@@ -36,8 +38,13 @@ export function useBlockKeys(controller: TimelineController): void {
       }
       if (!pressed || e.defaultPrevented || e.altKey || isTaken(e)) return
       if (e.ctrlKey || e.metaKey) {
-        if (e.key.toLowerCase() !== "a" || e.shiftKey) return
-        selectAll()
+        const letter = e.key.toLowerCase()
+        const action = CLIPBOARD[letter]
+        if (e.shiftKey || (letter !== "a" && !action)) return
+        if (!action) selectAll()
+        // Ohne ausgewählte Blöcke oder mit markiertem Text gilt die normale Zwischenablage des Browsers.
+        else if (action !== "paste" && (selected().size === 0 || !window.getSelection()?.isCollapsed)) return
+        else if (!e.repeat) runAction(action, controller.splitTick())
       } else {
         if (e.key.toLowerCase() === "b" && !e.shiftKey) {
           if (!e.repeat) controller.setPen(!controller.pen)

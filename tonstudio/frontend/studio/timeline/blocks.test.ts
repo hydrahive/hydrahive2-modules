@@ -11,6 +11,7 @@ import type { MidiTrack, Part, Song } from "../../types"
 import { runAction, useEditNotice } from "../blockActions"
 import { failureText } from "../failure"
 import { select, selectAll, selected } from "../selection"
+import { position, seek } from "../player"
 import { useStudio } from "../store"
 import { TimelineController } from "./controller"
 import { ROW_PITCH } from "./layout"
@@ -299,6 +300,31 @@ describe("Ziehen", () => {
       runAction("delete", 0)
       expect([lage(0), lage(2), wahl()]).toEqual([[], [], []])
       expect(s().past.map((x) => x.label)).toEqual(["split", "glue", "block_mute", "block_mute", "block_mute", "delete"])
+    })
+    it("ausschneiden und einfügen: je ein Schritt, der Abspielstrich rückt weiter, auch in einen anderen Song", async () => {
+      select(["b1", "b3"])
+      runAction("cut", 0)
+      expect([lage(0), lage(2), wahl()]).toEqual([[["b2", BAR, BAR]], [], []])
+      seek(BAR)
+      runAction("paste", position())
+      expect([teile(0)[1].tick_start, teile(2)[0].tick_start, position(), selected().size]).toEqual([BAR, BAR, 2 * BAR, 2])
+      runAction("paste", position())
+      expect(teile(0).map((p) => p.tick_start)).toEqual([BAR, BAR, 2 * BAR])
+      expect(s().past.map((x) => x.label)).toEqual(["cut", "paste", "paste"])
+      s().undo()
+      expect(teile(0)).toHaveLength(2)
+      useStudio.setState({ status: "saved" })
+      await s().adopt("p1", lied("s2"))
+      const vorher = s().song!.patterns
+      runAction("paste", 4 * BAR)
+      expect([teile(0)[2].tick_start, teile(2)[1].tick_start, s().past.length]).toEqual([4 * BAR, 4 * BAR, 1])
+      expect([s().song!.patterns.p === vorher.p, ["p", "q"].includes(teile(0)[2].pattern_id)]).toEqual([true, false])
+    })
+    it("kopieren ändert nichts am Song und steht nicht im Verlauf", () => {
+      const vorher = s().song
+      select(["b2"])
+      runAction("copy", 0)
+      expect([s().song === vorher, s().past.length, wahl()]).toEqual([true, 0, ["b2"]])
     })
     it("geht etwas nicht, steht da warum, und der Verlauf bleibt leer", () => {
       select(["b2"])

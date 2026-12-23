@@ -25,7 +25,7 @@ const VORLAGEN: Record<string, string[]> = {
   "midi_step_${step}": ["read", "upload", "create"],
   "block_${action}": [...BLOCK_ACTIONS],
   "block_key_${action}": [...BLOCK_ACTIONS],
-  "edit_hint_${hint}": ["split", "glue", "release"],
+  "edit_hint_${hint}": ["paste", "split", "glue", "release"],
   "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
   "view_${v}": ["studio", "library"],

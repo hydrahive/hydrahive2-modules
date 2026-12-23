@@ -49,7 +49,7 @@ export function BlockMenu({ place, onClose }: { place: MenuPlace; onClose: () =>
     all[next % all.length]?.focus()
   }
 
-  const enabled = (action: BlockAction) => can !== null && (action === "split" || action === "glue" || action === "release" ? can[action] : true)
+  const enabled = (action: BlockAction) => can !== null && (action === "paste" || action === "split" || action === "glue" || action === "release" ? can[action] : can.any)
   return createPortal(
     <div
       className="fixed inset-0 z-50" onKeyDown={keys} onContextMenu={(e) => { e.preventDefault(); onClose() }}
