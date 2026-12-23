@@ -62,7 +62,7 @@ let seekTimer: ReturnType<typeof setTimeout> | undefined
 export const position = (): number => target ?? session?.transport?.position() ?? rest
 
 /** Spitzenpegel einer Spur, 0 solange es keinen Motor gibt */
-export const level = (trackId: string): number => session?.engine?.level(trackId) ?? 0
+export const level = (trackId: string): number => session?.transport?.level(trackId) ?? session?.engine?.level(trackId) ?? 0
 
 /** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
 export function seek(tick: number): void {

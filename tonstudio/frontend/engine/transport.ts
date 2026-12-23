@@ -2,6 +2,7 @@
 import { countInBeats } from "../core/meter"
 import type { MidiEvent, Song } from "../types"
 import { Click, type ClickSettings } from "./click"
+import { ClipTracks } from "./clipTracks"
 import { isCurrent, type FrozenSound } from "./freeze"
 import { FrozenPlayer } from "./frozenPlayer"
 import { tapped, type MidiTap } from "./midiTap"
@@ -28,6 +29,9 @@ export class Transport {
   private readonly click: Click
   private readonly frozen: FrozenPlayer
   private readonly pads: PadPlayer
+  /** Audiospuren: Kanalzüge und Spieler */
+  private readonly audio: ClipTracks
+  private readonly clips: FrozenPlayer
   private readonly samples: SampleStore | null
   private readonly tap: MidiTap | null
   /** Eigene Samples des zuletzt gesetzten Songs sind geladen oder gescheitert */
@@ -63,6 +67,8 @@ export class Transport {
     this.engine = engine
     this.click = new Click(ctx, clickTo)
     this.frozen = new FrozenPlayer(ctx, engine)
+    this.audio = new ClipTracks(ctx, () => engine.output)
+    this.clips = new FrozenPlayer(ctx, this.audio)
     this.samples = samples
     this.tap = tap
     this.pads = new PadPlayer(ctx, (id) => engine.input(id), (source) => samples?.get(source))
@@ -72,6 +78,7 @@ export class Transport {
       planned: (line, limit) => {
         this.click.plan(line, limit)
         this.frozen.plan(line, limit)
+        this.clips.plan(line, limit)
         this.tap?.plan(line, limit)
         if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
         this.trace?.(line)
@@ -116,6 +123,7 @@ export class Transport {
     this.click.map = song.signature_map
     this.tap?.setSong(song)
     this.frozen.set(this.sounds.filter((s) => isCurrent(s, song)), this.scheduler.horizon)
+    this.clips.set(this.audio.read(song, (source) => this.samples?.get(source)), this.scheduler.horizon)
     const ids = new Set(events.tracks.map((t) => t.trackId))
     for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
     const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks.map((t) => (this.frozen.has(t.trackId) ? { ...t, events: [] } : t))).then(
@@ -198,6 +206,7 @@ export class Transport {
     this.scheduler.stop()
     this.tap?.stop()
     this.frozen.stop()
+    this.clips.stop()
     this.pads.stop()
     this.click.stop()
     this.trace?.(null)
@@ -249,6 +258,11 @@ export class Transport {
     return () => void this.listeners.delete(listener)
   }
 
+  /** Pegel einer Audiospur wie `StudioEngine.level`, `undefined`: keine Audiospur */
+  level(trackId: string): number | undefined {
+    return this.audio.level(trackId)
+  }
+
   /** Messwerte des Ablaufplaners seit dem Anlegen */
   get stats(): Readonly<Scheduler["stats"]> {
     return this.scheduler.stats
@@ -259,6 +273,7 @@ export class Transport {
     this.disposed = true
     this.stop()
     this.pads.dispose()
+    this.audio.dispose()
     this.scheduler.dispose()
     this.tap?.dispose()
     this.click.dispose()
@@ -275,6 +290,7 @@ export class Transport {
     const rate = clock.toSeconds(here + 1) - clock.toSeconds(here)
     if (!counting) this.click.stop()
     this.frozen.stop()
+    this.clips.stop()
     this.pads.stop()
     this.restTick = tick
     this.scheduler.stop()

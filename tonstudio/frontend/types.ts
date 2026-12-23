@@ -242,7 +242,7 @@ export interface ScoreFile extends StoredFile {
 
 export interface LibraryItem {
   source_rel: string
-  origin: "generated" | "upload" | "project"
+  origin: "generated" | "upload" | "project" | "template"
   /** Herkunft für die Gliederung: eigene Tonstudio-Clips, Atelier, Agenten (generated/), Musicplayer-Upload */
   group: "tonstudio" | "atelier" | "generated" | "media"
   name: string
@@ -269,8 +269,31 @@ export interface MusicModel {
   max_seconds: number | null
   local: boolean
   price_note: string
+  /** Je Anfrage, `null`: unbekannt */
+  price_usd: number | null
   license_note: string
   notes: string[]
+}
+
+/** Bestellung einer Aufnahme (backend/produce.py) */
+export interface ProduceOrder {
+  job_id: string
+  model: string
+  prompt: string
+  template_rel: string
+  song_id: string
+  name: string
+  /** Songstelle in Sekunden, an der die Vorlage beginnt */
+  from_s: number
+}
+
+export interface ProduceJob extends ProduceOrder {
+  state: "running" | "done" | "error"
+  /** recitation, prohibited, credit, timeout, no_key, empty oder failed */
+  code: string | null
+  message: string
+  result: { source_rel: string; duration: number } | null
+  created_at: string
 }
 
 export interface MusicRequest {

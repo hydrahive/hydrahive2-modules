@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
+import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, ProduceJob, ProduceOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -62,6 +62,14 @@ export const tonstudioApi = {
 
   generate: (pid: string, model: string, request: MusicRequest): Promise<GenerateResult> =>
     api.post<GenerateResult>(`${P(pid)}/generate`, { model, request }),
+
+  produceTemplate: (pid: string, file: File): Promise<{ source_rel: string; duration: number }> => {
+    const form = new FormData()
+    form.append("file", file)
+    return api.postForm<{ source_rel: string; duration: number }>(`${P(pid)}/produce/template`, form)
+  },
+  produce: (pid: string, order: ProduceOrder): Promise<ProduceJob> => api.post<ProduceJob>(`${P(pid)}/produce`, order),
+  produceJobs: (pid: string): Promise<ProduceJob[]> => api.get<ProduceJob[]>(`${P(pid)}/produce`),
 }
 
 const filePath = (pid: string, rel: string) => `/api${P(pid)}/file?rel=${encodeURIComponent(rel)}`

@@ -9,8 +9,8 @@ const de = {
   soundfont_unavailable: "Die Klänge konnten nicht geladen werden. Bitte Verbindung prüfen und erneut versuchen.",
   too_many_tracks: "Mehr als 64 Spuren kann der Klangmotor nicht gleichzeitig spielen.",
   too_many_events: "Der Song ergibt zu viele Noten zum Abspielen. Bitte sehr lange Wiederholungen kurzer Patterns kürzen.",
-  sample_unavailable: "Ein eigenes Sample fehlt oder lässt sich nicht lesen. An seiner Stelle klingt das Instrument der Spur.",
-  sample_too_large: "Ein eigenes Sample ist zu groß. Erlaubt sind 50 MB und 5 Minuten je Datei, alle zusammen 256 MB im Speicher. An seiner Stelle klingt das Instrument der Spur.",
+  sample_unavailable: "Ein eigenes Sample oder eine Audiodatei fehlt oder lässt sich nicht lesen. Bei Samples klingt dafür das Instrument, Audiospuren bleiben still.",
+  sample_too_large: "Ein eigenes Sample oder eine Audiodatei ist zu groß. Erlaubt sind 50 MB und 5:30 Minuten je Datei, alle zusammen 256 MB im Speicher. Bei Samples klingt dafür das Instrument, Audiospuren bleiben still.",
 }
 export type EngineErrorCode = keyof typeof de
 
@@ -22,8 +22,8 @@ const en: Record<EngineErrorCode, string> = {
   soundfont_unavailable: "The sounds could not be loaded. Please check the connection and try again.",
   too_many_tracks: "The sound engine cannot play more than 64 tracks at once.",
   too_many_events: "The song results in too many notes to play. Please shorten very long repeats of short patterns.",
-  sample_unavailable: "A sample of yours is missing or cannot be read. The track's instrument plays in its place.",
-  sample_too_large: "A sample of yours is too large. The limits are 50 MB and 5 minutes per file, and 256 MB in memory for all of them. The track's instrument plays in its place.",
+  sample_unavailable: "A sample or audio file is missing or cannot be read. For samples the instrument plays instead, audio tracks stay silent.",
+  sample_too_large: "A sample or audio file is too large. The limits are 50 MB and 5:30 minutes per file, and 256 MB in memory for all of them. For samples the instrument plays instead, audio tracks stay silent.",
 }
 
 export class EngineError extends Error {

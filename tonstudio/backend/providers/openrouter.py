@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import time
 
 import httpx
 
@@ -30,23 +31,46 @@ _NOT_MUSIC = ("openai/gpt-audio",)          # Sprach-Ausgabe, keine Musik
 
 # Bekannte Fähigkeiten (Quellen: OpenRouter /models input text+image; Google Lyria-Doku; Stand 11.10.2026).
 _KNOWN: dict[str, dict] = {
+    "google/lyria-4": dict(lyrics=True, audio_ref=True, max_seconds=307,
+                           notes=["macht aus einer Vorlage ohne Gesang eine fertige Aufnahme"]),
     "google/lyria-3-pro-preview": dict(lyrics=True, image_ref=True, max_seconds=180,
                                        notes=["ganze Stücke, ca. 2:30–3:00 (gemessen Juni 2026)"]),
     "google/lyria-3-clip-preview": dict(lyrics=True, image_ref=True, max_seconds=30,
                                         notes=["kurze Clips, immer ca. 30 s"]),
 }
-_PRICE_NOTE = "Kosten unbekannt – OpenRouter meldet 0 (geprüft 11.10.2026)"
+_MODELS_URL = "https://openrouter.ai/api/v1/models?output_modalities=audio"
+_MODELS_TTL = 300.0
+_cache: tuple[float, list[dict]] | None = None
 
 
 async def _live_audio_models() -> list[dict]:
-    from hydrahive.llm.media_models import list_audio_models
-    return await list_audio_models()
+    """Wie ``list_audio_models`` im Kern, aber mit Preis: Den lässt der Kern weg."""
+    global _cache
+    if _cache and time.monotonic() - _cache[0] < _MODELS_TTL:
+        return _cache[1]
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        resp = await client.get(_MODELS_URL)
+        resp.raise_for_status()
+        found = resp.json().get("data", [])
+    _cache = (time.monotonic(), found)
+    return found
+
+
+def _price(entry: dict) -> float | None:
+    """Dollar je Anfrage. Die Musik-Modelle rechnen je Song ab, nicht nach Tokens."""
+    try:
+        price = float((entry.get("pricing") or {}).get("request") or 0)
+    except (TypeError, ValueError):
+        return None
+    return price if price > 0 else None
 
 
 def _model(entry: dict) -> MusicModel:
     mid = entry["id"]
     known = _KNOWN.get(mid, {})
-    return MusicModel(id=mid, name=entry.get("name") or mid, backend="openrouter", price_note=_PRICE_NOTE,
+    price = _price(entry)
+    note = f"{price:.2f} $ je Anfrage".replace(".", ",", 1) if price else "Kosten unbekannt"
+    return MusicModel(id=mid, name=entry.get("name") or mid, backend="openrouter", price_note=note, price_usd=price,
                       license_note="Bedingungen des Modell-Anbieters (über OpenRouter)", **known)
 
 
@@ -61,11 +85,20 @@ class OpenRouterBackend:
         return [_model(e) for e in live if e.get("id") and not e["id"].startswith(_NOT_MUSIC)]
 
     async def generate(self, model_id: str, req: MusicRequest) -> MusicResult:
+        prompt = build_prompt(req)
+        return await self._run(model_id, prompt, prompt)
+
+    async def arrange(self, model_id: str, prompt: str, template_mp3: bytes) -> MusicResult:
+        """Wie ``generate``, mit einer Aufnahme als Vorlage. Der Prompt geht unverändert hinaus."""
+        data = base64.b64encode(template_mp3).decode("ascii")
+        return await self._run(model_id, prompt, [
+            {"type": "text", "text": prompt}, {"type": "input_audio", "input_audio": {"data": data, "format": "mp3"}}])
+
+    async def _run(self, model_id: str, prompt: str, content: str | list[dict]) -> MusicResult:
         key = openrouter_key()
         if not key:
-            raise ProviderError("Kein OpenRouter-Schlüssel eingerichtet (Einstellungen → KI-Modelle).")
-        prompt = build_prompt(req)
-        payload = {"model": model_id, "messages": [{"role": "user", "content": prompt}],
+            raise ProviderError("Kein OpenRouter-Schlüssel eingerichtet (Einstellungen → KI-Modelle).", "no_key")
+        payload = {"model": model_id, "messages": [{"role": "user", "content": content}],
                    "modalities": ["text", "audio"], "audio": {"format": "mp3"}, "stream": True}
         res = await self._call(key, model_id, payload)
         if _empty_other(res):
@@ -85,11 +118,18 @@ class OpenRouterBackend:
                     if resp.status_code >= 400:
                         body = (await resp.aread()).decode("utf-8", "replace")[:300]
                         logger.warning("tonstudio openrouter %s HTTP %s: %s", model_id, resp.status_code, body)
-                        raise ProviderError(f"OpenRouter antwortete {resp.status_code}: {body}")
+                        raise ProviderError(f"OpenRouter antwortete {resp.status_code}: {body}", _http_code(resp.status_code, body))
                     return await read_stream(resp)
         except httpx.HTTPError as e:
             logger.warning("tonstudio openrouter %s Netzwerkfehler: %s", model_id, type(e).__name__)
-            raise ProviderError(f"Netzwerkfehler bei OpenRouter: {type(e).__name__}") from e
+            code = "timeout" if isinstance(e, httpx.TimeoutException) else "failed"
+            raise ProviderError(f"Netzwerkfehler bei OpenRouter: {type(e).__name__}", code) from e
+
+
+def _http_code(status: int, body: str) -> str:
+    if "prohibited_content" in body.lower():
+        return "prohibited"
+    return "credit" if status == 402 else "failed"
 
 
 def _empty_other(res: StreamResult) -> bool:
@@ -102,13 +142,18 @@ def _finish(model_id: str, prompt: str, res: StreamResult) -> MusicResult:
     """Stream-Ergebnis prüfen. Jeder Fehlschlag wird mit Generierungs-ID protokolliert (nachvollziehbar bei
     OpenRouter) und nennt in der Meldung, was statt Audio kam."""
     info = res.summary()
+    if res.native_finish.upper() == "RECITATION":
+        logger.warning("tonstudio openrouter %s abgelehnt (%s)", model_id, info)
+        raise ProviderError(f"Abgelehnt: klingt zu sehr nach einem bekannten Stück. ({info})", "recitation")
     if res.errors:
         logger.warning("tonstudio openrouter %s Fehler im Stream (%s): %s", model_id, info, res.errors)
-        raise ProviderError(f"OpenRouter meldet einen Fehler: {'; '.join(res.errors)[:300]} ({info})")
+        raise ProviderError(f"OpenRouter meldet einen Fehler: {'; '.join(res.errors)[:300]} ({info})",
+                            _http_code(0, " ".join([*res.errors, res.native_finish])))
     if not res.audio:
         logger.warning("tonstudio openrouter %s ohne Audio (%s), Text: %r", model_id, info, res.text_head())
         tries = f"{res.attempts} Versuche, " if res.attempts > 1 else ""
-        raise ProviderError(f"Keine Audio-Daten erhalten – bitte noch einmal versuchen. ({tries}{info})")
+        raise ProviderError(f"Keine Audio-Daten erhalten – bitte noch einmal versuchen. ({tries}{info})",
+                            "prohibited" if "PROHIBITED" in res.native_finish.upper() else "empty")
     if not res.done:
         logger.warning("tonstudio openrouter %s Stream abgebrochen (%s)", model_id, info)
         raise ProviderError(f"Antwort vorzeitig abgebrochen – bitte noch einmal versuchen. ({info})")

@@ -1,0 +1,35 @@
+// Was als Vorlage hinausgeht: die hörbaren MIDI-Spuren im Loop-Bereich, sonst der ganze Song. Fassungen gehören nie dazu.
+import { tempoClock } from "../../core/time"
+import { audibleIds } from "../../engine/strip"
+import type { Loop } from "../../engine/timeline"
+import type { MidiTrack, Song } from "../../types"
+
+/** Vorgaben des Anbieters in Sekunden */
+export const MIN_S = 3
+export const MAX_S = 307
+/** Ausklang nach dem letzten Takt des Songs */
+const TAIL_S = 2
+
+export interface Template {
+  song: Song
+  from: number
+  to: number
+  tracks: number
+  notes: boolean
+}
+
+export function templateOf(song: Song, loop: Loop | null): Template {
+  const midi = song.tracks.filter((t): t is MidiTrack => t.kind === "midi")
+  const audible = audibleIds(midi, song.groups)
+  const tracks = midi.filter((t) => audible.has(t.id)).map((t): MidiTrack => ({ ...t, solo: false }))
+  const clock = tempoClock(song.tempo_map)
+  const last = tracks.reduce((end, t) => t.parts.reduce((e, p) => Math.max(e, p.tick_start + p.length), end), 0)
+  const end = clock.toSeconds(last)
+  const [from, to] = loop ? [clock.toSeconds(loop.from), clock.toSeconds(loop.to)] : [0, end > MAX_S ? end : Math.min(MAX_S, end + TAIL_S)]
+  const notes = tracks.some((t) => t.parts.some((p) => !p.mute && (song.patterns[p.pattern_id]?.notes.length ?? 0) > 0))
+  return { song: { ...song, groups: undefined, tracks: tracks.map(({ group: _, ...t }) => t) }, from, to, tracks: tracks.length, notes }
+}
+
+export type Problem = "empty" | "short" | "long"
+export const problemOf = ({ from, to, notes }: Template): Problem | null =>
+  !notes ? "empty" : to - from < MIN_S ? "short" : to - from > MAX_S + 0.001 ? "long" : null

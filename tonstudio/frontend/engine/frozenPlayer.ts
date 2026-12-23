@@ -1,6 +1,6 @@
 // Spielt eingefrorene Spuren: fertiger Klang statt Synthesizer, vor dem Kanalzug der Spur. Folgt derselben Zeitachse wie
 // der Ablaufplaner und plant wie dieser nur ein kurzes Stück voraus.
-import type { FrozenPiece, FrozenSound } from "./freeze"
+import { pieceSeconds, type FrozenPiece, type FrozenSound } from "./freeze"
 import type { Span, Timeline } from "./timeline"
 import type { StudioEngine } from "./types"
 
@@ -25,9 +25,9 @@ export class FrozenPlayer {
   private sounds = new Map<string, { sound: FrozenSound; since: number }>()
   private readonly voices = new Set<Voice>()
   private readonly ctx: BaseAudioContext
-  private readonly engine: StudioEngine
+  private readonly engine: Pick<StudioEngine, "input">
 
-  constructor(ctx: BaseAudioContext, engine: StudioEngine) {
+  constructor(ctx: BaseAudioContext, engine: Pick<StudioEngine, "input">) {
     this.ctx = ctx
     this.engine = engine
   }
@@ -63,8 +63,10 @@ export class FrozenPlayer {
         for (const piece of sound.pieces) {
           const at = span.at + (piece.at - span.second)
           const start = Math.max(from, at)
-          if (start >= Math.min(limit, until) || until <= now || at + piece.buffer.duration <= Math.max(start, now)) continue
-          if (![...this.voices].some((v) => v.span === span && v.piece === piece && v.stop >= until)) this.start(sound, piece, span, target, at, start, until)
+          if (start >= Math.min(limit, until) || until <= now || at + pieceSeconds(piece) <= Math.max(start, now)) continue
+          // Ein Clip endet oft vor seiner Datei. Zählte hier nur `until`, begänne er bei jedem Planen noch einmal.
+          const stop = piece.length === undefined ? until : Math.min(until, at + piece.length)
+          if (![...this.voices].some((v) => v.span === span && v.piece === piece && v.stop >= stop)) this.start(sound, piece, span, target, at, start, stop)
         }
         if (span.until >= limit - Math.min(0, delay)) break
         time = span.until
@@ -88,14 +90,15 @@ export class FrozenPlayer {
     // Verspätet (die Seite stand still): an der richtigen Stelle einsteigen statt das Ganze zu verschieben
     const start = Math.max(wanted, this.ctx.currentTime)
     const inside = start - at
+    const full = piece.gain ?? 1
     const source = new AudioBufferSourceNode(this.ctx, { buffer: piece.buffer })
-    const envelope = new GainNode(this.ctx, { gain: inside > 0 ? 0 : 1 })
+    const envelope = new GainNode(this.ctx, { gain: inside > 0 ? 0 : full })
     if (inside > 0) {
       envelope.gain.setValueAtTime(0, start)
-      envelope.gain.linearRampToValueAtTime(1, start + FADE_S)
+      envelope.gain.linearRampToValueAtTime(full, start + FADE_S)
     }
     source.connect(envelope).connect(target)
-    source.start(start, Math.max(0, inside))
+    source.start(start, Math.max(0, inside) + (piece.offset ?? 0))
     const voice: Voice = { sound, piece, span, source, envelope, start, stop: Infinity }
     this.voices.add(voice)
     source.onended = () => {
@@ -120,7 +123,7 @@ export class FrozenPlayer {
     }
     // Liegt schon ein späteres Ausblenden an, fällt es weg. Das Einblenden am Anfang bleibt.
     gain.cancelScheduledValues(Math.max(time, v.start + FADE_S + 1e-4))
-    gain.setValueAtTime(1, Math.max(time, v.start + FADE_S))
+    gain.setValueAtTime(v.piece.gain ?? 1, Math.max(time, v.start + FADE_S))
     gain.linearRampToValueAtTime(0, Math.max(time, v.start + FADE_S) + FADE_S)
     v.source.stop(Math.max(time, v.start + FADE_S) + FADE_S)
   }

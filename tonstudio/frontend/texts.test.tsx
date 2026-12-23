@@ -15,6 +15,7 @@ import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
+import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
@@ -25,7 +26,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -36,7 +37,14 @@ const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("stu
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
   "group_${g}": GROUPS,
-  "origin_${item.origin}": ["generated", "upload", "project"],
+  "origin_${item.origin}": ["generated", "upload", "project", "template"],
+  "produce_style_${wish.style}": STYLE_IDS,
+  "produce_style_${id}": STYLE_IDS,
+  "produce_faith_${f}": ["close", "free"],
+  "produce_voice_${v}": [...VOICES],
+  "produce_problem_${problem}": ["empty", "short", "long"],
+  "produce_step_${step}": ["render", "upload", "order"],
+  "produce_error_${job.code}": ["recitation", "prohibited", "credit", "timeout", "no_key", "empty"],
   "midi_step_${step}": ["read", "upload", "create"],
   "block_${action}": [...BLOCK_ACTIONS],
   "block_key_${action}": [...BLOCK_ACTIONS],

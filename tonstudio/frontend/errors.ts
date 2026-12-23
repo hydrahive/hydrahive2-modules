@@ -24,6 +24,7 @@ const de = {
   unknown_model: "Unbekanntes Modell: {{model}}",
   generation_failed: "Erzeugen fehlgeschlagen: {{message}}",
   label_rejected: "Umbenennen nicht möglich: {{message}}",
+  produce_busy: "Es laufen schon vier Aufträge. Bitte warten, bis einer fertig ist.",
 }
 const en = {
   song_not_found: "Song not found",
@@ -46,6 +47,7 @@ const en = {
   unknown_model: "Unknown model: {{model}}",
   generation_failed: "Generation failed: {{message}}",
   label_rejected: "Rename not possible: {{message}}",
+  produce_busy: "Four orders are already running. Please wait until one is finished.",
 }
 
 let done = false

@@ -22,7 +22,12 @@ export interface FrozenPiece {
   at: number
   /** Ein Kanal, wenn links und rechts gleich sind */
   buffer: AudioBuffer
+  /** Ausschnitt und Lautstärke eines Audio-Clips, sonst gilt der ganze Klang */
+  offset?: number
+  length?: number
+  gain?: number
 }
+export const pieceSeconds = (p: FrozenPiece): number => p.length ?? p.buffer.duration
 
 export interface FrozenSound {
   trackId: string
