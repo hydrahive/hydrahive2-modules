@@ -43,6 +43,14 @@ def test_neue_instrumente_im_lauf_ohne_aussetzer(seite):  # noqa: F811
     assert o["dbAbweichung"] < 3, "bis zum Wechsel klingt der alte Stand ungestört weiter"
 
 
+def test_neue_klangbank_im_lauf_ohne_aussetzer(seite):  # noqa: F811
+    o = seite(path="load").evaluate("run.wechselMitBank(4)")
+    print("\nKlangbank und 14 Instrumente im Lauf:", o)
+    assert o["aussetzer"] == o["late"] == 0
+    assert o["nachgeholt"] < 3500, "fertig, bevor nach 4 s die dichte Stelle kommt"
+    assert o["dbAbweichung"] < 3, "das Entpacken stört keine laufende Spur"
+
+
 def test_15000_noten_ohne_aussetzer(seite):  # noqa: F811
     page = seite(path="load")
     page.set_default_timeout(180_000)

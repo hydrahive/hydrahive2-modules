@@ -155,6 +155,13 @@ def test_neue_klangbank_und_schnelle_reglerzuege_im_lauf(seite):  # noqa: F811
     assert p[-4:] == pytest.approx([-6] * 4, abs=1), "letzter Reglerzug gilt, CC 7 aus dem Song steht wieder"
 
 
+def test_stopp_waehrend_eine_klangbank_laedt_behaelt_das_instrument(seite):  # noqa: F811
+    o = _live(seite, "stoppBeimLaden()")
+    print(f"Klangbank fertig {o['rest'] * 1000:.0f} ms vor dem geplanten Wechsel, Pegel hält zu {o['haelt']:.2f}")
+    assert o["rest"] > 0, "der Fall ist getroffen: Der Wechsel aus dem Song wirkt erst nach dem Laden"
+    assert o["haelt"] > 0.7, "das Klavier aus dem Song ist stehen geblieben"
+
+
 def test_panic(seite):  # noqa: F811
     o = _live(seite, "panic()")
     print(f"Still {o['still'] * 1000:.0f} ms nach panic(), von Hand gespielte Note {o['still2'] * 1000:.0f} ms")

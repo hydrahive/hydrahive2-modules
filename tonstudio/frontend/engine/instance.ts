@@ -67,7 +67,7 @@ export class SynthInstance {
 
   /**
    * Lädt fehlende Bänke. Gibt den ersten Fehler zurück, statt die übrigen Bänke liegen zu lassen.
-   * `reset`: Alle Kanäle stehen auf Grundstellung, Instrumente und Regler müssen neu gesetzt werden.
+   * `reset`: Alle Kanäle standen auf Grundstellung. Die Instrumente sind wieder da, die Regler müssen neu gesetzt werden.
    */
   async loadBanks(ids: Iterable<string>, load: LoadBank): Promise<{ failed: unknown; reset: boolean }> {
     const wanted = new Set(ids)
@@ -83,15 +83,17 @@ export class SynthInstance {
       }
       try {
         const file = await load(id)
-        // Eine neue Bank setzt alle Kanäle der Instanz zurück: Instrumente danach neu setzen.
-        reset = true
-        this.applied.clear()
-        const offset = freeOffset(id, this.banks.values()) ?? (await this.evict(wanted))
+        let offset = freeOffset(id, this.banks.values())
+        if (offset === null) {
+          offset = await this.evict(wanted)
+          reset = true
+        }
         // Kopie, weil der Worklet den Puffer übernimmt und er danach leer ist
         await this.synth.soundBankManager.addSoundBank(file.slice(0), id, offset)
         this.banks.set(id, offset)
         this.failed.delete(id)
-        this.preloader?.forget()
+        reset = true
+        this.restore()
       } catch (e) {
         const error = e instanceof EngineError ? e : new EngineError("soundfont_unavailable", e)
         this.failed.set(id, { error, at: Date.now() })
@@ -109,11 +111,25 @@ export class SynthInstance {
       if (offset === 0 || wanted.has(id)) continue
       await this.synth.soundBankManager.deleteSoundBank(id)
       this.banks.delete(id)
-      this.applied.clear()                  // auch das setzt alle Kanäle zurück
-      this.preloader?.forget()
+      this.restore()
       return offset
     }
     throw new EngineError("soundfont_unavailable")
+  }
+
+  /**
+   * Jede Änderung an den Bänken setzt alle Kanäle der Instanz zurück. Die Instrumente kommen gleich wieder, auch wenn
+   * die nächste Bank noch lädt. `applied` bleibt dabei stehen: Stopp und Loop-Punkt brauchen es in dieser Zeit.
+   */
+  private restore(): void {
+    this.preloader?.forget()
+    for (const [channel, patch] of this.applied) this.sendPatch(channel, patch)
+  }
+
+  private sendPatch(channel: number, patch: Patch): void {
+    this.selectBank(channel, patch)
+    this.synth.midiChannels[channel].setDrums(patch.drums)
+    this.synth.programChange(channel, patch.program)
   }
 
   connect(channel: number, target: AudioNode): void {
@@ -164,9 +180,7 @@ export class SynthInstance {
     this.offsets.set(channel, offset)
     if (JSON.stringify(this.applied.get(channel)) === JSON.stringify(patch)) return false
     this.applied.set(channel, patch)
-    this.selectBank(channel, patch)
-    this.synth.midiChannels[channel].setDrums(patch.drums)
-    this.synth.programChange(channel, patch.program)
+    this.sendPatch(channel, patch)
     // Eine schon geplante Grundstellung (Loop-Punkt, Stopp) brächte sonst das alte Instrument zurück
     const time = this.resets.get(channel) ?? 0
     if (time > this.synth.currentTime) {
