@@ -236,7 +236,17 @@ def _bloecke(n: int) -> dict:
     return {**_mit(), "tracks": [_midi(parts[:n // 2]), {**_midi(parts[n // 2:]), "id": "t2"}]}
 
 
+def _punkte(key: str, **wert):
+    return lambda n: {key: [{"tick": i, **wert} for i in range(n)]}
+
+
 @pytest.mark.parametrize("bauen,grenze,meldung", [
+    (lambda n: {"patterns": {f"p{i}": {"length": 1} for i in range(n)}}, 5_000, "Zu viele Patterns: 5.001 .*5.000"),
+    (lambda n: {"tracks": [{"id": "t", "clips": [{"id": "c", "source_rel": "a.mp3", "src_end": 1}] * n}]}, 5_000,
+     "Zu viele Clips: 5.001 .*5.000"),
+    (_punkte("chords", name="Em"), 20_000, "Zu viele Akkorde: 20.001 .*20.000"),
+    (_punkte("tempo_map", bpm=100), 20_000, "Zu viele Tempowechsel: 20.001 .*20.000"),
+    (_punkte("signature_map", num=3, den=4), 20_000, "Zu viele Taktwechsel: 20.001 .*20.000"),
     (_spuren, 64, "Zu viele Spuren: 65 .*64"),
     (_noten, 100_000, "Zu viele Noten: 100.001 .*100.000"),
     (_ereignisse, 200_000, "Zu viele Ereignisse: 200.001 .*200.000"),
@@ -263,6 +273,99 @@ def test_route_nennt_bei_noten_die_wahre_ursache(client, auth_headers):
 def test_route_kaputte_spur_ist_422_statt_absturz(client, auth_headers):
     for body in ({"tracks": ["x"]}, {"tracks": 5}, {"patterns": []}, {"tracks": [{"id": "t", "clips": ["x"]}]}):
         assert client.post(f"{P}/songs", json=body, headers=auth_headers).status_code == 422, body
+
+
+@pytest.mark.parametrize("bauen", [
+    lambda t: {"lyrics": {"text": t}}, lambda t: {"score": {"ref": t}}, lambda t: {"tracks": [{"id": "t", "sends": {t: 1}}]},
+    lambda t: {"tracks": [{"id": "t", "inserts": [{"x": t}]}]}, lambda t: {"tracks": [{"id": "t", "automation": [{"x": t}]}]}])
+def test_frei_geformte_teile_haben_eine_gemeinsame_grenze(bauen):
+    """Sie landen unverändert in song.json und in jeder Version."""
+    _song_in(bauen("x" * 3_900_000))
+    with pytest.raises(ValidationError, match="zu groß"):
+        _song_in(bauen("x" * 4_100_000))
+
+
+def test_zu_viele_clips_werden_vor_der_pfadpruefung_abgelehnt(client, auth_headers, monkeypatch):
+    from backend import storage
+    monkeypatch.setattr(storage, "safe_under", lambda *_: pytest.fail("Pfade geprüft"))
+    r = client.post(f"{P}/songs", json={"tracks": [{"id": "t", "clips": [{"source_rel": "a"}] * 5_001}]}, headers=auth_headers)
+    assert r.status_code == 422 and r.json()["detail"]["params"]["message"].startswith("Zu viele Clips")
+
+
+def test_anfrage_genau_an_der_groessengrenze_ok_darueber_413(client, auth_headers):
+    from backend import _http
+    H = {**auth_headers, "Content-Type": "application/json"}
+    body = b'{"title":"a"}'
+    voll = body + b" " * (_http.MAX_SONG_BYTES - len(body))
+    assert client.post(f"{P}/songs", content=voll, headers=H).status_code == 200
+    s = client.post(f"{P}/songs", json={}, headers=auth_headers).json()
+    for r in (client.post(f"{P}/songs", content=voll + b" ", headers=H),
+              client.post(f"{P}/songs", content=iter([voll, b" "]), headers=H),          # ohne Content-Length
+              client.put(f"{P}/songs/{s['id']}", content=voll + b" ", headers=H)):
+        assert r.status_code == 413 and r.json()["detail"]["code"] == "invalid_song"
+        assert "höchstens 16 MB" in r.json()["detail"]["params"]["message"]
+
+
+def test_angekuendigte_uebergroesse_wird_gar_nicht_gelesen():
+    import asyncio
+
+    from starlette.requests import Request
+
+    from backend import _http
+
+    async def receive():
+        pytest.fail("Die Grenze gilt schon vor dem Lesen")
+    scope = {"type": "http", "method": "POST", "headers": [(b"content-length", b"99999999")]}
+    with pytest.raises(Exception) as e:
+        asyncio.run(_http.song_body(Request(scope, receive), ("u", "user")))
+    assert e.value.status_code == 413
+
+
+@pytest.mark.parametrize("roh", ["", "kein json", "[]", "5", '{"a":' * 100_000])
+def test_unlesbare_anfrage_ist_422(client, auth_headers, roh):
+    r = client.post(f"{P}/songs", content=roh, headers={**auth_headers, "Content-Type": "application/json"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "invalid_song"
+
+
+def test_ohne_anmeldung_401_vor_jeder_pruefung(client):
+    assert client.post(f"{P}/songs", content="kein json").status_code == 401
+
+
+def test_doppelte_spur_id_wird_abgelehnt():
+    """Der Klangmotor führt Spuren nach ihrer ID, zwei gleiche fielen dort zusammen."""
+    with pytest.raises(ValidationError, match="Zwei Spuren haben dieselbe ID"):
+        _song_in({"tracks": [{"id": "t"}, {"id": "t", "kind": "midi"}]})
+
+
+@pytest.mark.parametrize("ebenen", [60, 300, 2000])
+@pytest.mark.parametrize("feld", ["inserts", "automation", "lyrics", "score"])
+def test_zu_tief_verschachtelt_ist_422(client, auth_headers, feld, ebenen):
+    tief = '{"a":' + "[" * ebenen + "]" * ebenen + "}"
+    body = '{"%s":%s}' % (feld, tief) if feld in ("lyrics", "score") else '{"tracks":[{"id":"t","%s":[%s]}]}' % (feld, tief)
+    r = client.post(f"{P}/songs", content=body, headers={**auth_headers, "Content-Type": "application/json"})
+    assert r.status_code == 422 and "zu tief" in r.json()["detail"]["params"]["message"]
+
+
+@pytest.mark.parametrize("wert", ["abc", [1], {"a": 1}])
+def test_ungueltige_erwartete_version_ist_422(client, auth_headers, wert):
+    s = client.post(f"{P}/songs", json={}, headers=auth_headers).json()
+    r = client.put(f"{P}/songs/{s['id']}", json={**s, "expected_version": wert}, headers=auth_headers)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "invalid_request"
+
+
+def test_nicht_speicherbare_zeichen_in_der_clip_quelle(client, auth_headers):
+    body = r'{"tracks":[{"id":"t","clips":[{"id":"c","src_end":1,"source_rel":"a\ud800"}]}]}'
+    r = client.post(f"{P}/songs", content=body, headers={**auth_headers, "Content-Type": "application/json"})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "source_outside_project"
+
+
+def test_unlesbare_song_datei_ist_422(client, auth_headers, ws):
+    s = client.post(f"{P}/songs", json={}, headers=auth_headers).json()
+    for kaputt in ('{"format": "hydra', "[]"):
+        (ws / "tonstudio" / "songs" / s["id"] / "song.json").write_text(kaputt)
+        r = client.get(f"{P}/songs/{s['id']}", headers=auth_headers)
+        assert r.status_code == 422 and r.json()["detail"]["code"] == "song_format_unknown"
+        assert client.get(f"{P}/songs", headers=auth_headers).json() == []
 
 
 def test_umbenennen_ueber_die_route_behaelt_noten_und_bloecke(client, auth_headers):

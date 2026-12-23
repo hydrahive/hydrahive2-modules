@@ -62,7 +62,12 @@ def _load(d: Path) -> dict | None:
     f = d / "song.json"
     if not f.is_file():
         return None
-    data = json.loads(f.read_text("utf-8"))
+    try:
+        data = json.loads(f.read_text("utf-8"))
+    except ValueError as e:
+        raise SongFormatError("Die Song-Datei ist nicht lesbar") from e
+    if not isinstance(data, dict):
+        raise SongFormatError("Die Song-Datei ist nicht lesbar")
     _check_format(data)
     return data
 
@@ -94,11 +99,17 @@ def _apply_display_values(body: dict, current: dict) -> dict:
     return out
 
 
+def _without_soundfont(project_id: str, content: dict) -> list[dict]:
+    """Spuren, deren Klangbank es im Projekt nicht gibt."""
+    midi = [t for t in content["tracks"] if t["kind"] == "midi"]
+    missing = {s for s in {t["instrument"]["soundfont"] for t in midi} - {"builtin"}
+               if soundfonts.find(project_id, s) is None}
+    return [t for t in midi if t["instrument"]["soundfont"] in missing]
+
+
 def _check_soundfonts(project_id: str, content: dict) -> None:
-    used = [(t["instrument"]["soundfont"], t["name"] or t["id"]) for t in content["tracks"] if t["kind"] == "midi"]
-    missing = {s for s in {s for s, _ in used} - {"builtin"} if soundfonts.find(project_id, s) is None}
-    if missing:
-        raise SoundfontMissing([name for s, name in used if s in missing])
+    if tracks := _without_soundfont(project_id, content):
+        raise SoundfontMissing([t["name"] or t["id"] for t in tracks])
 
 
 def create(project_id: str, body: dict) -> dict:
@@ -156,7 +167,10 @@ def label_version(project_id: str, song_id: str, version: int, name: str) -> boo
 
 
 def restore_version(project_id: str, song_id: str, version: int, *, expected_version: int) -> dict | None:
-    """Alten Stand als NEUE Version speichern. ``None``, wenn es Song oder Stand nicht gibt."""
+    """Alten Stand als NEUE Version speichern. ``None``, wenn es Song oder Stand nicht gibt.
+
+    Spuren, deren Klangbank inzwischen gelöscht ist, bekommen die mitgelieferte: Eine neu hochgeladene hätte eine
+    andere ID, der Stand käme sonst nie zurück. Ihre Namen stehen in der Antwort unter ``soundfonts_replaced``."""
     with LOCK:
         d = _dir(project_id, song_id)
         stored = _load(d) if d else None
@@ -166,7 +180,14 @@ def restore_version(project_id: str, song_id: str, version: int, *, expected_ver
         if old is None:
             return None
         _check_format(old)
-        return save(project_id, song_id, upgrade(old), expected_version=expected_version)
+        content = _normalize(upgrade(old))
+        replaced = _without_soundfont(project_id, content)
+        for t in replaced:
+            t["instrument"]["soundfont"] = "builtin"
+        song = save(project_id, song_id, content, expected_version=expected_version)
+        if song and replaced:
+            return {**song, "soundfonts_replaced": [t["name"] or t["id"] for t in replaced]}
+        return song
 
 
 def _summaries(base: Path) -> list[dict]:
@@ -176,7 +197,7 @@ def _summaries(base: Path) -> list[dict]:
             continue
         try:
             s = _load(d)
-        except (SongFormatError, json.JSONDecodeError, OSError):
+        except (SongFormatError, OSError):
             continue
         if s:
             out.append({k: s.get(k) for k in ("id", "title", "version", "bpm", "key", "updated_at", "created_at")}

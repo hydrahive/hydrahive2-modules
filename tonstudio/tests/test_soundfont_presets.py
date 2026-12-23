@@ -5,7 +5,7 @@ import struct
 
 import pytest
 from conftest import MOD_PREFIX
-from test_soundfonts_own import INFO, P, PDTA, SDTA, OTHER, _bank, _block, _liste, _riff
+from test_soundfonts_own import INFO, OTHER, P, SDTA, _bank, _block, _liste, _pdta, _riff
 
 
 def _eintrag(name: bytes, programm: int, bank: int) -> bytes:
@@ -14,8 +14,7 @@ def _eintrag(name: bytes, programm: int, bank: int) -> bytes:
 
 def _datei(*eintraege: bytes, sdta: bytes = SDTA) -> bytes:
     phdr = b"".join((*eintraege, _eintrag(b"EOP", 0, 0)))
-    rest = b"".join(_block(n, b"\0" * 4) for n in PDTA[1:])
-    return _riff(INFO, sdta, _liste("pdta", _block("phdr", phdr) + rest))
+    return _riff(INFO, sdta, _pdta(phdr=phdr))
 
 
 def test_eigene_klangbank(client, auth_headers):
@@ -36,9 +35,13 @@ def test_ungerade_klangdaten_mit_und_ohne_fuellbyte(client, auth_headers, pad):
     assert [p["name"] for p in client.get(f"{P}/soundfonts/{sid}/presets", headers=auth_headers).json()] == ["A"]
 
 
-def test_bank_ohne_klaenge_ist_leer(client, auth_headers):
-    sid = _bank(client, auth_headers)
-    assert client.get(f"{P}/soundfonts/{sid}/presets", headers=auth_headers).json() == []
+@pytest.mark.parametrize("data", [_datei(), _datei(_eintrag(b"A", 1, 0))[:60], b""], ids=["nur-ende", "abgeschnitten", "leer"])
+def test_datei_ohne_klaenge_ergibt_leere_liste(tmp_path, data):
+    """Beim Hochladen kommt so etwas nicht durch, die Datei kann aber später beschädigt werden."""
+    from backend import soundfont_presets
+    datei = tmp_path / "bank.sf2"
+    datei.write_bytes(data)
+    assert soundfont_presets.presets(datei) == []
 
 
 def test_mitgelieferte_klangbank(client, auth_headers):

@@ -22,6 +22,11 @@ MAX_TRACKS = 64
 MAX_NOTES = 100_000
 MAX_EVENTS = 200_000               # Regler, Tonhöhenrad usw. kommen beim Import dichter als Noten
 MAX_PARTS = 2_000
+MAX_PATTERNS = 5_000
+MAX_CLIPS = 5_000
+MAX_POINTS = 20_000                # je Akkorde, Tempo- und Taktwechsel
+MAX_LOOSE_BYTES = 4_000_000        # frei geformte Teile zusammen, sie landen in jeder Version
+MAX_DEPTH = 50                     # für frei geformte Teile (Effekte, Automation, Liedtext, Noten)
 
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
 
@@ -106,7 +111,8 @@ def _items(value: Any, key: str) -> int:
     return len(found) if isinstance(found, list) else 0
 
 
-def _check_limits(data: dict) -> None:
+def check_limits(data: dict) -> None:
+    """Nur zählen: billig, auch bei sehr großen Anfragen."""
     tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
     patterns = data["patterns"].values() if isinstance(data.get("patterns"), dict) else []
     for label, count, limit in (
@@ -114,9 +120,23 @@ def _check_limits(data: dict) -> None:
         ("Noten", sum(_items(p, "notes") for p in patterns), MAX_NOTES),
         ("Ereignisse", sum(_items(p, "events") for p in patterns), MAX_EVENTS),
         ("Blöcke", sum(_items(t, "parts") for t in tracks), MAX_PARTS),
+        ("Patterns", len(patterns), MAX_PATTERNS),
+        ("Clips", sum(_items(t, "clips") for t in tracks), MAX_CLIPS),
+        ("Akkorde", _items(data, "chords"), MAX_POINTS),
+        ("Tempowechsel", _items(data, "tempo_map"), MAX_POINTS),
+        ("Taktwechsel", _items(data, "signature_map"), MAX_POINTS),
     ):
         if count > limit:
             raise ValueError(f"Zu viele {label}: {count:,} (höchstens {limit:,})".replace(",", "."))
+
+
+def _check_depth(values: list) -> None:
+    """Ohne Rekursion: Sehr tiefe Daten bringen sonst erst das Speichern zum Absturz."""
+    for _ in range(MAX_DEPTH):
+        values = [c for v in values if isinstance(v, (dict, list)) for c in (v.values() if isinstance(v, dict) else v)]
+        if not values:
+            return
+    raise ValueError(f"Der Song ist zu tief verschachtelt (höchstens {MAX_DEPTH} Ebenen)")
 
 
 def _check_map(name: str, points: list) -> None:
@@ -151,7 +171,7 @@ class SongIn(BaseModel):
         """Grenzen zuerst (bevor 100.000 Noten einzeln geprüft werden), dann fehlende Karten aus den Anzeige-Werten."""
         if not isinstance(data, dict):
             return data
-        _check_limits(data)
+        check_limits(data)
         data = dict(data)
         if not data.get("tempo_map"):
             bpm = data.get("bpm")
@@ -168,13 +188,20 @@ class SongIn(BaseModel):
         _check_map("Taktkarte", self.signature_map)
         self.bpm = self.tempo_map[0].bpm
         self.time_signature = f"{self.signature_map[0].num}/{self.signature_map[0].den}"
+        ids = [t.id for t in self.tracks]
+        if len(set(ids)) < len(ids):
+            raise ValueError(f"Zwei Spuren haben dieselbe ID {next(i for i in ids if ids.count(i) > 1)}")
         for t in self.tracks:
             for part in getattr(t, "parts", ()):
                 if part.pattern_id not in self.patterns:
                     raise ValueError(f"Block {part.id} zeigt auf das Pattern {part.pattern_id}, das im Song fehlt")
-        loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.automation] for t in self.tracks]]
+        _check_depth([dict(self.lyrics), dict(self.score), *([t.inserts, t.automation] for t in self.tracks)])
+        loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.automation, t.sends] for t in self.tracks]]
         try:
-            json.dumps(loose, allow_nan=False, ensure_ascii=False).encode("utf-8")
+            size = len(json.dumps(loose, allow_nan=False, ensure_ascii=False).encode("utf-8"))
         except (TypeError, ValueError) as e:
             raise ValueError("Der Song enthält Werte, die sich nicht speichern lassen (z. B. NaN)") from e
+        if size > MAX_LOOSE_BYTES:
+            raise ValueError(f"Effekte, Automation, Liedtext und Noten sind zusammen zu groß "
+                             f"(höchstens {MAX_LOOSE_BYTES // 1_000_000} MB)")
         return self
