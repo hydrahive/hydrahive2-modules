@@ -1,10 +1,11 @@
 import i18n from "@/i18n"
 
-// Fehlercodes aus backend/routes.py. Der Kern übersetzt coded-Fehler über den Namespace "errors"; die
+// Fehlercodes aus backend/routes*.py und _http.py. Der Kern übersetzt coded-Fehler über den Namespace "errors"; die
 // Modul-Bundles werden dort flach (Object.assign) gemischt, deshalb hier ein Deep-Merge, damit die Kern-Texte
 // erhalten bleiben.
 const de = {
   song_not_found: "Song nicht gefunden",
+  version_not_found: "Diese Version gibt es nicht (mehr)",
   version_conflict: "Der Song wurde inzwischen woanders geändert (Stand {{current}}). Bitte neu laden.",
   invalid_song: "Ungültige Song-Daten: {{message}}",
   song_format_unknown: "Song-Format unbekannt: {{message}}",
@@ -19,6 +20,7 @@ const de = {
 }
 const en = {
   song_not_found: "Song not found",
+  version_not_found: "This version does not exist (any more)",
   version_conflict: "The song was changed elsewhere (version {{current}}). Please reload.",
   invalid_song: "Invalid song data: {{message}}",
   song_format_unknown: "Unknown song format: {{message}}",

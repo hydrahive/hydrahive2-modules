@@ -25,6 +25,10 @@ MAX_PARTS = 2_000
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
 
 
+class SongFormatError(ValueError):
+    """Eine Song-Datei hat ein Format, das dieses Modul nicht kennt."""
+
+
 class Clip(BaseModel):
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     id: Id

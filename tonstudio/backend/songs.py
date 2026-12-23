@@ -1,6 +1,7 @@
 """Songs anlegen, lesen, speichern (mit Versionen), Papierkorb (SPEC.md §4, §5.1).
 
 - Jedes Speichern mit Änderung erhöht ``version`` und legt den alten Stand unter ``versions/<n>.json`` ab.
+  Alte Stände werden ausgedünnt (versions.py).
 - Speichern mit veralteter ``expected_version`` → ``VersionConflict`` (Route: 409). Nichts wird still überschrieben.
 - Unbekannte ``format_version`` → ``SongFormatError``. Kein Raten.
 - v1-Songs werden beim Lesen angehoben, geschrieben wird erst beim Speichern. Der v1-Stand bleibt als Version.
@@ -10,19 +11,21 @@ from __future__ import annotations
 
 import json
 import shutil
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import storage
+from . import storage, versions
 from .song_migrate import upgrade
-from .song_model import FORMAT, FORMAT_VERSION, SongIn
+from .song_model import FORMAT, FORMAT_VERSION, SongFormatError, SongIn
 
 _READABLE = (1, FORMAT_VERSION)
 _SERVER_FIELDS = ("id", "format", "format_version", "version", "created_at", "updated_at")
 
 
-class SongFormatError(ValueError):
-    """song.json hat ein Format, das dieses Modul nicht kennt."""
+# Lesen, Vergleichen und Schreiben gehören zusammen: Routen laufen in mehreren Threads, und zwei Speicher-Vorgänge mit
+# derselben ``expected_version`` dürfen nicht beide durchkommen.
+_LOCK = threading.RLock()
 
 
 class VersionConflict(RuntimeError):
@@ -42,11 +45,9 @@ def _dir(project_id: str, song_id: str, *, trash: bool = False) -> Path | None:
     return base / song_id
 
 
-def _write_json(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
-    tmp.replace(path)
+def _check_format(data: dict) -> None:
+    if data.get("format") != FORMAT or data.get("format_version") not in _READABLE:
+        raise SongFormatError(f"Unbekanntes Song-Format: {data.get('format')} v{data.get('format_version')}")
 
 
 def _load(d: Path) -> dict | None:
@@ -55,8 +56,7 @@ def _load(d: Path) -> dict | None:
     if not f.is_file():
         return None
     data = json.loads(f.read_text("utf-8"))
-    if data.get("format") != FORMAT or data.get("format_version") not in _READABLE:
-        raise SongFormatError(f"Unbekanntes Song-Format: {data.get('format')} v{data.get('format_version')}")
+    _check_format(data)
     return data
 
 
@@ -92,7 +92,7 @@ def create(project_id: str, body: dict) -> dict:
     now = _now()
     song = {"format": FORMAT, "format_version": FORMAT_VERSION, "id": song_id, "version": 1,
             "created_at": now, "updated_at": now, **_normalize(body)}
-    _write_json(storage.songs_dir(project_id) / song_id / "song.json", song)
+    storage.write_json(storage.songs_dir(project_id) / song_id / "song.json", song)
     return song
 
 
@@ -103,20 +103,53 @@ def get(project_id: str, song_id: str) -> dict | None:
 
 
 def save(project_id: str, song_id: str, body: dict, *, expected_version: int) -> dict | None:
+    with _LOCK:
+        d = _dir(project_id, song_id)
+        stored = _load(d) if d else None
+        if stored is None:
+            return None
+        current = upgrade(stored)
+        if int(expected_version) != int(current["version"]):
+            raise VersionConflict(int(current["version"]))
+        content = _normalize(_apply_display_values(body, current))
+        if current is stored and all(current.get(k) == v for k, v in content.items()):
+            return current
+        _snapshot(d, int(current["version"]))
+        song = {**current, **content, "version": int(current["version"]) + 1, "updated_at": _now()}
+        storage.write_json(d / "song.json", song)
+        versions.prune(d)
+        return song
+
+
+def list_versions(project_id: str, song_id: str) -> list[dict]:
     d = _dir(project_id, song_id)
     stored = _load(d) if d else None
-    if stored is None:
-        return None
-    current = upgrade(stored)
-    if int(expected_version) != int(current["version"]):
-        raise VersionConflict(int(current["version"]))
-    content = _normalize(_apply_display_values(body, current))
-    if current is stored and all(current.get(k) == v for k, v in content.items()):
-        return current
-    _snapshot(d, int(current["version"]))
-    song = {**current, **content, "version": int(current["version"]) + 1, "updated_at": _now()}
-    _write_json(d / "song.json", song)
-    return song
+    return versions.listing(d, stored) if stored else []
+
+
+def label_version(project_id: str, song_id: str, version: int, name: str) -> bool:
+    """Stand benennen (auch den aktuellen). ``False``, wenn es ihn nicht gibt."""
+    with _LOCK:
+        d = _dir(project_id, song_id)
+        stored = _load(d) if d else None
+        if stored is None or version not in (int(stored["version"]), *versions.numbers(d)):
+            return False
+        versions.set_label(d, version, name)
+        return True
+
+
+def restore_version(project_id: str, song_id: str, version: int, *, expected_version: int) -> dict | None:
+    """Alten Stand als NEUE Version speichern. ``None``, wenn es Song oder Stand nicht gibt."""
+    with _LOCK:
+        d = _dir(project_id, song_id)
+        stored = _load(d) if d else None
+        if stored is None:
+            return None
+        old = stored if version == int(stored["version"]) else versions.read(d, version)
+        if old is None:
+            return None
+        _check_format(old)
+        return save(project_id, song_id, upgrade(old), expected_version=expected_version)
 
 
 def _summaries(base: Path) -> list[dict]:
@@ -146,10 +179,11 @@ def list_trash(project_id: str) -> list[dict]:
 def _move(project_id: str, song_id: str, *, to_trash: bool) -> bool:
     src = _dir(project_id, song_id, trash=not to_trash)
     dst = _dir(project_id, song_id, trash=to_trash)
-    if not src or not dst or not (src / "song.json").is_file() or dst.exists():
-        return False
-    shutil.move(str(src), str(dst))
-    return True
+    with _LOCK:
+        if not src or not dst or not (src / "song.json").is_file() or dst.exists():
+            return False
+        shutil.move(str(src), str(dst))
+        return True
 
 
 def trash(project_id: str, song_id: str) -> bool:
