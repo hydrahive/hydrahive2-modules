@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react"
+import { Brush, Eraser, Link2, MousePointer2, Pencil, Scissors, type LucideIcon } from "lucide-react"
 import { useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
@@ -7,14 +7,16 @@ import { SNAP_MODES, type SnapMode } from "../timeline/grid"
 import { useNoteSelection } from "./noteSelection"
 import type { PianoController } from "./pianoController"
 import type { Roll } from "./roll"
+import { ROLL_TOOLS, type RollToolName } from "./rollTool"
 
 const small = "px-2 py-0.5"
+const ICONS: Record<RollToolName, LucideIcon> = { select: MousePointer2, pen: Pencil, brush: Brush, erase: Eraser, split: Scissors, glue: Link2 }
 
-/** Block, Auswahl, Stift, Raster und Zoom der Pianorolle */
+/** Block, Auswahl, Werkzeuge, Raster und Zoom der Pianorolle */
 export function PianoTools({ controller, roll }: { controller: PianoController; roll: Roll }) {
   const { t } = useTranslation("tonstudio")
   const snap = useSyncExternalStore(controller.subscribe, controller.getSnap)
-  const pen = useSyncExternalStore(controller.subscribe, controller.getPen)
+  const tool = useSyncExternalStore(controller.subscribe, controller.getTool)
   const count = useNoteSelection((s) => s.chosen.size)
   const name = roll.pattern.name || t("piano_unnamed")
   return (
@@ -25,10 +27,17 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
       </span>
       {roll.others > 0 && <span className="mr-2 text-xs text-[#fbbf24]" title={t("piano_shared_hint")}>{t("piano_shared", { count: roll.others })}</span>}
       <span role="status" className="mr-2 text-xs text-[#c8f2ff]">{count > 0 && t("notes_selected", { count })}</span>
-      <CockpitButton
-        className={`${small} mr-2 flex items-center gap-1`} tone={pen ? "primary" : "default"} aria-pressed={pen} title={t("piano_pen_hint")}
-        onClick={() => controller.setPen(!pen)}
-      ><Pencil size={12} aria-hidden />{t("piano_pen")}</CockpitButton>
+      <div role="group" aria-label={t("piano_tools")} className="mr-2 flex gap-0.5">
+        {ROLL_TOOLS.map((name) => {
+          const Icon = ICONS[name]
+          return (
+            <CockpitButton
+              key={name} className="px-1.5 py-1" tone={tool === name ? "primary" : "default"} aria-pressed={tool === name}
+              aria-label={t(`piano_tool_${name}`)} title={`${t(`piano_tool_${name}`)}: ${t(`piano_tool_hint_${name}`)}`} onClick={() => controller.setTool(name)}
+            ><Icon size={13} aria-hidden /></CockpitButton>
+          )
+        })}
+      </div>
       <label title={t("piano_snap_hint")} className="mr-2 flex items-center gap-1 text-xs text-[#9aa7bc]">{t("piano_snap")}
         <select
           value={snap} onChange={(e) => controller.setSnap(e.target.value as SnapMode)}

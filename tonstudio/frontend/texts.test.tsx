@@ -11,6 +11,7 @@ import { GROUP_ACTIONS } from "./studio/groupActions"
 import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
+import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { STRIPS } from "./studio/strips"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
@@ -48,6 +49,8 @@ const VORLAGEN: Record<string, string[]> = {
   "strip_edit_${spot.kind}": [...STRIPS],
   "frozen_${state}": ["ready", "working", "waiting", "memory", "failed"],
   "snap_${mode}": [...SNAP_MODES],
+  "piano_tool_${name}": [...ROLL_TOOLS],
+  "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
   "lower_${id}": [...LOWER_TABS],
   "lower_${tab}": [...LOWER_TABS],
