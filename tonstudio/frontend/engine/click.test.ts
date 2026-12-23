@@ -72,6 +72,28 @@ describe("Klick", () => {
     clicks.forEach((c, i) => expect(c.at).toBeCloseTo(notes[i], 9))
     expect(targets).toContain("Ausgang")
   })
+  it("liegt auch auf einer Tempo-Rampe auf den Noten, und eine im Lauf gesetzte Rampe wirkt sofort", async () => {
+    const { t, notes } = setup()
+    const map = [{ tick: 0, bpm: 120 }, { tick: 960, bpm: 120 }, { tick: 2880, bpm: 60 }]
+    t.setSong({ ...LIED, tempo_map: map })
+    await t.play(0)
+    runTo(0.5)
+    t.setSong({ ...LIED, tempo_map: [map[0], { ...map[1], ramp: true }, map[2]] })
+    runTo(6)
+    // Auf der Rampe vergehen bis zum k-ten Viertel 60 / 15 · ln(120 / (120 - 15k)) Sekunden
+    const soll = [0.1, 0.6, ...[0, 1, 2, 3, 4].map((k) => 1.1 + 4 * Math.log(120 / (120 - 15 * k))), 1.1 + 4 * Math.LN2 + 1]
+    soll.forEach((s, i) => {
+      expect(clicks[i].at).toBeCloseTo(s, 9)
+      expect(notes[i]).toBeCloseTo(s, 9)
+    })
+  })
+  it("zählt im Tempo der Startstelle vor, auch mitten auf einer Rampe", async () => {
+    const { t } = setup({ on: false, gainDb: 0, countInBars: 1 })
+    t.setSong({ ...LIED, signature_map: [{ tick: 0, num: 4, den: 4 }], tempo_map: [{ tick: 0, bpm: 60, ramp: true }, { tick: 3840, bpm: 180 }] })
+    await t.play(1920)                       // dort 120 BPM
+    expect(clicks).toHaveLength(4)
+    for (let i = 1; i < 4; i++) expect(clicks[i].at - clicks[i - 1].at).toBeCloseTo(0.5, 3)
+  })
   it("folgt dem Loop über den Taktstrich, ohne doppelten oder fehlenden Schlag", async () => {
     const { t } = setup()
     t.setLoop({ from: 960, to: 2400 })

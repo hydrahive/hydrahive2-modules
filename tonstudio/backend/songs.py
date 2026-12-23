@@ -95,7 +95,7 @@ def _apply_display_values(body: dict, current: dict) -> dict:
     for key, map_key in (("bpm", "tempo_map"), ("time_signature", "signature_map")):
         if out.get(key) not in (None, current[key]) and out.get(map_key) == current[map_key]:
             first = _normalize({key: out[key]})[map_key][0]
-            out[map_key] = [first, *current[map_key][1:]]
+            out[map_key] = [{**current[map_key][0], **first}, *current[map_key][1:]]     # eine Rampe bleibt
     return out
 
 

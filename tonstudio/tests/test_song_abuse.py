@@ -68,7 +68,7 @@ def test_jede_liste_im_modell_bricht_beim_ersten_fehler_ab():
                     offen.append(where)
             pruefer = (node.get("function") or {}).get("function") if node.get("type") == "function-wrap" else None
             for k, v in node.items():
-                if k != "metadata":
+                if k not in ("metadata", "serialization"):      # nur die Prüfung zählt, nicht die Ausgabe
                     walk(v, f"{where}.{k}", k == "schema" and pruefer is _entry_by_entry)
         elif isinstance(node, (list, tuple)):
             for i, v in enumerate(node):

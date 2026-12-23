@@ -3,9 +3,10 @@
 import { eventsFrom } from "../core/chase"
 import type { FlatEvent } from "../core/flatten"
 import { Budget, placeTrack, type PlacedNote } from "../core/place"
-import { tempoClock, type TempoClock } from "../core/time"
+import { cutTempo, tempoClock, type TempoClock } from "../core/time"
 import type { MidiEvent, MidiTrack, SongDraft } from "../types"
 import { textType, tonalityBytes } from "./meta"
+import { tempoSteps } from "./tempoSteps"
 import { oneLine } from "./text"
 import { metaEvent, textEvent, writeMidi, type FileEvent } from "./write"
 
@@ -65,10 +66,8 @@ function conductor(song: SongDraft, { from, to }: Range): FileEvent[] {
   const out: FileEvent[] = []
   if (song.score.copyright) out.push(textEvent(0, 2, song.score.copyright))
   out.push(textEvent(0, 3, oneLine(song.title) || "MIDI"))
-  for (const { tick, bpm } of inRange(song.tempo_map, from, to)) {
-    // Mehr als drei Byte passen nicht: Langsamer als 3,58 BPM geht in MIDI nicht.
-    const us = Math.min(0xffffff, Math.round(60_000_000 / bpm))
-    out.push(metaEvent(tick, 0x51, [us >> 16, (us >> 8) & 255, us & 255]))
+  for (const { tick, us } of tempoSteps(cutTempo(song.tempo_map, from, to))) {
+    out.push(metaEvent(tick - from, 0x51, [us >> 16, (us >> 8) & 255, us & 255]))
   }
   for (const { tick, num, den } of inRange(song.signature_map, from, to)) {
     out.push(metaEvent(tick, 0x58, [num, Math.log2(den), Math.max(1, Math.round(96 / den)), 8]))
@@ -84,7 +83,7 @@ function conductor(song: SongDraft, { from, to }: Range): FileEvent[] {
   return out.sort((a, b) => a.tick - b.tick)
 }
 
-/** Punkte einer Tempo- oder Taktkarte im Ausschnitt. Was an seinem Anfang gilt, steht bei Tick 0. */
+/** Punkte der Taktkarte im Ausschnitt. Was an seinem Anfang gilt, steht bei Tick 0. */
 function inRange<T extends { tick: number }>(map: T[], from: number, to: number): T[] {
   return map
     .filter((p, i) => p.tick < to && (map[i + 1]?.tick ?? Infinity) > from)

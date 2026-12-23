@@ -5,6 +5,8 @@ Note darf deshalb bis zu einem Block nach dem Klick kommen. Die Anschwingzeit de
 """
 from __future__ import annotations
 
+import math
+
 import pytest
 from test_engine_browser import STILL, browser, chromium, port, seite  # noqa: F401 - Fixtures
 
@@ -44,6 +46,18 @@ def test_klick_folgt_takt_und_tempowechsel(seite):  # noqa: F811
     laut, leise = ([k["spitze"] for k in o["klicks"] if _betont(k) is b] for b in (True, False))
     print(f"Spitze betont {min(laut):.3f}, unbetont {max(leise):.3f}")
     assert min(laut) > 1.8 * max(leise)
+
+
+def test_klick_noten_und_render_auf_einer_tempo_rampe(seite):  # noqa: F811
+    """Von 60 auf 180 BPM über acht Viertel sind es bis zum k-ten 4·ln(1 + k/4) Sekunden, danach ein Drittel je Viertel."""
+    o = _messen(seite, "rampe()")
+    _auf_den_noten(o)
+    soll = [4 * math.log1p(k / 4) if k <= 8 else 4 * math.log(3) + (k - 8) / 3 for k in range(12)]
+    klick = [(k["s"] - s) * 1000 for k, s in zip(o["klicks"], soll, strict=True)]
+    render = [(r - o["anschwingen"] - s) * 1000 for r, s in zip(o["render"], soll, strict=True)]
+    print(f"Neben der Formel: Klick {min(klick):+.2f} bis {max(klick):+.2f} ms, Render {min(render):+.2f} bis {max(render):+.2f} ms")
+    assert max(map(abs, klick)) < 1
+    assert max(map(abs, render)) <= 3
 
 
 def test_klick_im_loop_ueber_den_taktwechsel(seite):  # noqa: F811

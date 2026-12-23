@@ -109,6 +109,8 @@ export interface Section {
 export interface TempoPoint {
   tick: number
   bpm: number
+  /** Das Tempo läuft gleichmäßig über die Ticks bis zum nächsten Punkt. Sonst fehlt das Feld, und es springt dort. */
+  ramp?: true
 }
 
 export interface SignaturePoint {

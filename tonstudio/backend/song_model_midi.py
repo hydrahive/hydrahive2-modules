@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, TypedDict, TypeVar
 
-from pydantic import BaseModel, ConfigDict, FailFast, Field, WrapValidator, model_validator
+from pydantic import (
+    BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
+    model_validator)
 
 PPQ = 480
 MAX_TICK = 1_000_000_000          # rund 290 Stunden bei 120 BPM; hält Rechnungen im Browser exakt
@@ -56,9 +58,20 @@ Event = (
 
 
 class TempoPoint(BaseModel):
+    """Mit ``ramp`` läuft das Tempo gleichmäßig über die Ticks bis zum nächsten Punkt, sonst springt es dort. Nach dem
+    letzten Punkt gibt es kein Ziel, sein Tempo gilt dann einfach weiter."""
     model_config = ConfigDict(extra="ignore")
     tick: Tick = 0
     bpm: float = Field(gt=0, le=400)
+    ramp: StrictBool = False
+
+    @model_serializer(mode="wrap")
+    def _only_real_ramps(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Ohne Rampe fehlt das Feld. Sonst wäre jeder ältere Song beim nächsten Speichern „geändert“."""
+        out = handler(self)
+        if not self.ramp:
+            out.pop("ramp", None)
+        return out
 
 
 class SignaturePoint(BaseModel):

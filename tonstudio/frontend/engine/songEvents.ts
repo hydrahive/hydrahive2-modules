@@ -27,7 +27,7 @@ export class SongEventCache {
   private clock: TempoClock = tempoClock([])
 
   read(song: Song): SongEvents {
-    const tempo = song.tempo_map.flatMap((p) => [p.tick, p.bpm])
+    const tempo = song.tempo_map.flatMap((p) => [p.tick, p.bpm, !!p.ramp])
     if (!this.tempo || !same(this.tempo, tempo)) {
       this.clock = tempoClock(song.tempo_map)
       this.entries.clear()

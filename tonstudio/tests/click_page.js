@@ -1,4 +1,5 @@
 // Prüfseite für test_click_browser.py: nimmt Klick und Musik getrennt auf und misst beide.
+import { tempoClock } from "/frontend/core/time"
 import { mono, muster, renderSong, rms, spur, SR, wait } from "/audio_tools.js"
 import { aufbau, einsaetze, lied, start } from "/transport_page.js"
 
@@ -42,6 +43,18 @@ window.run = {
     const a = await aufbau(song(), AN), at = await start(a, 0)
     await a.bis(at + 6.4)
     return schluss(a, { klicks: klicks(a, at, 6.2), noten: noten(a, at, 6.2) })
+  },
+
+  /** Rampe von 60 auf 180 BPM über acht Viertel, dahinter 180: live aufgenommen und offline gerendert */
+  async rampe() {
+    const s = song()
+    s.tempo_map = [{ tick: 0, bpm: 60, ramp: true }, { tick: 3840, bpm: 180 }]
+    const a = await aufbau(s, AN)
+    await start(a, 0)
+    // `start` rechnet mit 120 BPM zurück, hier gilt die Rampe
+    const jetzt = a.ctx.currentTime, at = jetzt - tempoClock(s.tempo_map).toSeconds(a.t.position())
+    await a.bis(at + 6.1)
+    return schluss(a, { klicks: klicks(a, at, 5.6), noten: noten(a, at, 5.6), render: einsaetze(await renderSong(s, 0, 5.6), 0.002) })
   },
 
   /** Loop über den Taktwechsel: Schläge 3 und 4 aus dem 4/4-Takt, 1 aus dem 3/4-Takt */
