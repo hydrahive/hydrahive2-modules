@@ -117,9 +117,14 @@ export function chainSlots(song: Song, trackId: string, chain: string, startTick
   const there = track.parts.filter(inRange).sort((a, b) => a.tick_start - b.tick_start)
   if (there.length === links.length && links.every((link, i) => sameBlock(link, there[i]))) return song
 
+  return withinLimits(layBlocks(song, track, links, from, to))
+}
+
+/** Legt Blöcke in den Bereich und nimmt weg, was dort liegt. Angeschnittene Blöcke behalten ihren Teil außerhalb. */
+export function layBlocks(song: Song, track: MidiTrack, links: readonly Omit<Part, "id">[], from: number, to: number): Song {
   const newId = freshPartIds(song)
   const kept = track.parts.flatMap((p) => {
-    if (!inRange(p)) return [p]
+    if (p.tick_start >= to || endOf(p) <= from || isStatePart(song.patterns, p)) return [p]
     const left = p.tick_start < from ? [{ ...p, length: from - p.tick_start }] : []
     if (endOf(p) <= to) return left
     const cut = to - p.tick_start
@@ -127,7 +132,7 @@ export function chainSlots(song: Song, trackId: string, chain: string, startTick
     return [...left, { ...p, id: left.length > 0 ? newId() : p.id, tick_start: to, length: p.length - cut, offset }]
   })
   // Hinten anfügen: Stand-Blöcke des Songablaufs müssen vorn bleiben.
-  return withinLimits(swap(song, track, { ...track, parts: [...kept, ...links.map((link) => ({ id: newId(), ...link }))] }))
+  return swap(song, track, { ...track, parts: [...kept, ...links.map((link) => ({ id: newId(), ...link }))] })
 }
 
 const sameBlock = (a: Omit<Part, "id">, b: Part) =>

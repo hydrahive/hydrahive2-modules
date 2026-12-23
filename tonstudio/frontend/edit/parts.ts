@@ -222,6 +222,18 @@ export function ownPattern(song: Song, part: Part): { pattern: Pattern; offset: 
 }
 
 /**
+ * Pattern eines Blocks, in dem jede hörbare Stelle genau einmal vorkommt: Wiederholt es sich im Block, wird es
+ * ausgeschrieben. `alone`: Niemand sonst benutzt es, dann bleibt es nach Möglichkeit dasselbe Objekt.
+ */
+export function flatPattern(song: Song, part: Part, alone: boolean): { pattern: Pattern; offset: number } {
+  const pattern = song.patterns[part.pattern_id]
+  const offset = wrap(part.offset, pattern.length)
+  if (offset + part.length <= pattern.length) return alone ? { pattern, offset } : ownPattern(song, part)
+  const { lead, length } = frameFor(pattern, offset, part.length)
+  return { pattern: writeOut(song, [part], part.tick_start - lead, length), offset: lead }
+}
+
+/**
  * Kopiert Blöcke an eine andere Stelle. `ghost`: Die Kopie benutzt dasselbe Pattern, Änderungen wirken in beiden.
  * Sonst bekommt sie ein eigenes; zeigten zwei gewählte Blöcke dasselbe, teilen sich auch ihre Kopien eines.
  */
