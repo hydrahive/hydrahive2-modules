@@ -28,7 +28,7 @@ function isTaken(e: KeyboardEvent): boolean {
 /** Tasten für Blöcke. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */
 export function useBlockKeys(controller: TimelineController): void {
   useEffect(() => {
-    const { blocks, sections } = controller
+    const { blocks, sections, strips } = controller
     const onKey = (e: KeyboardEvent) => {
       const pressed = e.type === "keydown"
       if (blocks.active) {
@@ -38,8 +38,11 @@ export function useBlockKeys(controller: TimelineController): void {
         e.stopPropagation()         // Strg+Z oder Leertaste nicht mitten im Zug
         return
       }
-      if (sections.active) {
-        if (pressed && e.key === "Escape") sections.cancel()
+      if (sections.active || strips.active) {
+        if (pressed && e.key === "Escape") {
+          sections.cancel()
+          strips.cancel()
+        }
         e.preventDefault()
         e.stopPropagation()
         return
