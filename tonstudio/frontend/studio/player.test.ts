@@ -127,6 +127,30 @@ describe("Spieler", () => {
     expect(fake.log.slice(-3)).toEqual(["transport weg", "motor weg", "kontext zu"])
     expect(p()).toMatchObject({ state: "stopped", ready: false })
   })
+  it("scheitert ein Start erst nach dem Stopp, legt das nächste Play einen neuen Motor an", async () => {
+    seek(960)
+    fake.hold = true
+    const first = play()
+    stop()
+    fake.open[0](false)
+    await first
+    await flush()
+    expect(p()).toMatchObject({ state: "stopped", loading: false, error: null })
+    expect(fake.log).toEqual(["motor", "kontext zu"])
+    fake.hold = false
+    await play()
+    expect(fake.log.filter((x) => x === "motor")).toHaveLength(2)
+    expect([p().state, p().error, position()]).toEqual(["playing", null, 960])
+  })
+  it("Stopp und gleich wieder Play beim Laden: Scheitert es, kommt die Meldung", async () => {
+    fake.hold = true
+    const first = play()
+    stop()
+    const second = play()
+    fake.open[0](false)
+    await Promise.all([first, second])
+    expect(p()).toMatchObject({ state: "stopped", loading: false, error: { code: "audio_blocked" } })
+  })
   it("Schließen merkt sich die Stelle", async () => {
     await play()
     seek(700)
