@@ -1,0 +1,136 @@
+import { useEffect, useState, type DragEvent } from "react"
+import { useTranslation } from "react-i18next"
+import { CockpitPanel } from "@/features/cockpit/CockpitPanel"
+import type { Project } from "@/features/projects/types"
+import leerBild from "../assets/leer.webp"
+import { songToMidi } from "../midi/fromSong"
+import type { SongSummary, Track } from "../types"
+import { midiFileName } from "./facts"
+import { failureText } from "./failure"
+import { ImportStatus } from "./ImportStatus"
+import { useImport } from "./importStore"
+import { recall, remember } from "./memory"
+import { SongFacts } from "./SongFacts"
+import { useStudio } from "./store"
+import { StudioHeader } from "./StudioHeader"
+import { TrackList } from "./TrackList"
+
+export interface StudioProps {
+  projects: Project[]
+  projectId: string
+  /** `null`, solange die Liste des Projekts lädt */
+  songs: SongSummary[] | null
+  onProject: (id: string) => void
+  onChanged: () => void
+}
+
+const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files")
+
+function download(data: ArrayBuffer, name: string): void {
+  const url = URL.createObjectURL(new Blob([data], { type: "audio/midi" }))
+  Object.assign(document.createElement("a"), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** Studio: ein Song mit seinen Spuren. Transportleiste und Zeitachse folgen, ihre Plätze stehen schon. */
+export function StudioView(props: StudioProps) {
+  const { t, i18n } = useTranslation("tonstudio")
+  const { projectId, songs, onChanged } = props
+  const song = useStudio((s) => s.song)
+  const busy = useImport((s) => s.step !== null)
+  const runImport = useImport((s) => s.run)
+  const [error, setError] = useState("")
+  const [over, setOver] = useState(false)
+  const failed = (e: unknown) => setError(failureText(e, i18n.language, t("offline")))
+
+  async function openSong(id: string) {
+    setError("")
+    try {
+      if (!(await useStudio.getState().open(projectId, id)) && useStudio.getState().status !== "saved") setError(t("studio_blocked"))
+    } catch (e) {
+      failed(e)
+    }
+  }
+
+  // Beim Öffnen der Ansicht: offenen Song auffrischen, sonst den zuletzt benutzten holen
+  useEffect(() => {
+    if (!songs) return
+    const studio = useStudio.getState()
+    if (studio.song) {
+      if (studio.status === "saved") studio.refresh().catch(failed)
+      else void studio.flush()
+      return
+    }
+    const last = recall(`song-${projectId}`)
+    if (!useImport.getState().step && songs.some((s) => s.id === last)) void openSong(last)
+    // Nur wenn die Liste neu da ist, nicht bei jedem Zeichnen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [songs])
+
+  useEffect(() => {
+    const { projectId: owner, song: open } = useStudio.getState()
+    if (open) remember(`song-${owner}`, open.id)
+  }, [song?.id])
+
+  async function openFile(file: File) {
+    setError("")
+    if (await runImport(projectId, file)) onChanged()
+  }
+
+  function save(track?: Track) {
+    if (!song) return
+    setError("")
+    try {
+      download(songToMidi(song, track && { trackIds: [track.id] }), midiFileName(song.title, track?.name))
+    } catch (e) {
+      failed(e)
+    }
+  }
+
+  function drop(e: DragEvent) {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    setOver(false)
+    if (busy || !projectId) return
+    if (e.dataTransfer.files.length > 1) return setError(t("midi_one"))
+    const file = e.dataTransfer.files[0]
+    if (file) void openFile(file)
+  }
+
+  return (
+    <div
+      className="relative flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto p-[10px]"
+      onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setOver(true) } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }}
+      onDrop={drop}
+    >
+      <StudioHeader {...props} busy={busy} onSong={openSong} onFile={openFile} onSave={() => save()} />
+      <ImportStatus />
+      {error && <p role="alert" className="rounded-[4px] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
+      {song ? (
+        <>
+          <section aria-label={t("transport")} className="shrink-0 rounded-[6px] border border-dashed border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-2 text-sm text-[#9aa7bc]">
+            {t("transport_soon")}
+          </section>
+          <div className="grid gap-[10px] lg:min-h-0 lg:flex-1 lg:grid-cols-[380px_minmax(0,1fr)]">
+            <CockpitPanel eyebrow={t("tracks")} bodyClassName="overflow-y-auto"><TrackList song={song} onSave={save} /></CockpitPanel>
+            <CockpitPanel eyebrow={t("overview")} bodyClassName="overflow-y-auto"><SongFacts song={song} /></CockpitPanel>
+          </div>
+        </>
+      ) : (
+        <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">
+          <div className="flex max-w-lg flex-col items-center gap-3 py-10 text-center">
+            <img src={leerBild} alt="" draggable={false} className="h-28 w-28 select-none object-contain" />
+            <h2 className="text-lg font-black text-[#e8eef8]">{t("studio_empty_title")}</h2>
+            <p className="text-sm text-[#9aa7bc]">{t("studio_empty_text")}</p>
+          </div>
+        </CockpitPanel>
+      )}
+      {over && (
+        <div aria-hidden className="pointer-events-none absolute inset-[10px] z-10 grid place-items-center rounded-[6px] border-2 border-dashed border-[#69d7ff] bg-black/60 text-lg font-black text-[#c8f2ff]">
+          {t("midi_drop")}
+        </div>
+      )}
+    </div>
+  )
+}

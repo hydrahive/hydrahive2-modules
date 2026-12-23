@@ -10,7 +10,8 @@ import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const QUELLEN = readdirSync(__dirname).filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
+const QUELLEN = [...readdirSync(__dirname), ...readdirSync(join(__dirname, "studio")).map((n) => `studio/${n}`)]
+  .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
   .filter(({ text }) => text.includes('useTranslation("tonstudio")'))
 
@@ -18,6 +19,8 @@ const QUELLEN = readdirSync(__dirname).filter((n) => /\.tsx?$/.test(n) && !/\.te
 const VORLAGEN: Record<string, string[]> = {
   "group_${g}": GROUPS,
   "origin_${item.origin}": ["generated", "upload", "project"],
+  "midi_step_${step}": ["read", "upload", "create"],
+  "view_${v}": ["studio", "library"],
 }
 
 function benutzt(): string[] {
