@@ -38,9 +38,10 @@ export class Budget {
 
 /**
  * Mit Transponieren und Anschlag-Versatz, ohne den Zeitversatz der Spur (`delay_ms`). Stumme Blöcke fehlen. `plain`: jede
- * Note so, wie sie geschrieben steht, ohne Zusätze und Raster.
+ * Note so, wie sie geschrieben steht, ohne Zusätze und Raster. `firstRound`: Die Blöcke setzen erst bei diesem Durchlauf
+ * ein, gewürfelt wird trotzdem wie im ganzen.
  */
-export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget: Budget, plain = false): PlacedTrack {
+export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget: Budget, plain = false, firstRound = 0): PlacedTrack {
   const out: PlacedTrack = { notes: [], events: [] }
   for (const part of track.parts) {
     const pattern = patterns[part.pattern_id]
@@ -50,7 +51,7 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
     eachRepeat(part, pattern, budget, (base, from, to, round) => {
       for (const note of pattern.notes) {
         const [tick, duration, pitch, velocity] = note
-        if (tick < from || tick >= to || silent(pitch) || !(plain || falls(part.id, round, note))) continue
+        if (tick < from || tick >= to || silent(pitch) || !(plain || falls(part.id, firstRound + round, note))) continue
         const transposed = pitch + track.transpose
         if ((transposed < 0 || transposed > 127) && (plain || !track.pads?.[pitch])) continue
         // Swing und Verschiebung schieben eine Note höchstens bis an den Rand ihres Blocks.

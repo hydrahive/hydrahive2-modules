@@ -139,7 +139,8 @@ export class Lane {
   }
 
   private restateIfChanged(before: MidiEvent[], after: MidiEvent[]): void {
-    const values = (state: MidiEvent[]) => JSON.stringify(state.map(([, ...rest]) => rest))
+    // Bank, Programm und Parameter stehen für jede Runde eines Patterns einmal darin. Es zählt jeweils das letzte Mal.
+    const values = (state: MidiEvent[]) => [...new Set(state.map(([, ...rest]) => rest.join()).reverse())].join(" ")
     // Unnötiges Zurücksetzen würde ein gehaltenes Pedal lösen
     if (values(before) !== values(after)) this.restate(after)
   }

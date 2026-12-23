@@ -68,7 +68,8 @@ export const level = (trackId: string): number => session?.transport?.level(trac
 export function seek(tick: number): void {
   const { song } = useStudio.getState()
   if (!song) return
-  target = Math.min(Math.max(0, tick), songEnd(song))
+  // Das Launchpad spielt hinter dem Songende weiter, dort darf man auch springen.
+  target = Math.min(Math.max(0, tick), openFor.has("pads") ? Infinity : songEnd(song))
   if (usePlayer.getState().state === "stopped" || seekTimer === undefined) jump()
   set({ jumps: usePlayer.getState().jumps + 1 })
 }
@@ -102,11 +103,14 @@ function heardSong(song: Song | null): Song | null {
   return live ? live.song(all) : all
 }
 
+const openFor = new Set<"record" | "pads">()
 let openEnd = false
-/** Die Wiedergabe läuft über das Songende hinaus weiter. */
-export function setOpenEnd(open: boolean): void {
-  openEnd = open
-  session?.transport?.setOpenEnd(open)
+/** Die Wiedergabe läuft über das Songende hinaus weiter, solange es Aufnahme oder Launchpad brauchen. */
+export function setOpenEnd(open: boolean, by: "record" | "pads" = "record"): void {
+  if (open) openFor.add(by)
+  else openFor.delete(by)
+  openEnd = openFor.size > 0
+  session?.transport?.setOpenEnd(openEnd)
 }
 
 /** Gibt dem Transport den offenen Song neu, nachdem sich an Live oder Aufnahme etwas geändert hat. */
