@@ -15,7 +15,7 @@ import { TrackRow } from "./TrackRow"
 /** Spuren des Songs mit ihren Reglern. `onSave` muss gleich bleiben, sonst zeichnet jeder Regler-Zug alle Zeilen neu. */
 export function TrackList({ song, onSave }: { song: Song; onSave: (track: Track) => void }) {
   const { t } = useTranslation("tonstudio")
-  const audible = useMemo(() => audibleIds(song.tracks), [song.tracks])
+  const audible = useMemo(() => audibleIds(song.tracks, song.groups), [song.tracks, song.groups])
   const list = useRef<HTMLUListElement>(null)
   const running = usePlayer((s) => s.state === "playing")
   useEffect(() => (running && list.current ? runMeters(list.current) : undefined), [running])

@@ -14,10 +14,24 @@ export function dbToGain(db: number): number {
   return db <= -60 ? 0 : 10 ** (db / 20)
 }
 
-/** Stumm gewinnt immer. Ist irgendwo Solo an, klingen nur die Solo-Spuren. */
-export function audibleIds(tracks: readonly { id: string; mute: boolean; solo: boolean }[]): Set<string> {
-  const anySolo = tracks.some((t) => t.solo)
-  return new Set(tracks.filter((t) => !t.mute && (!anySolo || t.solo)).map((t) => t.id))
+interface Switches {
+  id: string
+  mute: boolean
+  solo: boolean
+}
+
+/**
+ * Spuren, die klingen. Der Schalter einer Gruppe gilt für alle ihre Spuren, zusätzlich zu deren eigenen. Stumm gewinnt
+ * immer. Ist irgendwo Solo an, klingen nur die Solo-Spuren.
+ */
+export function audibleIds(tracks: readonly (Switches & { group?: string })[], groups: readonly Switches[] | undefined): Set<string> {
+  const byId = new Map(groups?.map((g) => [g.id, g]))
+  const all = tracks.map((t) => {
+    const group = t.group === undefined ? undefined : byId.get(t.group)
+    return { id: t.id, mute: t.mute || (group?.mute ?? false), solo: t.solo || (group?.solo ?? false) }
+  })
+  const anySolo = all.some((t) => t.solo)
+  return new Set(all.filter((t) => !t.mute && (!anySolo || t.solo)).map((t) => t.id))
 }
 
 export class Strip {

@@ -50,17 +50,17 @@ const transposeOf = (t: Track) => (t.kind === "midi" ? t.transpose : 0)
 export function sameScene(a: Song, b: Song): boolean {
   if (a === b) return true
   return a.patterns === b.patterns && a.sections === b.sections && a.signature_map === b.signature_map
-    && a.tempo_map === b.tempo_map && a.tracks.length === b.tracks.length
+    && a.tempo_map === b.tempo_map && a.groups === b.groups && a.tracks.length === b.tracks.length
     && a.tracks.every((x, i) => {
       const y = b.tracks[i]
-      return x === y || (x.id === y.id && x.color === y.color && x.mute === y.mute && x.solo === y.solo
+      return x === y || (x.id === y.id && x.color === y.color && x.mute === y.mute && x.solo === y.solo && x.group === y.group
         && content(x) === content(y) && transposeOf(x) === transposeOf(y))
     })
 }
 
 export function buildScene(song: Song): Scene {
   const clock = tempoClock(song.tempo_map)
-  const audible = audibleIds(song.tracks)
+  const audible = audibleIds(song.tracks, song.groups)
   const bars = barStretches(song.signature_map)
   const users = new Map<string, number>()
   for (const t of song.tracks) if (t.kind === "midi") for (const p of t.parts) users.set(p.pattern_id, (users.get(p.pattern_id) ?? 0) + 1)
