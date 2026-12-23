@@ -13,6 +13,7 @@ import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { STRIPS } from "./studio/strips"
+import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
 import { CHORD_SHAPES, SCALE_MODES } from "./studio/piano/harmony/harmonyStore"
@@ -60,6 +61,7 @@ const VORLAGEN: Record<string, string[]> = {
   "scale_mode_${m}": [...SCALE_MODES],
   "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
   "arp_mode_${mode}": [...ARPEGGIO_MODES],
+  "beat_${id}": startBeats.map((b) => b.id),
   "lane_name_${id}": [...NAMED_LANES],
   "lane_shape_${s}": [...LANE_SHAPES],
   "lane_shape_hint_${s}": [...LANE_SHAPES],
@@ -95,6 +97,14 @@ describe("Texte (tonstudio)", () => {
     expect(SCHRITTE).toEqual(expect.arrayContaining(["gain", "move", "block_mute"]))
     expect(schluessel.length).toBeGreaterThan(40)
     expect(schluessel.filter((k) => !da.has(k) && !(da.has(`${k}_one`) && da.has(`${k}_other`)))).toEqual([])
+  })
+
+  it("jeder Start-Beat hat einen eigenen Namen, und kein Name ist übrig", () => {
+    const schluessel = VORLAGEN["beat_${id}"].map((id) => `beat_${id}`).sort()
+    for (const texte of [de, en] as Record<string, string>[]) {
+      expect(Object.keys(texte).filter((k) => k.startsWith("beat_")).sort()).toEqual(schluessel)
+      expect(new Set(schluessel.map((k) => texte[k])).size).toBe(schluessel.length)
+    }
   })
 
   it("im Start stehen nur die Menü-Texte", () => {
