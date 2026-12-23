@@ -1,6 +1,7 @@
 // Ereignislisten eines Songs für den Ablaufplaner. Der Song ist unveränderlich: Was dieselben Objekte benutzt, wird
 // nicht neu ausgeschrieben. So kostet ein Zug am Lautstärke-Regler auch bei 15.000 Noten nichts.
-import { flattenSong, MAX_FLAT_EVENTS, type FlatEvent } from "../core/flatten"
+import { flattenSong, type FlatEvent } from "../core/flatten"
+import { MAX_FLAT_EVENTS } from "../core/place"
 import { tempoClock, type TempoClock } from "../core/time"
 import type { MidiTrack, Song } from "../types"
 import type { LaneInput } from "./lane"

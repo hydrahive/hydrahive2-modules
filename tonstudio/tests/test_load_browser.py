@@ -36,3 +36,10 @@ def test_messung_erkennt_eine_stehende_seite(seite):  # noqa: F811
     late = seite(path="load").evaluate("run.gegenprobe(400)")
     print("\nVerspätet nach 400 ms Stillstand der Seite:", late)
     assert late > 0
+
+
+def test_import_von_15000_noten_unter_3_s(seite):  # noqa: F811
+    o = seite(path="load").evaluate("run.importieren()")
+    print("\nImport:", o)
+    assert (o["spuren"], o["noten"], o["gleich"]) == (16, 15_000, True)
+    assert max(o["ms"]) < 3000

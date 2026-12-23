@@ -3,6 +3,9 @@ import { intervalTicker, workerTicker } from "/frontend/engine/ticker"
 import { createEngine } from "/frontend/engine/engine"
 import { songTracks } from "/frontend/engine/songTracks"
 import { Transport } from "/frontend/engine/transport"
+import { readMidi } from "/frontend/midi/read"
+import { cc, note, program, smf, tempo, track } from "/frontend/midi/testfile"
+import { midiToSong } from "/frontend/midi/toSong"
 import { both, loadBank, muster, recorder, renderSong, spur, SR, wait } from "/audio_tools.js"
 
 const TPS = 960 // Ticks je Sekunde bei 120 BPM
@@ -102,6 +105,25 @@ window.run = {
       fehlendeBloecke: rec.missing(), stilleLive: still(live), stilleRender: still(render), dbMin: Math.min(...db), dbMax: Math.max(...db) }
     await a.ende()
     return o
+  },
+
+  /** Dieselben Noten als MIDI-Datei. Der erste Durchgang lädt auch die Bibliothek, wie beim ersten Import. */
+  async importieren() {
+    const soll = noten(), kanal = (k) => (k === SPUREN - 1 ? 9 : k < 9 ? k : k + 1)
+    const datei = smf(1, 480, [track([tempo(0, 500000)]), ...soll.map((n, k) => track([
+      program(0, kanal(k), PROGRAMME[k] ?? 0), ...Array.from({ length: DAUER * 4 }, (_, i) => cc(i * 240, kanal(k), 11, 90 + (i * 5) % 38)),
+      ...n.flatMap(([tick, length, pitch, velocity]) => note(tick, length, kanal(k), pitch, velocity))]))])
+    const ms = []
+    let song
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now()
+      song = midiToSong(await readMidi(datei.slice(0), "last.mid")).song
+      ms.push(Math.round(performance.now() - t0))
+    }
+    const sortiert = (n) => JSON.stringify(n.map((x) => x.slice(0, 4)).sort((a, b) => a[0] - b[0] || a[2] - b[2]))
+    const gelesen = song.tracks.map((t) => song.patterns[t.parts[0].pattern_id].notes)
+    return { ms, kb: Math.round(datei.byteLength / 1024), spuren: gelesen.length, noten: gelesen.flat().length,
+      gleich: gelesen.every((n, k) => sortiert(n) === sortiert(soll[k])) }
   },
 
   /** Gegenprobe: Steht die Seite länger als die Vorausschau, muss die Messung es zeigen. */
