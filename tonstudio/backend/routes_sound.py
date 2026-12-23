@@ -14,6 +14,7 @@ from hydrahive.api.middleware.errors import coded
 
 from . import soundfont_use, soundfonts
 from ._http import Auth, guard
+from .uploads import UploadRejected, read_upload
 
 router = APIRouter()
 BUILTIN = Path(__file__).resolve().parent / "assets" / "FluidR3Mono_GM.sf3"
@@ -47,11 +48,10 @@ async def upload_soundfont(project_id: str, request: Request, auth: Auth) -> dic
     """Formular mit dem Feld ``file``. Die Anmeldung wird geprüft, bevor etwas gelesen wird."""
     guard(auth[0], project_id)
     try:
-        async with soundfonts.read_upload(request) as file:
+        async with read_upload(request, soundfonts.MAX_BYTES) as file:
             return await run_in_threadpool(soundfonts.add, project_id, file.filename or "", file.file, user=auth[0])
-    except soundfonts.SoundfontError as e:
-        code = 413 if isinstance(e, soundfonts.TooLarge) else 400
-        raise coded(code, "soundfont_rejected", message=str(e)) from e
+    except UploadRejected as e:
+        raise coded(e.status, "soundfont_rejected", message=str(e)) from e
 
 
 @router.get(BASE + "/{soundfont_id}")

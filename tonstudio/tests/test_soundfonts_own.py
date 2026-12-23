@@ -173,12 +173,11 @@ def test_groesse_genau_am_limit_ok_eins_darueber_abgelehnt(client, auth_headers,
     assert _dateien(ws) == vorher
 
 
-def test_zu_grosser_strom_wird_beim_lesen_abgebrochen(client, auth_headers, ws, monkeypatch):
+def test_zu_grosser_strom_wird_beim_lesen_abgebrochen():
     """Ohne Content-Length: Der Server hört auf zu lesen, statt erst alles auf die Platte zu legen."""
     from starlette.requests import Request
 
-    from backend import soundfonts
-    monkeypatch.setattr(soundfonts, "MAX_BYTES", 1000)
+    from backend import uploads
     geliefert = 0
 
     async def receive():
@@ -189,11 +188,11 @@ def test_zu_grosser_strom_wird_beim_lesen_abgebrochen(client, auth_headers, ws, 
 
     async def lesen():
         scope = {"type": "http", "method": "POST", "headers": [(b"content-type", b"multipart/form-data; boundary=x")]}
-        async with soundfonts.read_upload(Request(scope, receive)):
+        async with uploads.read_upload(Request(scope, receive), 1000):
             pass
 
     import asyncio
-    with pytest.raises(soundfonts.TooLarge):
+    with pytest.raises(uploads.TooLarge):
         asyncio.run(lesen())
     assert geliefert <= 3
 
