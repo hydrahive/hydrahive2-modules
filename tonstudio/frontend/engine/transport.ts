@@ -1,6 +1,6 @@
 // Transport: Start, Stopp, Springen und Loop für die Oberfläche. Rechnet in Ticks, die Position kommt aus der Audio-Uhr.
 import { countInBeats } from "../core/meter"
-import type { Song } from "../types"
+import type { MidiEvent, Song } from "../types"
 import { Click, type ClickSettings } from "./click"
 import { isCurrent, type FrozenSound } from "./freeze"
 import { FrozenPlayer } from "./frozenPlayer"
@@ -9,7 +9,7 @@ import { keepPads, type SampleStore } from "./samples"
 import { LOOKAHEAD_S, Scheduler } from "./scheduler"
 import { SongEventCache, type SongEvents } from "./songEvents"
 import { songTracks } from "./songTracks"
-import type { Loop } from "./timeline"
+import type { Loop, Timeline } from "./timeline"
 import type { StudioEngine } from "./types"
 
 export type TransportState = "stopped" | "counting" | "playing"
@@ -50,6 +50,10 @@ export class Transport {
   private ready: Promise<void> = Promise.resolve()
   /** Zählt Start und Stopp, damit ein Stopp auch einen Start abbricht, der noch auf Klänge wartet */
   private run = 0
+  /** Die Wiedergabe endet nicht von selbst am Songende, etwa bei einer Aufnahme */
+  private openEnd = false
+  /** Nach jedem Planen, rund 40-mal je Sekunde, und bei jedem Ende mit `null`. Darin nichts am Transport ändern. */
+  trace: ((line: Timeline | null) => void) | null = null
 
   /** `clickTo`: wohin der Klick geht. Nie die Summe des Motors, sonst landet er im Mix. Ohne `samples` klingt überall die Klangbank. */
   constructor(ctx: BaseAudioContext, engine: StudioEngine, clickTo: AudioNode = ctx.destination, samples: SampleStore | null = null) {
@@ -66,6 +70,7 @@ export class Transport {
         this.click.plan(line, limit)
         this.frozen.plan(line, limit)
         if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
+        this.trace?.(line)
       },
     })
   }
@@ -153,6 +158,23 @@ export class Transport {
     return pitches.filter((pitch) => !this.pads.hit(trackId, pitch, velocity, this.ctx.currentTime + 0.005, true))
   }
 
+  /** Regler und Tonhöhenrad von Hand, sofort. Der nächste Reglerstand aus dem Song gilt danach wieder. */
+  control(trackId: string, event: MidiEvent): void {
+    this.engine.event(trackId, event, this.ctx.currentTime)
+    this.pads.event(trackId, event, this.ctx.currentTime)
+  }
+
+  /** Läuft gerade etwas, dann die Zeitachse dazu, auch beim Vorzählen. */
+  get timeline(): Timeline | null {
+    return this.scheduler.timeline
+  }
+
+  setOpenEnd(open: boolean): void {
+    if (this.openEnd === open) return
+    this.openEnd = open
+    if (this.events) this.scheduler.update(this.arrangement(this.events), false)
+  }
+
   /** Ohne Angabe ab der letzten Position, am Songende wieder von vorn. Wartet, bis die Klänge geladen sind, zählt dann vor. */
   async play(fromTick?: number): Promise<void> {
     const run = ++this.run
@@ -161,7 +183,7 @@ export class Transport {
     await this.loaded()
     if (run !== this.run || !this.events) return
     const from = fromTick ?? this.position()
-    this.begin(fromTick === undefined && from >= this.events.endTick ? 0 : Math.max(0, from), this.click.settings.countInBars)
+    this.begin(fromTick === undefined && !this.openEnd && from >= this.events.endTick ? 0 : Math.max(0, from), this.click.settings.countInBars)
   }
 
   /** Sofort still, die Position bleibt stehen. */
@@ -172,6 +194,7 @@ export class Transport {
     this.frozen.stop()
     this.pads.stop()
     this.click.stop()
+    this.trace?.(null)
     this.notify()
   }
 
@@ -257,12 +280,13 @@ export class Transport {
   }
 
   private arrangement({ tracks, clock, endTick }: SongEvents) {
-    return { tracks: tracks.filter((t) => this.live.has(t.trackId) && !this.frozen.has(t.trackId)), clock, loop: this.loop, end: clock.toSeconds(endTick) }
+    return { tracks: tracks.filter((t) => this.live.has(t.trackId) && !this.frozen.has(t.trackId)), clock, loop: this.loop, end: this.openEnd ? Infinity : clock.toSeconds(endTick) }
   }
 
   private ended(): void {
     this.restTick = this.events?.endTick ?? 0
     this.pads.finish()
+    this.trace?.(null)
     this.notify()
     this.emit({ type: "end" })
   }

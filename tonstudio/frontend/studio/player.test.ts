@@ -41,6 +41,7 @@ vi.mock("../engine/transport", () => ({
     setLoop(l: unknown) { if (l) fake.log.push("loop") }
     setClick() {}
     setFrozen() {}
+    setOpenEnd() {}
     seek(t: number) { this.at = t; fake.log.push(`seek ${t}`) }
     async play() { fake.log.push("play"); fake.listener({ type: "state", state: "playing" }) }
     stop() { fake.listener({ type: "state", state: "stopped" }) }
