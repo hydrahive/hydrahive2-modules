@@ -88,6 +88,11 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
   und springt dort. Eine Rampe am letzten Punkt hat kein Ziel, sein Tempo gilt weiter. `false` wird nicht gespeichert.
   Bei Tempo `b` am Punkt und Steigung `k` in BPM je Tick vergehen bis `x` Ticks danach `60 / (480·k) · ln(1 + k·x / b)`
   Sekunden. MIDI kennt keine Rampen: Der Export schreibt feine Stufen, beim Einlesen bleiben es Stufen.
+- **Eingefrorene Spur:** `"frozen": true` an einer MIDI-Spur heißt, sie spielt fertig gerechneten Klang statt über den
+  Synthesizer. Den Klang rechnet der Browser selbst und hält ihn im Speicher, er wird nie gespeichert oder hochgeladen.
+  Fehlt er noch oder passt er nicht mehr (Neuladen, neues Tempo, umgebauter Songablauf), spielt solange der Synthesizer.
+  `false` wird nicht gespeichert. Gemessen bei 4,5 Minuten ohne Pausen: rund 2 s Rechenzeit je Spur, 48 MB (links und
+  rechts gleich) oder 95 MB (stereo). Grenze: 512 MB für alle eingefrorenen Spuren zusammen.
 - `bpm` und `time_signature` aus v1 bleiben als Anzeige-Werte und folgen dem ersten Eintrag der Karten.
 - Anheben von v1: Tempo-Karte aus `bpm` (sonst 120), Sekunden der Abschnitte werden in Ticks umgerechnet, Spuren
   bekommen `kind: "audio"`. Doppelte Spur-IDs werden eindeutig (`t`, `t-2`), v2 lehnt sie ab. Der v1-Stand bleibt als

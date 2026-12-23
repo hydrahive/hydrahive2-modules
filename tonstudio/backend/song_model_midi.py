@@ -149,6 +149,16 @@ class MidiTrack(TrackBase):
     velocity_offset: int = Field(default=0, ge=-127, le=127)
     delay_ms: float = Field(default=0.0, ge=-1000, le=1000)
     parts: FastList[Part] = Field(default_factory=list)
+    # Eingefroren: Den Klang rechnet der Browser selbst, hier steht nur, dass es so ist
+    frozen: StrictBool = False
+
+    @model_serializer(mode="wrap")
+    def _only_if_frozen(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Wie bei ``ramp``: Ohne das Feld bleiben ältere Songs beim Speichern unverändert."""
+        out = handler(self)
+        if not self.frozen:
+            out.pop("frozen", None)
+        return out
 
     @model_validator(mode="before")
     @classmethod

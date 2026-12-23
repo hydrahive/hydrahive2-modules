@@ -46,7 +46,7 @@ function track(t: Bag, patterns: Bag): boolean {
     || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !list(t.automation, bag)) return false
   if (t.kind === "audio") return bags(t.clips, clip)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
-    && num(t.delay_ms, -1000, 1000) && bags(t.parts, (p) => part(p, patterns))
+    && num(t.delay_ms, -1000, 1000) && (t.frozen === undefined || t.frozen === true) && bags(t.parts, (p) => part(p, patterns))
 }
 
 /** Eine Karte (Tempo, Takt) beginnt bei Tick 0 und steigt an. */
