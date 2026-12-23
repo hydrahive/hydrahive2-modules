@@ -165,6 +165,13 @@ describe("Bild des Songs", () => {
     expect(visibleBlocks(lanes[0], BAR - 1, 4 * BAR + 1)).toHaveLength(2)
     expect(buildScene(song({})).end).toBe(4 * BAR)
   })
+  it("Clips stehen auch auf einer Tempo-Rampe an ihrer Songstelle", () => {
+    // Von 60 auf 120 über vier Viertel: 4·ln 1,5 s bis zur Mitte, 4·ln 2 s bis zum Ende, dann 0,5 s je Viertel
+    const clip = { id: "k", source_rel: "a.wav", t_start: 4 * Math.log(1.5), src_start: 0, src_end: 4 * Math.log(2 / 1.5) + 1 }
+    const { lanes } = buildScene(song({ tempo_map: [{ tick: 0, bpm: 60, ramp: true }, { tick: BAR, bpm: 120 }], tracks: [{ ...spur("t", []), kind: "audio", clips: [clip] } as never] }))
+    expect(lanes[0].blocks[0].start).toBeCloseTo(960, 6)
+    expect(lanes[0].blocks[0].end).toBeCloseTo(BAR + 960, 6)
+  })
   it("Regler ändern das Bild nicht, Stumm und neue Blöcke schon", () => {
     const mit = (o: Partial<MidiTrack>) => ({ ...s, title: "neu", tracks: s.tracks.map((x, i) => (i === 0 ? { ...x, ...o } as MidiTrack : x)) })
     expect(sameScene(s, mit({ gain_db: -6, pan: 0.5, name: "x" }))).toBe(true)
