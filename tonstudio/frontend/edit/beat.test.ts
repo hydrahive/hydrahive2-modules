@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Note, Pattern } from "../types"
-import { cellNotes, clearStep, setExtra, setGrid, setRow, setStep, stepOf, stepTick, stepTicks } from "./beat"
+import { cellNotes, clearStep, fill, setExtra, setGrid, setRow, setStep, stepOf, stepTick, stepTicks, variation } from "./beat"
 import { EditError } from "./errors"
 import { LIMITS, MAX_TICK } from "./limits"
 
@@ -177,5 +177,100 @@ describe("Raster ändern", () => {
     for (const x of [{}, { steps: 16 }, { swing: 0, length: 1920 }, { steps: NaN, length: Infinity }]) expect(setGrid(p, x)).toBe(p)
     const kurz = muster([], 16, 1)
     expect(setGrid(kurz, {})).toBe(kurz)
+  })
+})
+
+/** Rockbeat über einen Takt der Länge `length` mit Geisternote, Akzent, Becken und krummen Noten */
+const beat = (steps = 16, length = 1920): Pattern => {
+  const notes: Note[] = []
+  for (let tick = 0; tick < length; tick += 240) notes.push([tick, 100, HAT, 80])
+  for (let tick = 0; tick < length; tick += 960) notes.push([tick, 100, KICK, 110])
+  for (let tick = 480; tick < length; tick += 960) notes.push([tick + 7, 100, SNARE, 115, { s: 2 }])
+  notes.push([600, 100, KICK, 100], [840, 60, SNARE, 30], [360, 60, HAT, 127], [0, 900, 49, 100], [length + 50, 10, HAT, 80])
+  return muster(notes, steps, length)
+}
+const STARTWERTE = Array.from({ length: 200 }, (_, i) => i * 7919 - 500)
+const gueltig = (p: Pattern, notes: readonly Note[]) => notes.every((n) => {
+  const [tick, duration, pitch, velocity, x] = n
+  return [tick, duration, pitch, velocity].every(Number.isInteger) && tick >= 0 && (tick < p.length || p.notes.includes(n))
+    && duration >= 1 && pitch >= 0 && pitch <= 127 && velocity >= 1 && velocity <= 127 && (x?.r === undefined || x.r <= 8)
+})
+
+describe("Variante", () => {
+  it("gleicher Startwert, gleiches Ergebnis, andere Startwerte klingen anders", () => {
+    const p = beat()
+    expect(variation(p, 5, 0.6)).toEqual(variation(p, 5, 0.6))
+    expect(new Set(STARTWERTE.map((s) => JSON.stringify(variation(p, s, 0.6).notes))).size).toBeGreaterThan(190)
+  })
+  it.each([[16, 1920], [12, 1920], [14, 1680], [20, 2400], [64, 1920], [8, 7680]])("%i Schritte auf %i Ticks: das Gerüst bleibt", (steps, length) => {
+    const p = beat(steps, length)
+    const geruest = p.notes.filter((n) => (n[2] === KICK || n[2] === SNARE) && (n[0] % 480 === 0 || n[0] % 480 === 7))
+    expect(geruest.length).toBeGreaterThan(2)
+    for (const s of STARTWERTE) {
+      const { notes, chosen } = variation(p, s, 1)
+      expect(geruest.every((n) => notes.includes(n))).toBe(true)
+      expect(notes.filter((n) => n[2] === KICK)).toHaveLength(p.notes.filter((n) => n[2] === KICK).length)
+      expect(notes).toContain(p.notes.find((n) => n[3] === 127))
+      expect(notes).toContain(p.notes.at(-1))
+      // Neu auf der Snare sind nur Geisternoten
+      expect(notes.filter((n) => n[2] === SNARE && !p.notes.includes(n)).every((n) => n[3] <= 50)).toBe(true)
+      expect(gueltig(p, notes)).toBe(true)
+      expect([...chosen].every((n) => notes.includes(n) && !p.notes.includes(n))).toBe(true)
+    }
+  })
+  it("verändert vor allem Hi-Hat und Geisternoten, mit mehr Stärke mehr", () => {
+    const p = beat()
+    const neu = (amount: number) => STARTWERTE.flatMap((s) => variation(p, s, amount).notes.filter((n) => !p.notes.includes(n)))
+    const viel = neu(1)
+    expect(viel.filter((n) => [HAT, 46, SNARE].includes(n[2])).length / viel.length).toBeGreaterThan(0.7)
+    expect(neu(0.1).length).toBeLessThan(viel.length)
+    expect(viel.some((n) => n[2] === 46) && viel.some((n) => n[4]?.r === 2)).toBe(true)
+  })
+  it("Stärke 0, leeres Pattern oder Melodie: dieselbe Liste", () => {
+    const p = beat()
+    for (const x of [0, -1, NaN]) expect(variation(p, 1, x).notes).toBe(p.notes)
+    const melodie: Pattern = { ...p, kind: "notes" }
+    expect(variation(melodie, 1, 1).notes).toBe(p.notes)
+    const leer = muster()
+    expect(variation(leer, 1, 1).notes).toBe(leer.notes)
+  })
+})
+
+describe("Füller", () => {
+  it.each([...RASTER, ["ganz grob", 8, 15360], ["ein Schlag", 8, 480], ["winzig", 8, 8]] as [string, number, number][])(
+    "%s: ändert nur das Ende, höchstens zwei Schläge", (_, steps, length) => {
+      const p = beat(steps, length)
+      const weiten = new Set<boolean>()
+      for (const s of STARTWERTE) {
+        const { notes, chosen } = fill(p, s)
+        const ab = length - Math.min(960, length / 2)
+        expect(p.notes.filter((n) => n[0] < ab || n[2] === KICK || n[2] === 49).every((n) => notes.includes(n))).toBe(true)
+        expect(chosen.size).toBeGreaterThan(0)
+        expect([...chosen].every((n) => n[0] >= ab - 1 && n[0] < length && n[0] + n[1] <= length)).toBe(true)
+        expect(gueltig(p, notes)).toBe(true)
+        weiten.add([...chosen].some((n) => n[0] < length - 480))
+      }
+      // Mal ein Schlag, mal zwei
+      if (length >= 1920) expect(weiten.size).toBe(2)
+    })
+  it("gleicher Startwert, gleiches Ergebnis, andere klingen anders", () => {
+    const p = beat()
+    expect(fill(p, 3)).toEqual(fill(p, 3))
+    expect(new Set(STARTWERTE.map((s) => JSON.stringify(fill(p, s).notes))).size).toBeGreaterThan(190)
+  })
+  it("liegt auf dem Raster, auch triolisch, und wird lauter", () => {
+    for (const p of [beat(16), beat(12), beat(14, 1680)]) {
+      for (const s of STARTWERTE) {
+        const lauf = [...fill(p, s).chosen]
+        expect(lauf.every((n) => stepTick(p, stepOf(p, n[0])) === n[0])).toBe(true)
+        expect(lauf.at(-1)![3]).toBeGreaterThan(lauf[0][3])
+      }
+    }
+  })
+  it("Melodie: dieselbe Liste. Voller Song: Grenze", () => {
+    const p: Pattern = { ...beat(), kind: "notes" }
+    expect(fill(p, 1).notes).toBe(p.notes)
+    const voll = muster(Array.from({ length: LIMITS.notes }, (): Note => [0, 10, KICK, 100]))
+    expect(() => fill(voll, 1)).toThrow(EditError)
   })
 })
