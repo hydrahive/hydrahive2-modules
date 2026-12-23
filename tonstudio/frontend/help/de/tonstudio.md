@@ -193,10 +193,22 @@ gehört zu einem Projekt.
   Blöcken. Der Song ändert sich dabei nicht, und nach **Stopp** spielt er wieder wie vorher. In sehr kurzen Loops unter
   einer halben Sekunde klappt das Umschalten nicht zuverlässig.
 
+### Eigene Samples
+- Wähle im Beatcomputer eine Zeile und klicke auf **Sample**. Dort nimmst du eine Datei aus der Bibliothek oder lädst mit
+  **Hochladen** eine neue. Sie ersetzt auf dieser Zeile den Klang der Spur, in allen Patterns.
+- In der Wellenform ziehst du Anfang (weiß) und Ende (gelb). Darunter stellst du Tonhöhe, Lautstärke und Panorama ein.
+- Samples mit derselben **Gruppe** schneiden sich gegenseitig ab, zum Beispiel offene und geschlossene Hi-Hat.
+- Ein Sample klingt immer ganz aus, egal wie lang die Note ist. Transponieren verschiebt es nicht.
+- **Entfernen** bringt den Klang der Spur zurück, die Datei bleibt in der Bibliothek. Löschst du sie dort, spielt ebenfalls
+  wieder der Klang der Spur, und das Studio sagt es dir.
+- Grenzen: 50 MB und 5 Minuten je Datei. Zusammen dürfen die Samples eines Songs 256 MB Arbeitsspeicher belegen.
+- In eine MIDI-Datei passen keine Samples. Beim Einfügen in ein anderes Projekt kommen sie nicht mit.
+
 ### Pads zum Anspielen
 - Die Hand in der Werkzeugzeile des Beatcomputers öffnet 16 Pads. Du spielst sie mit Maus, Finger oder Tastatur, das erste
   liegt unten links. Oben im Pad klingt es lauter als unten.
 - **−** und **+** blättern zu tieferen und höheren Klängen. Aufgenommen wird dabei nichts.
+  Liegt ein eigenes Sample auf einem Klang, steht sein Name auf dem Pad.
 
 ### Tasten
 
