@@ -33,6 +33,9 @@ export const usePlayer = create<PlayerState>()(() => ({
 }))
 const set = usePlayer.setState
 
+/** Jeder Sprung stellt alle Kanäle neu ein. Viele auf einmal (Ziehen, gehaltene Taste) brächten die Ausgabe ins Stocken. */
+const SEEK_GAP_MS = 150
+
 interface Session {
   ctx: AudioContext
   projectId: string
@@ -47,16 +50,31 @@ let rest = 0
 /** Zählt Play und Stopp: Ein Start, der noch lädt, darf nach einem Stopp nicht mehr losspielen. */
 let turn = 0
 
-/** Tick mit Nachkommastellen */
-export const position = (): number => session?.transport?.position() ?? rest
+/** Ziel eines Sprungs, der noch auf den Abstand zum vorigen wartet */
+let target: number | null = null
+let seekTimer: ReturnType<typeof setTimeout> | undefined
 
-/** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. */
+/** Tick mit Nachkommastellen */
+export const position = (): number => target ?? session?.transport?.position() ?? rest
+
+/** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
 export function seek(tick: number): void {
   const { song } = useStudio.getState()
   if (!song) return
-  rest = Math.min(Math.max(0, tick), songEnd(song))
-  session?.transport?.seek(rest)
+  target = Math.min(Math.max(0, tick), songEnd(song))
+  if (usePlayer.getState().state === "stopped" || seekTimer === undefined) jump()
   set({ jumps: usePlayer.getState().jumps + 1 })
+}
+
+/** Führt den wartenden Sprung aus. Der nächste wartet danach, solange etwas läuft. */
+function jump(): void {
+  clearTimeout(seekTimer)
+  seekTimer = undefined
+  if (target === null) return
+  rest = target
+  target = null
+  session?.transport?.seek(rest)
+  if (usePlayer.getState().state !== "stopped") seekTimer = setTimeout(jump, SEEK_GAP_MS)
 }
 
 export function setLoop(loop: Loop | null): void {
@@ -94,6 +112,7 @@ export function stop(): void {
   turn++
   session?.transport?.stop()
   set({ loading: false })
+  jump()          // ein wartender Sprung gilt noch
 }
 
 export function toggle(): void {
@@ -111,6 +130,9 @@ export function panic(): void {
 /** Still und alles freigeben. Die Position bleibt für das nächste Play gemerkt. */
 export function close(): void {
   rest = position()
+  target = null
+  clearTimeout(seekTimer)
+  seekTimer = undefined
   turn++
   const s = session
   session = null
@@ -162,6 +184,7 @@ const fonts = (song: Song) => song.tracks.map((t) => (t.kind === "midi" ? t.inst
 
 function follow(song: Song | null, before: Song | null, projectId: string): void {
   if (song?.id !== before?.id) {
+    target = null
     stop()
     if (!song || session?.projectId !== projectId) close()
     rest = 0
