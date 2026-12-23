@@ -1,10 +1,9 @@
-import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitPanel } from "@/features/cockpit/CockpitPanel"
 import type { Song, Track } from "../types"
 import { AddTrack } from "./AddTrack"
 import { EditNotice } from "./EditNotice"
-import { TimelineController, type TimelinePlayer } from "./timeline/controller"
+import type { TimelineController, TimelinePlayer } from "./timeline/controller"
 import { BAR_HEIGHT } from "./timeline/layout"
 import { StripLabels, StripToggle } from "./timeline/StripLabels"
 import { Timeline } from "./timeline/Timeline"
@@ -14,6 +13,7 @@ import { useWide } from "./wide"
 
 interface Props {
   song: Song
+  controller: TimelineController
   /** Muss gleich bleiben, siehe `TrackList` */
   onSave: (track: Track) => void
   /** Wiedergabe für Abspielstrich, Springen und Loop */
@@ -21,13 +21,12 @@ interface Props {
 }
 
 /**
- * Spurliste und Zeitachse in einer gemeinsamen Rollfläche. Mit einem `key` je Song beginnt jeder im ganzen Überblick.
+ * Spurliste und Zeitachse in einer gemeinsamen Rollfläche. Mit einem `controller` je Song beginnt jeder im ganzen Überblick.
  * Auf kleinen Bildschirmen steht statt der Zeitachse ein Hinweis, die Spuren mit ihren Reglern bleiben.
  */
-export function Arrange({ song, onSave, player = null }: Props) {
+export function Arrange({ song, controller, onSave, player = null }: Props) {
   const { t } = useTranslation("tonstudio")
   const wide = useWide()
-  const [controller] = useState(() => new TimelineController())
   return (
     <><EditNotice /><CockpitPanel
       eyebrow={t("tracks")} actions={wide && <><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>} flush

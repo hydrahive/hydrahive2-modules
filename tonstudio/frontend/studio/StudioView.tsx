@@ -12,6 +12,7 @@ import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
 import { Inspector } from "./Inspector"
 import { LowerPanel } from "./LowerPanel"
+import { useLower } from "./lowerStore"
 import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
 import { SectionFlow } from "./SectionFlow"
@@ -19,6 +20,7 @@ import { SongFacts } from "./SongFacts"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { StudioHeader } from "./StudioHeader"
+import { TimelineController } from "./timeline/controller"
 import { TransportBar } from "./TransportBar"
 import { useWide } from "./wide"
 
@@ -54,6 +56,10 @@ export function StudioView(props: StudioProps) {
   const [error, setError] = useState("")
   const [over, setOver] = useState(false)
   const wide = useWide()
+  const lower = useLower((s) => s.open)
+  const big = useLower((s) => s.open && s.big) && wide
+  // Gehört dem Song und nicht der Zeitachse: Macht der Editor sich groß, bleiben Zoom und Stelle erhalten.
+  const timeline = useMemo(() => ({ songId: song?.id, controller: new TimelineController() }), [song?.id])
   const failed = (e: unknown) => setError(failureText(e, i18n.language, t("offline")))
 
   async function openSong(id: string) {
@@ -142,10 +148,12 @@ export function StudioView(props: StudioProps) {
           <TransportBar song={song} />
           <SongFacts key={`facts-${song.id}`} song={song} />
           <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
-          <div key={song.id} className={`flex gap-[10px] ${wide ? "min-h-[370px] flex-1" : "shrink-0"}`}>
-            <Arrange song={song} onSave={save} player={player} />
-            {wide && <Inspector song={song} />}
-          </div>
+          {!big && (
+            <div key={song.id} className={`flex gap-[10px] ${!wide ? "shrink-0" : lower ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
+              <Arrange song={song} controller={timeline.controller} onSave={save} player={player} />
+              {wide && <Inspector song={song} />}
+            </div>
+          )}
           <LowerPanel />
         </>
       ) : (

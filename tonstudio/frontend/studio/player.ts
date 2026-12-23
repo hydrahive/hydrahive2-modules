@@ -144,6 +144,38 @@ export function toggle(): void {
   else void play()
 }
 
+/** So lange klingt ein vorgehörter Ton */
+const AUDITION_S = 0.3
+/** Zählt vorgehörte Töne: Beim ersten Mal laden die Klänge noch, danach erklingt nur der letzte. */
+let heard = 0
+
+/**
+ * Lässt einen Ton mit Klang und Reglern der Spur hören, auch während der Wiedergabe. Wie `play` direkt aus einem Klick
+ * oder Tastendruck aufrufen.
+ */
+export async function audition(trackId: string, pitch: number, velocity: number): Promise<void> {
+  const { song, projectId } = useStudio.getState()
+  if (!song) return
+  const mine = ++heard
+  const s = session ??= open(projectId)
+  s.ctx.resume().catch(() => undefined)
+  try {
+    await s.opened
+    await s.transport?.loaded()
+  } catch (error) {
+    if (mine === heard) set({ error })
+    return
+  }
+  const track = useStudio.getState().song?.tracks.find((t) => t.id === trackId)
+  if (mine !== heard || session !== s || !s.engine || track?.kind !== "midi") return
+  const key = pitch + track.transpose
+  if (key < 0 || key > 127) return
+  const now = s.ctx.currentTime
+  s.engine.noteOff(trackId, key, now)
+  s.engine.noteOn(trackId, key, Math.min(127, Math.max(1, velocity + track.velocity_offset)), now + 0.005)
+  s.engine.noteOff(trackId, key, now + AUDITION_S)
+}
+
 /** Alle Töne aus, auch hängende */
 export function panic(): void {
   stop()

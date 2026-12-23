@@ -1,0 +1,47 @@
+import { Pencil } from "lucide-react"
+import { useSyncExternalStore } from "react"
+import { useTranslation } from "react-i18next"
+import { CockpitButton } from "@/features/cockpit/CockpitButton"
+import { ZOOM_STEP } from "../timeline/controller"
+import { SNAP_MODES, type SnapMode } from "../timeline/grid"
+import { useNoteSelection } from "./noteSelection"
+import type { PianoController } from "./pianoController"
+import type { Roll } from "./roll"
+
+const small = "px-2 py-0.5"
+
+/** Block, Auswahl, Stift, Raster und Zoom der Pianorolle */
+export function PianoTools({ controller, roll }: { controller: PianoController; roll: Roll }) {
+  const { t } = useTranslation("tonstudio")
+  const snap = useSyncExternalStore(controller.subscribe, controller.getSnap)
+  const pen = useSyncExternalStore(controller.subscribe, controller.getPen)
+  const count = useNoteSelection((s) => s.chosen.size)
+  const name = roll.pattern.name || t("piano_unnamed")
+  return (
+    <div data-piano-tools className="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
+      <span title={`${roll.track.name || t("track_unnamed")} · ${name}`} className="mr-2 min-w-0 max-w-64 truncate text-xs text-[#9aa7bc]">
+        <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: roll.color }} />
+        {roll.track.name || t("track_unnamed")} · <b className="text-[#e8eef8]">{name}</b>
+      </span>
+      {roll.others > 0 && <span className="mr-2 text-xs text-[#fbbf24]" title={t("piano_shared_hint")}>{t("piano_shared", { count: roll.others })}</span>}
+      <span role="status" className="mr-2 text-xs text-[#c8f2ff]">{count > 0 && t("notes_selected", { count })}</span>
+      <CockpitButton
+        className={`${small} mr-2 flex items-center gap-1`} tone={pen ? "primary" : "default"} aria-pressed={pen} title={t("piano_pen_hint")}
+        onClick={() => controller.setPen(!pen)}
+      ><Pencil size={12} aria-hidden />{t("piano_pen")}</CockpitButton>
+      <label title={t("piano_snap_hint")} className="mr-2 flex items-center gap-1 text-xs text-[#9aa7bc]">{t("piano_snap")}
+        <select
+          value={snap} onChange={(e) => controller.setSnap(e.target.value as SnapMode)}
+          className="rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-1.5 py-0.5 text-xs text-[#e8eef8]"
+        >
+          {SNAP_MODES.map((mode) => <option key={mode} value={mode}>{t(`snap_${mode}`)}</option>)}
+        </select>
+      </label>
+      <CockpitButton className={small} aria-label={t("piano_lower_rows")} title={t("piano_lower_rows")} onClick={() => controller.zoomRows(1 / 1.25)}>↕−</CockpitButton>
+      <CockpitButton className={small} aria-label={t("piano_higher_rows")} title={t("piano_higher_rows")} onClick={() => controller.zoomRows(1.25)}>↕+</CockpitButton>
+      <CockpitButton className={small} aria-label={t("piano_zoom_out")} title={`${t("piano_zoom_out")} (−)`} onClick={() => controller.zoom(1 / ZOOM_STEP)}>−</CockpitButton>
+      <CockpitButton className={small} aria-label={t("piano_zoom_in")} title={`${t("piano_zoom_in")} (+). ${t("zoom_hint")}`} onClick={() => controller.zoom(ZOOM_STEP)}>+</CockpitButton>
+      <CockpitButton className={small} title={`${t("piano_fit")} (0)`} onClick={() => controller.fit()}>{t("piano_fit")}</CockpitButton>
+    </div>
+  )
+}

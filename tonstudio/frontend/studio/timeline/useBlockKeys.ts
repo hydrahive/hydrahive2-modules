@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { runAction, type BlockAction } from "../blockActions"
 import { selectVisible } from "../folds"
+import { openPiano } from "../lowerStore"
 import { select, selected } from "../selection"
 import type { TimelineController } from "./controller"
 
@@ -23,6 +24,7 @@ const GRIP_KEYS = new Set(["delete", "backspace", "d"])
 /** Eingaben haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. Ein Regler setzt sich mit Entf zurück. */
 function isTaken(e: KeyboardEvent): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
+  if (inside(e.target, "[data-piano]")) return true          // dort gelten dieselben Tasten den Noten
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
     || ((e.key === "Delete" || e.key === "Backspace") && inside(e.target, "input"))
     || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
@@ -71,7 +73,8 @@ export function useBlockKeys(controller: TimelineController): void {
         }
         if (selected().size === 0) return
         const action = actionFor(e)
-        if (e.key === "Escape") select([])
+        if (e.key === "Enter" && inside(e.target, "[data-timeline] [role=application]")) openPiano()
+        else if (e.key === "Escape") select([])
         else if (!action) return
         else if (!e.repeat) runAction(action, controller.splitTick())
       }

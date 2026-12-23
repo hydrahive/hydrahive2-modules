@@ -8,14 +8,14 @@ import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { BLOCK_ACTIONS } from "./studio/blockActions"
 import { GROUP_ACTIONS } from "./studio/groupActions"
-import { LOWER_TABS } from "./studio/LowerPanel"
+import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { STRIPS } from "./studio/strips"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 

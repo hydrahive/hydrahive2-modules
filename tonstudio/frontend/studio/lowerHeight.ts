@@ -1,6 +1,6 @@
 // Höhe des unteren Felds: gemerkt je Browser, begrenzt durch das Fenster. Reine Funktionen.
 export const LOWER_MIN = 120
-export const LOWER_DEFAULT = 220
+export const LOWER_DEFAULT = 320
 
 /** Mehr als 60 % des Fensters nimmt das Feld nie, sonst bliebe von der Zeitachse nichts. */
 export const lowerMax = (windowHeight: number): number => Math.max(LOWER_MIN, Math.round(windowHeight * 0.6))

@@ -5,7 +5,7 @@ import { readPalette, type Palette } from "../timeline/palette"
 import { surface } from "../timeline/surface"
 import { clampView, contentWidth, fitView, followView, tickToX, xToTick, zoomAt, type View } from "../timeline/view"
 import { drawRoll, KEYS_WIDTH, RULER } from "./drawRoll"
-import { chosenNotes } from "./noteSelection"
+import { chosenNotes, clearNotes, useNoteSelection } from "./noteSelection"
 import { noteOrder, PITCHES, type Roll } from "./roll"
 import { RollTool, type RollHost } from "./rollTool"
 
@@ -107,9 +107,11 @@ export class PianoController implements RollHost {
 
   setRoll(roll: Roll): void {
     if (this.roll?.pattern !== roll.pattern) this.tool.cancel()          // der Song hat sich unter der Hand geändert
-    const first = this.roll === null
+    // Noten eines Blocks, den man nicht mehr sieht, dürfen nicht ausgewählt bleiben: Entf träfe sie sonst.
+    if (chosenNotes().size > 0 && useNoteSelection.getState().patternId !== roll.part.pattern_id) clearNotes()
+    const other = this.roll?.part.id !== roll.part.id
     this.roll = roll
-    if (first) this.fit()
+    if (other) this.fit()
     this.clamp()
   }
 
