@@ -15,9 +15,10 @@ from pydantic import BaseModel, Field, ValidationError
 from hydrahive.api.middleware.auth import AuthPrincipal, require_auth, require_principal_or_query
 from hydrahive.api.middleware.errors import coded
 
-from . import generate, library, providers, songs, storage
+from . import generate, library, providers, routes_sound, songs, storage
 
 router = APIRouter()
+router.include_router(routes_sound.router)
 Auth = Annotated[tuple[str, str], Depends(require_auth)]
 
 

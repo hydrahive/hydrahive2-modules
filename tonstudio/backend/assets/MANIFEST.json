@@ -1,0 +1,10 @@
+{
+  "name": "FluidR3Mono GM",
+  "version": "2.315-7build1",
+  "license": "MIT",
+  "source": "Paket fluidr3mono-gm-soundfont_2.315-7build1_all.deb (Debian/Ubuntu)",
+  "files": {
+    "FluidR3Mono_GM.sf3": "8a3141fa94f096648795266261b277bfaedb1f9427ca3fc3549badff179639d1",
+    "FluidR3Mono_GM.LICENSE.txt": "8fff5f4a88a956f806feef0c2dce196f0bb818ac719ef14162810deebd4700c8"
+  }
+}
