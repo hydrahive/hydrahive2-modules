@@ -46,9 +46,9 @@ export function RecordGroup({ song, taken }: { song: Song; taken: (target: Event
       >
         <Circle size={12} aria-hidden fill="currentColor" className={`text-rose-400 ${state === "recording" ? "motion-safe:animate-pulse" : ""}`} />{t("record")}
       </CockpitButton>
-      <CockpitButton disabled={on || !track} aria-label={t("record_last")} title={t("record_last_hint", { name })} onClick={() => id !== undefined && captureLast(id)}><History size={14} aria-hidden /></CockpitButton>
+      <CockpitButton className="px-2" disabled={on || !track} aria-label={t("record_last")} title={t("record_last_hint", { name })} onClick={() => id !== undefined && captureLast(id)}><History size={14} aria-hidden /></CockpitButton>
       <RecordOptions song={song} />
-      <CockpitButton disabled={!track} tone={keys ? "primary" : "default"} aria-pressed={keys} aria-label={t("keys")} title={t("keys_open_hint")} onClick={() => showKeys(!keys)}><Piano size={14} aria-hidden /></CockpitButton>
+      <CockpitButton className="px-2" disabled={!track} tone={keys ? "primary" : "default"} aria-pressed={keys} aria-label={t("keys")} title={t("keys_open_hint")} onClick={() => showKeys(!keys)}><Piano size={14} aria-hidden /></CockpitButton>
       <MidiWindow track={track} />
       <span role="status" className="text-xs text-rose-200">
         {/* Sichtbar ist es am Knopf. Als Text bräche die Leiste mitten in der Aufnahme um. */}

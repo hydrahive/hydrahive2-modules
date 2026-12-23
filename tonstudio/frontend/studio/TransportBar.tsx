@@ -16,6 +16,8 @@ import { tap } from "./tapTempo"
 
 const CLICK_MIN = -40
 const CLICK_MAX = 6
+/** Schmale Symbolknöpfe: Mit Abschnitten und Einspielen passte die Leiste sonst bei 1440 px nicht in eine Zeile. */
+const ICON = "px-2"
 const number = "tabular-nums text-[#e8eef8]"
 
 /** Leertaste gehört dem, was gerade bedient wird. Regler brauchen sie nicht, dort startet und stoppt sie weiter. */
@@ -45,7 +47,8 @@ export function TransportBar({ song }: { song: Song }) {
   const end = songEnd(song)
   const active = state !== "stopped" || loading
   // Ein leerer Song spielt nichts, aber aufnehmen lässt sich darin.
-  const nothing = end === 0 && useRecorder((s) => s.state === "off")
+  const idle = useRecorder((s) => s.state === "off")
+  const nothing = end === 0 && idle
   const map = song.signature_map
   /** Auch ein Bereich, der im Lineal gezogen wurde */
   const looping = loop !== null
@@ -83,11 +86,11 @@ export function TransportBar({ song }: { song: Song }) {
     <section aria-label={t("transport")} className="flex shrink-0 flex-col gap-2 rounded-[6px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-box,17_24_39))] px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div role="group" aria-label={t("transport_play_group")} className="flex flex-wrap gap-1">
-          <CockpitButton disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seek(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
+          <CockpitButton className={ICON} disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seek(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
           {sections.length > 0 && (
-            <CockpitButton aria-label={t("section_back")} title={t("section_back")} onClick={() => seek(sectionBefore(sections, position(), grace))}><ChevronsLeft size={14} aria-hidden /></CockpitButton>
+            <CockpitButton className={ICON} aria-label={t("section_back")} title={t("section_back")} onClick={() => seek(sectionBefore(sections, position(), grace))}><ChevronsLeft size={14} aria-hidden /></CockpitButton>
           )}
-          <CockpitButton disabled={nothing} aria-label={t("bar_back")} title={t("bar_back")} onClick={back}><ChevronLeft size={14} aria-hidden /></CockpitButton>
+          <CockpitButton className={ICON} disabled={nothing} aria-label={t("bar_back")} title={t("bar_back")} onClick={back}><ChevronLeft size={14} aria-hidden /></CockpitButton>
           <CockpitButton
             tone="primary" disabled={nothing} className="flex w-24 items-center justify-center gap-1.5 px-2" onClick={toggle} data-state={loading ? "loading" : state}
             title={t("play_hint")}
@@ -95,9 +98,9 @@ export function TransportBar({ song }: { song: Song }) {
             {active ? <Square size={12} aria-hidden fill="currentColor" /> : <Play size={12} aria-hidden fill="currentColor" />}
             {active ? t("stop") : t("play")}
           </CockpitButton>
-          <CockpitButton disabled={nothing} aria-label={t("bar_next")} title={t("bar_next")} onClick={() => seek(barAt(map, position()).next)}><ChevronRight size={14} aria-hidden /></CockpitButton>
+          <CockpitButton className={ICON} disabled={nothing} aria-label={t("bar_next")} title={t("bar_next")} onClick={() => seek(barAt(map, position()).next)}><ChevronRight size={14} aria-hidden /></CockpitButton>
           {sections.length > 0 && (
-            <CockpitButton aria-label={t("section_next")} title={t("section_next")} onClick={nextSection}><ChevronsRight size={14} aria-hidden /></CockpitButton>
+            <CockpitButton className={ICON} aria-label={t("section_next")} title={t("section_next")} onClick={nextSection}><ChevronsRight size={14} aria-hidden /></CockpitButton>
           )}
           <CockpitButton
             disabled={nothing} aria-pressed={looping} tone={looping ? "primary" : "default"} title={t("loop_hint")}
