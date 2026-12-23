@@ -51,3 +51,45 @@ describe("Wahrscheinlichkeit", () => {
     expect(dazu.filter(([, , pitch]) => pitch === 38).map(([t]) => t)).not.toEqual(allein.map(([t]) => t))
   })
 })
+
+describe("Verschiebung und Swing", () => {
+  const anfaenge = (pattern: Pattern, part: Partial<Part> = {}) => klingt(pattern, part).map(([t]) => t)
+
+  it("verschiebt in beide Richtungen, die Länge bleibt", () => {
+    expect(klingt(muster([[480, 60, 36, 90, { s: 15 }], [960, 60, 36, 90, { s: -20 }]]))).toEqual([[495, 555, 36], [940, 1000, 36]])
+    expect(klingt(muster([[480, 60, 36, 90, { s: 15 }]], { grid: { steps: 16, swing: 1 } }), {}, true)).toEqual([[480, 540, 36]])
+  })
+  it("bleibt im Block, auch weit daneben und bei angeschnittenen Blöcken", () => {
+    const pattern = muster([[0, 60, 36, 90, { s: -30 }], [1800, 60, 38, 90, { s: 5000 }]])
+    expect(klingt(pattern, { tick_start: BAR, length: 2 * BAR })).toEqual([
+      [BAR, BAR + 60, 36], [3 * BAR - 1, 3 * BAR, 38], [2 * BAR - 30, 2 * BAR + 30, 36], [3 * BAR - 1, 3 * BAR, 38]])
+    expect(klingt(muster([[480, 60, 36, 90, { s: -100 }]]), { tick_start: 1000, length: 200, offset: 450 })).toEqual([[1000, 1060, 36]])
+    for (const [a, b] of klingt(muster(reihe({ s: 90 }), { grid: { steps: 16, swing: 1 } }), { tick_start: 7, length: 1000, offset: 333 })) {
+      expect(a >= 7 && a < b && b <= 1007).toBe(true)
+    }
+  })
+  it("jeder zweite Schritt kommt später, in jedem Durchlauf", () => {
+    const pattern = muster(reihe(), { grid: { steps: 16, swing: 0.5 } })
+    expect(anfaenge(pattern, { length: 2 * BAR })).toEqual(Array.from({ length: 32 }, (_, i) => i * STEP + (i % 2) * 30))
+  })
+  it("Triolen und ungerade Schrittzahl, der letzte Schritt bleibt gerade", () => {
+    const drei = Array.from({ length: 12 }, (_, i): Note => [i * 160, 50, 42, 90])
+    expect(anfaenge(muster(drei, { grid: { steps: 12, swing: 1 } }))).toEqual(drei.map(([t], i) => t + (i % 2) * 80))
+    const sieben = Array.from({ length: 7 }, (_, i): Note => [Math.round((i * BAR) / 7), 50, 42, 90])
+    anfaenge(muster(sieben, { grid: { steps: 7, swing: 1 } }))
+      .forEach((t, i) => expect(Math.abs(t - (i + (i % 2) / 2) * (BAR / 7))).toBeLessThanOrEqual(1))
+  })
+  it("die Zeile hat ihren eigenen Swing, auch 0; dazwischen bleibt die Reihenfolge", () => {
+    const grid = { steps: 16, swing: 1, rows: { 36: { swing: 0 }, 38: { swing: 0.5 }, 40: { mute: false } } }
+    expect(anfaenge(muster([36, 38, 40, 42].map((pitch): Note => [STEP, 60, pitch, 90]), { grid }))).toEqual([120, 150, 180, 180])
+    const a = anfaenge(muster(Array.from({ length: BAR }, (_, i): Note => [i, 1, 42, 90]), { grid }))
+    expect(a.every((t, i) => i === 0 || t >= a[i - 1])).toBe(true)
+    expect(a[a.length - 1]).toBeLessThan(BAR)
+  })
+  it("ohne Zusätze und mit Swing 0 ist alles wie geschrieben", () => {
+    const pattern = muster(Array.from({ length: 300 }, (_, i): Note => [(i * 37) % BAR, 1 + i, i % 128, 1 + (i % 127)]))
+    const part = { tick_start: 77, length: 5000, offset: 700 }
+    expect(klingt(pattern, part)).toEqual(klingt(pattern, part, true))
+    expect(klingt(muster([[1800, 500, 36, 90]]))).toEqual([[1800, BAR, 36]])
+  })
+})

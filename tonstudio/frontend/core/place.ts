@@ -49,9 +49,12 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
         if (tick < from || tick >= to || !(plain || falls(part.id, round, note))) continue
         const transposed = pitch + track.transpose
         if (transposed < 0 || transposed > 127) continue
+        // Swing und Verschiebung schieben eine Note höchstens bis an den Rand ihres Blocks.
+        const wanted = base + (plain ? tick : swung(pattern, tick, pitch) + (note[4]?.s ?? 0))
+        const start = Math.max(part.tick_start, Math.min(wanted, partEnd - 1))
         out.notes.push({
-          start: base + tick,
-          end: Math.min(base + tick + duration, partEnd),
+          start,
+          end: Math.min(start + duration, partEnd),
           pitch: transposed,
           velocity: Math.min(127, Math.max(1, velocity + track.velocity_offset)),
         })
@@ -72,6 +75,25 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
 function falls(partId: string, round: number, [tick, , pitch, , extra]: Note): boolean {
   const chance = extra?.p ?? 1
   return chance >= 1 || seededRandom(seedOf(`${partId}/${round}/${tick}/${pitch}`))() < chance
+}
+
+const EPS = 1e-6
+
+/**
+ * Stelle einer Note mit Swing: Jeder zweite Schritt kommt um `swing` halbe Schritte später, wie beim Quantisieren. Was
+ * dazwischen liegt, wandert anteilig mit. So überholt keine Note eine andere, und es stört nicht, dass Schritte bei
+ * krummen Teilungen auf gerundeten Ticks liegen. Bei ungerader Schrittzahl hat der letzte keinen Partner und bleibt gerade.
+ */
+function swung({ length, grid }: Pattern, tick: number, pitch: number): number {
+  const swing = grid.rows?.[pitch]?.swing ?? grid.swing
+  if (!swing) return tick
+  const step = length / grid.steps
+  const at = tick / step
+  const pair = 2 * Math.floor(at / 2 + EPS)
+  if (pair + 1 > grid.steps - 1 + EPS) return tick
+  const inside = at - pair
+  const late = swing / 2
+  return Math.round((pair + (inside < 1 ? inside * (1 + late) : 1 + late + (inside - 1) * (1 - late))) * step + EPS)
 }
 
 /** Startwert aus einem Text (FNV-1a) */
