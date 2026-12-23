@@ -10,16 +10,19 @@ import json
 import re
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
+from pydantic import (
+    BaseModel, ConfigDict, Discriminator, Field, SerializerFunctionWrapHandler, Tag, model_serializer, model_validator)
 
 from .song_model_midi import (
-    PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase)
+    PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase,
+    TrackGroup)
 
 FORMAT = "hydrahive.song"
 FORMAT_VERSION = 2
 DEFAULT_BPM = 120.0
 
 MAX_TRACKS = 64
+MAX_GROUPS = MAX_TRACKS           # leere Gruppen gibt es nicht
 MAX_NOTES = 100_000
 MAX_EVENTS = 200_000               # Regler, Tonhöhenrad usw. kommen beim Import dichter als Noten
 MAX_PARTS = 2_000
@@ -27,6 +30,7 @@ MAX_PATTERNS = 5_000
 MAX_CLIPS = 5_000
 MAX_POINTS = 20_000                # je Akkorde, Tempo- und Taktwechsel
 MAX_LOOSE_BYTES = 4_000_000        # frei geformte Teile zusammen, sie landen in jeder Version
+OPTIONAL_FIELDS = ("groups",)       # fehlen im Song, wenn sie leer sind
 MAX_DEPTH = 50                     # für frei geformte Teile (Effekte, Automation, Liedtext, Noten)
 
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
@@ -118,6 +122,7 @@ def check_limits(data: dict) -> None:
     patterns = data["patterns"].values() if isinstance(data.get("patterns"), dict) else []
     for label, count, limit in (
         ("Spuren", len(tracks), MAX_TRACKS),
+        ("Gruppen", _items(data, "groups"), MAX_GROUPS),
         ("Noten", sum(_items(p, "notes") for p in patterns), MAX_NOTES),
         ("Ereignisse", sum(_items(p, "events") for p in patterns), MAX_EVENTS),
         ("Blöcke", sum(_items(t, "parts") for t in tracks), MAX_PARTS),
@@ -147,6 +152,24 @@ def _check_map(name: str, points: list) -> None:
         raise ValueError(f"Die {name} muss aufsteigend sein, ohne doppelte Ticks")
 
 
+def _used_groups(groups: list[TrackGroup], tracks: list) -> list[TrackGroup]:
+    """Gruppen mit mindestens einer Spur. Jede steht am Stück, sonst hätte sie in der Spurliste mehrere Kopfzeilen."""
+    ids = [g.id for g in groups]
+    if len(set(ids)) < len(ids):
+        raise ValueError(f"Zwei Gruppen haben dieselbe ID {next(i for i in ids if ids.count(i) > 1)}")
+    seen: set[str] = set()
+    before = None
+    for t in tracks:
+        if t.group is not None and t.group not in ids:
+            raise ValueError(f"Spur {t.id} gehört zur Gruppe {t.group}, die im Song fehlt")
+        if t.group != before and t.group in seen:
+            raise ValueError(f"Die Spuren der Gruppe {t.group} stehen nicht beieinander")
+        before = t.group
+        if t.group is not None:
+            seen.add(t.group)
+    return [g for g in groups if g.id in seen]
+
+
 class SongIn(BaseModel):
     """Was ein Client schreiben darf. ``id``, ``format``, ``version`` setzt der Server."""
     model_config = ConfigDict(extra="ignore")
@@ -162,6 +185,7 @@ class SongIn(BaseModel):
     sections: FastList[Section] = Field(default_factory=list, max_length=200)
     patterns: FastDict[Id, Pattern] = Field(default_factory=dict)
     tracks: FastList[AnyTrack] = Field(default_factory=list)
+    groups: FastList[TrackGroup] = Field(default_factory=list)
     master: Master = Field(default_factory=Master)
     lyrics: Ref = Field(default_factory=Ref)
     score: Ref = Field(default_factory=Ref)
@@ -192,6 +216,7 @@ class SongIn(BaseModel):
         ids = [t.id for t in self.tracks]
         if len(set(ids)) < len(ids):
             raise ValueError(f"Zwei Spuren haben dieselbe ID {next(i for i in ids if ids.count(i) > 1)}")
+        self.groups = _used_groups(self.groups, self.tracks)
         for t in self.tracks:
             for part in getattr(t, "parts", ()):
                 if part.pattern_id not in self.patterns:
@@ -206,3 +231,12 @@ class SongIn(BaseModel):
             raise ValueError(f"Effekte, Automation, Liedtext und Noten sind zusammen zu groß "
                              f"(höchstens {MAX_LOOSE_BYTES // 1_000_000} MB)")
         return self
+
+    @model_serializer(mode="wrap")
+    def _without_empty(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Sonst wäre jeder ältere Song beim nächsten Speichern „geändert“."""
+        out = handler(self)
+        for field in OPTIONAL_FIELDS:
+            if not out.get(field):
+                out.pop(field, None)
+        return out

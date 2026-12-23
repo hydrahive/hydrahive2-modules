@@ -157,6 +157,62 @@ def test_karten_beginnen_bei_null_und_steigen_an(karte, ticks):
         _song_in({karte: [{"tick": t, **wert} for t in ticks]})
 
 
+# ── Gruppen ────────────────────────────────────────────────────────────────────
+
+def _gruppiert(*gruppen: str | None, groups=("g1", "g2")) -> dict:
+    """Eine Spur je Angabe, ``None`` ist ohne Gruppe."""
+    return {"tracks": [{"id": f"t{i}", "kind": "midi", **({"group": g} if g else {})} for i, g in enumerate(gruppen)],
+            "groups": [{"id": g} for g in groups]}
+
+
+def test_gruppen_schreiben_und_lesen(ws):
+    S = _songs()
+    g = {"id": "g1", "name": "Rhythmus", "color": "#f472b6", "mute": True, "solo": False}
+    s = S.create(PROJECT_ID, {**_gruppiert(None, "g1", "g1"), "groups": [g]})
+    gelesen = S.get(PROJECT_ID, s["id"])
+    assert gelesen == s and gelesen["groups"] == [g] and [t.get("group") for t in s["tracks"]] == [None, "g1", "g1"]
+    assert "group" not in s["tracks"][0]
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+
+
+def test_song_ohne_gruppe_bekommt_kein_neues_feld(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _full())
+    assert "groups" not in s and all("group" not in t for t in s["tracks"])
+    leer = {**s, "groups": [], "tracks": [{**t, "group": None} for t in s["tracks"]]}
+    assert S.save(PROJECT_ID, s["id"], leer, expected_version=1)["version"] == 1
+
+
+def test_aufgeloeste_gruppen_kommen_nicht_zurueck(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _gruppiert("g1", "g1", groups=["g1"]))
+    ohne = {k: v for k, v in s.items() if k != "groups"}
+    ohne["tracks"] = [{k: v for k, v in t.items() if k != "group"} for t in s["tracks"]]
+    s2 = S.save(PROJECT_ID, s["id"], ohne, expected_version=1)
+    assert s2["version"] == 2 and "groups" not in s2 and "groups" not in S.get(PROJECT_ID, s["id"])
+    assert S.restore_version(PROJECT_ID, s["id"], 1, expected_version=2)["groups"] == s["groups"]
+
+
+def test_leere_gruppen_werden_nicht_gespeichert():
+    assert [g["id"] for g in _song_in(_gruppiert("g2"))["groups"]] == ["g2"]
+    assert "groups" not in _song_in(_gruppiert(None))
+
+
+@pytest.mark.parametrize("body, meldung", [
+    (_gruppiert("g1", None, "g1"), "nicht beieinander"),
+    (_gruppiert("g1", "g2", "g1"), "nicht beieinander"),
+    (_gruppiert("g3"), "die im Song fehlt"),
+    (_gruppiert("g1", groups=["g1", "g1"]), "dieselbe ID g1"),
+    (_gruppiert("g1", groups=[f"g{i}" for i in range(65)]), "Zu viele Gruppen"),
+    ({**_gruppiert("g1"), "groups": [{"id": "g1", "color": "rot"}]}, "color"),
+    ({**_gruppiert("g1"), "groups": [{"id": "g1", "name": "x" * 121}]}, "name"),
+    ({**_gruppiert("g1"), "groups": [{"id": ""}]}, "id"),
+])
+def test_kaputte_gruppen_werden_abgelehnt(body, meldung):
+    with pytest.raises(ValueError, match=meldung):
+        _song_in(body)
+
+
 # ── Noten, Ereignisse, Blöcke ──────────────────────────────────────────────────
 
 def _mit(note=None, event=None) -> dict:

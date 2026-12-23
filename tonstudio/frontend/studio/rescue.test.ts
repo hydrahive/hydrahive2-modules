@@ -187,3 +187,17 @@ it.each(["kaputt", "haengt"] as const)("Browserspeicher %s: Öffnen, Ändern und
   await vi.advanceTimersByTimeAsync(3000)
   expect(s()).toMatchObject({ status: "saved", song: { title: "Neu" } })
 })
+
+it("prüft Gruppen: vorhanden, einmalig, Spuren beieinander", () => {
+  const spur = (id: string, group?: string) => ({
+    id, name: id, role: "full", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "audio", clips: [], ...(group && { group }),
+  })
+  const g = (id: string) => ({ id, name: "", color: null, mute: false, solo: false })
+  const mit = (groups: unknown, ...tracks: unknown[]) => isSong({ ...lied(), tracks, groups })
+  expect(mit([g("g1"), g("g2")], spur("a", "g1"), spur("b", "g1"), spur("c"), spur("d", "g2"))).toBe(true)
+  expect(mit([g("g1")], spur("a", "g1"), spur("b"), spur("c", "g1"))).toBe(false)
+  expect(mit([g("g1")], spur("a", "g2"))).toBe(false)
+  expect(mit(undefined, spur("a", "g1"))).toBe(false)
+  expect(mit([g("g1"), g("g1")], spur("a", "g1"))).toBe(false)
+  expect(mit([{ ...g("g1"), mute: 1 }], spur("a", "g1"))).toBe(false)
+})
