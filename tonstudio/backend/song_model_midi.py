@@ -8,9 +8,9 @@ in Datei und Übertragung klein bleiben:
 """
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, FailFast, Field, WrapValidator, model_validator
 
 PPQ = 480
 MAX_TICK = 1_000_000_000          # rund 290 Stunden bei 120 BPM; hält Rechnungen im Browser exakt
@@ -20,6 +20,24 @@ Length = Annotated[int, Field(ge=1, le=MAX_TICK)]
 Midi7 = Annotated[int, Field(ge=0, le=127)]
 Id = Annotated[str, Field(min_length=1, max_length=64)]
 Role = Literal["full", "vocals", "drums", "bass", "other", "fx", "guide"]
+
+
+def _entry_by_entry(value: Any, handler: Any) -> Any:
+    if not isinstance(value, dict):
+        return handler(value)
+    out: dict = {}
+    for k, v in value.items():
+        out.update(handler({k: v}))
+    return out
+
+
+# Jede Liste und jedes Wörterbuch im Song hört beim ersten kaputten Eintrag auf. Sonst sammelt pydantic alle Fehler:
+# 200.000 kaputte Ereignisse (1,4 MB) kosteten 2,3 GB Speicher. ``FailFast`` gilt für Wörterbücher erst ab
+# pydantic 2.14, ältere brechen damit schon beim Laden ab. Deshalb prüft ``FastDict`` Eintrag für Eintrag.
+T = TypeVar("T")
+K = TypeVar("K")
+FastList = Annotated[list[T], FailFast()]
+FastDict = Annotated[dict[K, T], WrapValidator(_entry_by_entry)]
 
 
 class NoteExtra(TypedDict, total=False):
@@ -68,8 +86,8 @@ class Pattern(BaseModel):
     kind: Literal["notes", "drums"] = "notes"
     length: Length
     grid: Grid = Field(default_factory=Grid)
-    notes: list[Note] = Field(default_factory=list)
-    events: list[Event] = Field(default_factory=list)
+    notes: FastList[Note] = Field(default_factory=list)
+    events: FastList[Event] = Field(default_factory=list)
 
 
 class Part(BaseModel):
@@ -105,9 +123,9 @@ class TrackBase(BaseModel):
     pan: float = Field(default=0.0, ge=-1.0, le=1.0)
     mute: bool = False
     solo: bool = False
-    inserts: list[dict[str, Any]] = Field(default_factory=list, max_length=64)
-    sends: dict[str, float] = Field(default_factory=dict)
-    automation: list[dict[str, Any]] = Field(default_factory=list)
+    inserts: FastList[dict[str, Any]] = Field(default_factory=list, max_length=64)
+    sends: FastDict[str, float] = Field(default_factory=dict)
+    automation: FastList[dict[str, Any]] = Field(default_factory=list)
 
 
 class MidiTrack(TrackBase):
@@ -117,7 +135,7 @@ class MidiTrack(TrackBase):
     transpose: int = Field(default=0, ge=-127, le=127)
     velocity_offset: int = Field(default=0, ge=-127, le=127)
     delay_ms: float = Field(default=0.0, ge=-1000, le=1000)
-    parts: list[Part] = Field(default_factory=list)
+    parts: FastList[Part] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod

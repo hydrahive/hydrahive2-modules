@@ -101,13 +101,14 @@ class Engine implements StudioEngine {
     const failure = loads.find((l) => l.failed !== null)
     let switched = loads.some((l) => l.reset)
     // Vor dem Instrumentwechsel: Bis die neuen Klänge bereit sind, spielt die Spur mit dem alten weiter. Hat eine neue
-    // Bank im Lauf alle Kanäle zurückgesetzt, geht das nicht: Dann zählt, dass sofort wieder das richtige Instrument klingt.
-    if (!switched || !this.busy()) {
-      const done = await Promise.race([this.preload(tracks, slots), this.aborted]).catch(() => true)
+    // Bank im Lauf alle Kanäle zurückgesetzt, geht das nicht: Die Regler des Songs fehlen, bis dieser Aufruf fertig ist.
+    const later = switched && this.busy()
+    if (!later) {
+      const done = await this.preload(tracks, slots)
       if (this.disposed) return false
       if (!done) {                          // der neuere Stand macht weiter
         if (failure) throw failure.failed
-        return false
+        return switched
       }
     }
 
@@ -125,6 +126,8 @@ class Engine implements StudioEngine {
       voice.slot = slot
       this.voices.set(t.id, voice)
     }
+    // Nachholen, ohne den Aufrufer warten zu lassen. Ein neuerer Stand bricht es ab und entpackt selbst.
+    if (later) this.queue = this.queue.then(() => this.preload(tracks, slots))
     if (failure) throw failure.failed
     return switched
   }
@@ -133,8 +136,13 @@ class Engine implements StudioEngine {
     return [...this.synths.values()].some((s) => s.busy)
   }
 
-  /** Nacheinander, denn alle Instanzen rechnen im selben Audio-Thread. Kommt ein neuer Stand, übernimmt der. */
-  private async preload(tracks: EngineTrack[], slots: ReadonlyMap<string, ChannelSlot>): Promise<boolean> {
+  /** Gibt `false` zurück, wenn ein neuerer Stand übernimmt. Scheitert es, entpackt eben der erste Anschlag. */
+  private preload(tracks: EngineTrack[], slots: ReadonlyMap<string, ChannelSlot>): Promise<boolean> {
+    return Promise.race([this.unpack(tracks, slots), this.aborted]).catch(() => true)
+  }
+
+  /** Nacheinander, denn alle Instanzen rechnen im selben Audio-Thread. */
+  private async unpack(tracks: EngineTrack[], slots: ReadonlyMap<string, ChannelSlot>): Promise<boolean> {
     const stale = () => this.disposed || tracks !== this.latest
     for (const t of tracks) {
       const events = this.events.get(t.id)

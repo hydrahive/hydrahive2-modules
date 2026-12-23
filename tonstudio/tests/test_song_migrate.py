@@ -102,6 +102,43 @@ def test_angehobener_song_besteht_die_pruefung_unveraendert(alt):
     assert {k: neu[k] for k in geprueft} == geprueft
 
 
+def _gleiche_ids(*ids: str) -> dict:
+    spur = _v1()["tracks"][0]
+    return _v1(tracks=[{**spur, "id": i, "name": f"Spur {n}"} for n, i in enumerate(ids)])
+
+
+@pytest.mark.parametrize("ids,erwartet", [
+    (["t", "t", "t"], ["t", "t-2", "t-3"]),
+    (["t", "t", "t-2", "t-2"], ["t", "t-3", "t-2", "t-2-2"]),        # vorhandene IDs behält ihr Besitzer
+    (["x" * 64, "x" * 64], ["x" * 64, "x" * 62 + "-2"]),             # höchstens 64 Zeichen
+    (["a", "b"], ["a", "b"]),
+])
+def test_doppelte_spur_ids_werden_beim_anheben_eindeutig(ids, erwartet):
+    """v1 prüfte das nicht, v2 lehnt es ab. Die erste Spur behält ihre ID, Verweise darauf gelten also weiter."""
+    from backend.song_migrate import upgrade
+    from backend.song_model import SongIn
+    alt = _gleiche_ids(*ids)
+    vorher = copy.deepcopy(alt)
+    neu = upgrade(alt)
+    assert [t["id"] for t in neu["tracks"]] == erwartet and alt == vorher
+    assert [{**t, "id": 0} for t in SongIn.model_validate(neu).model_dump(mode="json")["tracks"]] == \
+        [{**t, "id": 0} for t in neu["tracks"]], "außer der ID bleibt jede Spur gleich"
+
+
+def test_route_v1_mit_doppelter_spur_id_speichern_und_zurueckholen(client, auth_headers, ws):
+    sid = "d" * 32
+    f = _lege_ab(ws, {**_gleiche_ids("t", "t"), "id": sid})
+    vorher = _sha(f)
+    song = client.get(f"{P}/songs/{sid}", headers=auth_headers).json()
+    r = client.put(f"{P}/songs/{sid}", json={**song, "expected_version": 7}, headers=auth_headers)
+    assert r.status_code == 200, r.json()
+    assert r.json()["version"] == 8 and r.json()["tracks"] == song["tracks"]
+    assert _sha(f.parent / "versions" / "7.json") == vorher, "der v1-Stand bleibt unverändert"
+    r = client.post(f"{P}/songs/{sid}/versions/7/restore", json={"expected_version": 8}, headers=auth_headers)
+    assert r.status_code == 200, r.json()
+    assert [(t["id"], t["name"]) for t in r.json()["tracks"]] == [("t", "Spur 0"), ("t-2", "Spur 1")]
+
+
 # ── Ablage ─────────────────────────────────────────────────────────────────────
 
 def test_lesen_hebt_an_ohne_die_datei_zu_aendern(ws):

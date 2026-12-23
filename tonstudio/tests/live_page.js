@@ -136,6 +136,25 @@ window.run = {
     return schluss(a, { pegel: pegel.map((v) => db(v, pegel[1])) })
   },
 
+  /**
+   * Die Orgel wechselt im Song bei 1 s zum Klavier. Kurz davor kommt eine neue Klangbank dazu, und noch während sie im
+   * Worklet lädt, folgt der Stopp. Danach hält die Orgel den Ton wieder, das Klavier klänge aus.
+   */
+  async stoppBeimLaden() {
+    const orgel = { program: 19 }, p = { a: muster([[0, 400, 57, 100]], [[960, "program", 0]]) }
+    const a = await aufbau(lied([spur("a", "a", orgel)], p))
+    const at = await start(a, 0), bank = [...a.engine.synths.values()][0].synth.soundBankManager, laden = bank.addSoundBank.bind(bank)
+    let rest = null
+    bank.addSoundBank = (...x) => { const fertig = laden(...x); a.t.stop(); return fertig.then(() => { rest = at + 1 - a.ctx.currentTime }) }
+    await a.bis(at + 0.88)
+    a.t.setSong(lied([spur("a", "a", orgel), spur("b", null, { soundfont: EIGEN })], p))
+    await a.t.ready
+    await a.bis(at + 1.3)
+    a.engine.noteOn("a", 84, 110); await wait(200)
+    const anfang = a.engine.level("a"); await wait(1500)
+    return schluss(a, { rest, haelt: a.engine.level("a") / anfang })
+  },
+
   /** Eine einzelne lange Note, der Stopp kommt je Versuch etwas anders um ihren Einsatz herum. Danach folgt nichts mehr. */
   async augenblick() {
     const a = await aufbau(lied([spur("a", null, ORGEL)], {})), rest = []

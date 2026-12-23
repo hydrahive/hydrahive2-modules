@@ -12,7 +12,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
 
-from .song_model_midi import PPQ, Chord, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase
+from .song_model_midi import (
+    PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase)
 
 FORMAT = "hydrahive.song"
 FORMAT_VERSION = 2
@@ -56,7 +57,7 @@ class Clip(BaseModel):
 class Track(TrackBase):
     """Audiospur."""
     kind: Literal["audio"] = "audio"
-    clips: list[Clip] = Field(default_factory=list)
+    clips: FastList[Clip] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -154,13 +155,13 @@ class SongIn(BaseModel):
     # Anzeige-Werte: folgen immer dem ersten Eintrag der Karten
     bpm: float | None = Field(default=None, gt=0, le=400)
     time_signature: str = Field(default="4/4", pattern=r"^\d{1,2}/\d{1,2}$")
-    tempo_map: list[TempoPoint]
-    signature_map: list[SignaturePoint]
+    tempo_map: FastList[TempoPoint]
+    signature_map: FastList[SignaturePoint]
     key: str | None = Field(default=None, max_length=40)
-    chords: list[Chord] = Field(default_factory=list)
-    sections: list[Section] = Field(default_factory=list, max_length=200)
-    patterns: dict[Id, Pattern] = Field(default_factory=dict)
-    tracks: list[AnyTrack] = Field(default_factory=list)
+    chords: FastList[Chord] = Field(default_factory=list)
+    sections: FastList[Section] = Field(default_factory=list, max_length=200)
+    patterns: FastDict[Id, Pattern] = Field(default_factory=dict)
+    tracks: FastList[AnyTrack] = Field(default_factory=list)
     master: Master = Field(default_factory=Master)
     lyrics: Ref = Field(default_factory=Ref)
     score: Ref = Field(default_factory=Ref)

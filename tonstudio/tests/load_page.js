@@ -229,6 +229,32 @@ window.run = {
     return o
   },
 
+  /**
+   * Wie `wechsel`, aber zugleich kommt eine neue Klangbank dazu. Sie setzt alle Kanäle zurück, deshalb gelten die neuen
+   * Instrumente sofort und ihre Klänge werden im Lauf entpackt. `nachgeholt`: Millisekunden, bis das fertig ist.
+   */
+  async wechselMitBank(vorher) {
+    const a = await aufbau(), aussetzer = () => a.ctx.playbackStats.underrunEvents, von = DICHT - vorher - 2.5
+    const neu = { ...a.s, tracks: a.s.tracks.map((t, i) => ({ ...t, instrument: { ...t.instrument, ...(i < 14 ? { program: 17 + i } : i === 14 ? { soundfont: EIGEN, program: 0 } : {}) } })) }
+    await a.t.play(von * TPS)
+    while (a.t.position() < (DICHT - vorher) * TPS) await wait(5)
+    const n = aussetzer(), t0 = performance.now(), at = a.ctx.currentTime - (a.t.position() / TPS - von)
+    a.t.setSong(neu)
+    await a.t.ready
+    const ms = Math.round(performance.now() - t0), dann = a.t.position() / TPS
+    await a.engine.queue
+    const nachgeholt = Math.round(performance.now() - t0) - ms
+    while (a.t.position() < (DICHT + 3) * TPS) await wait(20)
+    await wait(1200)
+    // Ab einer halben Sekunde nach dem Wechsel klingt es wie der Render des neuen Songs, auch während des Entpackens
+    const ab = dann + 0.5, dauer = DICHT + 2.5 - ab, live = a.rec.cut(at + ab - von, dauer), render = await renderSong(neu, von, DICHT + 2.5), db = [], f = SR / 10
+    const r = render.map((d) => d.slice(Math.round((ab - von) * SR)))
+    for (let i = 0; i + f <= live[0].length; i += f) db.push(Math.abs(20 * Math.log10(both(live, i, i + f) / both(r, i, i + f))))
+    const o = { aussetzer: aussetzer() - n, ms, nachgeholt, late: a.t.stats.late, fehlendeBloecke: a.rec.missing(), dbAbweichung: Math.max(...db) }
+    await a.ende()
+    return o
+  },
+
   /** Gegenprobe: Steht die Seite länger als die Vorausschau, muss die Messung es zeigen. */
   async gegenprobe(ms) {
     const a = await aufbau()
