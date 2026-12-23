@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from . import providers, storage
-from ._ffprobe import probe_audio
+from ._ffprobe import probe_audio, run
 from .library import _read_sidecar, write_sidecar
 from .uploads import UploadRejected, display_name
 
@@ -26,8 +26,10 @@ logger = logging.getLogger(__name__)
 MIN_S, MAX_S = 3.0, 307.0
 MAX_RUNNING = 4
 KEEP = 20
+MAX_CONVERTING = 2
 
 _jobs: dict[str, dict[str, dict]] = {}
+_converting = asyncio.Semaphore(MAX_CONVERTING)          # weitere Vorlagen warten, sonst liefe je Upload ein ffmpeg
 _tasks: set[asyncio.Task] = set()          # sonst räumt Python laufende Aufträge weg
 
 
@@ -41,15 +43,22 @@ def _now() -> str:
 
 async def _to_mp3(wav: Path, mp3: Path) -> bool:
     # ``-f wav``: Sonst öffnete ffmpeg auch Wiedergabelisten, die auf andere Dateien oder Adressen zeigen.
-    proc = await asyncio.create_subprocess_exec(
-        "ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "wav", "-i", str(wav), "-t", str(MAX_S + 1), "-vn", "-ac", "2",
-        "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", str(mp3),
-        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-    return await proc.wait() == 0
+    try:
+        code, _ = await run(
+            "ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "wav", "-i", str(wav), "-t", str(MAX_S + 1), "-vn", "-ac", "2",
+            "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", str(mp3))
+    except TimeoutError:
+        return False
+    return code == 0
 
 
 async def add_template(project_id: str, filename: str, source: BinaryIO, *, user: str) -> dict:
     clip = storage.clips_dir(project_id) / f"{storage.new_id()}.mp3"
+    async with _converting:
+        return await _convert(project_id, clip, filename, source, user)
+
+
+async def _convert(project_id: str, clip: Path, filename: str, source: BinaryIO, user: str) -> dict:
     with tempfile.TemporaryDirectory(prefix="tonstudio-") as tmp:
         wav, mp3 = Path(tmp) / "vorlage.wav", Path(tmp) / "vorlage.mp3"
 

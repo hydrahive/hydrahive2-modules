@@ -188,3 +188,57 @@ def test_ablehnungen_haben_einen_code_und_werden_nicht_wiederholt(http, status, 
     with pytest.raises(ProviderError) as e:
         _arrange()
     assert e.value.code == code and seen["n"] == 1
+
+
+# ── Zeitgrenze und Andrang ─────────────────────────────────────────────────────
+
+@pytest.fixture
+def haengt(monkeypatch, tmp_path):
+    """ffmpeg und ffprobe, die nie fertig werden. Jeder Start hinterlässt seine Prozessnummer."""
+    for name in ("ffmpeg", "ffprobe"):
+        f = tmp_path / name
+        f.write_text(f'#!/bin/sh\necho $$ >> {tmp_path}/pids\nexec sleep 20\n')
+        f.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    return tmp_path / "pids"
+
+
+def _lebt(pid: str) -> bool:
+    import os
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_haengendes_ffmpeg_wird_beendet(client, auth_headers, ws, haengt, monkeypatch):
+    from backend import _ffprobe
+    monkeypatch.setattr(_ffprobe, "TIMEOUT_S", 0.3)
+    start = time.monotonic()
+    r = _template(client, auth_headers)
+    assert r.status_code == 400 and time.monotonic() - start < 5
+    r = client.post(f"{P}/library/upload", files={"file": ("a.wav", _wav(), "audio/wav")}, headers=auth_headers)
+    assert r.status_code == 400
+    pids = haengt.read_text().split()
+    assert len(pids) == 2 and not any(_lebt(p) for p in pids)
+    assert not list((ws / "tonstudio" / "clips").glob("*.*"))
+
+
+def test_hoechstens_zwei_umwandlungen_zugleich(ws, monkeypatch):
+    from backend import produce
+    offen = {"jetzt": 0, "meist": 0}
+
+    async def langsam(wav, mp3):
+        offen["jetzt"] += 1
+        offen["meist"] = max(offen["meist"], offen["jetzt"])
+        await asyncio.sleep(0.05)
+        offen["jetzt"] -= 1
+        return False
+    monkeypatch.setattr(produce, "_to_mp3", langsam)
+
+    async def alle():
+        monkeypatch.setattr(produce, "_converting", asyncio.Semaphore(produce.MAX_CONVERTING))          # gehört zu dieser Schleife
+        return await asyncio.gather(*(produce.add_template(PROJECT_ID, "a.wav", io.BytesIO(b"x"), user="testuser") for _ in range(6)),
+                                    return_exceptions=True)
+    assert len(asyncio.run(alle())) == 6 and offen["meist"] == 2

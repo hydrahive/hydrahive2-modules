@@ -9,14 +9,29 @@ import json
 from pathlib import Path
 
 
+TIMEOUT_S = 60.0
+
+
+async def run(*args: str) -> tuple[int, bytes]:
+    """Startet ein Programm und liefert Rückgabewert und Ausgabe. Dauert es zu lange oder bricht der Aufrufer ab, wird
+    es beendet (``TimeoutError``)."""
+    proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), TIMEOUT_S)
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+    return proc.returncode or 0, out
+
+
 async def probe_audio(path: Path) -> dict | None:
     """``{"duration", "codec", "sample_rate", "channels"}`` oder ``None``, wenn es kein lesbares Audio ist."""
-    proc = await asyncio.create_subprocess_exec(
-        "ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path),
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-    )
-    out, _ = await proc.communicate()
-    if proc.returncode != 0:
+    try:
+        code, out = await run("ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path))
+    except TimeoutError:
+        return None
+    if code != 0:
         return None
     try:
         data = json.loads(out.decode("utf-8", "replace"))
