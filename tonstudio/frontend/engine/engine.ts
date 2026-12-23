@@ -41,10 +41,13 @@ class Engine implements StudioEngine {
   private readonly voices = new Map<string, Voice>()
   /** Änderungen laufen nacheinander, auch wenn eine Klangbank noch lädt. */
   private queue: Promise<unknown> = Promise.resolve()
-  /** Zuletzt gewünschter Stand. Gilt für die Kanalzüge sofort, für die Klänge nach dem Laden. */
+  /** Zuletzt gewünschter Stand. Überholte Aufrufe werden übersprungen. */
   private latest: EngineTrack[] = []
-  private audible = new Set<string>()
+  /** Mischung des neuesten Aufrufs. Ein älterer, der noch auf eine Klangbank wartet, darf sie nicht zurücknehmen. */
+  private mix = new Map<string, StripSettings>()
   private disposed = false
+  private abort = (_reason: Error): void => undefined
+  private readonly aborted: Promise<never>
 
   constructor(ctx: AudioContext, lib: SpessaLib, loadBank: LoadBank) {
     this.ctx = ctx
@@ -52,24 +55,24 @@ class Engine implements StudioEngine {
     this.loadBank = loadBank
     this.output = new GainNode(ctx)
     this.output.connect(ctx.destination)
+    this.aborted = new Promise<never>((_, reject) => { this.abort = reject })
+    this.aborted.catch(() => undefined)
   }
 
   setTracks(tracks: EngineTrack[]): Promise<boolean> {
+    if (this.disposed) return Promise.resolve(false)
     this.latest = tracks
-    this.audible = audibleIds(tracks)
-    const wanted = new Map(tracks.map((t) => [t.id, t]))
-    for (const [id, { strip }] of this.voices) {
-      const t = wanted.get(id)
-      if (t) strip.set(this.settings(t))
-      else strip.mute()
+    // Sofort: Löschen, Stumm, Solo und Lautstärke warten nicht auf eine Klangbank.
+    const audible = audibleIds(tracks)
+    this.mix = new Map(tracks.map((t) => [t.id, { gainDb: t.gainDb, pan: t.pan, audible: audible.has(t.id) }]))
+    for (const [id, voice] of [...this.voices]) {
+      const settings = this.mix.get(id)
+      if (settings) voice.strip.set(settings)
+      else this.remove(id)
     }
     const run = this.queue.then(() => this.apply(tracks))
     this.queue = run.catch(() => undefined)
     return run
-  }
-
-  private settings(t: EngineTrack): StripSettings {
-    return { gainDb: t.gainDb, pan: t.pan, audible: this.audible.has(t.id) }
   }
 
   private async apply(tracks: EngineTrack[]): Promise<boolean> {
@@ -85,20 +88,23 @@ class Engine implements StudioEngine {
     const loads = await Promise.all([...groups].map(([instance, group]) => {
       const synth = this.synths.get(instance) ?? new SynthInstance(this.ctx, this.lib)
       this.synths.set(instance, synth)
-      return synth.loadBanks(group.map((t) => t.soundfont), this.loadBank)
-    }))
+      return synth.loadBanks(group.map((t) => t.soundfont), this.load)
+    })).catch((e) => {
+      if (this.disposed) return []          // Beim Aufräumen meldet die Bibliothek offene Anfragen als Fehler
+      throw e
+    })
     if (this.disposed) return false
 
     let switched = loads.some((l) => l.reset)
-    // Während des Ladens kann ein neuerer Stand gekommen sein: Seine Lautstärken gelten schon
-    const wanted = new Map(this.latest.map((t) => [t.id, t]))
     for (const t of tracks) {
+      const settings = this.mix.get(t.id)
+      if (!settings) continue               // inzwischen gelöscht
       const slot = slots.get(t.id)!
       const synth = this.synths.get(slot.instance)!
       switched = synth.setInstrument(slot.channel, t) || switched
       let voice = this.voices.get(t.id)
       if (!voice) {
-        voice = { slot, synth, strip: new Strip(this.ctx, this.output, this.settings(wanted.get(t.id) ?? t)) }
+        voice = { slot, synth, strip: new Strip(this.ctx, this.output, settings) }
         synth.connect(slot.channel, voice.strip.input)
       }
       voice.slot = slot
@@ -107,6 +113,12 @@ class Engine implements StudioEngine {
     const failure = loads.find((l) => l.failed !== null)
     if (failure) throw failure.failed
     return switched
+  }
+
+  /** Laden, das `dispose` abbricht. Der Download selbst läuft im Hintergrund aus und landet im Browser-Speicher. */
+  private readonly load: LoadBank = async (id) => {
+    if (this.disposed) throw new EngineError("soundfont_unavailable")
+    return Promise.race([this.loadBank(id), this.aborted])
   }
 
   private remove(id: string): void {
@@ -148,7 +160,8 @@ class Engine implements StudioEngine {
   async dispose(): Promise<void> {
     if (this.disposed) return
     this.disposed = true
-    // Bricht auch ein laufendes Laden ab, auf das die Warteschlange sonst noch wartet
+    // Beides bricht ab, worauf die Warteschlange sonst noch wartet: den Download und Anfragen an den Worklet
+    this.abort(new EngineError("soundfont_unavailable"))
     for (const synth of this.synths.values()) synth.destroy()
     await this.queue
     for (const v of this.voices.values()) v.strip.dispose()

@@ -47,7 +47,8 @@ def label_version(project_id: str, song_id: str, version: int, body: VersionLabe
 
 @router.post(BASE + "/{version}/restore")
 def restore_version(project_id: str, song_id: str, version: int, body: VersionRestoreIn, auth: _http.Auth) -> dict:
-    """Alten Stand als neue Version speichern. Der bisherige bleibt in der Liste."""
+    """Alten Stand als neue Version speichern. Der bisherige bleibt in der Liste.
+    ``soundfonts_replaced`` nennt Spuren, deren Klangbank fehlt und die jetzt die mitgelieferte benutzen."""
     _http.guard(auth[0], project_id)
     _http.song_or_404(project_id, song_id)
     try:

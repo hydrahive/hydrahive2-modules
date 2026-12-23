@@ -16,6 +16,8 @@ const JUST_DUE_S = 0.05
 const AFTER_DUE_S = 0.02
 /** Etwas mehr als ein Rechenblock des Worklets (128 Werte) */
 const BLOCK_S = 0.005
+/** So lange gilt eine Klangbank als nicht ladbar. Sonst löst jeder Lautstärke-Zug einen neuen Versuch aus. */
+const RETRY_MS = 5000
 
 const CC_BANK = 0
 const CC_SOUND_OFF = 120
@@ -33,6 +35,7 @@ const CHANNEL_DEFAULTS: [number, number][] = [
 export class SynthInstance {
   private readonly synth: Synth
   private readonly banks = new Map<string, number>()
+  private readonly failed = new Map<string, { error: unknown; at: number }>()
   /** Zuletzt gesetztes Instrument je Kanal. So stört ein Lautstärke-Zug keinen Instrumentwechsel im Song. */
   private readonly applied = new Map<number, Patch>()
   private readonly offsets = new Map<number, number>()
@@ -62,6 +65,11 @@ export class SynthInstance {
     await this.synth.isReady
     for (const id of wanted) {
       if (this.banks.has(id)) continue
+      const before = this.failed.get(id)
+      if (before && Date.now() - before.at < RETRY_MS) {
+        failed ??= before.error
+        continue
+      }
       try {
         const file = await load(id)
         // Eine neue Bank setzt alle Kanäle der Instanz zurück: Instrumente danach neu setzen.
@@ -71,8 +79,11 @@ export class SynthInstance {
         // Kopie, weil der Worklet den Puffer übernimmt und er danach leer ist
         await this.synth.soundBankManager.addSoundBank(file.slice(0), id, offset)
         this.banks.set(id, offset)
+        this.failed.delete(id)
       } catch (e) {
-        failed ??= e instanceof EngineError ? e : new EngineError("soundfont_unavailable", e)
+        const error = e instanceof EngineError ? e : new EngineError("soundfont_unavailable", e)
+        this.failed.set(id, { error, at: Date.now() })
+        failed ??= error
       }
     }
     // Ganz ohne Bank bliebe die Instanz stumm: dann spielt die mitgelieferte als Ersatz.
@@ -86,6 +97,7 @@ export class SynthInstance {
       if (offset === 0 || wanted.has(id)) continue
       await this.synth.soundBankManager.deleteSoundBank(id)
       this.banks.delete(id)
+      this.applied.clear()                  // auch das setzt alle Kanäle zurück
       return offset
     }
     throw new EngineError("soundfont_unavailable")

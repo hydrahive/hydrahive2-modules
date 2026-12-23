@@ -1,8 +1,8 @@
 {
   "id": "tonstudio",
   "name": "Tonstudio",
-  "version": "0.3.2",
-  "description": "Songs mit KI erzeugen, arrangieren, mischen und exportieren – projektgebunden, mit austauschbaren Musik-Modellen (Lyria über OpenRouter, später lokal ACE-Step). M1: Songs, Bibliothek und Clips erzeugen.",
+  "version": "0.4.0",
+  "description": "Musik-Clips mit KI erzeugen (Lyria über OpenRouter), eigene Audiodateien hochladen und Songs verwalten, je Projekt. Klangmotor und Song-Format für das MIDI-Studio sind eingebaut, die Oberfläche zum Bearbeiten folgt.",
   "icon": "AudioLines",
   "nav_group": "working",
   "permissions": [],

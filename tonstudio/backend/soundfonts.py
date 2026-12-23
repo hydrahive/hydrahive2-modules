@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO
 
+from python_multipart.exceptions import FormParserError
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException
@@ -55,7 +56,7 @@ async def read_upload(request: Request) -> AsyncIterator[UploadFile]:
 
     try:
         form = await Request(request.scope, limited).form(max_files=1, max_fields=5)
-    except (MultiPartException, HTTPException) as e:
+    except (MultiPartException, HTTPException, FormParserError) as e:      # Starlette < 1.8 reicht den Letzten durch
         raise SoundfontError("Die Übertragung ist unvollständig oder ungültig") from e
     try:
         file = form.get("file")

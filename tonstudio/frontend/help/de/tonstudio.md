@@ -21,13 +21,16 @@ Die Seite hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die **
 
 ### Songs
 - Gib einen Namen in das Feld „Titel des Songs“ ein und klicke auf **Neuer Song**.
-- In der Liste steht zu jedem Song die Zahl der Spuren und, falls gesetzt, Tempo (BPM) und Tonart.
+- In der Liste steht zu jedem Song das Tempo (BPM), die Zahl der Spuren und, falls gesetzt, die Tonart.
+  Neue Songs haben immer ein Tempo: 120 BPM. Ändern lässt es sich auf dieser Seite noch nicht.
+- Ältere Songs bleiben erhalten. War dort kein Tempo gesetzt, steht auch keins in der Liste. Erst beim nächsten
+  Speichern, zum Beispiel beim Umbenennen, bekommen sie 120 BPM.
 - Mit dem Stift (**Umbenennen**) gibst du einem Song einen neuen Titel.
 - Mit dem Mülleimer (**In den Papierkorb**) legst du einen Song nach einer Rückfrage in den Papierkorb.
   Gibt es dort Songs, erscheint unter der Liste „Papierkorb (Anzahl)“. Ein Klick klappt ihn auf, mit
   **Wiederherstellen** holst du einen Song zurück.
-- Das Tonstudio ist in seiner ersten Etappe: Songs lassen sich anlegen und verwalten, eine Zeitachse zum
-  Anordnen und Mischen gibt es hier noch nicht. Das steht auch als Hinweis unter der Projektauswahl.
+- Songs lassen sich zurzeit nur anlegen und verwalten. Noten eingeben, Spuren anordnen, einen Song abspielen und
+  mischen geht auf dieser Seite noch nicht. Das steht auch als Hinweis unter der Projektauswahl.
 
 ### Bibliothek
 - Hier liegen alle Audiodateien des Projekts als kleine Kacheln, gegliedert nach Herkunft:
@@ -87,4 +90,4 @@ Die Seite hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die **
 - Das Modul **Studio** beschreibt sich selbst als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“.
   Clips aus dem Tonstudio erscheinen dort automatisch in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.3.2, 22.11.2026*
+*Stand: Tonstudio 0.4.0, 23.12.2026*
