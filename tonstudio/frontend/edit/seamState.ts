@@ -57,7 +57,7 @@ const isDrumParam = (key: string) => /^n(2[4-689]|3[01]),/.test(key)
 const PASSING = new Set([84, 96, 97])
 
 /** Fasst den Stand aus `stateAt` zusammen: Dort stehen Bank, Programm und (N)RPN noch als Folge von Ereignissen. */
-function controlsOf(track: MidiTrack, events: readonly MidiEvent[]): Controls {
+export function controlsOf(track: MidiTrack, events: readonly MidiEvent[]): Controls {
   const { bank, program } = track.instrument
   const out: Controls = {
     values: new Map(), bank: [bank & 127, bank >> 7], sound: [bank & 127, bank >> 7, program], params: new Map(),
@@ -107,13 +107,13 @@ const differingParams = (a: Controls, b: Controls) =>
   [...new Set([...a.params.keys(), ...b.params.keys()])].filter((key) => !equal(paramOf(a, key), paramOf(b, key)))
 
 /** Stand vor und nach den eigenen Reglern, die genau auf der Stelle liegen */
-interface Moment {
+export interface Moment {
   before: Controls
   after: Controls
 }
 
 /** Ereignisse, die `now` auf den Stand `want` bringen. Was die Stelle ohnehin selbst einstellt, bleibt weg. */
-function transition(now: Moment, want: Moment): MidiEvent[] {
+export function transition(now: Moment, want: Moment): MidiEvent[] {
   const open = new Set(differing(now.after, want.after))
   const soundOpen = !sameSound(now.after, want.after)
   if (open.size === 0 && !soundOpen && differingParams(now.after, want.after).length === 0
@@ -164,7 +164,7 @@ function transition(now: Moment, want: Moment): MidiEvent[] {
 }
 
 /** Regler einer Spur in Ticks statt Sekunden, zur selben Zeit in der Reihenfolge der Blöcke */
-function eventsOf(patterns: Song["patterns"], track: MidiTrack, parts: Part[]): FlatEvent[] {
+export function eventsOf(patterns: Song["patterns"], track: MidiTrack, parts: Part[]): FlatEvent[] {
   const silent = Object.fromEntries(parts.map((p) => [p.pattern_id, { ...patterns[p.pattern_id], notes: [] }]))
   return placeTrack(silent, { ...track, parts }, new Budget()).events
     .map(({ tick, event }): FlatEvent => ({ time: tick, type: "event", event })).sort((a, b) => a.time - b.time)

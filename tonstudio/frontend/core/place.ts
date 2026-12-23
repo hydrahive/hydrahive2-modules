@@ -88,7 +88,7 @@ const NOBODY = () => false
  * Stumme Zeilen, nach denselben Regeln wie bei Spuren: Hat eine Zeile Solo, klingen nur Zeilen mit Solo, und eine stumme
  * bleibt auch mit Solo stumm. Gilt nur in diesem Pattern. Zeilen zählen nach der geschriebenen Tonhöhe.
  */
-function silentRows({ grid: { rows } }: Pattern): (pitch: number) => boolean {
+export function silentRows({ grid: { rows } }: Pattern): (pitch: number) => boolean {
   if (!rows) return NOBODY
   const anySolo = Object.values(rows).some((row) => row.solo)
   return (pitch) => (rows[pitch]?.mute ?? false) || (anySolo && !rows[pitch]?.solo)
@@ -133,7 +133,7 @@ function seedOf(text: string): number {
 }
 
 /** Schläge eines Wirbels: Sie teilen sich die Länge der Note, jeder dauert mindestens einen Tick. */
-const strokes = ([, duration, , , extra]: Note): number => Math.max(1, Math.min(extra?.r ?? 1, duration))
+export const strokes = ([, duration, , , extra]: Note): number => Math.max(1, Math.min(extra?.r ?? 1, duration))
 const strokesOf = (notes: readonly Note[]): number => notes.reduce((sum, note) => sum + strokes(note), 0)
 
 /** Einmal je Notenliste gezählt, der Song ist unveränderlich. */
