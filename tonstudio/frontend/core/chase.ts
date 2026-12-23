@@ -21,7 +21,13 @@ export function eventsFrom(track: TrackEvents, from: number): FlatEvent[] {
   return [...stateBefore(track.events.slice(0, start)).map((event): FlatEvent => ({ time: from, type: "event", event })), ...played]
 }
 
-function firstAt(events: readonly FlatEvent[], time: number): number {
+/** Stand der Regler vor einer Stelle, als Ereignisse in Sendereihenfolge */
+export function stateAt(events: readonly FlatEvent[], time: number): MidiEvent[] {
+  return stateBefore(events.slice(0, firstAt(events, time)))
+}
+
+/** Index des ersten Ereignisses ab `time` */
+export function firstAt(events: readonly FlatEvent[], time: number): number {
   let low = 0
   let high = events.length
   while (low < high) {
