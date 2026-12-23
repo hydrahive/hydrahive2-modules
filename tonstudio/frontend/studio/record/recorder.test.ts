@@ -189,6 +189,17 @@ describe("Nichts geht verloren", () => {
     if (name === "als neuen Song sichern") expect((api.importSong.mock.calls[0][1].tracks[0] as MidiTrack).parts).toHaveLength(1)
     else expect(gespeichert()).toEqual([["s1", 1]])
   })
+  it("Aufnahme, die erst beginnt, während der alte Song noch gespeichert wird: Sie landet auch noch in ihm", async () => {
+    let weiter = () => {}
+    await los(); stopRecording()
+    st().change("title", (s) => ({ ...s, title: "Neu" }))
+    api.saveSong.mockImplementationOnce((_p: string, s: Song) => new Promise((ok) => { weiter = () => ok({ ...s, version: s.version + 1 }) }))
+    const wechsel = st().adopt("p1", anderer())
+    await flush()
+    await startRecording("t"); await lauf(0.5); an(60); await lauf(0.5); aus(60)
+    weiter(); await wechsel
+    expect([st().song!.id, r().state, gespeichert()]).toEqual(["s2", "off", [["s1", 0], ["s1", 1]]])
+  })
   it("passt die Aufnahme nicht in den Song, lässt sie sich danach ganz übernehmen, auch nach über einer Minute", async () => {
     await los(); await bis(0.5); an(60); await bis(1); aus(60)
     await bis(70); an(62); await bis(70.5); aus(62)

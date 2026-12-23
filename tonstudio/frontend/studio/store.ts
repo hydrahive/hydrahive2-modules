@@ -84,9 +84,14 @@ let owner: string | null = null
 let settle: () => void = () => undefined
 export const attachSettle = (fn: () => void): void => { settle = fn }
 /** Sichert alles, bevor ein anderer Song an die Stelle des offenen tritt. */
-function leave(): Promise<boolean> {
-  settle()
-  return useStudio.getState().flush()
+async function leave(): Promise<boolean> {
+  for (;;) {
+    settle()
+    if (!(await useStudio.getState().flush())) return false
+    // Während des Speicherns kann eine neue Aufnahme begonnen haben
+    settle()
+    if (!hasUnsaved()) return true
+  }
 }
 
 export const hasUnsaved = (): boolean => useStudio.getState().status !== "saved"

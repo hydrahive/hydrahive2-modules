@@ -1,7 +1,8 @@
 // Prüfseite für test_record_browser.py: Ein nachgebildeter Spieler tippt genau dann, wenn er den Schlag hört. Steht die
 // Note danach auf dem Schlag? Spieler, Transport, Motor und Uhr sind die echten.
 import { attachRecorder, playIn } from "/frontend/studio/record/playIn"
-import { setRecordOptions, startRecording, stopRecording, useRecorder } from "/frontend/studio/record/recorder"
+import { startRecording, stopRecording } from "/frontend/studio/record/recorder"
+import { setRecordOptions, useRecorder } from "/frontend/studio/record/recorderState"
 import { audio, heardAt, level, setLoop, stop, usePlayer } from "/frontend/studio/player"
 import { useStudio } from "/frontend/studio/store"
 
