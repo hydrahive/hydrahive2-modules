@@ -124,6 +124,9 @@ def test_tempowechsel_im_lauf(seite, loop):  # noqa: F811
     assert [b - a for a, b in zip(z[:i - 1], z[1:i], strict=True)] == pytest.approx([0.5] * (i - 1), abs=0.003)
     danach = [b - a for a, b in zip(z[i:], z[i + 1:], strict=False)]
     assert len(danach) >= 5 and danach == pytest.approx([0.25] * len(danach), abs=0.003)
+    # Halbtöne über C. Erst C E G B, dann beweist C E G B … den Rücksprung, ohne Loop kommt nur noch D
+    soll = [([0, 4, 7, 10][k % 4] if loop == "true" or k < 4 else 2) for k in range(len(z))]
+    assert len(z) >= 9 and [(ist - s + 6) % 12 - 6 for ist, s in zip(o["klassen"], soll, strict=True)] == pytest.approx([0] * len(z), abs=0.4)
     assert abs(o["sprung"]) < 10
 
 

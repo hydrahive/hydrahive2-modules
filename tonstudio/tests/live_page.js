@@ -81,9 +81,10 @@ window.run = {
     return schluss(a, { zeiten, ziel: ziel / 960, ruf: a.ruf - a.at })
   },
 
-  /** 120 zu 240 BPM, ein Ton je Viertel, mit und ohne Loop über 4 Viertel */
+  /** 120 zu 240 BPM, ein Ton je Viertel, mit und ohne Loop über 4 Viertel. Im Loop C E G B, dahinter nur noch D. */
   async tempo(mitLoop) {
-    const song = (bpm) => lied([spur("a", "m", ORGEL)], { m: schlaege(69, 480) }, { tempo_map: [{ tick: 0, bpm }] })
+    const toene = Array.from({ length: 16 }, (_, i) => [i * 480, 280, [60, 64, 67, 70][i] ?? 62, 100])
+    const song = (bpm) => lied([spur("a", "m", ORGEL)], { m: muster(toene) }, { tempo_map: [{ tick: 0, bpm }] })
     let vorher, nachher
     const a = await aufbau(song(120))
     if (mitLoop) a.t.setLoop({ from: 0, to: 1920 })
@@ -91,9 +92,12 @@ window.run = {
     await a.bis(at + 1.2)
     const ruf = a.ctx.currentTime
     vorher = a.t.position(); a.t.setSong(song(240)); nachher = a.t.position()
-    await a.bis(ruf + 2)
-    const zeiten = einsaetze(a.rec.cut(at - 0.02, 3)).map((t) => t - 0.02)
-    return schluss(a, { zeiten, ruf: ruf - at, sprung: nachher - vorher })
+    await a.bis(ruf + 2.2)
+    const d = a.rec.cut(at - 0.02, 3.4), m = mono(d)
+    // Nur Töne, die ganz in der Aufnahme liegen
+    const zeiten = einsaetze(d).map((t) => t - 0.02).filter((t) => t < 3.1)
+    const klassen = zeiten.map((t) => (((12 * Math.log2(pitch(m, Math.round((t + 0.04) * SR)) / 261.63)) % 12) + 12) % 12)
+    return schluss(a, { zeiten, klassen, ruf: ruf - at, sprung: nachher - vorher })
   },
 
   /** Spur A (links) fällt weg, C (rechts) kommt dazu. */
