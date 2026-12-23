@@ -1,6 +1,7 @@
 // Befehle für das eigene Sample einer Zeile. Gerechnet wird in edit/pads.ts, ein Zug am Regler ist ein Schritt.
 import { changePad, clearPad, newPad, padOf, setPad } from "../../edit/pads"
 import { editSong } from "../blockActions"
+import { trimmed, type Edge } from "./sampleModel"
 
 /**
  * Legt eine Datei auf die Zeile. Lautstärke, Panorama und Gruppe bleiben beim Tauschen, sie gehören zum Platz im Kit.
@@ -21,7 +22,10 @@ export const setPadGain = (trackId: string, pitch: number, gain_db: number): voi
 export const setPadPan = (trackId: string, pitch: number, pan: number): void =>
   editSong("sample_pan", (s) => changePad(s, trackId, pitch, { pan }), `sample-pan-${trackId}-${pitch}`)
 export const setChoke = (trackId: string, pitch: number, choke: number): void => editSong("sample_choke", (s) => changePad(s, trackId, pitch, { choke }))
-export const setPadStart = (trackId: string, pitch: number, start_s: number): void =>
-  editSong("sample_trim", (s) => changePad(s, trackId, pitch, { start_s }), `sample-start-${trackId}-${pitch}`)
-export const setPadEnd = (trackId: string, pitch: number, end_s: number | null): void =>
-  editSong("sample_trim", (s) => changePad(s, trackId, pitch, { end_s }), `sample-end-${trackId}-${pitch}`)
+/** Zieht Anfang oder Ende. `duration`: Länge der Datei, `null` unbekannt */
+export const trimPad = (trackId: string, pitch: number, edge: Edge, seconds: number, duration: number | null): void => editSong("sample_trim", (s) => {
+  const track = s.tracks.find((t) => t.id === trackId)
+  const pad = track && padOf(track, pitch)
+  return pad ? changePad(s, trackId, pitch, trimmed(pad, duration, edge, seconds)) : s
+}, `sample-${edge}-${trackId}-${pitch}`)
+export const wholeFile = (trackId: string, pitch: number): void => editSong("sample_trim", (s) => changePad(s, trackId, pitch, { start_s: 0, end_s: null }))

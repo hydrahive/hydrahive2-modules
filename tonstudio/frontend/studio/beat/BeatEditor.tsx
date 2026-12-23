@@ -2,13 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { stepTicks } from "../../edit/beat"
-import { padOf } from "../../edit/pads"
-import { displayName } from "../../libraryView"
 import { VELOCITY, type Roll } from "../piano/roll"
 import { openWindow } from "../piano/toolWindows"
 import { useRoll } from "../piano/useRoll"
 import { audition, position, usePlayer } from "../player"
-import { useStudio } from "../store"
 import { BeatStroke, keepRow, toggleAccent, type CellAt } from "./beatActions"
 import { BeatLane } from "./BeatLane"
 import { BeatRow } from "./BeatRow"
@@ -18,8 +15,8 @@ import { BeatTools } from "./BeatTools"
 import { rowName } from "./drumNames"
 import { pickRow, useBeatLane } from "./laneStore"
 import { useRowChoice } from "./rowChoice"
+import { useRowSamples } from "./rowSamples"
 import { RowSwing, type SwingSpot } from "./RowSwing"
-import { findSample, useSamples } from "./sampleStore"
 
 /** Kopf, vier Zeilen und die Leiste: Ab dieser Höhe steht sie von selbst offen. */
 const ROOM_PX = HEAD_PX + 4 * ROW_PX + LANE_PX
@@ -54,7 +51,7 @@ function BeatGrid({ roll }: { roll: Roll }) {
   const patternId = part.pattern_id
   const { drums } = track.instrument
   const { rows, chosen } = useRowChoice(roll)
-  const library = useLibrary(track.pads !== undefined)
+  const sampleOf = useRowSamples(track)
   const cells = useMemo(() => rowCells(pattern), [pattern])
   // Text statt Objekte: Er bleibt gleich, solange sich Raster und Takte nicht ändern.
   const marks = JSON.stringify(stepMarks(pattern, bars))
@@ -131,13 +128,10 @@ function BeatGrid({ roll }: { roll: Roll }) {
         >
           {rows.map((pitch) => {
             const own = pattern.grid.rows?.[pitch]
-            const pad = padOf(track, pitch)
-            const item = pad && findSample(library, pad.source_rel)
             return (
               <BeatRow
                 key={pitch} patternId={patternId} pitch={pitch} name={rowName(pitch, drums, i18n.language)} color={color} steps={steps} cells={cells.get(pitch) ?? ""} marks={marks}
-                mute={own?.mute ?? false} solo={own?.solo ?? false} swing={own?.swing} quiet={quiet(pitch)} chosen={pitch === chosen} onSound={pickName} onSwing={setSwingAt}
-                sample={pad && (item ? displayName(item, (date) => t("song_from", { date })) : t("sample"))} lost={pad !== undefined && library !== null && !item}
+                mute={own?.mute ?? false} solo={own?.solo ?? false} swing={own?.swing} quiet={quiet(pitch)} chosen={pitch === chosen} onSound={pickName} onSwing={setSwingAt} {...sampleOf(pitch)}
               />
             )
           })}
@@ -164,14 +158,6 @@ function BeatGrid({ roll }: { roll: Roll }) {
       )}
     </div>
   )
-}
-
-/** Bibliothek des Projekts, sobald die Spur eigene Samples hat: Daher kommen deren Namen. */
-function useLibrary(needed: boolean) {
-  const projectId = useStudio((s) => s.projectId)
-  const { load } = useSamples.getState()
-  useEffect(() => { if (needed) void load(projectId) }, [needed, load, projectId])
-  return useSamples((s) => (s.projectId === projectId ? s.items : null))
 }
 
 /** Ist im Editor Platz für vier Zeilen und die offene Leiste? */
