@@ -7,6 +7,7 @@ import { noteCount, trackColor } from "./facts"
 import { gripAction } from "./gripKeys"
 import { InlineName } from "./InlineName"
 import type { Place } from "./Menu"
+import { byMenuKey } from "./menuKey"
 import { Slider } from "./Slider"
 import { builtinLabel, findSound, gmLabel } from "./soundNames"
 import { BUILTIN, isMissing, useSounds } from "./soundStore"
@@ -98,7 +99,7 @@ export const TrackRow = memo(function TrackRow(props: Props) {
       onContextMenu={(e) => {
         e.preventDefault()
         // Menü-Taste: Es gibt keine Stelle, das Menü geht am Griff auf
-        const byKey = e.button !== 2 && !(e.nativeEvent as globalThis.PointerEvent).pointerType
+        const byKey = byMenuKey(e)
         onMenu(id, byKey ? below(e.currentTarget.querySelector("[data-grip]")!) : { x: e.clientX, y: e.clientY })
       }}
     >
