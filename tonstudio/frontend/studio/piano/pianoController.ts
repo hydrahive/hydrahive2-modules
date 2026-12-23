@@ -1,0 +1,283 @@
+// Steuert die Pianorolle außerhalb von React: Ausschnitt, Zeichnen, Abspielstrich und Mitlaufen, wie timeline/controller.ts.
+import { recall, remember } from "../memory"
+import { SNAP_MODES, snapCell, type SnapMode } from "../timeline/grid"
+import { readPalette, type Palette } from "../timeline/palette"
+import { surface } from "../timeline/surface"
+import { clampView, contentWidth, fitView, followView, tickToX, xToTick, zoomAt, type View } from "../timeline/view"
+import { drawRoll, KEYS_WIDTH, RULER } from "./drawRoll"
+import { chosenNotes } from "./noteSelection"
+import { noteOrder, PITCHES, type Roll } from "./roll"
+import { RollTool, type RollHost } from "./rollTool"
+
+export interface PianoElements {
+  box: HTMLElement
+  canvas: HTMLCanvasElement
+  cursor: HTMLElement
+  /** Rollleisten samt Inhalt, der ihre Länge vorgibt */
+  across: HTMLElement
+  down: HTMLElement
+}
+/** Alle Stellen sind Song-Ticks. */
+export interface PianoPlayer {
+  playing: boolean
+  position(): number
+  seek(tick: number): void
+}
+
+const ROW_MIN = 5
+const ROW_MAX = 32
+const ROW_START = 13
+const IDLE_MS = 100
+/** Ohne Raster ist ein Feld ein Sechzehntel breit. */
+const FREE_CELL = 120
+
+export class PianoController implements RollHost {
+  view: View = { scale: 0, scroll: 0, width: 0 }
+  height = 0
+  row = ROW_START
+  top = 0
+  roll: Roll | null = null
+  readonly tool = new RollTool(this)
+  sound: RollHost["sound"] = () => undefined
+  private snap: SnapMode = SNAP_MODES.find((m) => m === recall("piano-snap")) ?? "auto"
+  private penOn = false
+  private hoverPitch = -1
+  private el: PianoElements | null = null
+  private colors: Palette | null = null
+  private player: PianoPlayer | null = null
+  /** Beim Abspielen selbst gerollt: Bis zum nächsten Start läuft nichts mehr mit. */
+  private paused = false
+  private frame = 0
+  private playFrame = 0
+  private idle: ReturnType<typeof setInterval> | undefined
+  private bars = { left: 0, top: 0 }
+  private listeners = new Set<() => void>()
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+  getSnap = (): SnapMode => this.snap
+  setSnap(mode: SnapMode): void {
+    this.snap = mode
+    remember("piano-snap", mode)
+    this.listeners.forEach((l) => l())
+  }
+  get pen(): boolean {
+    return this.penOn
+  }
+  getPen = (): boolean => this.penOn
+  setPen(on: boolean): void {
+    this.penOn = on
+    this.setCursor("")
+    this.listeners.forEach((l) => l())
+  }
+
+  setCursor(cursor: string): void {
+    if (this.el && this.el.box.style.cursor !== cursor) this.el.box.style.cursor = cursor
+  }
+
+  attach(el: PianoElements): () => void {
+    this.el = el
+    this.colors = readPalette(el.box)
+    const size = new ResizeObserver(() => this.resize())
+    size.observe(el.box)
+    const theme = new MutationObserver(() => {
+      this.colors = readPalette(el.box)
+      this.invalidate()
+    })
+    theme.observe(document.documentElement, { attributes: true })
+    const rolled = () => this.barsMoved()
+    el.across.addEventListener("scroll", rolled, { passive: true })
+    el.down.addEventListener("scroll", rolled, { passive: true })
+    this.resize()
+    this.watch()
+    return () => {
+      size.disconnect()
+      theme.disconnect()
+      el.across.removeEventListener("scroll", rolled)
+      el.down.removeEventListener("scroll", rolled)
+      cancelAnimationFrame(this.frame)
+      this.frame = 0
+      this.tool.cancel()
+      this.el = null
+      this.watch()
+    }
+  }
+
+  setRoll(roll: Roll): void {
+    if (this.roll?.pattern !== roll.pattern) this.tool.cancel()          // der Song hat sich unter der Hand geändert
+    const first = this.roll === null
+    this.roll = roll
+    if (first) this.fit()
+    this.clamp()
+  }
+
+  setPlayer(player: PianoPlayer): void {
+    if (player.playing && !this.player?.playing) this.paused = false
+    this.player = player
+    this.watch()
+  }
+
+  // --- Ausschnitt ---
+
+  pitchAt(y: number): number {
+    return PITCHES - 1 - Math.floor((y + this.top) / this.row)
+  }
+
+  cellAt(tick: number): { from: number; to: number } {
+    if (this.snap === "off" || !this.roll) return { from: Math.round(tick), to: Math.round(tick) + FREE_CELL }
+    const { from, to } = snapCell(this.roll.bars, tick, this.view.scale, this.snap)
+    return { from: Math.max(0, Math.round(from)), to: Math.round(to) }
+  }
+
+  /** Das ganze Pattern, senkrecht um seine Noten */
+  fit(): void {
+    const { roll } = this
+    if (!roll || this.view.width < 1) return
+    this.view = fitView(this.view, roll.end)
+    const { low, high, notes } = noteOrder(roll.pattern)
+    const middle = notes.length > 0 ? (low + high) / 2 : roll.track.instrument.drums ? 42 : 60
+    this.top = (PITCHES - 0.5 - middle) * this.row - this.height / 2
+    this.clamp()
+  }
+
+  zoom(factor: number, x = this.view.width / 2): void {
+    if (!this.roll) return
+    this.view = zoomAt(this.view, factor, x, this.roll.end)
+    this.invalidate()
+  }
+
+  /** Höhe der Tasten, die Tonhöhe bei `y` bleibt stehen. */
+  zoomRows(factor: number, y = this.height / 2): void {
+    const row = Math.min(ROW_MAX, Math.max(ROW_MIN, this.row * factor))
+    this.top = ((this.top + y) / this.row) * row - y
+    this.row = row
+    this.clamp()
+  }
+
+  panBy(dx: number, dy: number): boolean {
+    const [left, top] = [this.view.scroll, this.top]
+    this.view = { ...this.view, scroll: left + dx }
+    this.top += dy
+    this.clamp()
+    if (this.view.scroll !== left && this.player?.playing) this.paused = true
+    return this.view.scroll !== left || this.top !== top
+  }
+
+  // --- Lineal und Klaviatur ---
+
+  /** Springt im Song an diese Stelle, in dem Durchlauf, der gerade klingt. */
+  seekTo(x: number): void {
+    const { roll, player } = this
+    if (!roll || !player) return
+    const { part, pattern, origin } = roll
+    const now = player.position() - origin
+    const inside = now + origin >= part.tick_start && now + origin < part.tick_start + part.length
+    const round = inside ? Math.floor(now / pattern.length) : 0
+    const tick = origin + round * pattern.length + Math.min(xToTick(this.view, x), pattern.length - 1)
+    player.seek(Math.round(Math.min(Math.max(tick, part.tick_start), part.tick_start + part.length - 1)))
+    this.placeCursor()
+  }
+
+  hover(pitch: number): void {
+    if (pitch === this.hoverPitch) return
+    this.hoverPitch = pitch
+    this.invalidate()
+  }
+
+  invalidate(): void {
+    if (!this.el || this.frame) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0
+      this.paint()
+    })
+  }
+
+  // --- Innen ---
+
+  private clamp(): void {
+    this.top = Math.min(Math.max(0, this.top), Math.max(0, PITCHES * this.row - this.height))
+    if (this.roll) this.view = clampView(this.view, this.roll.end)
+    this.invalidate()
+  }
+
+  private resize(): void {
+    if (!this.el) return
+    const width = Math.max(0, this.el.box.clientWidth - KEYS_WIDTH)
+    const height = Math.max(0, this.el.box.clientHeight - RULER)
+    const first = this.view.width < 1 || this.height < 1
+    const middle = this.top + this.height / 2
+    this.view = { ...this.view, width }
+    this.height = height
+    if (first) this.fit()
+    else this.top = middle - height / 2
+    this.clamp()
+  }
+
+  private barsMoved(): void {
+    const { across, down } = this.el!
+    // Selbst gesetzte Werte melden sich ebenfalls, der Browser rundet sie
+    const dx = Math.abs(across.scrollLeft - this.bars.left) < 1 ? 0 : across.scrollLeft - this.view.scroll
+    const dy = Math.abs(down.scrollTop - this.bars.top) < 1 ? 0 : down.scrollTop - this.top
+    if (dx !== 0 || dy !== 0) this.panBy(dx, dy)
+  }
+
+  private paint(): void {
+    const { el, roll, colors, view, row, top, height } = this
+    if (!el || !roll || !colors || view.width < 1 || height < 1) return
+    const ctx = surface(el.canvas, KEYS_WIDTH + view.width, RULER + height)
+    if (ctx) drawRoll(ctx, { roll, view, row, top, height, colors, chosen: chosenNotes(), area: this.tool.area, draft: this.tool.draft, hover: this.hoverPitch })
+    const inner = (bar: HTMLElement) => (bar.firstElementChild as HTMLElement).style
+    const [wide, tall] = [`${contentWidth(view, roll.end)}px`, `${PITCHES * row + RULER}px`]
+    if (inner(el.across).width !== wide) inner(el.across).width = wide
+    if (inner(el.down).height !== tall) inner(el.down).height = tall
+    el.across.scrollLeft = view.scroll
+    el.down.scrollTop = top
+    this.bars = { left: el.across.scrollLeft, top: el.down.scrollTop }
+    this.placeCursor()
+    if (this.tool.pull()) this.invalidate()
+  }
+
+  private watch(): void {
+    cancelAnimationFrame(this.playFrame)
+    clearInterval(this.idle)
+    this.placeCursor()
+    if (!this.el || !this.player) return
+    if (!this.player.playing) {
+      this.idle = setInterval(() => this.placeCursor(), IDLE_MS)
+      return
+    }
+    const run = () => {
+      this.playFrame = requestAnimationFrame(run)
+      const tick = this.cursorTick()
+      if (tick !== null && this.roll && !this.paused && !this.tool.active) {
+        const next = followView(this.view, tick, this.roll.end)
+        if (next !== this.view) {
+          this.view = next
+          return this.paint()
+        }
+      }
+      this.placeCursor()
+    }
+    this.playFrame = requestAnimationFrame(run)
+  }
+
+  /** Abspielstelle im Pattern, `null` außerhalb des Blocks */
+  private cursorTick(): number | null {
+    const { roll, player } = this
+    if (!roll || !player) return null
+    const { part, pattern, origin } = roll
+    const now = player.position()
+    return now < part.tick_start || now >= part.tick_start + part.length ? null : (now - origin) % pattern.length
+  }
+
+  private placeCursor(): void {
+    if (!this.el) return
+    const { style } = this.el.cursor
+    const tick = this.cursorTick()
+    const x = tick === null ? -1 : tickToX(this.view, tick)
+    style.visibility = x >= 0 && x <= this.view.width ? "visible" : "hidden"
+    style.transform = `translateX(${(KEYS_WIDTH + x).toFixed(2)}px)`
+  }
+}
