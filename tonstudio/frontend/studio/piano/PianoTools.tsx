@@ -6,6 +6,7 @@ import { ZOOM_STEP } from "../timeline/controller"
 import { SNAP_MODES, type SnapMode } from "../timeline/grid"
 import { useNoteSelection } from "./noteSelection"
 import type { PianoController } from "./pianoController"
+import { QuantizeMenu } from "./QuantizeMenu"
 import type { Roll } from "./roll"
 import { TransformMenu } from "./TransformMenu"
 
@@ -30,6 +31,7 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
         className={`${small} mr-2 flex items-center gap-1`} tone={pen ? "primary" : "default"} aria-pressed={pen} title={t("piano_pen_hint")}
         onClick={() => controller.setPen(!pen)}
       ><Pencil size={12} aria-hidden />{t("piano_pen")}</CockpitButton>
+      <QuantizeMenu roll={roll} />
       <TransformMenu roll={roll} />
       <label title={t("piano_snap_hint")} className="mr-2 flex items-center gap-1 text-xs text-[#9aa7bc]">{t("piano_snap")}
         <select

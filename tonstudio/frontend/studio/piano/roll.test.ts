@@ -70,6 +70,22 @@ describe("Inhalt", () => {
   })
 })
 
+describe("Ganzer Block", () => {
+  const sichtbar = () => {
+    c.height = 150
+    c.fit()
+    return [60, 64, 82].map((pitch) => y(pitch) > 0 && y(pitch) < c.height)
+  }
+  it("zeigt auch weit auseinanderliegende Noten, wird aber nie größer als normal", () => {
+    expect(sichtbar()).toEqual([true, true, false])
+    expect(c.row).toBe(13)
+    s().change("x", (song) => ({ ...song, patterns: { p: { ...song.patterns.p, notes: [...song.patterns.p.notes, [0, 10, 82, 90]] } } }))
+    zeige()
+    expect(sichtbar()).toEqual([true, true, true])
+    expect(c.row).toBeLessThan(13)
+  })
+})
+
 describe("Maus", () => {
   it("Klick, Strg, Rahmen, alles, Abbruch; nichts davon steht im Verlauf", () => {
     c.tool.down(20, y(60), frei); c.tool.up()

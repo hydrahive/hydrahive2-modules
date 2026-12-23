@@ -133,13 +133,14 @@ export class PianoController implements RollHost {
     return { from: Math.max(0, Math.round(from)), to: Math.round(to) }
   }
 
-  /** Das ganze Pattern, senkrecht um seine Noten */
+  /** Das ganze Pattern, senkrecht um seine Noten. Liegen sie weit auseinander, werden die Tasten niedriger. */
   fit(): void {
     const { roll } = this
     if (!roll || this.view.width < 1) return
     this.view = fitView(this.view, roll.end)
     const { low, high, notes } = noteOrder(roll.pattern)
     const middle = notes.length > 0 ? (low + high) / 2 : roll.track.instrument.drums ? 42 : 60
+    if (notes.length > 0) this.row = Math.min(ROW_START, Math.max(ROW_MIN, this.height / (high - low + 3)))
     this.top = (PITCHES - 0.5 - middle) * this.row - this.height / 2
     this.clamp()
   }
