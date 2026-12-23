@@ -62,7 +62,7 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
 ```jsonc
 {
   "format": "hydrahive.song", "format_version": 2, "ppq": 480,
-  "tempo_map":     [ { "tick": 0, "bpm": 104.0 } ],
+  "tempo_map":     [ { "tick": 0, "bpm": 104.0 }, { "tick": 15360, "bpm": 104.0, "ramp": true }, { "tick": 19200, "bpm": 88.0 } ],
   "signature_map": [ { "tick": 0, "num": 4, "den": 4 } ],
   "chords":        [ { "tick": 0, "name": "Em" } ],
   "sections":      [ { "id": "s1", "name": "Refrain", "kind": "chorus", "tick_start": 15360, "tick_end": 30720, "lyrics_section": "Chorus" } ],
@@ -83,6 +83,11 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
 ```
 
 - Ist ein Block länger als sein Pattern, wiederholt es sich.
+- **Tempo-Rampe:** `"ramp": true` an einem Tempopunkt heißt, das Tempo läuft von ihm gleichmäßig über die Ticks bis zum
+  nächsten Punkt (halber Weg in Takten = halber Tempounterschied). Ohne das Feld gilt das Tempo bis zum nächsten Punkt
+  und springt dort. Eine Rampe am letzten Punkt hat kein Ziel, sein Tempo gilt weiter. `false` wird nicht gespeichert.
+  Bei Tempo `b` am Punkt und Steigung `k` in BPM je Tick vergehen bis `x` Ticks danach `60 / (480·k) · ln(1 + k·x / b)`
+  Sekunden. MIDI kennt keine Rampen: Der Export schreibt feine Stufen, beim Einlesen bleiben es Stufen.
 - `bpm` und `time_signature` aus v1 bleiben als Anzeige-Werte und folgen dem ersten Eintrag der Karten.
 - Anheben von v1: Tempo-Karte aus `bpm` (sonst 120), Sekunden der Abschnitte werden in Ticks umgerechnet, Spuren
   bekommen `kind: "audio"`. Doppelte Spur-IDs werden eindeutig (`t`, `t-2`), v2 lehnt sie ab. Der v1-Stand bleibt als
