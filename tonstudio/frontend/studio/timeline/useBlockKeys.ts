@@ -14,11 +14,15 @@ function actionFor(e: KeyboardEvent): BlockAction | undefined {
 
 const inside = (target: EventTarget | null, selector: string) => target instanceof Element && target.closest(selector) !== null
 
+/** Am Griff einer Spur oder eines Abschnitts gelten diese Tasten ihm, nicht den ausgewählten Blöcken. */
+const GRIP_KEYS = new Set(["delete", "backspace", "d"])
+
 /** Eingaben haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. Ein Regler setzt sich mit Entf zurück. */
 function isTaken(e: KeyboardEvent): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
     || (e.key === "Delete" && inside(e.target, "input"))
+    || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
 }
 
 /** Tasten für Blöcke. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */

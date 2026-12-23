@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitPanel } from "@/features/cockpit/CockpitPanel"
 import type { Song, Track } from "../types"
+import { AddTrack } from "./AddTrack"
 import { EditNotice } from "./EditNotice"
 import { TimelineController, type TimelinePlayer } from "./timeline/controller"
 import { BAR_HEIGHT, HEAD_HEIGHT } from "./timeline/layout"
@@ -23,7 +24,7 @@ export function Arrange({ song, onSave, player = null }: Props) {
   const [controller] = useState(() => new TimelineController())
   return (
     <><EditNotice /><CockpitPanel
-      eyebrow={t("tracks")} actions={<TimelineTools controller={controller} />} flush className="shrink-0 lg:min-h-0 lg:flex-1"
+      eyebrow={t("tracks")} actions={<><AddTrack /><TimelineTools controller={controller} /></>} flush className="shrink-0 lg:min-h-0 lg:flex-1"
       bodyClassName="overflow-x-hidden lg:grid lg:grid-cols-[480px_minmax(0,1fr)] lg:overflow-y-auto"
     >
       <div className="min-w-0 px-1 max-lg:py-2">
