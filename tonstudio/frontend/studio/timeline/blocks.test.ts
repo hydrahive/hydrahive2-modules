@@ -22,7 +22,7 @@ const muster = (pitch: number) => ({ name: "M", kind: "notes", length: BAR, grid
 const spur = (id: string, ...parts: Part[]) => ({ id, kind: "midi", name: id, color: null, mute: false, solo: false, transpose: 0, velocity_offset: 0, delay_ms: 0, parts })
 /** Zeile 0: b1 b2, Zeile 1: Audio, Zeile 2: b3 */
 const lied = (id = "s1") => ({
-  id, title: "T", version: 1, tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], sections: [],
+  id, title: "T", version: 1, tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], chords: [], sections: [],
   patterns: { p: muster(60), q: muster(62) },
   tracks: [spur("a", block("b1", "p", 0), block("b2", "q", BAR)), { id: "x", kind: "audio", mute: false, solo: false, clips: [{ id: "k", source_rel: "a.mp3", t_start: 0, src_start: 0, src_end: 2 }] }, spur("c", block("b3", "p", 0))],
 }) as unknown as Song
