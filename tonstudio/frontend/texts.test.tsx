@@ -12,10 +12,12 @@ import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { STRIPS } from "./studio/strips"
+import { NAMED_LANES } from "./studio/piano/lanes/laneModel"
+import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -47,6 +49,9 @@ const VORLAGEN: Record<string, string[]> = {
   "strip_add_${kind}": [...STRIPS],
   "strip_edit_${spot.kind}": [...STRIPS],
   "frozen_${state}": ["ready", "working", "waiting", "memory", "failed"],
+  "lane_name_${id}": [...NAMED_LANES],
+  "lane_shape_${s}": [...LANE_SHAPES],
+  "lane_shape_hint_${s}": [...LANE_SHAPES],
   "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
   "lower_${id}": [...LOWER_TABS],
