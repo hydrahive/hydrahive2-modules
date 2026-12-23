@@ -184,9 +184,7 @@ export const CUT = "cut"
 export const isCut = (id: string) => /^cut\d+$/.test(id)
 
 /** Wer den alten Anfang behält, behält beim ersten Mal auch die ID. */
-function namer(prefix: string, taken: string[]): (item: { id: string }, ownStart: boolean) => string {
-  const copy = freshIds(prefix, taken)
-  const cut = freshIds(CUT, taken)
+function namer(copy: () => string, cut: () => string): (item: { id: string }, ownStart: boolean) => string {
   const used = new Set<object>()
   return (item, ownStart) => {
     if (!ownStart) return cut()
@@ -197,8 +195,11 @@ function namer(prefix: string, taken: string[]): (item: { id: string }, ownStart
 }
 
 function moveTracks(song: Song, placed: Placed[], newClock: TempoClock): Song["tracks"] {
-  const partId = namer("b", song.tracks.flatMap((t) => (isMidi(t) ? t.parts.map((p) => p.id) : [])))
-  const clipId = namer("c", song.tracks.flatMap((t) => (isMidi(t) ? [] : t.clips.map((c) => c.id))))
+  // Eindeutig über Blöcke und Clips zusammen: Beide lassen sich gemeinsam auswählen.
+  const taken = song.tracks.flatMap((t) => (isMidi(t) ? t.parts : t.clips).map((x) => x.id))
+  const cut = freshIds(CUT, taken)
+  const partId = namer(freshIds("b", taken), cut)
+  const clipId = namer(freshIds("c", taken), cut)
   const oldClock = tempoClock(song.tempo_map)
   // Innerhalb eines Stücks bleibt das Tempo gleich, in Sekunden verschiebt es sich also nur als Ganzes.
   const inSeconds = placed.map((p) => ({

@@ -267,6 +267,8 @@ describe("Zufall mit festem Startwert", () => {
         if (y.tick_start < a) pruefe(s, hin, [{ from: 0, to: y.tick_start, at: 0 }, { from: a, to: e, at: y.tick_start }, { from: y.tick_start, to: a, at: y.tick_start + l }, { from: e, to: Infinity, at: e }])
         if (y.tick_start > e) pruefe(s, hin, [{ from: 0, to: a, at: 0 }, { from: e, to: y.tick_start, at: a }, { from: a, to: e, at: y.tick_start - l }, { from: y.tick_start, to: Infinity, at: y.tick_start }])
         gleicherSong(zurueck, s, 12_000)
+        const ids = duplicateSection(hin, x.id).tracks.flatMap((t) => (t.kind === "midi" ? t.parts : t.clips).map((i) => i.id))
+        expect(new Set(ids).size).toBe(ids.length)
         pruefe(s, duplicateSection(s, x.id), [{ from: 0, to: e, at: 0 }, { from: a, to: Infinity, at: e }])
         pruefe(s, deleteSection(s, x.id), [{ from: 0, to: a, at: 0 }, { from: e, to: Infinity, at: a }])
       } catch (fehler) {
