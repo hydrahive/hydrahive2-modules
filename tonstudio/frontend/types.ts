@@ -39,11 +39,19 @@ export type MidiEvent =
   | [tick: number, type: "bend", value: number]
   | [tick: number, type: "program" | "pressure", value: number]
 
+/** Zeile des Beatcomputers. `swing` ersetzt den des Rasters, auch mit 0. */
+export interface GridRow {
+  mute?: boolean
+  solo?: boolean
+  swing?: number
+}
+
 export interface Pattern {
   name: string
   kind: "notes" | "drums"
   length: number
-  grid: { steps: number; swing: number }
+  /** `steps` Schritte im ganzen Pattern. `rows` je Tonhöhe („36“), fehlt es, gilt für keine etwas Eigenes. */
+  grid: { steps: number; swing: number; rows?: Record<string, GridRow> }
   notes: Note[]
   events: MidiEvent[]
 }
