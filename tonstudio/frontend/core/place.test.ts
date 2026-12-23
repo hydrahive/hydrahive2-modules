@@ -124,3 +124,27 @@ describe("Wirbel", () => {
     expect(performance.now() - start).toBeLessThan(100)
   })
 })
+
+describe("Zeilen stumm und solo", () => {
+  const drei = [36, 38, 42].map((pitch): Note => [0, 60, pitch, 90])
+  const hoerbar = (rows: Pattern["grid"]["rows"], plain = false) =>
+    klingt(muster(drei, { grid: { steps: 16, swing: 0, rows } }), {}, plain).map(([, , pitch]) => pitch)
+
+  it("stumm schweigt, solo lässt nur Solo-Zeilen übrig, stumm und solo zusammen schweigt", () => {
+    expect(hoerbar({})).toEqual([36, 38, 42])
+    expect(hoerbar({ 38: { mute: true } })).toEqual([36, 42])
+    expect(hoerbar({ 36: { solo: true }, 38: { mute: true } })).toEqual([36])
+    expect(hoerbar({ 36: { solo: true }, 42: { solo: true } })).toEqual([36, 42])
+    expect(hoerbar({ 36: { solo: true, mute: true }, 42: { solo: true } })).toEqual([42])
+    expect(hoerbar({ 36: { solo: true } }, true)).toEqual([36, 38, 42])
+  })
+  it("gilt nur im eigenen Pattern, für die geschriebene Tonhöhe und nicht für Regler", () => {
+    const still = muster(drei, { grid: { steps: 16, swing: 0, rows: { 36: { solo: true } } }, events: [[0, "cc", 7, 90]] })
+    const track = spur()
+    track.transpose = 2
+    track.parts.push({ ...track.parts[0], id: "b2", pattern_id: "q", tick_start: BAR })
+    const placed = placeTrack({ p: still, q: muster(drei) }, track, new Budget())
+    expect(placed.notes.map((n) => [n.start, n.pitch])).toEqual([[0, 38], [BAR, 38], [BAR, 40], [BAR, 44]])
+    expect(placed.events).toHaveLength(1)
+  })
+})

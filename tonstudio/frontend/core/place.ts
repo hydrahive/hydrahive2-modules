@@ -43,10 +43,11 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
     const pattern = patterns[part.pattern_id]
     if (!pattern || part.mute || pattern.length < 1) continue
     const partEnd = part.tick_start + part.length
+    const silent = plain ? NOBODY : silentRows(pattern)
     eachRepeat(part, pattern, budget, (base, from, to, round) => {
       for (const note of pattern.notes) {
         const [tick, duration, pitch, velocity] = note
-        if (tick < from || tick >= to || !(plain || falls(part.id, round, note))) continue
+        if (tick < from || tick >= to || silent(pitch) || !(plain || falls(part.id, round, note))) continue
         const transposed = pitch + track.transpose
         if (transposed < 0 || transposed > 127) continue
         // Swing und Verschiebung schieben eine Note höchstens bis an den Rand ihres Blocks.
@@ -76,6 +77,18 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
 function falls(partId: string, round: number, [tick, , pitch, , extra]: Note): boolean {
   const chance = extra?.p ?? 1
   return chance >= 1 || seededRandom(seedOf(`${partId}/${round}/${tick}/${pitch}`))() < chance
+}
+
+const NOBODY = () => false
+
+/**
+ * Stumme Zeilen, nach denselben Regeln wie bei Spuren: Hat eine Zeile Solo, klingen nur Zeilen mit Solo, und eine stumme
+ * bleibt auch mit Solo stumm. Gilt nur in diesem Pattern. Zeilen zählen nach der geschriebenen Tonhöhe.
+ */
+function silentRows({ grid: { rows } }: Pattern): (pitch: number) => boolean {
+  if (!rows) return NOBODY
+  const anySolo = Object.values(rows).some((row) => row.solo)
+  return (pitch) => (rows[pitch]?.mute ?? false) || (anySolo && !rows[pitch]?.solo)
 }
 
 const EPS = 1e-6
