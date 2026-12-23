@@ -16,8 +16,11 @@ export interface MidiTap {
   begin(at: number): void
   /** Nach jedem Planen, wie `SchedulerHooks.planned` */
   plan(line: Timeline, limit: number): void
-  /** Alles aus. Gibt die früheste Uhrzeit für einen neuen Start zurück: Manches Gesendete lässt sich nicht zurücknehmen. */
-  stop(): number
+  /**
+   * Alles aus. Gibt die früheste Uhrzeit für einen neuen Start zurück: Manches Gesendete lässt sich nicht zurücknehmen.
+   * `all`: auch an Geräte, an die gerade nichts geht.
+   */
+  stop(all?: boolean): number
   /** Songende: Die letzten Töne klingen aus. */
   ended(): void
   dispose(): void

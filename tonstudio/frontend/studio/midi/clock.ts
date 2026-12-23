@@ -32,6 +32,7 @@ function audibleNow(ctx: Context, now: number): number {
 const WINDOW = 33
 /** So weit daneben ist es keine Schwankung mehr: Der Kontext stand, oder die Ausgabe hat gewechselt. */
 const JUMP_MS = 100
+const STALE_MS = 1000
 
 /**
  * Umkehrung für den MIDI-Ausgang: Wann auf der Uhr der Seite (ms) ist zu hören, was für `time` geplant ist? Einzelne
@@ -41,6 +42,7 @@ export class PageClock {
   private readonly ctx: Context
   private offsets: number[] = []
   private middle = 0
+  private measured = 0
 
   constructor(ctx: Context) {
     this.ctx = ctx
@@ -49,6 +51,9 @@ export class PageClock {
   /** Misst nach. Der Ablaufplaner ruft das bei jedem Planen, rund 40-mal je Sekunde. */
   sample(now = performance.now()): void {
     if (this.ctx.state !== "running" && this.offsets.length > 0) return
+    // Nach einer Pause sind beide Uhren auseinandergelaufen.
+    if (now - this.measured > STALE_MS) this.offsets = []
+    this.measured = now
     const offset = now - audibleNow(this.ctx, now) * 1000
     if (Math.abs(offset - this.middle) > JUMP_MS) this.offsets = []
     this.offsets.push(offset)

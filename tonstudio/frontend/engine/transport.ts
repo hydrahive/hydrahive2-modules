@@ -217,6 +217,7 @@ export class Transport {
   panic(): void {
     this.stop()
     this.engine.panic()
+    this.tap?.stop(true)
   }
 
   /** Gibt die Abmeldung zurück. */

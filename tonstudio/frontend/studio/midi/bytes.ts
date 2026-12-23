@@ -45,9 +45,13 @@ export function resetBytes(channel: number, touched: ReadonlySet<number>, instru
   for (const controller of [10, 71, 72, 73, 74, 75, 76, 77, 78]) if (touched.has(controller)) values.push([controller, 64])
   if (RPN.some((controller) => touched.has(controller))) values.push(...RPN_DEFAULTS)
   const out = values.flatMap(([controller, value]) => cc(channel, controller, value))
-  if (!instrument) return out
+  return instrument ? [...out, ...patchBytes(channel, instrument)] : out
+}
+
+/** Instrument der Spur: Bank, dann Programm */
+export function patchBytes(channel: number, instrument: Instrument): number[] {
   const { msb, lsb, program } = patchOf(instrument, 0)
-  return [...out, ...cc(channel, 0, msb), ...cc(channel, 32, lsb), status(0xc0, channel), program]
+  return [...cc(channel, 0, msb), ...cc(channel, 32, lsb), status(0xc0, channel), program]
 }
 
 /** Song-Position in Sechzehnteln. Mehr als 14 Bit (1024 Takte im 4/4) kennt MIDI nicht. */
