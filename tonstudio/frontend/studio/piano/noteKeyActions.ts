@@ -3,6 +3,7 @@
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import { glueNotes, moveNotes, noteEnd, resizeNotes, span, splitNotes, tickOf } from "../../edit/noteEdits"
 import type { NoteEdit } from "../../edit/noteList"
+import { moveInScale } from "../../edit/scales"
 import type { Note, Pattern } from "../../types"
 import { useEditNotice } from "../blockActions"
 import { grab } from "../history"
@@ -30,7 +31,7 @@ function stepAt(c: PianoController, tick: number): number {
 }
 const inOrder = (): Note[] => [...chosenNotes()].sort((a, b) => a[0] - b[0] || a[2] - b[2])
 
-/** Pfeile: `steps` Rasterschritte und `pitch` Halbtöne. Ans Ende stößt die Gruppe ganz oder gar nicht, sonst läge sie neben dem Raster. */
+/** Pfeile: `steps` Rasterschritte und `pitch` Halbtöne, beim Einrasten auf eine Tonleiter geht ein Halbton als Leiterstufe. Ans Ende stößt die Gruppe ganz oder gar nicht, sonst läge sie neben dem Raster. */
 export function nudge(c: PianoController, steps: number, pitch: number): void {
   const group = inOrder()
   if (!c.roll || group.length === 0) return
@@ -38,7 +39,8 @@ export function nudge(c: PianoController, steps: number, pitch: number): void {
   if (group[group.length - 1][0] + ticks >= c.roll.pattern.length) return
   const chosen = chosenNotes()
   grab()
-  const moved = change("note_move", c.roll.part.pattern_id, (p) => moveNotes(p, chosen, { ticks, pitch }), "note-nudge")
+  const scale = Math.abs(pitch) === 1 ? c.harmony.snap : null
+  const moved = change("note_move", c.roll.part.pattern_id, (p) => (scale ? moveInScale(p, chosen, scale, pitch) : moveNotes(p, chosen, { ticks, pitch })), "note-nudge")
   const [first] = inOrder()
   if (moved && pitch !== 0) c.sound(first[2], first[3])
 }

@@ -1,3 +1,4 @@
+import { WandSparkles } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
@@ -6,6 +7,7 @@ import { countDoubles, dropDoubles, NOTE_VALUES, sameLength, transform, TRANSFOR
 import { useNoteSelection } from "./noteSelection"
 import { NoteScope } from "./NoteScope"
 import type { Roll } from "./roll"
+import { WideName } from "./ToolWindow"
 
 /** Knopf und Menü „Umformen“: Tonhöhe, Richtung, Längen, Doppelte */
 export function TransformMenu({ roll }: { roll: Roll }) {
@@ -19,12 +21,12 @@ export function TransformMenu({ roll }: { roll: Roll }) {
   return (
     <>
       <CockpitButton
-        ref={button} className="px-2 py-0.5" disabled={roll.pattern.notes.length === 0} aria-haspopup="menu" aria-expanded={place !== null} title={t("transform_hint")}
+        ref={button} className="px-1.5 py-1" disabled={roll.pattern.notes.length === 0} aria-haspopup="menu" aria-expanded={place !== null} aria-label={t("transform")} title={`${t("transform")}: ${t("transform_hint")}`}
         onClick={(e) => {
           const { left, bottom } = e.currentTarget.getBoundingClientRect()
           setPlace({ x: left, y: bottom + 4 })
         }}
-      >{t("transform")}</CockpitButton>
+      ><span className="flex items-center"><WandSparkles size={13} aria-hidden /><WideName>{t("transform")}</WideName></span></CockpitButton>
       {place && <Items roll={roll} place={place} onClose={close} />}
     </>
   )

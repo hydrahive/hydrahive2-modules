@@ -150,10 +150,10 @@ const AUDITION_S = 0.3
 let heard = 0
 
 /**
- * Lässt einen Ton mit Klang und Reglern der Spur hören, auch während der Wiedergabe. Wie `play` direkt aus einem Klick
+ * Lässt einen Ton oder Akkord mit Klang und Reglern der Spur hören, auch während der Wiedergabe. Wie `play` direkt aus einem Klick
  * oder Tastendruck aufrufen.
  */
-export async function audition(trackId: string, pitch: number, velocity: number): Promise<void> {
+export async function audition(trackId: string, pitches: number | readonly number[], velocity: number): Promise<void> {
   const { song, projectId } = useStudio.getState()
   if (!song) return
   const mine = ++heard
@@ -168,12 +168,14 @@ export async function audition(trackId: string, pitch: number, velocity: number)
   }
   const track = useStudio.getState().song?.tracks.find((t) => t.id === trackId)
   if (mine !== heard || session !== s || !s.engine || track?.kind !== "midi") return
-  const key = pitch + track.transpose
-  if (key < 0 || key > 127) return
   const now = s.ctx.currentTime
-  s.engine.noteOff(trackId, key, now)
-  s.engine.noteOn(trackId, key, Math.min(127, Math.max(1, velocity + track.velocity_offset)), now + 0.005)
-  s.engine.noteOff(trackId, key, now + AUDITION_S)
+  for (const pitch of typeof pitches === "number" ? [pitches] : pitches) {
+    const key = pitch + track.transpose
+    if (key < 0 || key > 127) continue
+    s.engine.noteOff(trackId, key, now)
+    s.engine.noteOn(trackId, key, Math.min(127, Math.max(1, velocity + track.velocity_offset)), now + 0.005)
+    s.engine.noteOff(trackId, key, now + AUDITION_S)
+  }
 }
 
 /** Alle Töne aus, auch hängende */

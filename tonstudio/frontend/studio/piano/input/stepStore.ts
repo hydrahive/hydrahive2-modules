@@ -22,11 +22,13 @@ interface StepState extends StepSettings {
   collect: boolean
   /** Gesammelte Tonhöhen, aufsteigend */
   chord: readonly number[]
+  /** Zuletzt eingegebene Tonhöhe: Der nächste getippte Ton liegt ihr am nächsten. */
+  last: number
 }
 
 const NO_CHORD: readonly number[] = []
 export const useStep = create<StepState>()(() => ({
-  on: false, patternId: "", cursor: stepCursor(0), value: "1/8", kind: "straight", velocity: VELOCITY, collect: false, chord: NO_CHORD,
+  on: false, patternId: "", cursor: stepCursor(0), value: "1/8", kind: "straight", velocity: VELOCITY, collect: false, chord: NO_CHORD, last: 60,
 }))
 
 const patternOf = (id: string): Pattern | undefined => useStudio.getState().song?.patterns[id]
@@ -71,7 +73,9 @@ export function followStep(patternId: string, tick: number): void {
 /** Schaltet ein. Die Schreibstelle steht bei `tick`. */
 export function startStep(patternId: string, tick: number): void {
   if (!patternOf(patternId)) return
-  useStep.setState({ on: true, patternId, chord: NO_CHORD })
+  // Ein anderer Block fängt neu an: „Zurück“ gälte sonst noch für die Eingaben im vorigen.
+  const other = patternId !== useStep.getState().patternId
+  useStep.setState({ on: true, patternId, chord: NO_CHORD, ...(other ? { cursor: stepCursor(0) } : {}) })
   placeStep(tick)
 }
 export function stopStep(): void {
@@ -116,7 +120,9 @@ function enter(label: string, tool: (pattern: Pattern, cursor: StepCursor, step:
 /** Setzt einen Ton oder Akkord an die Schreibstelle. */
 export function enterNotes(pitches: readonly number[]): boolean {
   const { velocity } = useStep.getState()
-  return enter("note_step", (p, c, step) => stepNotes(p, c, { pitches, step, velocity }))
+  const done = enter("note_step", (p, c, step) => stepNotes(p, c, { pitches, step, velocity }))
+  if (done) useStep.setState({ last: Math.max(...pitches) })
+  return done
 }
 export const enterRest = (): boolean => enter("note_rest", stepRest)
 /** Bindebogen: Die letzte Eingabe klingt einen Schritt länger. */
@@ -134,6 +140,21 @@ export function pressKey(pitch: number): void {
   if (!on) return
   if (!collect) return void enterNotes([pitch])
   useStep.setState({ chord: chord.includes(pitch) ? chord.filter((p) => p !== pitch) : [...chord, pitch].sort((a, b) => a - b) })
+}
+/** Ein getippter Ton: `tone` ist die Tonklasse, die Oktave ist die nächste zum letzten Ton. Liefert die Tonhöhe. */
+export function typeTone(tone: number): number {
+  const { last, chord } = useStep.getState()
+  const near = chord.length > 0 ? chord[chord.length - 1] : last
+  let pitch = near + ((((tone - near) % 12) + 18) % 12) - 6
+  if (pitch < 0) pitch += 12
+  if (pitch > 127) pitch -= 12
+  pressKey(pitch)
+  return pitch
+}
+/** Rückt die Schreibstelle um ganze Schritte. */
+export function moveStep(steps: number): void {
+  const { cursor } = useStep.getState()
+  placeStep(Math.max(0, cursor.tick + steps * stepLength(useStep.getState())))
 }
 /** Setzt die gesammelten Töne zusammen. Passt der Akkord nicht mehr hinein, bleibt er gesammelt. */
 export function enterChord(): boolean {

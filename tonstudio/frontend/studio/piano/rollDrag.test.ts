@@ -45,7 +45,7 @@ async function neu(...notes: Note[]) {
   await s().adopt("p1", lied(notes))
   gehoert = []
   c = new PianoController()
-  c.sound = (pitch) => void gehoert.push(pitch)
+  c.sound = (pitches) => void gehoert.push(...[pitches].flat())
   c.setSnap("beat")
   c.view = { scale: 0.2, scroll: 0, width: 400 }
   c.height = 400

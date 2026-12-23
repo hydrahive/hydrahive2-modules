@@ -13,13 +13,16 @@ import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { STRIPS } from "./studio/strips"
+import { ARPEGGIO_MODES } from "./edit/arpeggio"
+import { SCALE_KINDS } from "./edit/scales"
+import { CHORD_SHAPES, SCALE_MODES } from "./studio/piano/harmony/harmonyStore"
 import { GRID_KINDS, TRANSFORMS } from "./studio/piano/noteCommands"
 import { NAMED_LANES } from "./studio/piano/lanes/laneModel"
 import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -53,6 +56,10 @@ const VORLAGEN: Record<string, string[]> = {
   "frozen_${state}": ["ready", "working", "waiting", "memory", "failed"],
   "transform_${what}": [...TRANSFORMS],
   "grid_${kind}": [...GRID_KINDS],
+  "scale_kind_${kind}": [...SCALE_KINDS],
+  "scale_mode_${m}": [...SCALE_MODES],
+  "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
+  "arp_mode_${mode}": [...ARPEGGIO_MODES],
   "lane_name_${id}": [...NAMED_LANES],
   "lane_shape_${s}": [...LANE_SHAPES],
   "lane_shape_hint_${s}": [...LANE_SHAPES],

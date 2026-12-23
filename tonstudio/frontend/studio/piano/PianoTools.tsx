@@ -1,18 +1,24 @@
-import { Brush, Eraser, Grid3x3, Link2, MousePointer2, MoveHorizontal, Pencil, Scissors, type LucideIcon } from "lucide-react"
+import { Brush, Eraser, Grid3x3, KeyboardMusic, Link2, Magnet, MousePointer2, MoveHorizontal, Music4, Pencil, Piano, Scissors, TrendingUp, type LucideIcon } from "lucide-react"
 import { useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { ZOOM_STEP } from "../timeline/controller"
 import { SNAP_MODES, type SnapMode } from "../timeline/grid"
+import { HarmonyPanel } from "./harmony/HarmonyPanel"
+import { ArpeggioPanel } from "./input/ArpeggioPanel"
+import { StepPanel } from "./input/StepPanel"
+import { NoteScope } from "./NoteScope"
 import { useNoteSelection } from "./noteSelection"
 import type { PianoController } from "./pianoController"
-import { QuantizeMenu } from "./QuantizeMenu"
+import { QuantizePanel } from "./QuantizePanel"
 import type { Roll } from "./roll"
 import { ROLL_TOOLS, type RollToolName } from "./rollTool"
+import { openWindow, useToolWindow, type ToolWindowName } from "./toolWindows"
+import { ToolWindow } from "./ToolWindow"
 import { TransformMenu } from "./TransformMenu"
 
 const small = "px-1.5 py-0.5"
-const ICONS: Record<RollToolName, LucideIcon> = { select: MousePointer2, pen: Pencil, brush: Brush, erase: Eraser, split: Scissors, glue: Link2 }
+const ICONS: Record<RollToolName, LucideIcon> = { select: MousePointer2, pen: Pencil, brush: Brush, erase: Eraser, split: Scissors, glue: Link2, chord: Music4 }
 
 /** Block, Auswahl, Werkzeuge, Raster und Zoom der Pianorolle */
 export function PianoTools({ controller, roll }: { controller: PianoController; roll: Roll }) {
@@ -20,6 +26,8 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
   const snap = useSyncExternalStore(controller.subscribe, controller.getSnap)
   const tool = useSyncExternalStore(controller.subscribe, controller.getTool)
   const count = useNoteSelection((s) => s.chosen.size)
+  const open = useToolWindow((s) => s.open)
+  const window = (own: ToolWindowName) => ({ open: open === own, onOpen: (on: boolean) => openWindow(on ? own : null) })
   const name = roll.pattern.name || t("piano_unnamed")
   return (
     <div data-piano-tools className="flex w-full min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
@@ -43,8 +51,13 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
           )
         })}
       </div>
-      <QuantizeMenu roll={roll} />
+      <ToolWindow label={t("quantize")} hint={t("quantize_hint")} icon={<Magnet size={13} aria-hidden />} named title={<NoteScope roll={roll} />} width={640} {...window("quantize")}><QuantizePanel roll={roll} /></ToolWindow>
       <TransformMenu roll={roll} />
+      <div className="mr-2 flex gap-0.5">
+        <ToolWindow label={t("harmony")} hint={t("harmony_hint")} icon={<Piano size={13} aria-hidden />} title={<NoteScope roll={roll} />} width={640} {...window("harmony")}><HarmonyPanel roll={roll} /></ToolWindow>
+        <ToolWindow label={t("arpeggio")} hint={t("arp_hint")} icon={<TrendingUp size={13} aria-hidden />} title={<NoteScope roll={roll} />} width={330} {...window("arpeggio")}><ArpeggioPanel roll={roll} /></ToolWindow>
+        <ToolWindow label={t("step_input")} hint={t("step_input_hint")} icon={<KeyboardMusic size={13} aria-hidden />} title={<b className="text-[#e8eef8]">{t("step_input")}</b>} width={330} {...window("step")}><StepPanel controller={controller} roll={roll} /></ToolWindow>
+      </div>
       <label title={t("piano_snap_hint")} className="mr-2 flex items-center gap-1 text-xs text-[#9aa7bc]"><Grid3x3 size={13} aria-hidden />
         <select
           aria-label={t("piano_snap")} value={snap} onChange={(e) => controller.setSnap(e.target.value as SnapMode)}

@@ -49,6 +49,13 @@ export function snapToScale(pattern: Pattern, chosen: NoteSet, scale: Scale): No
   return replaceNotes(pattern, chosen, (n) => changeNote(n, n[0], n[1], snapPitch(scale, n[2])))
 }
 
+/** So viele Leiterstufen liegen zwischen zwei Tonhöhen, nach unten negativ. Passt zu `moveInScale`. */
+export function scaleSteps(scale: Scale, from: number, to: number): number {
+  const [low, high] = to > from ? [from + 1, to] : [to, from - 1]
+  const between = scalePitches(scale).filter((p) => p >= low && p <= high).length
+  return to < from ? 0 - between : between
+}
+
 /**
  * Verschiebt um Leiterstufen: Eine Melodie bleibt so in der Tonart. Ein leiterfremder Ton geht mit der ersten Stufe auf
  * den nächsten Leiterton in dieser Richtung. Stößt einer an 0 oder 127, halten alle an.

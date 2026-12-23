@@ -6,6 +6,8 @@ import { readPalette, type Palette } from "../timeline/palette"
 import { surface } from "../timeline/surface"
 import { clampView, contentWidth, fitView, followView, tickToX, xToTick, zoomAt, type View } from "../timeline/view"
 import { drawRoll, KEYS_WIDTH, RULER } from "./drawRoll"
+import type { GhostLayer } from "./harmony/ghosts"
+import { NO_HARMONY, type Harmony } from "./harmony/harmonyStore"
 import { chosenNotes, clearNotes, useNoteSelection } from "./noteSelection"
 import { noteOrder, PITCHES, type Roll } from "./roll"
 import { RollTool, type RollHost, type RollToolName } from "./rollTool"
@@ -35,6 +37,13 @@ export interface PianoLane {
   cancel(): void
 }
 
+/** Schritt-Eingabe: Schreibstelle und Breite eines Schritts in Ticks, dazu die gesammelten Tonhöhen */
+export interface StepMark {
+  tick: number
+  length: number
+  keys: readonly number[]
+}
+
 const ROW_MIN = 5
 const ROW_MAX = 32
 const ROW_START = 13
@@ -51,6 +60,9 @@ export class PianoController implements RollHost {
   readonly tool = new RollTool(this)
   sound: RollHost["sound"] = () => undefined
   lane: PianoLane | null = null
+  harmony: Harmony = NO_HARMONY
+  private ghosts: readonly GhostLayer[] = []
+  private write: StepMark | null = null
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("piano-snap")) ?? "auto"
   toolName: RollToolName = "select"
   private hoverPitch = -1
@@ -134,6 +146,25 @@ export class PianoController implements RollHost {
     this.roll = roll
     if (other) this.fit()
     this.clamp()
+  }
+
+  setHarmony(harmony: Harmony, ghosts: readonly GhostLayer[]): void {
+    this.harmony = harmony
+    this.ghosts = ghosts
+    this.invalidate()
+  }
+
+  /** `null`: Die Schritt-Eingabe ist aus. Die Schreibstelle bleibt im Bild. */
+  setWrite(mark: StepMark | null): void {
+    const moved = mark !== null && mark.tick !== this.write?.tick
+    this.write = mark
+    if (moved) {
+      const [left, right] = [tickToX(this.view, mark.tick), tickToX(this.view, mark.tick + mark.length)]
+      if (left < 0) this.view = { ...this.view, scroll: this.view.scroll + left }
+      else if (right > this.view.width) this.view = { ...this.view, scroll: this.view.scroll + Math.min(left, right - this.view.width) }
+      this.clamp()
+    }
+    this.invalidate()
   }
 
   setPlayer(player: PianoPlayer): void {
@@ -269,7 +300,7 @@ export class PianoController implements RollHost {
     const { el, roll, colors, view, row, top, height } = this
     if (!el || !roll || !colors || view.width < 1 || height < 1) return
     const ctx = surface(el.canvas, KEYS_WIDTH + view.width, RULER + height)
-    if (ctx) drawRoll(ctx, { roll, view, row, top, height, colors, chosen: chosenNotes(), area: this.tool.area, draft: this.tool.draft, preview: this.tool.preview, cut: this.tool.cut, hover: this.hoverPitch })
+    if (ctx) drawRoll(ctx, { roll, view, row, top, height, colors, chosen: chosenNotes(), area: this.tool.area, draft: this.tool.draft, preview: this.tool.preview, cut: this.tool.cut, hover: this.hoverPitch, scale: this.harmony.shown, ghosts: this.ghosts, write: this.write })
     const inner = (bar: HTMLElement) => (bar.firstElementChild as HTMLElement).style
     const [wide, tall] = [`${contentWidth(view, roll.end)}px`, `${PITCHES * row + RULER}px`]
     if (inner(el.across).width !== wide) inner(el.across).width = wide

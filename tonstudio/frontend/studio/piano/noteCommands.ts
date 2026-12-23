@@ -34,7 +34,7 @@ function picked(patternId: string): NoteSet | null {
  * Wendet ein Werkzeug an. Danach sind die geänderten Noten ausgewählt, wenn vorher eine Auswahl da war. `whole`: immer der
  * ganze Block. Ändert sich nichts, sagt das ein Hinweis.
  */
-function runNotes(label: string, { part: { pattern_id: id } }: Roll, tool: NoteTool, whole = false): void {
+export function runNotes(label: string, { part: { pattern_id: id } }: Roll, tool: NoteTool, whole = false): void {
   const before = useStudio.getState().song
   if (!before?.patterns[id]) return
   const chosen = whole ? null : picked(id)

@@ -1,11 +1,14 @@
 // Zeichnet die Pianorolle: Lineal, Klaviatur, Raster und Noten. Gezeichnet wird nur, was im Ausschnitt liegt.
 import type { NoteSet } from "../../edit/noteList"
+import { inScale, type Scale } from "../../edit/scales"
 import type { Note } from "../../types"
 import { gridLines } from "../timeline/grid"
 import type { Palette } from "../timeline/palette"
 import { tickToX, xToTick, type View } from "../timeline/view"
+import type { GhostLayer } from "./harmony/ghosts"
 import { isBlack, notesBetween, pitchName, PITCHES, type Roll } from "./roll"
 import type { NotePreview } from "./noteDrag"
+import type { StepMark } from "./pianoController"
 import type { NoteArea } from "./rollTool"
 
 type Ctx = CanvasRenderingContext2D
@@ -30,6 +33,11 @@ export interface RollPicture {
   cut: { note: Note; tick: number } | null
   /** Tonhöhe unter dem Zeiger, −1 ohne */
   hover: number
+  /** Zeilen außerhalb dieser Tonleiter sind dunkel, der Grundton ist getönt. */
+  scale: Scale | null
+  ghosts: readonly GhostLayer[]
+  /** Schreibstelle der Schritt-Eingabe */
+  write: StepMark | null
 }
 
 const FONT = "11px system-ui, sans-serif"
@@ -37,13 +45,14 @@ const TEXT = "#e8eef8"
 const SOFT = "#9aa7bc"
 const MARK = "#ffffff"
 const FRAME = "#69d7ff"
+const WRITE = "#fbbf24"
 /** Helligkeitsstufen des Anschlags: So wechselt die Farbe je Bild nur achtmal. */
 const LEVELS = 8
 const MIN_NAME_ROW = 13
 const MIN_NAME_PX = 34
 
 export function drawRoll(ctx: Ctx, picture: RollPicture): void {
-  const { roll, view, row, top, height, colors, area } = picture
+  const { roll, view, row, top, height, colors, area, scale, write } = picture
   const { width } = view
   const yOf = (pitch: number) => (PITCHES - 1 - pitch) * row - top
   const high = Math.min(PITCHES - 1, PITCHES - 1 - Math.floor(top / row))
@@ -63,9 +72,15 @@ export function drawRoll(ctx: Ctx, picture: RollPicture): void {
   ctx.fillStyle = colors.deep
   ctx.fillRect(0, 0, width, height)
   for (let pitch = low; pitch <= high; pitch++) {
-    if (!isBlack(pitch)) {
-      ctx.fillStyle = colors.edge
-      ctx.globalAlpha = 0.35
+    const inside = scale !== null && inScale(scale, pitch)
+    if (scale ? inside : !isBlack(pitch)) {
+      const root = inside && (pitch - scale!.root) % 12 === 0
+      ctx.fillStyle = root ? roll.color : colors.edge
+      ctx.globalAlpha = root ? 0.16 : 0.35
+      ctx.fillRect(0, yOf(pitch), width, row)
+    } else if (scale) {
+      ctx.fillStyle = "#000000"
+      ctx.globalAlpha = 0.4
       ctx.fillRect(0, yOf(pitch), width, row)
     }
     ctx.globalAlpha = pitch % 12 === 0 ? 0.9 : 0.35
@@ -77,7 +92,18 @@ export function drawRoll(ctx: Ctx, picture: RollPicture): void {
     ctx.globalAlpha = kind === "bar" ? 0.9 : kind === "beat" ? 0.9 : 0.45
     ctx.fillRect(Math.round(tickToX(view, tick)), 0, 1, height)
   }
+  if (write && write.tick < roll.pattern.length) {
+    ctx.globalAlpha = 0.18
+    ctx.fillStyle = WRITE
+    ctx.fillRect(tickToX(view, write.tick), 0, Math.min(write.length, roll.pattern.length - write.tick) * view.scale, height)
+  }
+  drawGhosts(ctx, picture, from, to, low, high, yOf)
   drawNotes(ctx, picture, visibleNotes(picture, from, to), low, high, yOf)
+  if (write) {
+    ctx.globalAlpha = 1
+    ctx.fillStyle = WRITE
+    ctx.fillRect(Math.round(tickToX(view, write.tick)) - 1, 0, 2, height)
+  }
   if (picture.cut) {
     const { note, tick } = picture.cut
     ctx.globalAlpha = 1
@@ -106,6 +132,20 @@ export function drawRoll(ctx: Ctx, picture: RollPicture): void {
   ctx.restore()
   drawKeys(ctx, picture, low, high, yOf)
   drawRuler(ctx, picture, lines)
+}
+
+/** Andere Spuren: flach und blass, damit sie sich von den eigenen Noten unterscheiden */
+function drawGhosts(ctx: Ctx, { view, row, ghosts }: RollPicture, from: number, to: number, low: number, high: number, yOf: (pitch: number) => number): void {
+  ctx.globalAlpha = 0.32
+  const tall = Math.max(2, row * 0.5)
+  for (const { color, notes } of ghosts) {
+    ctx.fillStyle = color
+    for (const [tick, length, pitch] of notes) {
+      if (pitch < low || pitch > high || tick >= to || tick + length <= from) continue
+      const left = Math.max(-2, tickToX(view, tick))
+      ctx.fillRect(left, yOf(pitch) + (row - tall) / 2, Math.max(2, Math.min(view.width + 2, tickToX(view, tick + length)) - left - 0.5), tall)
+    }
+  }
 }
 
 /** Beim Ziehen stehen die neuen Noten anstelle der alten. Ohne Sortieren: Das kostete bei vielen Noten jedes Bild Zeit. */
@@ -161,7 +201,7 @@ function drawNotes(ctx: Ctx, { view, row, roll, chosen: before, draft, preview }
   }
 }
 
-function drawKeys(ctx: Ctx, { row, height, hover, colors }: RollPicture, low: number, high: number, yOf: (pitch: number) => number): void {
+function drawKeys(ctx: Ctx, { row, height, hover, colors, write }: RollPicture, low: number, high: number, yOf: (pitch: number) => number): void {
   ctx.save()
   ctx.beginPath()
   ctx.rect(0, RULER, KEYS_WIDTH, height)
@@ -176,8 +216,9 @@ function drawKeys(ctx: Ctx, { row, height, hover, colors }: RollPicture, low: nu
       ctx.fillStyle = "#1a2130"
       ctx.fillRect(0, y, KEYS_WIDTH * 0.6, row)
     }
-    if (pitch === hover) {
-      ctx.fillStyle = FRAME
+    const held = write?.keys.includes(pitch)
+    if (pitch === hover || held) {
+      ctx.fillStyle = held ? WRITE : FRAME
       ctx.globalAlpha = 0.6
       ctx.fillRect(0, y, black ? KEYS_WIDTH * 0.6 : KEYS_WIDTH - 1, row)
       ctx.globalAlpha = 1

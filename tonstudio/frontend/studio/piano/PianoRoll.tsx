@@ -3,9 +3,14 @@ import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { takeFocus, useLower } from "../lowerStore"
 import { audition, position, seek, usePlayer } from "../player"
+import type { Song } from "../../types"
 import { useSelection } from "../selection"
 import { useStudio } from "../store"
+import { xToTick } from "../timeline/view"
 import { KEYS_WIDTH, RULER } from "./drawRoll"
+import { ghostLayers } from "./harmony/ghosts"
+import { harmonyOf, useHarmony } from "./harmony/harmonyStore"
+import { placeStep, pressKey, stepLength, useStep } from "./input/stepStore"
 import { LaneStrip } from "./lanes/LaneStrip"
 import { useNoteSelection } from "./noteSelection"
 import { PianoController } from "./pianoController"
@@ -41,10 +46,10 @@ export function PianoRoll({ tools }: { tools: HTMLElement | null }) {
       </div>
     )
   }
-  return <RollView roll={roll} tools={tools} />
+  return <RollView song={song!} roll={roll} tools={tools} />
 }
 
-function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
+function RollView({ song, roll, tools }: { song: Song; roll: Roll; tools: HTMLElement | null }) {
   const { t } = useTranslation("tonstudio")
   const [controller] = useState(() => new PianoController())
   const playing = usePlayer((s) => s.state === "playing")
@@ -59,9 +64,18 @@ function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
   const finger = useRef({ x: 0, y: 0, moved: false })
   const key = useRef(-1)
   const trackId = roll.track.id
+  const { mode, own, shape, inversion, ghosts } = useHarmony()
+  const harmony = useMemo(() => harmonyOf({ mode, own, shape, inversion }, song, roll.track), [mode, own, shape, inversion, song, roll.track])
+  const layers = useMemo(() => ghostLayers(song, roll, ghosts), [song, roll, ghosts])
+  const step = useStep()
 
   useEffect(() => controller.setRoll(roll), [controller, roll])
-  useEffect(() => { controller.sound = (pitch, velocity) => void audition(trackId, pitch, velocity) }, [controller, trackId])
+  useEffect(() => controller.setHarmony(harmony, layers), [controller, harmony, layers])
+  useEffect(() => {
+    const mine = step.on && step.patternId === roll.part.pattern_id
+    controller.setWrite(mine ? { tick: step.cursor.tick, length: stepLength(step), keys: step.chord } : null)
+  }, [controller, step, roll.part.pattern_id])
+  useEffect(() => { controller.sound = (pitches, velocity) => void audition(trackId, pitches, velocity) }, [controller, trackId])
   useEffect(() => controller.setPlayer({ playing, position, seek }), [controller, playing])
   useEffect(() => useNoteSelection.subscribe(() => controller.invalidate()), [controller])
   useEffect(() => controller.attach({
@@ -101,6 +115,12 @@ function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
     void audition(trackId, pitch, VELOCITY)
   }
 
+  /** Setzt den Abspielstrich, bei der Schritt-Eingabe auch die Schreibstelle. */
+  function ruler(x: number) {
+    controller.seekTo(x)
+    if (step.on) placeStep(controller.cellAt(xToTick(controller.view, x)).from)
+  }
+
   function press(e: PointerEvent) {
     if (e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -108,11 +128,12 @@ function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
     if (y < 0) {
       if (x < 0) return
       zone.current = "ruler"
-      controller.seekTo(x)
+      ruler(x)
     } else if (x < 0) {
       zone.current = "keys"
       key.current = -1
       strike(y)
+      if (step.on) pressKey(key.current)
     } else if (e.pointerType === "touch") {
       zone.current = "touch"
       finger.current = { x: e.clientX, y: e.clientY, moved: false }
@@ -123,7 +144,7 @@ function RollView({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
   }
   function move(e: PointerEvent) {
     const [x, y] = at(e)
-    if (zone.current === "ruler") return controller.seekTo(Math.min(Math.max(0, x), controller.view.width))
+    if (zone.current === "ruler") return ruler(Math.min(Math.max(0, x), controller.view.width))
     if (zone.current === "keys") return strike(y)
     if (zone.current === "touch") {
       const f = finger.current

@@ -37,6 +37,7 @@ export function dropDrag(patternId: string, chosen: NoteSet, drag: NoteDrag): vo
   if (drag.kind === "move") change("note_move", patternId, tool)
   else if (drag.kind === "copy") change("note_copy", patternId, tool)
   else if (drag.kind === "brush") change("note_brush", patternId, tool)
+  else if (drag.kind === "chord") change("note_chord", patternId, tool)
   else change("note_resize", patternId, tool)
 }
 export const splitAt = (patternId: string, notes: NoteSet, tick: number): boolean => change("note_split", patternId, (p) => splitNotes(p, notes, tick))

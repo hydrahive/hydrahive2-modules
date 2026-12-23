@@ -1,18 +1,21 @@
 // Maus auf den Noten: Klick, Auswahlrahmen, Ziehen und die Werkzeuge. Läuft außerhalb von React wie
 // timeline/blockTool.ts, der Song ändert sich erst beim Loslassen. `x` und `y` zählen ab der linken oberen Ecke der
-// Notenfläche. Mit Stift und Pinsel lassen sich vorhandene Noten weiter anfassen und ziehen.
+// Notenfläche. Mit Stift, Pinsel und Akkord lassen sich vorhandene Noten weiter anfassen und ziehen.
+import { chordPitches } from "../../edit/chordTool"
 import { EditError } from "../../edit/errors"
 import { pickNotes } from "../../edit/noteEdits"
 import type { NoteSet } from "../../edit/noteList"
+import { scaleSteps, snapPitch } from "../../edit/scales"
 import type { Note } from "../../types"
 import type { Held } from "../timeline/blockTool"
 import { tickToX, xToTick, type View } from "../timeline/view"
+import type { Harmony } from "./harmony/harmonyStore"
 import { addNote, dropDrag, erase, glue, splitAt } from "./noteActions"
 import { applyDrag, DRAG_CURSORS, LEAST, nextSame, type NoteDrag, type NotePreview } from "./noteDrag"
 import { chooseNotes, chosenNotes } from "./noteSelection"
 import { drawnNote, notesBetween, VELOCITY, type Roll } from "./roll"
 
-export const ROLL_TOOLS = ["select", "pen", "brush", "erase", "split", "glue"] as const
+export const ROLL_TOOLS = ["select", "pen", "brush", "erase", "split", "glue", "chord"] as const
 export type RollToolName = (typeof ROLL_TOOLS)[number]
 
 /** Was das Werkzeug von der Pianorolle braucht */
@@ -22,6 +25,8 @@ export interface RollHost {
   readonly height: number
   readonly roll: Roll | null
   readonly toolName: RollToolName
+  /** Tonleiter und Akkord, die gerade gelten */
+  readonly harmony: Harmony
   pitchAt(y: number): number
   /** Rasterfeld um eine Stelle */
   cellAt(tick: number): { from: number; to: number }
@@ -30,7 +35,7 @@ export interface RollHost {
   invalidate(): void
   setCursor(cursor: string): void
   /** Kurz vorhören */
-  sound(pitch: number, velocity: number): void
+  sound(pitches: number | readonly number[], velocity: number): void
 }
 
 /** Auswahlrahmen in Ticks und Tonhöhen, beide Enden gehören dazu */
@@ -42,7 +47,7 @@ export interface NoteArea {
 }
 
 /** Was der Druck tut: `tap` wirkt beim Loslassen auf die Note (Teilen, Kleben). */
-type Action = "drag" | "frame" | "paint" | "brush" | "erase" | "tap"
+type Action = "drag" | "frame" | "paint" | "brush" | "chord" | "erase" | "tap"
 
 interface Press {
   action: Action
@@ -105,7 +110,7 @@ export class RollTool {
     if (!roll) return
     const hit = this.hit(x, y)
     const more = held.ctrl || held.shift
-    const free = more ? "frame" : toolName === "pen" ? "paint" : toolName === "brush" ? "brush" : "frame"
+    const free = more ? "frame" : toolName === "pen" ? "paint" : toolName === "brush" || toolName === "chord" ? toolName : "frame"
     const action: Action = toolName === "erase" ? "erase" : !hit ? free : toolName === "split" || toolName === "glue" ? "tap" : "drag"
     const press = this.press = {
       action, x, y, tick: xToTick(view, x), pitch: this.host.pitchAt(y), hit, moved: false, before: chosenNotes(),
@@ -118,7 +123,10 @@ export class RollTool {
       if (this.draft) this.host.sound(this.draft[2], this.draft[3])
     } else if (action === "brush") {
       this.brush(press)
-      if (this.preview) this.host.sound(press.pitch, VELOCITY)
+      if (this.preview) this.host.sound(this.tone(press.pitch), VELOCITY)
+    } else if (action === "chord") {
+      this.chord(press)
+      if (this.dragged?.kind === "chord") this.host.sound(this.dragged.pitches, VELOCITY)
     } else if (action === "erase") this.rub(this.at, this.at)
     else if (hit) {
       this.heard = hit[2]
@@ -148,6 +156,7 @@ export class RollTool {
     if (!press?.moved) return
     if (press.action === "paint") this.paint(press)
     else if (press.action === "brush") this.brush(press)
+    else if (press.action === "chord") this.chord(press)
     else if (press.action === "frame") this.frame(press)
     else if (press.action === "drag") this.drag(press, press.hit!)
     else if (press.action === "tap") this.aim(this.at.x, this.at.y)
@@ -161,7 +170,7 @@ export class RollTool {
   pull(): boolean {
     const { press, at, host } = this
     if (!press?.moved || press.action === "erase" || press.action === "tap") return false
-    const flat = press.action === "paint" || press.action === "brush" || press.zone !== "body"
+    const flat = press.action === "paint" || press.action === "brush" || press.action === "chord" || press.zone !== "body"
     const over = (value: number, size: number) => Math.max(-PULL_MAX, Math.min(PULL_MAX, (value < 0 ? value : Math.max(0, value - size)) / PULL_SOFT))
     if (!host.panBy(over(at.x, host.view.width), flat ? 0 : over(at.y, host.height))) return false
     this.hold(this.held)
@@ -203,14 +212,14 @@ export class RollTool {
   }
 
   /**
-   * Doppelklick auf eine freie Stelle: eine Note über ein Rasterfeld, auch ohne Stift. Radierer, Schere und Kleber
-   * setzen keine: Zweimal schnell radiert, stünde sonst eine neue da.
+   * Doppelklick auf eine freie Stelle: eine Note über ein Rasterfeld, auch ohne Stift. Radierer, Schere, Kleber
+   * und Akkord setzen keine: Zweimal schnell radiert, stünde sonst eine neue da.
    */
   double(x: number, y: number): void {
     const { roll, view, toolName } = this.host
-    if (!roll || toolName === "erase" || toolName === "split" || toolName === "glue" || this.hit(x, y)) return
+    if (!roll || ["erase", "split", "glue", "chord"].includes(toolName) || this.hit(x, y)) return
     const at = xToTick(view, x)
-    const note = drawnNote(roll.pattern, this.host.pitchAt(y), { at, ...this.host.cellAt(at) })
+    const note = drawnNote(roll.pattern, this.tone(this.host.pitchAt(y)), { at, ...this.host.cellAt(at) })
     if (!note) return
     this.host.sound(note[2], note[3])
     addNote(roll.part.pattern_id, note)
@@ -231,7 +240,7 @@ export class RollTool {
     const [a, b] = [Math.min(tick, press.tick), Math.max(tick, press.tick)]
     const free = this.held.alt && press.moved
     const from = free ? a : cellAt(a).from
-    this.draft = drawnNote(roll.pattern, press.pitch, { at: press.tick, from, to: Math.max(from + LEAST, free ? b : cellAt(b).to) })
+    this.draft = drawnNote(roll.pattern, this.tone(press.pitch), { at: press.tick, from, to: Math.max(from + LEAST, free ? b : cellAt(b).to) })
     this.host.invalidate()
   }
 
@@ -254,7 +263,7 @@ export class RollTool {
     const { pattern } = this.host.roll!
     try {
       const edit = applyDrag(pattern, chosenNotes(), drag)
-      const adds = drag.kind === "copy" || drag.kind === "brush"
+      const adds = drag.kind === "copy" || drag.kind === "brush" || drag.kind === "chord"
       this.preview = edit.notes === pattern.notes ? null : { hidden: adds ? new Set() : chosenNotes(), shown: [...edit.chosen] }
     } catch (e) {
       if (!(e instanceof EditError)) throw e
@@ -273,7 +282,8 @@ export class RollTool {
       // Nur nach oben oder unten gezogen: Die Zeit bleibt, auch wenn die Note neben dem Raster liegt
       if (Math.abs(target - origin) * view.scale < DRAG_PX) to = origin
       const rows = host.pitchAt(Math.min(Math.max(0, at.y), host.height - 1)) - pitch
-      this.show({ kind: held.ctrl ? "copy" : "move", ticks: to - origin, pitch: rows })
+      const scale = held.alt ? null : host.harmony.snap
+      this.show({ kind: held.ctrl ? "copy" : "move", ticks: to - origin, ...(scale ? { pitch: scaleSteps(scale, hit[2], hit[2] + rows), scale } : { pitch: rows }) })
     } else {
       // Rastet der Rand auf oder hinter den anderen, gilt das Rasterfeld daneben. Länger wird die Note dadurch nie.
       if (zone === "end" && to <= hit[0]) to = Math.min(end, held.alt ? hit[0] + LEAST : host.cellAt(hit[0]).to)
@@ -301,9 +311,27 @@ export class RollTool {
     const step = Math.max(1, to - from)
     this.show({ kind: "brush", stroke: {
       from: this.held.alt && press.moved ? Math.round(press.tick) : from, to: xToTick(view, Math.min(Math.max(0, this.at.x), view.width)),
-      pitch: press.pitch, step, length: step, velocity: VELOCITY,
+      pitch: this.tone(press.pitch), step, length: step, velocity: VELOCITY,
     } })
     this.host.invalidate()
+  }
+
+  /** Akkord über ganze Rasterfelder, Ziehen macht ihn länger. Der Druck gibt den Grundton vor. */
+  private chord(press: Press): void {
+    const { host } = this
+    const { harmony, view } = host
+    if (press.tick >= host.roll!.pattern.length) return
+    const at = xToTick(view, Math.min(Math.max(0, this.at.x), view.width))
+    const { from } = host.cellAt(Math.min(at, press.tick))
+    const { to } = host.cellAt(Math.max(at, press.tick))
+    this.show({ kind: "chord", tick: from, length: Math.max(LEAST, to - from), pitches: chordPitches(this.tone(press.pitch), harmony.chord), velocity: VELOCITY })
+    host.invalidate()
+  }
+
+  /** Rastet auf die Tonleiter ein, mit Alt nicht. */
+  private tone(pitch: number): number {
+    const { snap } = this.host.harmony
+    return snap && !this.held.alt ? snapPitch(snap, pitch) : pitch
   }
 
   /** Radiert auf dem Weg zwischen zwei Stellen, immer nur, was zu sehen ist. */
@@ -364,7 +392,7 @@ export class RollTool {
     const hit = this.hit(x, y)
     if (toolName === "split" || toolName === "glue") return this.aim(x, y)
     if (toolName === "erase") return this.host.setCursor(hit ? "pointer" : "")
-    const paints = toolName === "pen" || toolName === "brush"
+    const paints = toolName === "pen" || toolName === "brush" || toolName === "chord"
     this.host.setCursor(hit ? (this.zone(hit, x) === "body" ? "grab" : "ew-resize")
       : !paints ? "" : roll && xToTick(view, x) < roll.pattern.length ? "crosshair" : "not-allowed")
   }
