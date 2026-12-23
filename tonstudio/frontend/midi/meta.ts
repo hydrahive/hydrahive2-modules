@@ -46,6 +46,18 @@ function tonalityOf(data: Uint8Array): string | null {
   return name ? `${name} ${data[1] ? "minor" : "major"}` : null
 }
 
+/** Gegenstück zu `tonalityOf` für den Export, null bei frei eingetippten Tonarten. */
+export function tonalityBytes(name: string): [sharps: number, minor: number] | null {
+  const [, root, mode] = /^([A-G][b#]?) (major|minor)$/.exec(name) ?? []
+  const index = (mode === "minor" ? MINOR : MAJOR).indexOf(root)
+  return index < 0 ? null : [(index - 7) & 255, mode === "minor" ? 1 : 0]
+}
+
+/** Meta-Typ zu einer Textart */
+export function textType(kind: ScoreText[1]): number {
+  return Number(Object.entries(TEXT_KINDS).find(([, name]) => name === kind)?.[0] ?? 1)
+}
+
 /** Aufsteigend ohne doppelte Ticks (der letzte gewinnt), beginnt bei Tick 0. */
 function toMap<T extends { tick: number }>(points: T[], first: T): T[] {
   const byTick = new Map(points.map((p) => [p.tick, p]))
