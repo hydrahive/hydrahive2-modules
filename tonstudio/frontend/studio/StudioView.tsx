@@ -46,7 +46,8 @@ export function StudioView(props: StudioProps) {
   async function openSong(id: string) {
     setError("")
     try {
-      if (!(await useStudio.getState().open(projectId, id)) && useStudio.getState().status !== "saved") setError(t("studio_blocked"))
+      if (await useStudio.getState().open(projectId, id)) onChanged()      // der vorige Song kann jetzt anders heißen
+      else if (useStudio.getState().status !== "saved") setError(t("studio_blocked"))
     } catch (e) {
       failed(e)
     }

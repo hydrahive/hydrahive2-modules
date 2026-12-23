@@ -64,10 +64,10 @@ describe("Speichern", () => {
   })
 
   it("Verbindung weg: Änderung bleibt, neuer Versuch nach 10 Sekunden", async () => {
-    put.mockRejectedValueOnce(fehler())
+    put.mockRejectedValueOnce(new TypeError("Failed to fetch"))
     titel("A")
     await vi.advanceTimersByTimeAsync(2000)
-    expect(s()).toMatchObject({ status: "error", song: { title: "A" } })
+    expect(s()).toMatchObject({ status: "error", error: "", song: { title: "A" } })
     await vi.advanceTimersByTimeAsync(10_000)
     expect(s().status).toBe("saved")
   })

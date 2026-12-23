@@ -18,7 +18,7 @@ interface StudioState {
   projectId: string
   song: Song | null
   status: SaveStatus
-  /** Meldung zu `error` */
+  /** Meldung zu `error`, leer bei fehlender Verbindung */
   error: string
   /** Bezeichnung der letzten Änderung */
   lastChange: string
@@ -91,7 +91,8 @@ async function save(): Promise<void> {
     if (status === 409) useStudio.setState({ status: "conflict" })
     else if (status === 404) useStudio.setState({ status: "gone" })
     else {
-      useStudio.setState({ status: "error", error: message })
+      // fetch wirft bei fehlender Verbindung einen TypeError mit englischem Text
+      useStudio.setState({ status: "error", error: e instanceof TypeError ? "" : message })
       // Verbindung weg oder Server gestört: von selbst wieder versuchen. Abgelehntes bliebe abgelehnt.
       if (!status || status >= 500) schedule(RETRY_MS)
     }
