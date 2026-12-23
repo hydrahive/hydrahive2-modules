@@ -118,6 +118,11 @@ class Engine implements StudioEngine {
     v?.synth.event(v.slot.channel, ev, time)
   }
 
+  resetTrack(trackId: string, time = 0): void {
+    const v = this.voices.get(trackId)
+    v?.synth.resetChannel(v.slot.channel, time)
+  }
+
   level(trackId: string): number {
     return this.voices.get(trackId)?.strip.peak() ?? 0
   }

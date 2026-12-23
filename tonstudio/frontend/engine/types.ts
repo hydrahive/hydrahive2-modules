@@ -25,6 +25,8 @@ export interface StudioEngine {
   noteOff(trackId: string, pitch: number, time?: number): void
   /** Der Tick im Ereignis wird nicht beachtet, es zählt `time`. */
   event(trackId: string, ev: MidiEvent, time?: number): void
+  /** Regler, Tonhöhenrad und Instrument der Spur auf Grundstellung, wie vor dem ersten Ereignis eines Songs. */
+  resetTrack(trackId: string, time?: number): void
   /** Spitzenpegel 0..1 am Ende des Kanalzugs (nach Lautstärke, Stumm und Solo), rund die letzten 45 ms. */
   level(trackId: string): number
   /**

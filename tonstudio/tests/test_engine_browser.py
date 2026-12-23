@@ -40,8 +40,10 @@ def _content(path: str) -> tuple[str, bytes] | None:
     if path == "/":
         return "text/html", b'<!doctype html><meta charset="utf-8"><button>Ton an</button>' \
                             b'<script type="module" src="/engine_page.js"></script>'
-    if path == "/engine_page.js":
-        return "text/javascript", (MODULE / "tests" / "engine_page.js").read_bytes()
+    if path == "/playback":
+        return "text/html", _content("/")[1].replace(b"engine_page", b"playback_page")
+    if path in ("/engine_page.js", "/playback_page.js", "/recorder.js"):
+        return "text/javascript", (MODULE / "tests" / path[1:]).read_bytes()
     if path == "/gm.sf3":
         return "application/octet-stream", (MODULE / "backend" / "assets" / "FluidR3Mono_GM.sf3").read_bytes()
     if not path.startswith("/frontend/"):
@@ -113,7 +115,7 @@ def seite(browser, port):
     """Öffnet die Prüfseite. Jeder Fehler auf der Seite und jeder Zugriff nach außen lässt den Test scheitern."""
     problems: list[str] = []
 
-    def oeffnen(host="127.0.0.1"):
+    def oeffnen(host="127.0.0.1", path=""):
         page = browser.new_page()
         page.set_default_timeout(60_000)
         base = f"http://{host}:{port}/"
@@ -121,7 +123,7 @@ def seite(browser, port):
         page.on("console", lambda m: problems.append(m.text) if m.type == "error" and "favicon" not in m.location.get(
             "url", "") else None)
         page.on("request", lambda r: None if r.url.startswith((base, "blob:", "data:")) else problems.append(r.url))
-        page.goto(base)
+        page.goto(base + path)
         page.wait_for_function("window.bereit === true")
         page.click("button")
         return page

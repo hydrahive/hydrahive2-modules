@@ -1,7 +1,7 @@
 // Eine Synth-Instanz der Bibliothek: 16 Kanäle, eigene Klangbänke. Der Summen-Ausgang bleibt unverbunden, jeder Kanal
 // geht einzeln in seinen Kanalzug.
 import type { MidiEvent } from "../types"
-import { BUILTIN, freeOffset, patchOf, shiftBank } from "./banks"
+import { BUILTIN, freeOffset, patchOf, shiftBank, type Patch } from "./banks"
 import { CHANNELS } from "./channelMap"
 import { EngineError } from "./errors"
 import type { SpessaLib } from "./library"
@@ -13,16 +13,21 @@ type Controller = Parameters<Synth["controllerChange"]>[1]
 const CC_BANK = 0
 const CC_SOUND_OFF = 120
 const CC_RESET = 121
-/** Was CC 121 laut MIDI-Norm nicht zurücksetzt: Lautstärke, Panorama und die Klangregler 71–78. */
+const rpn = (id: number, value: number): [number, number][] => [[101, 0], [100, id], [6, value], [38, 0]]
+/**
+ * Was CC 121 laut MIDI-Norm nicht zurücksetzt: Lautstärke, Panorama, die Klangregler 71–78, mehrstimmiges Spiel (127)
+ * sowie Umfang des Tonhöhenrads und Stimmung. Am Ende ist kein Parameter mehr angewählt.
+ */
 const CHANNEL_DEFAULTS: [number, number][] = [
-  [7, 100], [10, 64], ...Array.from({ length: 8 }, (_, i): [number, number] => [71 + i, 64]),
+  [7, 100], [10, 64], ...Array.from({ length: 8 }, (_, i): [number, number] => [71 + i, 64]), [127, 0],
+  ...rpn(0, 2), ...rpn(1, 64), ...rpn(2, 64), [101, 127], [100, 127],
 ]
 
 export class SynthInstance {
   private readonly synth: Synth
   private readonly banks = new Map<string, number>()
   /** Zuletzt gesetztes Instrument je Kanal. So stört ein Lautstärke-Zug keinen Instrumentwechsel im Song. */
-  private readonly applied = new Map<number, string>()
+  private readonly applied = new Map<number, Patch>()
   private readonly offsets = new Map<number, number>()
   /** Vorausgeplante Noten. Die Bibliothek kann sie nicht zurücknehmen, siehe `silence`. */
   private planned: { channel: number; time: number }[] = []
@@ -80,21 +85,33 @@ export class SynthInstance {
   release(channel: number, target: AudioNode): void {
     this.silence(channel)
     this.synth.disconnectChannel(target, channel)
-    for (const [cc, value] of CHANNEL_DEFAULTS) this.cc(channel, cc, value)
-    this.synth.pitchWheelRange(channel, 2)
     this.applied.delete(channel)
     this.offsets.delete(channel)
+    this.resetChannel(channel, 0)
+  }
+
+  /** Grundstellung samt Instrument der Spur, das ein Programmwechsel im Song überschrieben haben kann. */
+  resetChannel(channel: number, time: number): void {
+    this.cc(channel, CC_RESET, 0, time)
+    for (const [cc, value] of CHANNEL_DEFAULTS) this.cc(channel, cc, value, time)
+    const patch = this.applied.get(channel)
+    if (!patch) return
+    this.selectBank(channel, patch, time)
+    this.synth.programChange(channel, patch.program, { time })
+  }
+
+  private selectBank(channel: number, patch: Patch, time = 0): void {
+    this.cc(channel, CC_BANK, patch.msb, time)
+    this.cc(channel, 32, patch.lsb, time)
   }
 
   setInstrument(channel: number, track: EngineTrack): void {
     const offset = this.banks.get(track.soundfont) ?? 0
     const patch = patchOf(track, offset)
-    const key = JSON.stringify(patch)
     this.offsets.set(channel, offset)
-    if (this.applied.get(channel) === key) return
-    this.applied.set(channel, key)
-    this.cc(channel, CC_BANK, patch.msb)
-    this.cc(channel, 32, patch.lsb)
+    if (JSON.stringify(this.applied.get(channel)) === JSON.stringify(patch)) return
+    this.applied.set(channel, patch)
+    this.selectBank(channel, patch)
     this.synth.midiChannels[channel].setDrums(patch.drums)
     this.synth.programChange(channel, patch.program)
   }

@@ -13,8 +13,8 @@ import { Strip } from "./strip"
 import type { EngineTrack, LoadBank } from "./types"
 
 type Synth = InstanceType<SpessaLib["WorkletSynthesizer"]>
-type Midi = InstanceType<SpessaCore["MIDIBuilder"]>
-type Status = Parameters<Midi["addEvent"]>[2]
+type Midi = InstanceType<SpessaCore["BasicMIDI"]>
+type Status = Parameters<InstanceType<SpessaCore["MIDIBuilder"]>["addEvent"]>[2]
 
 /** Feste Zeitbasis der MIDI-Folge. Die Tempi stecken schon in den Sekunden: 24.000 Ticks je Viertel bei 120 BPM. */
 const TICKS_PER_S = 48_000
@@ -130,7 +130,8 @@ function sequence(core: SpessaCore, lanes: readonly Lane[], { from, to }: Render
   add(Math.ceil((to - from + 1) * TICKS_PER_S), CC | lanes[0].channel, [UNUSED_CC, 0])
   // Sortiert stabil nach Tick, Gleichzeitiges bleibt in der Reihenfolge von `flattenSong`
   midi.flush()
-  return midi
+  // Der Builder selbst enthält einen TextEncoder und lässt sich nicht an den Worklet schicken
+  return core.BasicMIDI.copyFrom(midi)
 }
 
 function message(ev: MidiEvent, bankOffset: number): [status: number, data: number[]] {
