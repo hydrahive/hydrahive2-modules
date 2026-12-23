@@ -20,7 +20,7 @@ export function SaveState({ onChanged }: Props) {
   const halted = status === "conflict" || status === "gone"
   const color = status === "saved" ? "text-emerald-300" : halted || status === "error" ? "text-rose-200" : "text-[#9aa7bc]"
   return (
-    <div className="flex min-w-0 items-center gap-2 text-xs">
+    <div className="flex min-h-8 min-w-0 items-center gap-2 text-xs">
       <span role="status" data-status={status} className={color}>
         {status === "saved" && <>✓ {t("save_saved")}</>}
         {status === "dirty" && t("save_dirty")}
