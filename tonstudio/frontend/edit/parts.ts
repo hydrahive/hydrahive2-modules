@@ -131,8 +131,10 @@ export function glueParts(song: Song, ids: PartIds): Song {
     if (joined.length > 1) {
       const length = max(joined.map(endOf)) - glued.tick_start
       const pattern_id = newId()
-      added[pattern_id] = writeOut(song, joined, glued.tick_start, length)
-      glued = { ...glued, pattern_id, length, offset: 0 }
+      const first = song.patterns[glued.pattern_id]
+      const frame = frameFor(first, wrap(glued.offset, first.length), length)
+      added[pattern_id] = writeOut(song, joined, glued.tick_start - frame.lead, frame.length)
+      glued = { ...glued, pattern_id, length, offset: frame.lead }
     }
     return parts.flatMap((p) => (p === group[0] ? [glued] : group.includes(p) ? [] : [p]))
   }, all))
@@ -159,6 +161,20 @@ const MAX_STEPS = 256
 function gridFor({ grid, length: before }: Pattern, length: number): Pattern["grid"] {
   const steps = clamp(Math.round((grid.steps * length) / before), 1, MAX_STEPS)
   return steps === grid.steps ? grid : { ...grid, steps }
+}
+
+/**
+ * Rahmen für ein neues Pattern: `lead` Ticks vor dem Block, `length` insgesamt. Swing zählt ab Pattern-Anfang und trifft
+ * jeden zweiten Schritt. Mit Swing reicht der Rahmen deshalb über ganze Schrittpaare, sonst klänge ein Ausschnitt, der
+ * mitten in einem Paar beginnt, danach anders. Ohne Swing passt er genau auf den Block.
+ */
+function frameFor({ grid, length: cycle }: Pattern, offset: number, length: number): { lead: number; length: number } {
+  if (!grid.swing && !Object.values(grid.rows ?? {}).some((row) => row.swing)) return { lead: 0, length }
+  const pair = (2 * cycle) / grid.steps
+  const first = Math.floor(offset / pair + 1e-6)
+  const start = Math.round(first * pair)
+  const pairs = Math.ceil((offset + length) / pair - 1e-6) - first
+  return { lead: offset - start, length: Math.max(offset - start + length, Math.round(pairs * pair)) }
 }
 
 /**
@@ -201,7 +217,8 @@ export function ownPattern(song: Song, part: Part): { pattern: Pattern; offset: 
   const pattern = song.patterns[part.pattern_id]
   const offset = wrap(part.offset, pattern.length)
   if (part.length === pattern.length || offset + part.length > pattern.length) return { pattern: { ...pattern }, offset }
-  return { pattern: writeOut(song, [part], part.tick_start, part.length), offset: 0 }
+  const { lead, length } = frameFor(pattern, offset, part.length)
+  return { pattern: writeOut(song, [part], part.tick_start - lead, length), offset: lead }
 }
 
 /**
