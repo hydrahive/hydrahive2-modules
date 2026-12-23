@@ -302,5 +302,5 @@ describe("Zufall mit festem Startwert", () => {
         throw new Error(`Startwert ${seed}: ${(fehler as Error).message}`)
       }
     }
-  })
+  }, 30_000)          // rechnet rund 3 s, auf langsamen Rechnern der CI deutlich länger
 })
