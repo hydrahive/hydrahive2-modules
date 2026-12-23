@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { audibleIds } from "../engine/strip"
 import type { MidiTrack, Song, Track } from "../types"
+import { runMeters } from "./meters"
+import { usePlayer } from "./player"
 import { SoundDialog } from "./SoundDialog"
 import { ROW_GAP } from "./timeline/layout"
 import { TrackRow } from "./TrackRow"
@@ -10,12 +12,15 @@ import { TrackRow } from "./TrackRow"
 export function TrackList({ song, onSave }: { song: Song; onSave: (track: Track) => void }) {
   const { t } = useTranslation("tonstudio")
   const audible = useMemo(() => audibleIds(song.tracks), [song.tracks])
+  const list = useRef<HTMLUListElement>(null)
+  const running = usePlayer((s) => s.state === "playing")
+  useEffect(() => (running && list.current ? runMeters(list.current) : undefined), [running])
   /** Spur, deren Klang gerade gewählt wird */
   const [choosing, setChoosing] = useState<string | null>(null)
   const chosen = song.tracks.find((x): x is MidiTrack => x.id === choosing && x.kind === "midi")
   if (song.tracks.length === 0) return <p className="text-sm text-[#9aa7bc]">{t("tracks_empty")}</p>
   return (
-    <><ul className="flex flex-col" style={{ gap: ROW_GAP }}>
+    <><ul ref={list} className="flex flex-col" style={{ gap: ROW_GAP }}>
       {song.tracks.map((track, i) => (
         <TrackRow
           key={track.id} track={track} index={i} patterns={song.patterns}

@@ -1,8 +1,10 @@
+import { Volume2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { MidiTrack } from "../types"
 import { failureText } from "./failure"
+import { closePreview, preview } from "./preview"
 import { familyName, soundGroups, type SoundGroup } from "./soundNames"
 import { BUILTIN, isMissing, MAX_BANK_MB, useSounds } from "./soundStore"
 import { useStudio } from "./store"
@@ -15,7 +17,7 @@ const field = "min-w-0 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75
 function moveFocus(e: KeyboardEvent<HTMLElement>): void {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.code]
   if (!step) return
-  const all = [...e.currentTarget.querySelectorAll<HTMLElement>("button")]
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>("button[aria-pressed]")]
   const next = all[all.indexOf(document.activeElement as HTMLElement) + step]
   if (!next) return
   e.preventDefault()
@@ -52,6 +54,13 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
     // Einmal beim Öffnen: Ein anderes Fenster kann Klangbänke geändert haben
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => closePreview, [])
+
+  function listen(sound: SoundChoice) {
+    setError("")
+    preview(projectId, sound).catch(failed)
+  }
 
   // Die Liste beginnt beim gewählten Klang
   useEffect(() => {
@@ -162,14 +171,23 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
                   const choice = { soundfont: bankId, bank: preset.bank, program: preset.program, drums: preset.drums }
                   const on = current(choice)
                   return (
-                    <button
-                      key={`${preset.bank}-${preset.program}`} type="button" aria-pressed={on} title={label} onClick={() => choose(choice, label)}
-                      className={`truncate rounded-[4px] border px-2 py-1 text-left text-sm ${on
+                    <div
+                      key={`${preset.bank}-${preset.program}`}
+                      className={`flex min-w-0 rounded-[4px] border text-sm ${on
                         ? "border-[#69d7ff]/60 bg-[#69d7ff]/15 font-bold text-[#c8f2ff]"
                         : "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-innen,17_24_39))] text-[#e8eef8] hover:border-[#69d7ff]/40"}`}
                     >
-                      {label}
-                    </button>
+                      <button
+                        type="button" aria-pressed={on} title={label} onClick={() => choose(choice, label)} className="min-w-0 flex-1 truncate px-2 py-1 text-left"
+                        onKeyDown={(e) => { if (e.code === "KeyV" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) listen(choice) }}
+                      >
+                        {label}
+                      </button>
+                      {/* Mit der Tastatur geht es über V, sonst läge zwischen zwei Klängen immer ein weiterer Halt */}
+                      <button type="button" tabIndex={-1} aria-label={t("sound_listen", { sound: label })} title={t("sound_listen_hint")} onClick={() => listen(choice)} className="shrink-0 px-1.5 text-[#9aa7bc] hover:text-[#69d7ff]">
+                        <Volume2 size={13} aria-hidden />
+                      </button>
+                    </div>
                   )
                 })}
               </div>

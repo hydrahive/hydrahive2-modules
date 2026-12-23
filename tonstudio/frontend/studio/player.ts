@@ -57,6 +57,9 @@ let seekTimer: ReturnType<typeof setTimeout> | undefined
 /** Tick mit Nachkommastellen */
 export const position = (): number => target ?? session?.transport?.position() ?? rest
 
+/** Spitzenpegel einer Spur, 0 solange es keinen Motor gibt */
+export const level = (trackId: string): number => session?.engine?.level(trackId) ?? 0
+
 /** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
 export function seek(tick: number): void {
   const { song } = useStudio.getState()
@@ -170,7 +173,7 @@ function open(projectId: string): Session {
 }
 
 /** Eigene Klangbänke brauchen ihre Prüfsumme aus der Liste des Projekts. Fehlt die Bank dort, meldet es das Laden. */
-function bankLoader(projectId: string): LoadBank {
+export function bankLoader(projectId: string): LoadBank {
   return async (id) => {
     if (id === BUILTIN) return loadSoundfont(id)
     const known = useSounds.getState()

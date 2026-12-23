@@ -59,6 +59,8 @@ gehört zu einem Projekt.
 - Ein Klick auf den Klangnamen öffnet die Auswahl: Instrumente nach Familien und Schlagzeug-Kits, mit Suche.
 - Wechselt die Spur mitten im Stück das Instrument, fragt das Studio, ob dein Klang für die ganze Spur gelten soll oder
   nur am Anfang bis zum ersten Wechsel.
+- Mit dem Lautsprecher neben einem Klang hörst du ihn vor, ohne ihn zu übernehmen.
+- Der schmale grüne Balken links zeigt beim Abspielen, wie laut die Spur gerade ist.
 - Alles wirkt auch während der Wiedergabe.
 
 ### Eigene Klangbänke
@@ -85,6 +87,8 @@ gehört zu einem Projekt.
 | Pos1 / Ende im Taktlineal | an den Anfang oder das Ende |
 | Entf im Taktlineal | Loop-Bereich entfernen |
 | + / − / 0 in der Zeitachse | vergrößern, verkleinern, alles zeigen |
+| Pfeiltasten in der Klang-Auswahl | zum nächsten oder vorigen Klang |
+| V in der Klang-Auswahl | den Klang mit dem Fokus vorhören |
 | 0 oder Entf auf einem Regler der Spur | zurück auf 0 dB oder Mitte |
 
 Leertaste und T wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen ist. Liegt der Fokus auf einem
