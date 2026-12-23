@@ -79,7 +79,7 @@ export function TransportBar({ song }: { song: Song }) {
   return (
     <section aria-label={t("transport")} className="flex shrink-0 flex-col gap-2 rounded-[6px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-box,17_24_39))] px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label={t("transport_play_group")} className="flex gap-1">
+        <div role="group" aria-label={t("transport_play_group")} className="flex flex-wrap gap-1">
           <CockpitButton disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seek(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
           {sections.length > 0 && (
             <CockpitButton aria-label={t("section_back")} title={t("section_back")} onClick={() => seek(sectionBefore(sections, position(), grace))}><ChevronsLeft size={14} aria-hidden /></CockpitButton>
