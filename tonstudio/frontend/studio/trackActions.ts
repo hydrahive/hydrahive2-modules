@@ -8,6 +8,7 @@ import { placeFor } from "./reorder"
 import { rowsOf, targetAt } from "./rows"
 import { useStudio } from "./store"
 import { chooseTrack } from "./trackChoice"
+import { isFrozen, toggleFrozen } from "./trackEdits"
 
 export const TRACK_ACTIONS = ["up", "down", "double", "ghost", "delete"] as const
 export type TrackAction = (typeof TRACK_ACTIONS)[number]
@@ -29,6 +30,13 @@ export const newTrack = (kind: "midi" | "drums", name: string): string | undefin
 
 export const nameTrack = (id: string, name: string): void => editSong("track_rename", (s) => renameTrack(s, id, name))
 export const colorTrack = (id: string, color: string | null): void => editSong("track_color", (s) => setTrackColor(s, id, color))
+
+/** Friert eine Spur ein oder taut sie auf. */
+export function freezeOrThaw(id: string): void {
+  const track = useStudio.getState().song?.tracks.find((t) => t.id === id)
+  if (isFrozen(track)) editSong("track_thaw", (s) => toggleFrozen(s, id))
+  else editSong("track_freeze", (s) => toggleFrozen(s, id))
+}
 
 /** Verschiebt in eine Lücke zwischen den Zeilen, 0 ist vor der ersten. `over` wie bei `targetAt` */
 export function dropTrack(id: string, gap: number, over = false): void {

@@ -165,6 +165,10 @@ class Engine implements StudioEngine {
     this.voices.delete(id)
   }
 
+  input(trackId: string): AudioNode | null {
+    return this.voices.get(trackId)?.strip.input ?? null
+  }
+
   noteOn(trackId: string, pitch: number, velocity: number, time = 0): void {
     const v = this.voices.get(trackId)
     v?.synth.noteOn(v.slot.channel, pitch, velocity, time)

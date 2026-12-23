@@ -10,7 +10,8 @@ import { useEditNotice } from "./blockActions"
 import { failureText } from "./failure"
 import { gapAt, placeFor } from "./reorder"
 import { useStudio } from "./store"
-import { colorTrack, dropTrack, nameTrack, newTrack, runTrack } from "./trackActions"
+import { setSound, setGain } from "./trackEdits"
+import { colorTrack, dropTrack, freezeOrThaw, nameTrack, newTrack, runTrack } from "./trackActions"
 
 const muster = { name: "M", kind: "notes", length: 1920, grid: { steps: 16, swing: 0 }, notes: [[0, 240, 60, 90]], events: [] }
 const spur = (id: string) => ({
@@ -33,6 +34,21 @@ beforeEach(async () => {
 })
 
 describe("Spuren bedienen", () => {
+  it("eine eingefrorene Spur lässt Noten und Klang nicht ändern, Regler, Songablauf und Auftauen schon", () => {
+    freezeOrThaw("a")
+    const fest = s().song!
+    expect((fest.tracks[0] as MidiTrack).frozen).toBe(true)
+    s().change("sound", (x) => setSound(x, "a", { soundfont: "builtin", bank: 0, program: 5, drums: false }))
+    expect([s().song, useEditNotice.getState().hint, useEditNotice.getState().trackId]).toEqual([fest, "frozen", "a"])
+    // Auch über eine Geister-Kopie auf einer anderen Spur
+    s().change("move", (x) => ({ ...x, patterns: { p: { ...x.patterns.p, notes: [] } } }))
+    expect(s().song).toBe(fest)
+    s().change("gain", (x) => setGain(x, "a", -6))
+    s().change("section_move", (x) => ({ ...x, tracks: x.tracks.map((t) => ({ ...t, parts: [] }) as unknown as MidiTrack) }))
+    freezeOrThaw("a")
+    expect("frozen" in s().song!.tracks[0]).toBe(false)
+    expect(schritte()).toEqual(["track_freeze", "gain", "section_move", "track_thaw"])
+  })
   it("jeder Befehl ist ein Schritt, Rückgängig führt ganz zurück", () => {
     const anfang = s().song
     const neu = newTrack("drums", "Beat")!

@@ -6,9 +6,12 @@ import { tonstudioApi } from "../api"
 import type { Song } from "../types"
 import { gripKey, keepSame, record, travel, type Step } from "./history"
 import * as rescue from "./rescue"
+import { frozenTouched } from "./trackEdits"
 
 const SAVE_DELAY_MS = 2000
 const RETRY_MS = 10_000
+/** Der Umbau des Songablaufs nimmt auch eingefrorene Spuren mit, danach wird ihr Klang neu gerechnet. */
+const MOVES_FROZEN = /^(section_|rescue$)/
 
 /**
  * `error`: Speichern ging schief, die Änderungen sind noch da. `conflict`: Der Song wurde woanders geändert.
@@ -24,6 +27,8 @@ interface StudioState {
   error: string
   /** Bezeichnung der letzten Änderung */
   lastChange: string
+  /** Letzte Änderung, die an einer eingefrorenen Spur gescheitert ist */
+  refused: { trackId: string } | null
   /** Schritte zum Rückgängigmachen und Wiederholen, der nächste steht jeweils am Ende */
   past: Step[]
   future: Step[]
@@ -31,6 +36,7 @@ interface StudioState {
   rescued: rescue.Rescued[]
   /**
    * Die einzige Tür für Änderungen am Song. `fn` liefert einen neuen Song und lässt den alten unverändert.
+   * Noten, Blöcke und Klang einer eingefrorenen Spur ändert sie nicht, das steht dann in `refused`.
    * `label` benennt den Schritt (Text `step_…`). Mit demselben `merge` bleibt es im selben Handgriff ein Schritt.
    */
   change(label: string, fn: (song: Song) => Song, merge?: string): void
@@ -139,12 +145,15 @@ export const useStudio = create<StudioState>()((set, get) => ({
   ...EMPTY,
   ...NO_STEPS,
   rescued: [],
+  refused: null,
 
   change(label, fn, merge) {
     const { song, past } = get()
     if (!song) return
     const next = fn(song)
     if (next === song) return
+    const trackId = MOVES_FROZEN.test(label) ? undefined : frozenTouched(song, next)
+    if (trackId !== undefined) return set({ refused: { trackId } })
     put({ song: next, lastChange: label, past: record(past, { label, song, merge: merge && gripKey(merge) }), future: [] })
   },
 

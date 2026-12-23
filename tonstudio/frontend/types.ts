@@ -106,6 +106,8 @@ export interface MidiTrack extends TrackBase {
   velocity_offset: number
   delay_ms: number
   parts: Part[]
+  /** Eingefroren: spielt fertig gerechneten Klang, den der Browser selbst rechnet. Sonst fehlt das Feld. */
+  frozen?: true
 }
 
 export type Track = AudioTrack | MidiTrack

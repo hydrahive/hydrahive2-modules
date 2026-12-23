@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { DELAY_MAX, setDelay, setTranspose, setVelocityOffset, TRANSPOSE_MAX, VELOCITY_MAX } from "../edit/inspect"
 import type { MidiTrack, Track } from "../types"
-import { editSong } from "./blockActions"
+import { editSong, refuseFrozen } from "./blockActions"
 import { TRACK_COLORS, trackColor } from "./facts"
 import { Field } from "./Field"
 import { Slider } from "./Slider"
@@ -66,7 +66,7 @@ function MidiFields({ track }: { track: MidiTrack }) {
       <div className={row}>
         <span aria-hidden className={name}>{t("step_sound")}</span>
         <button
-          type="button" aria-haspopup="dialog" aria-label={t("inspector_sound", { sound: sound.text })} title={sound.missing ? t("sound_missing_long") : sound.text} onClick={() => setChoosing(true)}
+          type="button" aria-haspopup="dialog" aria-label={t("inspector_sound", { sound: sound.text })} title={sound.missing ? t("sound_missing_long") : sound.text} onClick={() => (track.frozen ? refuseFrozen(id) : setChoosing(true))}
           className={`h-7 min-w-0 flex-1 truncate rounded-[4px] border px-2 text-left text-xs ${sound.missing
             ? "border-rose-400/50 bg-rose-500/10 text-rose-200"
             : "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#e8eef8] hover:border-[#69d7ff]/40"}`}

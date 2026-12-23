@@ -149,6 +149,41 @@ def test_nur_bpm_geaendert_behaelt_die_rampe():
     assert s2["tempo_map"] == [{"tick": 0, "bpm": 110.0, "ramp": True}, *RAMPE[1:]]
 
 
+def _eingefroren(wert) -> dict:
+    song = _full()
+    song["tracks"][0]["frozen"] = wert
+    return song
+
+
+def test_eingefrorene_spur_schreiben_lesen_und_auftauen(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _eingefroren(True))
+    gelesen = S.get(PROJECT_ID, s["id"])
+    assert gelesen == s and gelesen["tracks"][0]["frozen"] is True
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+    auf = S.save(PROJECT_ID, s["id"], _eingefroren(False), expected_version=1)
+    assert auf["version"] == 2 and "frozen" not in auf["tracks"][0]
+
+
+def test_song_ohne_eingefrorene_spur_bleibt_beim_speichern_unveraendert(ws):
+    S = _songs()
+    s = S.create(PROJECT_ID, _full())
+    assert all("frozen" not in t for t in s["tracks"])
+    assert S.save(PROJECT_ID, s["id"], _eingefroren(False), expected_version=1)["version"] == 1
+
+
+@pytest.mark.parametrize("wert", [1, 0, "true", None, {}])
+def test_eingefroren_ist_nur_ja_oder_nein(wert):
+    with pytest.raises(ValueError, match="frozen"):
+        _song_in(_eingefroren(wert))
+
+
+def test_audiospur_kennt_kein_einfrieren():
+    song = _full()
+    song["tracks"][1]["frozen"] = True
+    assert "frozen" not in _song_in(song)["tracks"][1]
+
+
 @pytest.mark.parametrize("ticks", [[10], [0, 0], [0, 960, 480]])
 @pytest.mark.parametrize("karte", ["tempo_map", "signature_map"])
 def test_karten_beginnen_bei_null_und_steigen_an(karte, ticks):
@@ -462,3 +497,13 @@ def test_umbenennen_ueber_die_route_behaelt_noten_und_bloecke(client, auth_heade
     assert r.status_code == 200 and r.json()["title"] == "Neu"
     for k in ("patterns", "tracks", "tempo_map", "signature_map", "chords", "sections", "score"):
         assert r.json()[k] == _full()[k]
+
+
+def test_eingefroren_und_gruppe_zusammen():
+    """Beide Felder fehlen, wenn sie nichts sagen, und jedes für sich bleibt erhalten."""
+    from backend.song_model_midi import MidiTrack
+    spur = {"id": "a", "kind": "midi"}
+    felder = [{}, {"group": "g"}, {"frozen": True}, {"group": "g", "frozen": True}]
+    for extra in felder:
+        out = MidiTrack.model_validate({**spur, **extra}).model_dump()
+        assert {k: out[k] for k in ("group", "frozen") if k in out} == extra

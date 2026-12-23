@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import type { Track } from "../types"
 import { TRACK_COLORS } from "./facts"
 import { Menu, MenuColor, MenuItem, MenuLine, MenuTitle, type Place } from "./Menu"
-import { colorTrack, TRACK_ACTIONS, type TrackAction } from "./trackActions"
+import { colorTrack, freezeOrThaw, TRACK_ACTIONS, type TrackAction } from "./trackActions"
 
 interface Props {
   track: Track
@@ -35,6 +35,7 @@ export function TrackMenu({ track, index, count, place, onClose, onRename, onAct
       </div>
       {children}
       <MenuLine />
+      {track.kind === "midi" && <MenuItem onPick={() => freezeOrThaw(track.id)}>{track.frozen ? t("track_thaw") : t("track_freeze")}</MenuItem>}
       {TRACK_ACTIONS.map((action) => (
         <MenuItem key={action} disabled={blocked(action)} danger={action === "delete"} shortcut={t(`track_key_${action}`)} onPick={() => onAction(action)}>
           {t(`track_${action}`)}

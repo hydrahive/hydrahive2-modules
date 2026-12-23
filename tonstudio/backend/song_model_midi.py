@@ -152,11 +152,13 @@ class TrackBase(BaseModel):
     group: Id | None = None            # ID aus ``groups``
 
     @model_serializer(mode="wrap")
-    def _only_real_group(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """Ohne Gruppe fehlt das Feld, siehe ``TempoPoint``."""
+    def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """``group`` und ``frozen`` fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen
+        solchen Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
         out = handler(self)
-        if self.group is None:
-            out.pop("group", None)
+        for field in ("group", "frozen"):
+            if not out.get(field):
+                out.pop(field, None)
         return out
 
 
@@ -168,6 +170,8 @@ class MidiTrack(TrackBase):
     velocity_offset: int = Field(default=0, ge=-127, le=127)
     delay_ms: float = Field(default=0.0, ge=-1000, le=1000)
     parts: FastList[Part] = Field(default_factory=list)
+    # Eingefroren: Den Klang rechnet der Browser selbst, hier steht nur, dass es so ist
+    frozen: StrictBool = False
 
     @model_validator(mode="before")
     @classmethod

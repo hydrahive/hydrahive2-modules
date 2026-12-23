@@ -94,6 +94,11 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
   gespeichert, ohne Gruppen fehlen beide Felder. Stumm: Eine Spur klingt nicht, wenn sie oder ihre Gruppe stumm ist. Solo:
   Steht irgendwo eine Spur oder Gruppe auf Solo, klingen nur Spuren, die selbst oder deren Gruppe auf Solo stehen. Stumm
   gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
+- **Eingefrorene Spur:** `"frozen": true` an einer MIDI-Spur heißt, sie spielt fertig gerechneten Klang statt über den
+  Synthesizer. Den Klang rechnet der Browser selbst und hält ihn im Speicher, er wird nie gespeichert oder hochgeladen.
+  Fehlt er noch oder passt er nicht mehr (Neuladen, neues Tempo, umgebauter Songablauf), spielt solange der Synthesizer.
+  `false` wird nicht gespeichert. Gemessen bei 4,5 Minuten ohne Pausen: rund 2 s Rechenzeit je Spur, 48 MB (links und
+  rechts gleich) oder 95 MB (stereo). Grenze: 512 MB für alle eingefrorenen Spuren zusammen.
 - `bpm` und `time_signature` aus v1 bleiben als Anzeige-Werte und folgen dem ersten Eintrag der Karten.
 - Anheben von v1: Tempo-Karte aus `bpm` (sonst 120), Sekunden der Abschnitte werden in Ticks umgerechnet, Spuren
   bekommen `kind: "audio"`. Doppelte Spur-IDs werden eindeutig (`t`, `t-2`), v2 lehnt sie ab. Der v1-Stand bleibt als

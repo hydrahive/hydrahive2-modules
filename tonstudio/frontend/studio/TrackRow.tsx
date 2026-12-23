@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Song, Track } from "../types"
 import { noteCount, trackColor } from "./facts"
+import { refuseFrozen } from "./blockActions"
+import { FrozenBadge } from "./FrozenBadge"
 import { gripAction } from "./gripKeys"
 import { InlineName } from "./InlineName"
 import type { Place } from "./Menu"
@@ -113,6 +115,7 @@ export const TrackRow = memo(function TrackRow(props: Props) {
           {naming
             ? <InlineName value={track.name} label={t("track_name")} maxLength={MAX_NAME} className="h-6 flex-1" onDone={(next) => onName(id, next)} />
             : <p className={`min-w-0 flex-1 truncate text-sm font-bold max-[899px]:min-w-[60%] ${quiet ? "text-[#9aa7bc]" : "text-[#e8eef8]"}`} title={`${name} (${t("rename_hint")})`} onDoubleClick={() => onNaming(id)}>{name}</p>}
+          {track.kind === "midi" && track.frozen && <FrozenBadge track={track} />}
           {quietBy && <span title={t(`quiet_${quietBy}`)} className="shrink-0 rounded-[4px] border border-dashed border-emerald-300/40 px-1.5 text-[11px] text-emerald-200">{t(`quiet_${quietBy}_short`)}</span>}
           <span className="shrink-0 text-[11px] text-[#9aa7bc]">{amount()}</span>
           {track.kind === "midi" && (
@@ -128,7 +131,7 @@ export const TrackRow = memo(function TrackRow(props: Props) {
         <div className={`flex flex-wrap items-center justify-end gap-x-2 ${quiet ? "opacity-55" : ""}`}>
           {track.kind === "midi" ? (
             <button
-              type="button" aria-label={t("sound_choose", { name, sound })} title={missing ? t("sound_missing_long") : sound} onClick={() => onSound(id)}
+              type="button" aria-label={t("sound_choose", { name, sound })} title={missing ? t("sound_missing_long") : sound} onClick={() => (track.frozen ? refuseFrozen(id) : onSound(id))}
               className={`min-w-0 flex-1 truncate rounded-[4px] border px-2 py-0.5 text-left text-xs max-[899px]:min-w-[60%] ${missing
                 ? "border-rose-400/50 bg-rose-500/10 text-rose-200"
                 : "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#e8eef8] hover:border-[#69d7ff]/40"}`}

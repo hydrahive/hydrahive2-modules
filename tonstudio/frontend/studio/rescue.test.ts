@@ -176,6 +176,8 @@ it("kaputte Stände werden verworfen", async () => {
   await vi.advanceTimersByTimeAsync(0)
   expect(lager.rows.size).toBe(0)
   expect(isSong(lied())).toBe(true)
+  const eis = (frozen: unknown) => ({ ...lied(), tracks: lied().tracks.map((t) => ({ ...t, frozen })) })
+  expect([true, undefined, false, 1, null].map((x) => isSong(eis(x)))).toEqual([true, true, false, false, false])
 })
 
 it.each(["kaputt", "haengt"] as const)("Browserspeicher %s: Öffnen, Ändern und Speichern gehen weiter", async (wie) => {

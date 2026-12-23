@@ -11,17 +11,25 @@ import { select, selected } from "./selection"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "paste" | "split" | "glue" | "release" | "section"
+export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen"
   | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_unclear" | "chords_same"
 interface Notice {
   error: unknown
   hint: EditHint | null
+  /** Eingefrorene Spur, um die es geht */
+  trackId?: string
 }
-const QUIET: Notice = { error: null, hint: null }
+const QUIET: Notice = { error: null, hint: null, trackId: undefined }
 
 /** Meldung zur letzten Änderung am Song */
 export const useEditNotice = create<Notice>()(() => QUIET)
 export const clearNotice = (): void => useEditNotice.setState(QUIET)
+
+/** Hinweis, dass eine Spur eingefroren ist, mit Knopf zum Auftauen */
+export const refuseFrozen = (trackId: string): void => useEditNotice.setState({ error: null, hint: "frozen", trackId })
+useStudio.subscribe(({ refused }, before) => {
+  if (refused && refused !== before.refused) refuseFrozen(refused.trackId)
+})
 
 useStudio.subscribe(({ song }, { song: before }) => {
   if (song?.id !== before?.id || song?.tracks !== before?.tracks || song?.sections !== before?.sections) clearNotice()

@@ -26,6 +26,27 @@ export const setPan = (song: Song, id: string, pan: number) =>
 export const toggleMute = (song: Song, id: string) => editTrack(song, id, (t) => ({ mute: !t.mute }))
 export const toggleSolo = (song: Song, id: string) => editTrack(song, id, (t) => ({ solo: !t.solo }))
 
+export const isFrozen = (track: Track | undefined): boolean => track?.kind === "midi" && track.frozen === true
+
+/** Einfrieren oder auftauen. Eine Audiospur bleibt, wie sie ist. */
+export function toggleFrozen(song: Song, id: string): Song {
+  const track = song.tracks.find((t) => t.id === id)
+  if (track?.kind !== "midi") return song
+  const { frozen, ...rest } = track
+  return { ...song, tracks: song.tracks.map((t) => (t !== track ? t : frozen ? rest : { ...rest, frozen: true })) }
+}
+
+/** Eingefrorene Spur, deren Noten, Blöcke, Klang oder Versatz sich zwischen zwei Ständen ändern */
+export function frozenTouched(before: Song, after: Song): string | undefined {
+  if (before.tracks === after.tracks && before.patterns === after.patterns) return undefined
+  return before.tracks.find((a) => {
+    const b = after.tracks.find((t) => t.id === a.id)
+    if (a.kind !== "midi" || b?.kind !== "midi" || !a.frozen || !b.frozen) return false
+    return a.parts !== b.parts || a.instrument !== b.instrument || a.transpose !== b.transpose || a.velocity_offset !== b.velocity_offset
+      || a.delay_ms !== b.delay_ms || a.parts.some((p) => before.patterns[p.pattern_id] !== after.patterns[p.pattern_id])
+  })?.id
+}
+
 export type SoundChoice = Pick<Instrument, "soundfont" | "bank" | "program" | "drums">
 
 /** Klang oder Schlagzeug-Kit einer Klangbank. Bank, Programm und Schlagzeug gelten nur zusammen. */

@@ -33,10 +33,13 @@ export function convert(second: number, from: TempoClock, to: TempoClock): numbe
 }
 
 export class Timeline {
+  /** Uhrzeit, zu der die Wiedergabe beginnt */
+  readonly start: number
   private spans: Span[]
   private bounds: Loop | null = null
 
   constructor(at: number, second: number, clock: TempoClock, loop: Loop | null) {
+    this.start = at
     this.setBounds(clock, loop)
     this.spans = [this.span(at, second, clock, false)]
   }
@@ -50,6 +53,11 @@ export class Timeline {
     if (last) last.until = at
     this.setBounds(clock, loop)
     this.spans.push(this.span(at, second, clock, here.jump && here.at === at))
+  }
+
+  /** Gehört der Abschnitt noch dazu? Neues Tempo und neuer Loop ersetzen, was danach käme. */
+  has(span: Span): boolean {
+    return this.spans.includes(span)
   }
 
   /** Abschnitt zu einer Uhrzeit. Vor dem Start gilt der erste. */
