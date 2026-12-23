@@ -1,13 +1,18 @@
 // Ausgewählte Blöcke. Sie gehören nicht zum Song und nicht in den Verlauf. Verschwindet ein Block (Rückgängig, Löschen,
 // anderer Song), fällt er auch hier heraus.
 import { create } from "zustand"
+import { isStatePart } from "../edit/seamState"
 import { useStudio } from "./store"
 
 const NONE: ReadonlySet<string> = new Set()
 export const useSelection = create<{ ids: ReadonlySet<string> }>()(() => ({ ids: NONE }))
 export const selected = (): ReadonlySet<string> => useSelection.getState().ids
 
-const partIds = (): string[] => useStudio.getState().song?.tracks.flatMap((t) => (t.kind === "midi" ? t.parts.map((p) => p.id) : [])) ?? []
+/** Stand-Blöcke des Songablaufs sind unsichtbar und lassen sich nicht auswählen. */
+function partIds(): string[] {
+  const { song } = useStudio.getState()
+  return song?.tracks.flatMap((t) => (t.kind === "midi" ? t.parts.filter((p) => !isStatePart(song.patterns, p)).map((p) => p.id) : [])) ?? []
+}
 
 /** Wählt genau diese Blöcke. IDs, die es im Song nicht gibt, bleiben draußen. */
 export function select(ids: Iterable<string>): void {

@@ -1,5 +1,6 @@
 // Was die Zeitachse vom Song braucht, ohne Regler, Titel und Klänge. Reine Funktionen.
 import { tempoClock } from "../../core/time"
+import { isStatePart } from "../../edit/seamState"
 import { audibleIds } from "../../engine/strip"
 import type { Part, Pattern, Section, Song, Track } from "../../types"
 import { trackColor } from "../facts"
@@ -76,7 +77,7 @@ export function buildScene(song: Song): Scene {
     }
     for (const part of track.parts) {
       const pattern = song.patterns[part.pattern_id]
-      if (!pattern) continue
+      if (!pattern || isStatePart(song.patterns, part)) continue
       const { low, high } = noteIndex(pattern)
       lane.low = Math.min(lane.low, low)
       lane.high = Math.max(lane.high, high)

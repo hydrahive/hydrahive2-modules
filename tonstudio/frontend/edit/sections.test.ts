@@ -5,9 +5,12 @@ import { Budget, placeTrack } from "../core/place"
 import { tempoClock } from "../core/time"
 import { SongEventCache } from "../engine/songEvents"
 import type { AudioTrack, Clip, MidiEvent, MidiTrack, Note, Part, Pattern, Section, Song, Track } from "../types"
+import { flattenSong } from "../core/flatten"
 import { LIMITS, MAX_TICK } from "./limits"
 import { splitParts } from "./parts"
 import { addSection, deleteSection, duplicateSection, moveSection, removeSectionMarker, renameSection, resizeSection, setSectionKind } from "./sections"
+import { isStateId } from "./seamState"
+import { synthStates } from "./synthState"
 
 const T = 1920
 const pat = (length: number, notes: Note[], events: MidiEvent[] = []): Pattern =>
@@ -16,7 +19,7 @@ const block = (id: string, pattern_id: string, tick_start: number, length: numbe
   ({ id, pattern_id, tick_start, length, offset, mute: false })
 const clip = (id: string, t_start: number, dauer: number, src_start = 0): Clip =>
   ({ id, source_rel: "a.wav", t_start, src_start, src_end: src_start + dauer, gain_db: 0, fade_in: 0.1, fade_out: 0.2 })
-const midi = (id: string, ...parts: Part[]) => ({ id, kind: "midi", name: id, transpose: 0, velocity_offset: 0, delay_ms: 0, parts, automation: [] }) as unknown as MidiTrack
+const midi = (id: string, ...parts: Part[]) => ({ id, kind: "midi", name: id, transpose: 0, velocity_offset: 0, delay_ms: 0, parts, automation: [], instrument: { soundfont: "builtin", bank: 0, program: 0, drums: false, drum_map: "gm" } }) as unknown as MidiTrack
 const audio = (id: string, ...clips: Clip[]) => ({ id, kind: "audio", name: id, clips, automation: [] }) as unknown as AudioTrack
 const teil = (id: string, tick_start: number, tick_end: number): Section => ({ id, name: id.toUpperCase(), kind: "verse", tick_start, tick_end, lyrics_section: null })
 const lied = (felder: Partial<Song>): Song => ({
@@ -124,8 +127,8 @@ describe("Verdoppeln und Löschen", () => {
     const s = basis(), n = duplicateSection(s, "b")
     expect(ablauf(n)).toEqual([["A", 0, T], ["B", T, 3 * T], ["B", 3 * T, 5 * T], ["C", 5 * T, 6 * T]])
     expect(new Set(n.sections.map((x) => x.id)).size).toBe(4)
-    expect(n.patterns).toBe(s.patterns)
-    expect(parts(n, "c").map((p) => [p.pattern_id, p.tick_start]).sort((x, y) => +x[1] - +y[1])).toEqual([1, 2, 3, 4].map((t) => ["p", t * T]))
+    expect([n.patterns.p === s.patterns.p, n.patterns.q === s.patterns.q]).toEqual([true, true])
+    expect(parts(n, "c").filter((p) => !isStateId(p.id)).map((p) => [p.pattern_id, p.tick_start]).sort((x, y) => +x[1] - +y[1])).toEqual([1, 2, 3, 4].map((t) => ["p", t * T]))
     expect([3 * T, 4 * T, 5 * T].map((t) => [akkord(n, t), bpm(n, t)])).toEqual([["G", 120], ["G", 60], ["F", 100]])
     const ids = n.tracks.flatMap((t: Track) => (t.kind === "midi" ? t.parts : t.clips).map((x) => x.id))
     expect(new Set(ids).size).toBe(ids.length)
@@ -202,11 +205,21 @@ describe("Zufall mit festem Startwert", () => {
       return ((t ^ (t >>> 14)) >>> 0) % bis
     }
   }
+  /** Regler, Bank, Programm, Tonhöhenrad, RPN und „Regler zurücksetzen“ bunt gemischt, oft am Pattern-Anfang */
+  function regler(w: (bis: number) => number, length: number): MidiEvent[] {
+    return Array.from({ length: w(5) }, () => (w(2) ? 0 : w(length))).sort((a, b) => a - b).flatMap((t): MidiEvent[] => [
+      [[t, "cc", [1, 7, 10, 11, 64, 74, 91][w(7)], w(128)]], [[t, "bend", w(16384)]], [[t, "pressure", w(128)]],
+      [[t, "cc", 0, w(3)], [t, "program", w(128)]], [[t, "program", w(128)]], [[t, "cc", 121, 0]], [[t, "cc", 0, w(3)]],
+      [[t, "cc", 101, 0], [t, "cc", 100, w(3)], [t, "cc", 6, 60 + w(8)], ...(w(2) ? [[t, "cc", 38, w(100)] as MidiEvent] : [])],
+      [[t, "cc", 99, 1], [t, "cc", 98, [8, 32, 102][w(3)]], [t, "cc", 6, 1 + w(127)]],
+      [[t, "cc", 99, 24 + 2 * w(2)], [t, "cc", 98, 36], [t, "cc", 6, w(128)]],
+    ][w(10)] as MidiEvent[])
+  }
   function zufallslied(w: (bis: number) => number): Song {
     const punkte = <X,>(n: number, wert: () => X) => [...new Set([0, ...Array.from({ length: n }, () => w(80) * 120)])].sort((a, b) => a - b).map((tick) => ({ tick, ...wert() }))
     const patterns = Object.fromEntries([0, 1, 2].map((i) => {
       const length = 300 + w(2000)
-      return [`p${i}`, pat(length, Array.from({ length: 1 + w(6) }, (): Note => [w(length), 1 + w(900), 60 + w(8), 1 + w(127)]), [[w(length), "cc", 1, w(128)]])]
+      return [`p${i}`, pat(length, Array.from({ length: 1 + w(6) }, (): Note => [w(length), 1 + w(900), 60 + w(8), 1 + w(127)]), regler(w, length))]
     }))
     let nr = 0
     const spur = (id: string) => {
@@ -231,13 +244,26 @@ describe("Zufall mit festem Startwert", () => {
   /** Unabhängig gerechnet: Jede Note, die in einem Stück beginnt, beginnt danach an der entsprechenden neuen Stelle. */
   function pruefe(s: Song, n: Song, stuecke: Stueck[]): void {
     const einsaetze = (x: Song, id: string, um: Stueck[]) => {
-      const placed = placeTrack(x.patterns, x.tracks.find((t) => t.id === id) as MidiTrack, new Budget())
+      const track = x.tracks.find((t) => t.id === id) as MidiTrack
+      const placed = placeTrack(x.patterns, { ...track, parts: track.parts.filter((p) => !isStateId(p.id)) }, new Budget())
       const neu = (tick: number) => um.filter((p) => tick >= p.from && tick < p.to).map((p) => tick - p.from + p.at)
       return [...placed.notes.flatMap((e) => neu(e.start).map((t) => `${t} ${e.pitch} ${e.velocity}`)),
         ...placed.events.flatMap((e) => neu(e.tick).map((t) => `${t} ${e.event.slice(1)}`))].sort()
     }
     const alles = [{ from: 0, to: Infinity, at: 0 }]
     for (const id of ["a", "b"]) expect(einsaetze(n, id, alles)).toEqual(einsaetze(s, id, stuecke))
+    for (const id of ["a", "b"]) {
+      const ende = Math.max(0, ...parts(n, id).map((p) => p.tick_start + p.length))
+      const stand = (x: Song, ticks: number[]) => synthStates(x.tracks.find((t) => t.id === id) as MidiTrack,
+        flattenSong({ ...x, tempo_map: [{ tick: 0, bpm: 125 }] }).find((t) => t.trackId === id)!.events, ticks.map((t) => t / 1000 + 1e-7))
+      for (const p of stuecke) {
+        const stellen = [0, 1, 50, 333, 700, 1234, 2500, 6000].filter((t) => p.from + t < p.to && p.at + t < ende)
+        // Stille Stellen zählen nicht: Es gilt, was beim nächsten Block ankommt.
+          .filter((t) => parts(n, id).some((b) => b.tick_start <= p.at + t && p.at + t < b.tick_start + b.length))
+        const [ist, soll] = [stand(n, stellen.map((t) => p.at + t)), stand(s, stellen.map((t) => p.from + t))]
+        stellen.forEach((t, i) => { if (ist[i] !== soll[i]) throw new Error(`Spur ${id}, Stück ${p.from}→${p.at}, Tick +${t}:\n${ist[i]}\n${soll[i]}`) })
+      }
+    }
     const [alt, neu] = [tempoClock(s.tempo_map), tempoClock(n.tempo_map)]
     const quelle = (x: Song, sek: number) => clips(x).filter((c) => c.t_start <= sek && sek < c.t_start + c.src_end - c.src_start).map((c) => c.src_start + sek - c.t_start)
     /** Zählzeiten ab dem ersten Taktstrich nach `von`. Davor steht höchstens ein angeschnittener Takt. */
@@ -267,6 +293,7 @@ describe("Zufall mit festem Startwert", () => {
         if (y.tick_start < a) pruefe(s, hin, [{ from: 0, to: y.tick_start, at: 0 }, { from: a, to: e, at: y.tick_start }, { from: y.tick_start, to: a, at: y.tick_start + l }, { from: e, to: Infinity, at: e }])
         if (y.tick_start > e) pruefe(s, hin, [{ from: 0, to: a, at: 0 }, { from: e, to: y.tick_start, at: a }, { from: a, to: e, at: y.tick_start - l }, { from: y.tick_start, to: Infinity, at: y.tick_start }])
         gleicherSong(zurueck, s, 12_000)
+        expect(Object.keys(zurueck.patterns)).toEqual(Object.keys(s.patterns))
         const ids = duplicateSection(hin, x.id).tracks.flatMap((t) => (t.kind === "midi" ? t.parts : t.clips).map((i) => i.id))
         expect(new Set(ids).size).toBe(ids.length)
         pruefe(s, duplicateSection(s, x.id), [{ from: 0, to: e, at: 0 }, { from: a, to: Infinity, at: e }])

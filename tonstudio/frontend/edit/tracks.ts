@@ -4,6 +4,7 @@ import type { AudioTrack, MidiTrack, Pattern, Song, Track } from "../types"
 import { CUT, isCut } from "./arrange"
 import { withinLimits, withinLooseLimit } from "./limits"
 import { clamp, freshIds, isMidi } from "./parts"
+import { isStateId, STATE } from "./seamState"
 
 /** Grenze aus backend/song_model_midi.py, in Zeichen, nicht in UTF-16-Einheiten */
 const MAX_NAME = 120
@@ -69,7 +70,8 @@ export function duplicateTrack(song: Song, id: string, ghost = false): Song {
   const taken = song.tracks.flatMap((t) => (isMidi(t) ? t.parts : t.clips).map((x) => x.id))
   const plain = freshIds(isMidi(track) ? "b" : "c", taken)
   const cut = freshIds(CUT, taken)
-  const withId = <T extends { id: string }>(item: T): T => ({ ...item, id: isCut(item.id) ? cut() : plain() })
+  const state = freshIds(STATE, taken)
+  const withId = <T extends { id: string }>(item: T): T => ({ ...item, id: isCut(item.id) ? cut() : isStateId(item.id) ? state() : plain() })
   const head = { id: freshTrackIds(song)(), name: copyName(song, track.name) }
   let patterns = song.patterns
   let copy: Track

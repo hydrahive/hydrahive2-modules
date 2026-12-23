@@ -1,12 +1,13 @@
 // Baut die Zeitachse aus Stücken der alten neu zusammen: Grundlage für Verschieben, Verdoppeln und Löschen von
 // Abschnitten (sections.ts). Alles, was eine Zeit hat, wandert mit. Am Anfang jedes Stücks gelten Tempo, Takt und Akkord,
-// die dort schon galten. Zwei Dinge wandern nicht mit: `automation` (ihre Form legt erst Paket J fest) und der Stand der
-// Regler. Ein Regler gilt wie beim Verschieben von Blöcken ab seinem Ereignis bis zum nächsten im neuen Ablauf.
+// die dort schon galten, und derselbe Stand der Regler (seamState.ts). Nur `automation` wandert nicht mit, ihre Form legt
+// erst Paket J fest.
 import { PPQ, tempoClock, type TempoClock } from "../core/time"
 import type { Clip, Part, ScoreText, Section, SignaturePoint, Song } from "../types"
 import { EditError } from "./errors"
 import { MAX_TICK, withinLimits, withinLooseLimit } from "./limits"
 import { endOf, freshIds, isMidi, wrap } from "./parts"
+import { restoreState, STATE, stateParts } from "./seamState"
 
 /** Ausschnitt der alten Zeitachse, `to` gehört nicht mehr dazu. Das letzte Stück reicht bis `Infinity`. */
 export interface Piece {
@@ -33,13 +34,14 @@ export function rearrange(song: Song, pieces: Piece[]): Song {
   const tempo_map = keep(song.tempo_map, movePoints(song.tempo_map, placed, (a, b) => a.bpm === b.bpm))
   const signature_map = keep(song.signature_map, moveSignatures(song.signature_map, placed))
   const texts = song.score.texts && keep(song.score.texts, moveTexts(song.score.texts, placed))
+  const { tracks, patterns } = moveTracks(song, placed, tempoClock(tempo_map))
   const next = withinLimits({
-    ...song, tempo_map, signature_map,
+    ...song, patterns, tempo_map, signature_map,
     bpm: tempo_map[0].bpm,
     time_signature: `${signature_map[0].num}/${signature_map[0].den}`,
     chords: keep(song.chords, moveChords(song.chords, placed)),
     sections: keep(song.sections, moveSections(song.sections, placed)),
-    tracks: keep(song.tracks, moveTracks(song, placed, tempoClock(tempo_map))),
+    tracks: keep(song.tracks, tracks),
     score: texts === song.score.texts ? song.score : { ...song.score, texts },
   })
   return (texts?.length ?? 0) > (song.score.texts?.length ?? 0) ? withinLooseLimit(next) : next
@@ -194,7 +196,7 @@ function namer(copy: () => string, cut: () => string): (item: { id: string }, ow
   }
 }
 
-function moveTracks(song: Song, placed: Placed[], newClock: TempoClock): Song["tracks"] {
+function moveTracks(song: Song, placed: Placed[], newClock: TempoClock): Pick<Song, "tracks" | "patterns"> {
   // Eindeutig über Blöcke und Clips zusammen: Beide lassen sich gemeinsam auswählen.
   const taken = song.tracks.flatMap((t) => (isMidi(t) ? t.parts : t.clips).map((x) => x.id))
   const cut = freshIds(CUT, taken)
@@ -205,14 +207,32 @@ function moveTracks(song: Song, placed: Placed[], newClock: TempoClock): Song["t
   const inSeconds = placed.map((p) => ({
     from: oldClock.toSeconds(p.from), to: p.to === Infinity ? Infinity : oldClock.toSeconds(p.to), at: newClock.toSeconds(p.at),
   }))
-  return song.tracks.map((t) => {
+  const stateIds = { part: freshIds(STATE, taken), pattern: freshIds(STATE, Object.keys(song.patterns)) }
+  const added: Song["patterns"] = {}
+  const gone = new Set<string>()
+  const tracks = song.tracks.map((t) => {
     if (isMidi(t)) {
-      const parts = keep(t.parts, moveParts(song, t.parts, placed, partId))
+      const old = stateParts(song.patterns, t.parts)
+      const moved = moveParts(song, t.parts.slice(old.length), placed, partId)
+      const seams = placed.flatMap((p) => [p.from, ...old.map((s) => s.tick_start).filter((tick) => tick > p.from && tick < p.to)]
+        .map((from) => ({ from, at: from - p.from + p.at })))
+      const state = restoreState(song, t, moved, seams, stateIds)
+      Object.assign(added, state.patterns)
+      for (const p of old) if (!state.parts.some((s) => s.pattern_id === p.pattern_id)) gone.add(p.pattern_id)
+      const parts = keep(t.parts, [...state.parts, ...moved])
       return parts === t.parts ? t : { ...t, parts }
     }
     const clips = keep(t.clips, moveClips(t.clips, inSeconds, clipId))
     return clips === t.clips ? t : { ...t, clips }
   })
+  return { tracks, patterns: replacePatterns(song.patterns, added, gone, tracks) }
+}
+
+/** Nimmt neue Stand-Patterns auf und wirft die der weggefallenen Stand-Blöcke hinaus, wenn sie niemand sonst benutzt. */
+function replacePatterns(old: Song["patterns"], added: Song["patterns"], gone: Set<string>, tracks: Song["tracks"]): Song["patterns"] {
+  if (gone.size === 0 && Object.keys(added).length === 0) return old
+  for (const t of tracks) if (isMidi(t)) for (const p of t.parts) gone.delete(p.pattern_id)
+  return { ...Object.fromEntries(Object.entries(old).filter(([id]) => !gone.has(id))), ...added }
 }
 
 type Namer = ReturnType<typeof namer>
