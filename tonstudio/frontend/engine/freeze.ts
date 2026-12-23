@@ -32,11 +32,11 @@ export interface FrozenSound {
   bytes: number
 }
 
-/** Alles, wovon der Klang abhängt. Der Song ist unveränderlich, darum genügt bei Blöcken und Patterns dasselbe Objekt. */
+/** Alles, wovon der Klang abhängt. Der Song ist unveränderlich, darum genügt bei Blöcken, Patterns und Samples dasselbe Objekt. */
 export function frozenInputs(song: Song, track: MidiTrack): unknown[] {
   const { soundfont, bank, program, drums } = track.instrument
   return [
-    soundfont, bank, program, drums, track.transpose, track.velocity_offset, track.delay_ms, track.parts,
+    soundfont, bank, program, drums, track.transpose, track.velocity_offset, track.delay_ms, track.pads, track.parts,
     ...track.parts.map((p) => song.patterns[p.pattern_id]), ...song.tempo_map.flatMap((p) => [p.tick, p.bpm, !!p.ramp]),
   ]
 }

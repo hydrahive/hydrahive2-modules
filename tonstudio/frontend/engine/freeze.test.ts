@@ -4,7 +4,8 @@ const { render } = vi.hoisted(() => ({ render: vi.fn() }))
 vi.mock("./offline", () => ({ renderOffline: render }))
 
 import type { MidiTrack, Song } from "../types"
-import { freezeTrack } from "./freeze"
+import { changePad, clearPad, newPad, setPad } from "../edit/pads"
+import { freezeTrack, frozenInputs, isCurrent } from "./freeze"
 import { songTracks } from "./songTracks"
 
 const spur = (id: string, extra = {}) => ({
@@ -25,5 +26,23 @@ describe("Einfrieren", () => {
     const song = lied(gruppe)
     await expect(freezeTrack(song, song.tracks[0] as MidiTrack, 44_100, vi.fn())).rejects.toThrow("nur der Auftrag")
     expect(songTracks(render.mock.calls[0][0])).toMatchObject([{ id: "a", mute: false, gainDb: 0, pan: 0 }])
+  })
+
+  it("rechnet die Spur mit ihren Samples", async () => {
+    const song = setPad(lied({}), "a", 60, newPad("a.wav"))
+    await expect(freezeTrack(song, song.tracks[0] as MidiTrack, 44_100, vi.fn())).rejects.toThrow("nur der Auftrag")
+    expect(render.mock.calls[0][0].tracks[0].pads).toEqual({ 60: newPad("a.wav") })
+  })
+
+  it("jede geänderte Einstellung eines Samples macht den Klang ungültig, die einer anderen Spur nicht", () => {
+    const song = setPad(lied({}), "a", 60, newPad("a.wav"))
+    const spurA = song.tracks[0] as MidiTrack
+    const klang = { trackId: "a", inputs: frozenInputs(song, spurA), delay: 0, pieces: [], bytes: 0 }
+    expect([isCurrent(klang, song), isCurrent(klang, { ...song, title: "neu" }), isCurrent(klang, setPad(song, "b", 60, newPad("a.wav")))]).toEqual([true, true, true])
+    for (const x of [{ source_rel: "b.wav" }, { start_s: 0.1 }, { end_s: 1 }, { tune: 1 }, { gain_db: 1 }, { pan: 1 }, { choke: 1 }]) {
+      expect(isCurrent(klang, changePad(song, "a", 60, x)), JSON.stringify(x)).toBe(false)
+    }
+    expect(isCurrent(klang, clearPad(song, "a", 60))).toBe(false)
+    expect(isCurrent(klang, setPad(song, "a", 61, newPad("a.wav")))).toBe(false)
   })
 })

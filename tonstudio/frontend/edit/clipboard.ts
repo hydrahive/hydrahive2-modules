@@ -13,7 +13,7 @@ export interface Clipping {
   /** Platz der obersten Spur unter den MIDI-Spuren */
   lane: number
   /** Spuren von der obersten bis zur untersten benutzten, auch leere dazwischen */
-  tracks: { source: Pick<MidiTrack, "id" | "name" | "instrument">; parts: Omit<Part, "id">[] }[]
+  tracks: { source: Pick<MidiTrack, "id" | "name" | "instrument" | "pads">; parts: Omit<Part, "id">[] }[]
   /** `pattern_id` der Blöcke zeigt hierher. Geister-Kopien untereinander teilen sich eines. */
   patterns: Record<string, Pattern>
 }
@@ -46,7 +46,7 @@ export function clipParts(song: Song, ids: PartIds): Clipping | null {
   return {
     songId: song.id, lane: first, patterns,
     length: all.reduce((n, p) => Math.max(n, endOf(p)), 0) - start,
-    tracks: used.map(({ track: { id, name, instrument }, parts }) => ({ source: { id, name, instrument }, parts: parts.map(copy) })),
+    tracks: used.map(({ track: { id, name, instrument, pads }, parts }) => ({ source: { id, name, instrument, ...(pads && { pads }) }, parts: parts.map(copy) })),
   }
 }
 
@@ -54,10 +54,11 @@ export function clipParts(song: Song, ids: PartIds): Clipping | null {
  * Fügt an der Stelle `tick` ein, immer mit eigenen Patterns. Im selben Song landet alles auf den alten Spuren. Sonst zählt
  * der Platz unter den MIDI-Spuren: Reicht er nicht, rückt die Gruppe nach oben, und was dann noch fehlt, wird angelegt.
  * `hasBank`: Gibt es die Klangbank hier? Sonst bekommt die neue Spur die mitgelieferte, der Server lehnte den Song ab.
+ * `sameProject`: Eigene Samples kommen nur im selben Projekt mit. Woanders gibt es die Datei nicht, oder eine andere heißt so.
  */
-export function pasteParts(song: Song, clip: Clipping, tick: number, hasBank: HasBank = () => true): Song {
+export function pasteParts(song: Song, clip: Clipping, tick: number, hasBank: HasBank = () => true, sameProject = true): Song {
   const start = clamp(whole(tick), 0, Math.max(0, MAX_TICK - clip.length))
-  const { song: base, targets } = targetsFor(song, clip, hasBank)
+  const { song: base, targets } = targetsFor(song, clip, hasBank, sameProject)
   const newId = freshPartIds(base)
   const newPattern = freshPatternIds(base)
   const ids = new Map(Object.keys(clip.patterns).map((key) => [key, newPattern()]))
@@ -73,7 +74,7 @@ export function pasteParts(song: Song, clip: Clipping, tick: number, hasBank: Ha
 }
 
 /** IDs der Zielspuren, dazu der Song mit den Spuren, die dafür fehlten */
-function targetsFor(song: Song, clip: Clipping, hasBank: HasBank): { song: Song; targets: string[] } {
+function targetsFor(song: Song, clip: Clipping, hasBank: HasBank, sameProject: boolean): { song: Song; targets: string[] } {
   const lanes = song.tracks.filter(isMidi).map((t) => t.id)
   const old = clip.tracks.map((t) => t.source.id)
   if (clip.songId === song.id && old.every((id) => lanes.includes(id))) return { song, targets: old }
@@ -81,12 +82,12 @@ function targetsFor(song: Song, clip: Clipping, hasBank: HasBank): { song: Song;
   const targets = lanes.slice(first, first + old.length)
   let next = song
   for (const { source } of clip.tracks.slice(targets.length)) {
-    const { name } = source
+    const { name, pads } = source
     const instrument = hasBank(source.instrument.soundfont) ? source.instrument : { ...source.instrument, soundfont: "builtin", bank: 0 }
     next = addTrack(next, { kind: instrument.drums ? "drums" : "midi", name })
     const track = next.tracks[next.tracks.length - 1]
     targets.push(track.id)
-    next = { ...next, tracks: next.tracks.map((t) => (t === track ? { ...track, instrument } as MidiTrack : t)) }
+    next = { ...next, tracks: next.tracks.map((t) => (t === track ? { ...track, instrument, ...(sameProject && pads && { pads }) } as MidiTrack : t)) }
   }
   return { song: next, targets }
 }

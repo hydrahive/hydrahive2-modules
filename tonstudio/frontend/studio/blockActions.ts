@@ -134,7 +134,7 @@ function paste(tick: number): void {
     const here = hasBank(soundfont)
     if (!here) replaced = true
     return here
-  }), true)
+  }, isClipFromHere()), true)
   if (useStudio.getState().song !== before && usePlayer.getState().state === "stopped") seek(tick + clip.length)
   if (replaced && useStudio.getState().song !== before) useEditNotice.setState({ error: null, hint: "paste_bank" })
 }
