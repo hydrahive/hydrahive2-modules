@@ -45,6 +45,10 @@ def invalid_song(e: ValidationError):
     return coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song", message=message[:400])
 
 
+def invalid_request(message: str):
+    return coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_request", message=message)
+
+
 def song_or_404(project_id: str, song_id: str) -> dict:
     try:
         song = songs.get(project_id, song_id)

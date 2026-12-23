@@ -16,7 +16,9 @@ from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_qu
 from hydrahive.api.middleware.errors import coded
 
 from . import generate, library, providers, routes_sound, routes_versions, songs, storage
-from ._http import Auth, guard, invalid_song, song_not_found, song_or_404, soundfont_missing, version_conflict
+from .song_model import check_limits
+from ._http import (
+    Auth, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing, version_conflict)
 
 router = APIRouter()
 router.include_router(routes_versions.router)
@@ -29,7 +31,12 @@ def _dicts(value: object) -> list[dict]:
 
 
 def _check_sources(project_id: str, body: dict) -> None:
-    """Jede Clip-Quelle muss im Projekt liegen (kein ``../``, kein absoluter Pfad)."""
+    """Jede Clip-Quelle muss im Projekt liegen (kein ``../``, kein absoluter Pfad). Vorher zählen, sonst kosten
+    Millionen erfundener Clips erst einmal Millionen Pfadprüfungen."""
+    try:
+        check_limits(body)
+    except ValueError as e:
+        raise coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song", message=str(e)) from e
     root = storage.workspace_root(project_id)
     for t in _dicts(body.get("tracks")):
         for c in _dicts(t.get("clips")):
@@ -76,7 +83,11 @@ def save_song(project_id: str, song_id: str, body: dict, auth: Auth) -> dict:
     _check_sources(project_id, body)
     song_or_404(project_id, song_id)
     try:
-        saved = songs.save(project_id, song_id, body, expected_version=int(body.get("expected_version") or 0))
+        expected = int(body.get("expected_version") or 0)
+    except (TypeError, ValueError, OverflowError) as e:
+        raise invalid_request("expected_version muss eine Zahl sein") from e
+    try:
+        saved = songs.save(project_id, song_id, body, expected_version=expected)
     except songs.VersionConflict as e:
         raise version_conflict(e) from e
     except songs.SoundfontMissing as e:

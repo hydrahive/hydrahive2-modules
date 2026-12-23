@@ -21,7 +21,8 @@ export const tonstudioApi = {
   labelVersion: (pid: string, id: string, version: number, name: string): Promise<{ ok: boolean }> =>
     api.post<{ ok: boolean }>(`${P(pid)}/songs/${id}/versions/${version}/label`, { name }),
   restoreVersion: (pid: string, song: Pick<Song, "id" | "version">, version: number): Promise<Song> =>
-    api.post<Song>(`${P(pid)}/songs/${song.id}/versions/${version}/restore`, { expected_version: song.version }),
+    // soundfonts_replaced: Spuren, deren Klangbank fehlt und die jetzt die mitgelieferte benutzen
+    api.post<Song & { soundfonts_replaced?: string[] }>(`${P(pid)}/songs/${song.id}/versions/${version}/restore`, { expected_version: song.version }),
   trashSong: (pid: string, id: string): Promise<{ ok: boolean }> =>
     api.delete<{ ok: boolean }>(`${P(pid)}/songs/${id}`),
   trash: (pid: string): Promise<SongSummary[]> => api.get<SongSummary[]>(`${P(pid)}/trash`),

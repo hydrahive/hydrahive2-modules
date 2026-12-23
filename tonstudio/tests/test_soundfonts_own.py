@@ -29,7 +29,15 @@ def _liste(name: str, data: bytes, pad: bool = True) -> bytes:
 
 INFO = _liste("INFO", _block("ifil", struct.pack("<HH", 2, 4)))
 SDTA = _liste("sdta", _block("smpl", b"\0\0" * 64))
-PDTA_OK = _liste("pdta", b"".join(_block(n, b"\0" * 4) for n in PDTA))
+SATZ = dict(zip(PDTA, (38, 4, 10, 4, 22, 4, 10, 4, 46)))     # Länge eines Eintrags je Tabelle
+
+
+def _pdta(**anders: bytes) -> bytes:
+    """Je Tabelle zwei Einträge: ein echter und der Abschluss, den das Format verlangt."""
+    return _liste("pdta", b"".join(_block(n, anders.get(n, b"\0" * 2 * SATZ[n])) for n in PDTA))
+
+
+PDTA_OK = _pdta()
 
 
 def _riff(*parts: bytes, kennung: bytes = b"sfbk") -> bytes:
@@ -139,6 +147,11 @@ def _laenge(data: bytes, n: int) -> bytes:
     pytest.param(_riff(INFO, PDTA_OK), id="ohne-sdta"),
     pytest.param(_riff(INFO, SDTA), id="ohne-pdta"),
     pytest.param(_riff(INFO, SDTA, _liste("pdta", _block("phdr", b"\0" * 4))), id="pdta-unvollstaendig"),
+    pytest.param(_riff(INFO, PDTA_OK, SDTA), id="falsche-reihenfolge"),
+    pytest.param(_riff(INFO, SDTA, _pdta(**dict.fromkeys(PDTA, b""))), id="tabellen-leer"),
+    pytest.param(_riff(INFO, SDTA, _pdta(phdr=b"\0" * 38)), id="kein-instrument"),
+    pytest.param(_riff(INFO, SDTA, _pdta(shdr=b"\0" * 46)), id="kein-klang"),
+    pytest.param(_riff(INFO, SDTA, _pdta(igen=b"\0" * 6)), id="tabelle-abgeschnitten"),
     pytest.param(_riff(INFO, SDTA, b"LIST" + struct.pack("<I", 9999) + b"pdta"), id="block-laenger-als-datei"),
     pytest.param(_riff(*[_block("junk", b"")] * 5000, INFO, SDTA, PDTA_OK), id="endlos-viele-bloecke"),
 ])
@@ -297,16 +310,47 @@ def test_unlesbarer_song_mit_der_bank_schuetzt_sie(client, auth_headers, ws):
     assert r.status_code == 409 and song["id"][:8] in r.json()["detail"]["params"]["titles"]
 
 
-def test_version_mit_fehlender_bank_verstaendliche_meldung(client, auth_headers):
+def test_version_mit_geloeschter_bank_kommt_mit_ersatzklang_zurueck(client, auth_headers):
+    """Eine neu hochgeladene Bank hat eine neue ID. Ohne Ersatz wären auch die Noten dieses Stands verloren."""
     sid = _bank(client, auth_headers)
     song = _anlegen(client, auth_headers, _song(sid))
-    song = _speichern(client, auth_headers, song, tracks=_song("builtin")["tracks"]).json()
+    song = _speichern(client, auth_headers, song, title="Neu", tracks=_song("builtin")["tracks"]).json()
     assert client.delete(f"{P}/soundfonts/{sid}", headers=auth_headers).status_code == 200
 
     r = client.post(f"{P}/songs/{song['id']}/versions/1/restore", json={"expected_version": 2}, headers=auth_headers)
-    assert r.status_code == 422 and _code(r) == "soundfont_missing"
-    assert r.json()["detail"]["params"]["tracks"] == "Klavier"
-    assert client.get(f"{P}/songs/{song['id']}", headers=auth_headers).json()["version"] == 2
+    assert r.status_code == 200 and r.json()["soundfonts_replaced"] == ["Klavier"]
+    gelesen = client.get(f"{P}/songs/{song['id']}", headers=auth_headers).json()
+    assert gelesen["version"] == 3 and gelesen["tracks"][0]["instrument"]["soundfont"] == "builtin"
+    assert "soundfonts_replaced" not in gelesen, "nur Hinweis der Antwort, nicht Teil des Songs"
+    r = client.post(f"{P}/songs/{song['id']}/versions/2/restore", json={"expected_version": 3}, headers=auth_headers)
+    assert r.json()["version"] == 4 and "soundfonts_replaced" not in r.json()
+
+
+def test_schreibfehler_beim_hochladen_laesst_nichts_liegen(ws, monkeypatch):
+    from backend import soundfonts, storage
+
+    def voll(*_):
+        raise OSError("Platte voll")
+    monkeypatch.setattr(storage, "write_json", voll)
+    with pytest.raises(OSError):
+        soundfonts.add(PROJECT_ID, "a.sf2", io.BytesIO(GUT), user="x")
+    assert _dateien(ws) == []
+
+
+def test_anlegen_und_loeschen_warten_auf_die_song_sperre(client, auth_headers):
+    """Sonst könnte eine Bank gelöscht werden, während ein Song sie gerade zugewiesen bekommt."""
+    import threading
+
+    from backend import soundfont_use, songs
+    sid = _bank(client, auth_headers)
+    for aufruf in (lambda: songs.create(PROJECT_ID, _song("builtin")), lambda: soundfont_use.delete(PROJECT_ID, sid)):
+        faden = threading.Thread(target=aufruf)
+        with songs.LOCK:
+            faden.start()
+            faden.join(0.3)
+            assert faden.is_alive()
+        faden.join(5)
+        assert not faden.is_alive()
 
 
 def test_begleitdatei_enthaelt_die_vereinbarten_felder(client, auth_headers, ws):
