@@ -1,0 +1,207 @@
+// Transport: Start, Stopp, Springen und Loop für die Oberfläche. Rechnet in Ticks, die Position kommt aus der Audio-Uhr.
+import { countInBeats } from "../core/meter"
+import type { Song } from "../types"
+import { Click, type ClickSettings } from "./click"
+import { LOOKAHEAD_S, Scheduler } from "./scheduler"
+import { SongEventCache, type SongEvents } from "./songEvents"
+import { songTracks } from "./songTracks"
+import type { Loop } from "./timeline"
+import type { StudioEngine } from "./types"
+
+export type TransportState = "stopped" | "counting" | "playing"
+export type TransportEvent =
+  | { type: "state"; state: TransportState }
+  /** Der Song ist von selbst zu Ende gegangen. Kommt nach dem Wechsel auf „stopped“. */
+  | { type: "end" }
+  /** Zum Beispiel eine fehlende Klangbank (`EngineError`). Die Wiedergabe geht mit Ersatzklang weiter. */
+  | { type: "error"; error: unknown }
+
+export class Transport {
+  private readonly ctx: BaseAudioContext
+  private readonly engine: StudioEngine
+  private readonly scheduler: Scheduler
+  private readonly click: Click
+  private readonly cache = new SongEventCache()
+  private readonly listeners = new Set<(e: TransportEvent) => void>()
+  private events: SongEvents | null = null
+  private songId: string | null = null
+  /** Spuren, die der Motor schon kennt. Neue spielen erst mit, wenn ihr Klang geladen ist. */
+  private live = new Set<string>()
+  private loop: Loop | null = null
+  /** Position, solange nichts läuft oder vorgezählt wird */
+  private restTick = 0
+  private known: TransportState = "stopped"
+  /** Uhrzeit, zu der das Vorzählen endet und der Song beginnt */
+  private countUntil = 0
+  /** Spuren und Klangbänke des zuletzt gesetzten Songs sind im Motor */
+  private ready: Promise<void> = Promise.resolve()
+  /** Zählt Start und Stopp, damit ein Stopp auch einen Start abbricht, der noch auf Klänge wartet */
+  private run = 0
+
+  /** `clickTo`: wohin der Klick geht. Nie die Summe des Motors, sonst landet er im Mix. */
+  constructor(ctx: BaseAudioContext, engine: StudioEngine, clickTo: AudioNode = ctx.destination) {
+    this.ctx = ctx
+    this.engine = engine
+    this.click = new Click(ctx, clickTo)
+    this.scheduler = new Scheduler(ctx, engine, {
+      ended: () => this.ended(),
+      planned: (line, limit) => {
+        this.click.plan(line, limit)
+        if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
+      },
+    })
+  }
+
+  /**
+   * Auch im Lauf: Stumm, Solo und Lautstärke wirken sofort, Noten und Tempo nach der Vorausschau. Ein anderer Song
+   * (andere `id`) beendet die Wiedergabe, die Position geht auf 0 und der Loop des alten Songs entfällt.
+   */
+  setSong(song: Song): void {
+    if (this.songId !== null && this.songId !== song.id) {
+      this.stop()
+      this.restTick = 0
+      this.loop = null
+      this.live.clear()
+    }
+    this.songId = song.id
+    const before = this.events
+    const events = this.events = this.cache.read(song)
+    this.click.map = song.signature_map
+    const ids = new Set(events.tracks.map((t) => t.trackId))
+    for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
+    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks).then(
+      (switched) => this.settled(ready, ids, switched),
+      (error: unknown) => {
+        this.settled(ready, ids, true)
+        if (ready === this.ready) this.emit({ type: "error", error })
+      })
+    this.ready = ready
+    this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
+  }
+
+  /** Der Motor hat einen Stand übernommen. Neue Spuren setzen nur beim jüngsten ein, die Regler stimmen immer. */
+  private settled(ready: Promise<void>, ids: Set<string>, switched: boolean): void {
+    if (switched) this.scheduler.resync()
+    if (ready !== this.ready) return
+    const fresh = ids.size > this.live.size
+    this.live = ids
+    if (fresh) this.scheduler.update(this.arrangement(this.events!), false)
+  }
+
+  /** Ohne Angabe ab der letzten Position, am Songende wieder von vorn. Wartet, bis die Klänge geladen sind, zählt dann vor. */
+  async play(fromTick?: number): Promise<void> {
+    const run = ++this.run
+    // Kommt beim Warten ein neuer Stand, zählt der
+    for (let seen: Promise<void> | null = null; seen !== this.ready;) await (seen = this.ready)
+    if (run !== this.run || !this.events) return
+    const from = fromTick ?? this.position()
+    this.begin(fromTick === undefined && from >= this.events.endTick ? 0 : Math.max(0, from), this.click.settings.countInBars)
+  }
+
+  /** Sofort still, die Position bleibt stehen. */
+  stop(): void {
+    this.run++
+    this.restTick = this.position()
+    this.scheduler.stop()
+    this.click.stop()
+    this.notify()
+  }
+
+  /**
+   * Im Lauf geht es an der neuen Stelle weiter, sobald die Vorausschau vorbei ist, ohne neu vorzuzählen. Ein laufendes
+   * Vorzählen geht zu Ende, danach beginnt der Song an der neuen Stelle.
+   */
+  seek(tick: number): void {
+    const at = Math.max(0, tick)
+    if (this.scheduler.timeline) this.begin(at, 0, this.state() === "counting")
+    else this.restTick = at
+  }
+
+  /** Ein, Aus und Lautstärke wirken sofort, das Vorzählen ab dem nächsten Start. */
+  setClick(settings: ClickSettings): void {
+    this.click.set(settings, this.scheduler.timeline)
+  }
+
+  /** Im Lauf gilt der neue Loop nach der Vorausschau. Steht die Position schon dahinter, läuft der Song weiter. */
+  setLoop(loop: Loop | null): void {
+    this.loop = loop && { ...loop }
+    if (this.events) this.scheduler.update(this.arrangement(this.events), true)
+  }
+
+  /** Tick mit Nachkommastellen */
+  position(): number {
+    if (this.state() === "counting") return this.restTick
+    return this.scheduler.timeline?.tickAt(this.ctx.currentTime) ?? this.restTick
+  }
+
+  state(): TransportState {
+    if (!this.scheduler.timeline) return "stopped"
+    return this.ctx.currentTime < this.countUntil ? "counting" : "playing"
+  }
+
+  /** Stoppt und schaltet alle Noten aus, auch von Hand gespielte. */
+  panic(): void {
+    this.stop()
+    this.engine.panic()
+  }
+
+  /** Gibt die Abmeldung zurück. */
+  subscribe(listener: (e: TransportEvent) => void): () => void {
+    this.listeners.add(listener)
+    return () => void this.listeners.delete(listener)
+  }
+
+  /** Messwerte des Ablaufplaners seit dem Anlegen */
+  get stats(): Readonly<Scheduler["stats"]> {
+    return this.scheduler.stats
+  }
+
+  /** Stoppt und gibt den Zeitgeber frei. Der Motor gehört dem, der ihn angelegt hat. */
+  dispose(): void {
+    this.stop()
+    this.scheduler.dispose()
+    this.click.dispose()
+    this.listeners.clear()
+  }
+
+  /** `counting`: Das laufende Vorzählen bleibt und behält sein Ende. */
+  private begin(tick: number, bars: number, counting = false): void {
+    const { clock } = this.events!
+    const song = this.arrangement(this.events!)
+    const { beats, length } = countInBeats(this.click.map, tick, bars)
+    // Tempo der Startstelle. Auf einem Tempowechsel gilt das neue, auch wenn der Tick durch Rundung knapp davor liegt.
+    const here = Math.floor(tick + 1e-6)
+    const rate = clock.toSeconds(here + 1) - clock.toSeconds(here)
+    if (!counting) this.click.stop()
+    this.restTick = tick
+    const start = this.scheduler.play(song, clock.toSeconds(tick), length * rate, counting ? this.countUntil : 0)
+    this.countUntil = bars > 0 || counting ? start : 0
+    this.click.countIn(beats, tick, start, rate)
+    this.click.begin(start)
+    // Der erste Klick gehört wie die ersten Noten gleich geplant, nicht erst beim nächsten Takt des Planers
+    const line = this.scheduler.timeline!
+    this.click.plan(line, Math.min(this.ctx.currentTime + LOOKAHEAD_S, line.reaches(song.end)))
+    this.notify()
+  }
+
+  private arrangement({ tracks, clock, endTick }: SongEvents) {
+    return { tracks: tracks.filter((t) => this.live.has(t.trackId)), clock, loop: this.loop, end: clock.toSeconds(endTick) }
+  }
+
+  private ended(): void {
+    this.restTick = this.events?.endTick ?? 0
+    this.notify()
+    this.emit({ type: "end" })
+  }
+
+  private notify(): void {
+    const state = this.state()
+    if (state === this.known) return
+    this.known = state
+    this.emit({ type: "state", state })
+  }
+
+  private emit(e: TransportEvent): void {
+    for (const listener of [...this.listeners]) listener(e)
+  }
+}

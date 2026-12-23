@@ -1,8 +1,8 @@
 {
   "id": "tonstudio",
   "name": "Tonstudio",
-  "version": "0.4.0",
-  "description": "Musik-Clips mit KI erzeugen (Lyria über OpenRouter), eigene Audiodateien hochladen und Songs verwalten, je Projekt. Klangmotor und Song-Format für das MIDI-Studio sind eingebaut, die Oberfläche zum Bearbeiten folgt.",
+  "version": "0.5.0",
+  "description": "MIDI-Dateien öffnen, mit eingebauten oder eigenen Klangbänken abspielen und wieder sichern. Dazu Musik-Clips mit KI erzeugen (Lyria über OpenRouter), eigene Audiodateien hochladen und Songs verwalten, je Projekt. Noten bearbeiten folgt.",
   "icon": "AudioLines",
   "nav_group": "working",
   "permissions": [],

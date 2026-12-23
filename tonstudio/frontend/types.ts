@@ -137,10 +137,25 @@ export interface Song {
   tracks: Track[]
   master: { gain_db: number; loudness_lufs: number }
   lyrics: { ref: unknown }
-  score: { ref: unknown }
+  score: Score
   created_at: string
   updated_at: string
 }
+
+/** Text aus einer MIDI-Datei. Fremdtext: nur als Text anzeigen. */
+export type ScoreText = [tick: number, kind: "text" | "name" | "instrument" | "lyric" | "cue" | "program" | "device", text: string]
+
+/** Herkunft der Noten. `ref` ist der Pfad des Originals im Projekt. */
+export interface Score {
+  ref: unknown
+  format?: "midi"
+  file_name?: string
+  copyright?: string
+  texts?: ScoreText[]
+}
+
+/** Neuer Song, wie ihn der Browser anlegt. Den Rest setzt der Server. */
+export type SongDraft = Omit<Song, "format" | "format_version" | "id" | "version" | "created_at" | "updated_at">
 
 export interface SongVersion {
   version: number
@@ -150,8 +165,8 @@ export interface SongVersion {
   updated_at: string
 }
 
-/** Eigene Klangbank eines Projekts (backend/soundfonts.py) */
-export interface Soundfont {
+/** Hochgeladene Datei mit Begleitdaten (backend/file_store.py) */
+interface StoredFile {
   id: string
   /** Dateiname beim Hochladen, nur zur Anzeige */
   name: string
@@ -159,6 +174,22 @@ export interface Soundfont {
   sha256: string
   created_at: string
   created_by: string
+}
+
+/** Eigene Klangbank eines Projekts */
+export type Soundfont = StoredFile
+
+/** Klang einer Klangbank. Der Name ist bei eigenen Klangbänken Fremdtext. */
+export interface SoundPreset {
+  name: string
+  bank: number
+  program: number
+  drums: boolean
+}
+
+/** Original einer importierten MIDI-Datei, `source_rel` kommt in `Score.ref` */
+export interface ScoreFile extends StoredFile {
+  source_rel: string
 }
 
 export interface LibraryItem {

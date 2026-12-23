@@ -40,9 +40,10 @@ def _content(path: str) -> tuple[str, bytes] | None:
     if path == "/":
         return "text/html", b'<!doctype html><meta charset="utf-8"><button>Ton an</button>' \
                             b'<script type="module" src="/engine_page.js"></script>'
-    if path == "/playback":
-        return "text/html", _content("/")[1].replace(b"engine_page", b"playback_page")
-    if path in ("/engine_page.js", "/playback_page.js", "/recorder.js"):
+    if path in ("/playback", "/transport", "/live", "/load", "/click"):
+        return "text/html", _content("/")[1].replace(b"engine_page", path[1:].encode() + b"_page")
+    if path in ("/engine_page.js", "/playback_page.js", "/transport_page.js", "/live_page.js",
+                "/load_page.js", "/click_page.js", "/audio_tools.js", "/recorder.js"):
         return "text/javascript", (MODULE / "tests" / path[1:]).read_bytes()
     if path == "/gm.sf3":
         return "application/octet-stream", (MODULE / "backend" / "assets" / "FluidR3Mono_GM.sf3").read_bytes()
@@ -55,7 +56,7 @@ def _content(path: str) -> tuple[str, bytes] | None:
         return None
     if file.suffix == ".js" and file.is_file():
         return "text/javascript", file.read_bytes()
-    source = file.with_name(file.name + ".ts")
+    source = file if file.suffix == ".ts" else file.with_name(file.name + ".ts")
     return ("text/javascript", _strip_types(source.read_text("utf-8")).encode()) if source.is_file() else None
 
 

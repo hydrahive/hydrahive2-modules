@@ -1,0 +1,35 @@
+const RESET_CODES = ["Digit0", "Numpad0", "Delete"]
+
+interface Props {
+  /** Name für Vorleser und Tooltip */
+  label: string
+  value: number
+  min: number
+  max: number
+  step: number
+  /** Wert nach Doppelklick, 0-Taste oder Entf */
+  reset: number
+  /** Wert in Worten für Vorleser */
+  spoken: string
+  /** Kurzer Wert neben dem Regler */
+  shown: string
+  hint: string
+  className: string
+  onChange: (value: number) => void
+}
+
+/** Waagerechter Regler mit sichtbarem Wert. Pfeiltasten, Bild auf/ab, Pos1 und Ende kommen vom Browser. */
+export function Slider({ label, value, min, max, step, reset, spoken, shown, hint, className, onChange }: Props) {
+  return (
+    <span className="flex items-center gap-1" title={`${label}: ${spoken}. ${hint}`}>
+      <input
+        type="range" aria-label={label} aria-valuetext={spoken} min={min} max={max} step={step} value={value}
+        onChange={(e) => onChange(e.target.valueAsNumber)}
+        onDoubleClick={() => onChange(reset)}
+        onKeyDown={({ code }) => { if (RESET_CODES.includes(code)) onChange(reset) }}
+        className={`h-4 cursor-pointer accent-[#69d7ff] ${className}`}
+      />
+      <span aria-hidden className="w-11 text-right text-[11px] tabular-nums text-[#9aa7bc]">{shown}</span>
+    </span>
+  )
+}

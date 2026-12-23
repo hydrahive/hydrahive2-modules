@@ -1,0 +1,219 @@
+// Wiedergabe des offenen Songs. AudioContext, Motor und Transport entstehen beim ersten Play, vorher lädt nichts. Der
+// Spieler folgt dem Song aus `useStudio`. Die Position steht bewusst nicht im Zustand: Wer sie zeigt, fragt je Bild
+// `position()` und zeichnet selbst, sonst liefe React 60-mal je Sekunde.
+import { create } from "zustand"
+import type { ClickSettings } from "../engine/click"
+import { createEngine } from "../engine/engine"
+import { loadSoundfont } from "../engine/soundfont"
+import type { Loop } from "../engine/timeline"
+import { Transport, type TransportState } from "../engine/transport"
+import type { LoadBank, StudioEngine } from "../engine/types"
+import type { Song } from "../types"
+import { songEnd } from "./facts"
+import { BUILTIN, useSounds } from "./soundStore"
+import { useStudio } from "./store"
+
+interface PlayerState {
+  state: TransportState
+  loop: Loop | null
+  /** Motor und Klänge des Songs sind geladen, Play beginnt sofort */
+  ready: boolean
+  /** Play ist gedrückt, die Klänge laden noch */
+  loading: boolean
+  /** Letzter Fehler, Text über `failureText`. Bei einer fehlenden Klangbank läuft die Wiedergabe mit Ersatzklang weiter. */
+  error: unknown
+  click: ClickSettings
+  /** Zählt Sprünge: Wer die Position im Stillstand zeigt, zeichnet dann neu. */
+  jumps: number
+}
+
+export const usePlayer = create<PlayerState>()(() => ({
+  state: "stopped", loop: null, ready: false, loading: false, error: null,
+  click: { on: false, gainDb: 0, countInBars: 0 }, jumps: 0,
+}))
+const set = usePlayer.setState
+
+/** Jeder Sprung stellt alle Kanäle neu ein. Viele auf einmal (Ziehen, gehaltene Taste) brächten die Ausgabe ins Stocken. */
+const SEEK_GAP_MS = 150
+
+interface Session {
+  ctx: AudioContext
+  projectId: string
+  engine: StudioEngine | null
+  transport: Transport | null
+  opened: Promise<void>
+}
+
+let session: Session | null = null
+/** Position, solange es keinen Transport gibt */
+let rest = 0
+/** Zählt Play und Stopp: Ein Start, der noch lädt, darf nach einem Stopp nicht mehr losspielen. */
+let turn = 0
+
+/** Ziel eines Sprungs, der noch auf den Abstand zum vorigen wartet */
+let target: number | null = null
+let seekTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Tick mit Nachkommastellen */
+export const position = (): number => target ?? session?.transport?.position() ?? rest
+
+/** Spitzenpegel einer Spur, 0 solange es keinen Motor gibt */
+export const level = (trackId: string): number => session?.engine?.level(trackId) ?? 0
+
+/** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
+export function seek(tick: number): void {
+  const { song } = useStudio.getState()
+  if (!song) return
+  target = Math.min(Math.max(0, tick), songEnd(song))
+  if (usePlayer.getState().state === "stopped" || seekTimer === undefined) jump()
+  set({ jumps: usePlayer.getState().jumps + 1 })
+}
+
+/** Führt den wartenden Sprung aus. Der nächste wartet danach, solange etwas läuft. */
+function jump(): void {
+  clearTimeout(seekTimer)
+  seekTimer = undefined
+  if (target === null) return
+  rest = target
+  target = null
+  session?.transport?.seek(rest)
+  if (usePlayer.getState().state !== "stopped") seekTimer = setTimeout(jump, SEEK_GAP_MS)
+}
+
+export function setLoop(loop: Loop | null): void {
+  set({ loop })
+  session?.transport?.setLoop(loop)
+}
+
+export function setClick(settings: Partial<ClickSettings>): void {
+  const click = { ...usePlayer.getState().click, ...settings }
+  set({ click })
+  session?.transport?.setClick(click)
+}
+
+/** Muss direkt aus einem Klick oder Tastendruck kommen, sonst sperrt der Browser den Ton. */
+export async function play(): Promise<void> {
+  const { song, projectId } = useStudio.getState()
+  if (!song) return
+  const mine = ++turn
+  set({ loading: true, error: null })
+  try {
+    const s = session ??= open(projectId)
+    // Schon hier: Nach dem Laden zählt der Klick mancher Browser nicht mehr
+    s.ctx.resume().catch(() => undefined)
+    await s.opened
+    if (mine !== turn) return
+    await s.transport!.play()
+    if (mine === turn) set({ ready: true, loading: false })
+  } catch (error) {
+    if (mine === turn) fail(error)
+  }
+}
+
+/** Sofort still, die Position bleibt stehen. Bricht auch einen Start ab, der noch lädt. */
+export function stop(): void {
+  turn++
+  session?.transport?.stop()
+  set({ loading: false })
+  jump()          // ein wartender Sprung gilt noch
+}
+
+export function toggle(): void {
+  const { state, loading } = usePlayer.getState()
+  if (loading || state !== "stopped") stop()
+  else void play()
+}
+
+/** Alle Töne aus, auch hängende */
+export function panic(): void {
+  stop()
+  session?.transport?.panic()
+}
+
+/** Still und alles freigeben. Die Position bleibt für das nächste Play gemerkt. */
+export function close(): void {
+  rest = position()
+  target = null
+  clearTimeout(seekTimer)
+  seekTimer = undefined
+  turn++
+  release()
+  set({ state: "stopped", ready: false, loading: false })
+}
+
+/** Gibt Motor und AudioContext frei. Lässt `turn` stehen, damit ein wartendes Play seinen Fehler noch melden kann. */
+function release(): void {
+  const s = session
+  session = null
+  if (!s) return
+  s.transport?.dispose()
+  void (s.engine?.dispose() ?? Promise.resolve()).catch(() => undefined).then(() => s.ctx.close()).catch(() => undefined)
+}
+
+function fail(error: unknown): void {
+  close()
+  set({ error })
+}
+
+function open(projectId: string): Session {
+  const ctx = new AudioContext()
+  const s: Session = { ctx, projectId, engine: null, transport: null, opened: Promise.resolve() }
+  s.opened = createEngine(ctx, bankLoader(projectId)).then((engine) => {
+    // Während des Ladens geschlossen: `close` kannte den Motor noch nicht
+    if (session !== s) return engine.dispose()
+    s.engine = engine
+    const transport = s.transport = new Transport(ctx, engine)
+    transport.subscribe((e) => {
+      if (session !== s) return
+      if (e.type === "state") set({ state: e.state })
+      if (e.type === "error") set({ error: e.error })
+    })
+    const { loop, click } = usePlayer.getState()
+    transport.setSong(useStudio.getState().song!)
+    transport.setLoop(loop)
+    transport.setClick(click)
+    transport.seek(rest)
+  })
+  // Auch wenn nach einem Stopp niemand mehr wartet: Sonst träfe das nächste Play auf den gescheiterten Motor
+  s.opened.catch(() => {
+    if (session !== s) return
+    rest = position()
+    release()
+  })
+  return s
+}
+
+/** Eigene Klangbänke brauchen ihre Prüfsumme aus der Liste des Projekts. Fehlt die Bank dort, meldet es das Laden. */
+export function bankLoader(projectId: string): LoadBank {
+  return async (id) => {
+    if (id === BUILTIN) return loadSoundfont(id)
+    const known = useSounds.getState()
+    if (known.projectId !== projectId || !known.banks) await known.load(projectId)
+    const bank = useSounds.getState().banks?.find((b) => b.id === id)
+    return loadSoundfont(id, bank && { projectId, sha256: bank.sha256 })
+  }
+}
+
+const fonts = (song: Song) => song.tracks.map((t) => (t.kind === "midi" ? t.instrument.soundfont : "")).join()
+
+function follow(song: Song | null, before: Song | null, projectId: string): void {
+  if (song?.id !== before?.id) {
+    target = null
+    stop()
+    if (!song || session?.projectId !== projectId) close()
+    rest = 0
+    set({ loop: null, error: null, ready: false, jumps: usePlayer.getState().jumps + 1 })
+  } else if (song && before && fonts(song) !== fonts(before)) {
+    set({ error: null })          // fehlt noch eine Klangbank, meldet der Motor sie gleich wieder
+  }
+  if (!song) return
+  try {
+    session?.transport?.setSong(song)
+  } catch (error) {
+    fail(error)
+  }
+}
+
+useStudio.subscribe((now, before) => {
+  if (now.song !== before.song) follow(now.song, before.song, now.projectId)
+})

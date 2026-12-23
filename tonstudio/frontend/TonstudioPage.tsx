@@ -1,23 +1,35 @@
-import { useCallback, useEffect, useState } from "react"
+import { Suspense, useCallback, useEffect, useState, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
+import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { CockpitPanel } from "@/features/cockpit/CockpitPanel"
 import { CockpitShell } from "@/features/cockpit/CockpitShell"
 import { CockpitTopbar } from "@/features/cockpit/CockpitTopbar"
 import { projectsApi } from "@/features/projects/api"
 import type { Project } from "@/features/projects/types"
+import { lazyPage, PageLoading } from "@/shared/lazyPage"
 import { tonstudioApi } from "./api"
 import { errText, registerTonstudioErrors } from "./errors"
 import { GenerateDialog } from "./GenerateDialog"
 import { Library } from "./Library"
 import { SongList } from "./SongList"
+import { useImport } from "./studio/importStore"
+import { recall, remember } from "./studio/memory"
+import { dropForeignSong, useStudio } from "./studio/store"
+import type { StudioProps } from "./studio/StudioView"
 import { registerTonstudioTexts } from "./texts"
 import type { LibraryItem, SongSummary } from "./types"
 
 // Beim Laden der Seite, also vor ihrem ersten Rendern.
 registerTonstudioTexts()
 
+// Das Studio lädt erst beim Öffnen nach, die Bibliothek bleibt schlank.
+const StudioView = lazyPage(() => import("./studio/StudioView"), "StudioView") as ComponentType<StudioProps>
+const VIEWS = ["studio", "library"] as const
+type View = (typeof VIEWS)[number]
+
 /** Tonstudio M1 als Cockpit-Seite (nav cockpit:true → der Kern rendert ohne Theme-Rahmen, das Gerüst kommt von hier:
- *  CockpitShell + CockpitTopbar + Raster links/Mitte/rechts wie Projekt-Cockpit). Zeitachse/Mixdown folgen in M2. */
+ *  CockpitShell + CockpitTopbar + Raster links/Mitte/rechts wie Projekt-Cockpit). Umschalter: Studio (Songs mit
+ *  Noten) oder Bibliothek (Songs verwalten, Clips). */
 export function TonstudioPage() {
   const { t } = useTranslation("tonstudio")
   const [projects, setProjects] = useState<Project[]>([])
@@ -25,13 +37,21 @@ export function TonstudioPage() {
   const [songs, setSongs] = useState<SongSummary[]>([])
   const [trash, setTrash] = useState<SongSummary[]>([])
   const [library, setLibrary] = useState<LibraryItem[]>([])
+  /** Projekt, zu dem die Listen gehören */
+  const [loadedFor, setLoadedFor] = useState("")
   const [error, setError] = useState("")
+  const [view, setView] = useState<View>(() => (recall("view") === "studio" ? "studio" : "library"))
+  const waiting = useStudio((s) => s.status !== "saved")
+  const importing = useImport((s) => s.step !== null)
 
   useEffect(() => {
     registerTonstudioErrors()
+    dropForeignSong()
     projectsApi.list().then((ps) => {
       setProjects(ps)
-      setProjectId((cur) => cur || ps[0]?.id || "")
+      // Zuerst das Projekt des offenen Songs, dann das zuletzt benutzte
+      const wanted = [useStudio.getState().projectId, recall("project")].find((id) => ps.some((p) => p.id === id))
+      setProjectId((cur) => cur || wanted || ps[0]?.id || "")
     }).catch((e) => setError(errText(e)))
   }, [])
 
@@ -43,6 +63,7 @@ export function TonstudioPage() {
       setSongs(s)
       setTrash(tr)
       setLibrary(lib)
+      setLoadedFor(pid)
     } catch (e) {
       setError(errText(e))
     }
@@ -55,6 +76,21 @@ export function TonstudioPage() {
   const project = projects.find((p) => p.id === projectId)
   const changed = () => reload(projectId)
 
+  /** Der offene Song gehört zum bisherigen Projekt: erst speichern und schließen, dann wechseln. */
+  async function selectProject(id: string) {
+    if (!(await useStudio.getState().close())) return setError(t("studio_blocked"))
+    remember("project", id)
+    setProjectId(id)
+  }
+
+  async function selectView(next: View) {
+    if (next === view) return
+    if (next === "library") await useStudio.getState().flush()
+    remember("view", next)
+    setView(next)
+    changed()
+  }
+
   return (
     <CockpitShell title={t("title")} hideHeader className="flex h-full min-h-0 flex-col overflow-hidden bg-[rgb(var(--hh-s-grund,8_11_17))]">
       <CockpitTopbar active="/tonstudio" context={project ? `${t("title")} · ${project.name}` : t("title")} />
@@ -63,12 +99,31 @@ export function TonstudioPage() {
           {error}
         </div>
       )}
+      <div role="group" aria-label={t("view")} className="mx-[10px] mt-[10px] flex shrink-0 gap-1">
+        {VIEWS.map((v) => (
+          <CockpitButton key={v} tone={view === v ? "primary" : "default"} aria-pressed={view === v} onClick={() => selectView(v)}>
+            {t(`view_${v}`)}
+            {v === "studio" && view !== v && waiting && (
+              <span role="img" aria-label={t("view_waiting")} title={t("view_waiting")} className="ml-1.5 text-amber-300">●</span>
+            )}
+          </CockpitButton>
+        ))}
+      </div>
+      {view === "studio" ? (
+        <Suspense fallback={<PageLoading />}>
+          <StudioView
+            projects={projects} projectId={projectId} songs={loadedFor === projectId ? songs : null}
+            onProject={selectProject} onChanged={changed}
+          />
+        </Suspense>
+      ) : (
       <div className="grid min-h-0 flex-1 gap-[10px] overflow-y-auto p-[10px] xl:grid-cols-[280px_minmax(420px,1fr)_380px] xl:overflow-hidden">
         <aside className="min-h-0 space-y-[10px] overflow-y-auto pr-1">
           <CockpitPanel eyebrow={t("project")}>
             <select
               value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
+              onChange={(e) => selectProject(e.target.value)}
+              disabled={importing}
               aria-label={t("select_project")}
               className="w-full rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-3 py-2 text-sm text-[#e8eef8]"
             >
@@ -100,6 +155,7 @@ export function TonstudioPage() {
           )}
         </aside>
       </div>
+      )}
     </CockpitShell>
   )
 }

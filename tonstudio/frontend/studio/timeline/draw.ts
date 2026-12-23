@@ -1,0 +1,180 @@
+// Zeichnet Taktlineal, Abschnitte und Blöcke. Gezeichnet wird nur, was im Ausschnitt liegt. Namen sind Fremdtext, auf dem
+// Canvas bleiben sie reiner Text.
+import type { Loop } from "../../engine/timeline"
+import type { Section } from "../../types"
+import { gridLines } from "./grid"
+import { HEAD_HEIGHT, ROW_HEIGHT, ROW_PITCH, RULER_HEIGHT, SECTION_HEIGHT } from "./layout"
+import { noteIndex, repeatTicks, visibleNotes } from "./notes"
+import type { Palette } from "./palette"
+import { visibleBlocks, type Block, type Lane, type Scene } from "./scene"
+import { tickToX, xToTick, type View } from "./view"
+
+type Ctx = CanvasRenderingContext2D
+
+export interface Picture {
+  scene: Scene
+  view: View
+  loop: Loop | null
+  colors: Palette
+}
+
+const FONT = "11px system-ui, sans-serif"
+const TEXT = "#e8eef8"
+const SOFT = "#9aa7bc"
+const LOOP = "#69d7ff"
+const SECTION_COLORS: Record<Section["kind"], string> = {
+  intro: "#60a5fa", verse: "#34d399", prechorus: "#fbbf24", chorus: "#f472b6",
+  bridge: "#a78bfa", solo: "#fb923c", outro: "#60a5fa", other: "#9aa7bc",
+}
+/** Deckkraft stummer Spuren und Blöcke */
+const QUIET = 0.35
+/** Namenszeile im Block */
+const NAME_HEIGHT = 15
+/** Mindestens eine Oktave, sonst springen zwei Nachbartöne über die ganze Höhe */
+const MIN_SPAN = 12
+/** Mehr Noten je Pixel sind nicht mehr zu unterscheiden */
+const NOTES_PER_PX = 3
+const MIN_REPEAT_PX = 8
+
+/** Text ab dem sichtbaren Rand, gekürzt auf den Platz */
+function label(ctx: Ctx, text: string, left: number, right: number, y: number): void {
+  const x = Math.max(left, 0) + 5
+  const room = right - x - 4
+  if (room < 12) return
+  const fits = Math.ceil(room / 5)
+  ctx.fillText(text.length > fits ? `${text.slice(0, Math.max(1, fits - 1))}…` : text, x, y, room)
+}
+
+export function drawHead(ctx: Ctx, { scene, view, loop, colors }: Picture): void {
+  const { width } = view
+  const from = xToTick(view, 0)
+  const to = xToTick(view, width)
+  ctx.globalAlpha = 1
+  ctx.fillStyle = colors.head
+  ctx.fillRect(0, 0, width, HEAD_HEIGHT)
+  if (loop) {
+    const left = Math.max(-2, tickToX(view, loop.from))
+    const right = Math.min(width + 2, tickToX(view, loop.to))
+    if (right > left) {
+      ctx.fillStyle = LOOP
+      ctx.globalAlpha = 0.3
+      ctx.fillRect(left, 0, right - left, RULER_HEIGHT)
+      ctx.globalAlpha = 1
+      ctx.fillRect(left, 0, 2, RULER_HEIGHT)
+      ctx.fillRect(right - 2, 0, 2, RULER_HEIGHT)
+    }
+  }
+  ctx.font = FONT
+  ctx.textBaseline = "middle"
+  for (const line of gridLines(scene.bars, from, to, view.scale)) {
+    const x = Math.round(tickToX(view, line.tick))
+    const tall = line.kind === "bar" ? (line.label === undefined ? 10 : RULER_HEIGHT) : line.kind === "beat" ? 6 : 3
+    ctx.fillStyle = colors.strong
+    ctx.fillRect(x, RULER_HEIGHT - tall, 1, tall)
+    if (line.label === undefined) continue
+    const number = String(line.label)
+    ctx.fillStyle = TEXT
+    ctx.fillText(number, x + 4, 9)
+    if (line.signature) {
+      ctx.fillStyle = SOFT
+      ctx.fillText(line.signature, x + 9 + number.length * 7, 9)
+    }
+  }
+  ctx.fillStyle = colors.deep
+  ctx.fillRect(0, RULER_HEIGHT, width, SECTION_HEIGHT)
+  for (const s of scene.sections) {
+    if (s.tick_start >= to || s.tick_end <= from) continue
+    const left = Math.max(-2, tickToX(view, s.tick_start))
+    const right = Math.min(width + 2, tickToX(view, s.tick_end))
+    ctx.fillStyle = SECTION_COLORS[s.kind] ?? SOFT
+    ctx.globalAlpha = 0.28
+    ctx.fillRect(left, RULER_HEIGHT + 1, Math.max(1, right - left - 1), SECTION_HEIGHT - 2)
+    ctx.globalAlpha = 1
+    ctx.fillRect(left, RULER_HEIGHT + 1, 2, SECTION_HEIGHT - 2)
+    ctx.fillStyle = TEXT
+    label(ctx, s.name || s.kind, left, right, RULER_HEIGHT + SECTION_HEIGHT / 2)
+  }
+}
+
+function drawNotes(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, from: number, to: number): void {
+  if (!block.notes) return
+  const { part, pattern } = block.notes
+  const count = noteIndex(pattern).ticks.length
+  if (count === 0) return
+  const top = y + NAME_HEIGHT + 2
+  const room = ROW_HEIGHT - NAME_HEIGHT - 5
+  const patternPx = pattern.length * view.scale
+  if (patternPx < 2) {
+    // Durchläufe schmaler als zwei Pixel ergäben nur noch eine Fläche
+    const left = Math.max(0, tickToX(view, block.start))
+    ctx.fillRect(left, top + room / 4, Math.min(view.width, tickToX(view, block.end)) - left, room / 2)
+    return
+  }
+  const span = Math.max(MIN_SPAN, lane.high - lane.low)
+  const middle = (lane.high + lane.low) / 2
+  const tall = Math.min(5, Math.max(2, room / (span + 1)))
+  const every = Math.max(1, Math.ceil(count / patternPx / NOTES_PER_PX))
+  visibleNotes(part, pattern, from, to, every, (start, end, pitch) => {
+    // Beim Transponieren aus dem Tonumfang geschoben: klingt nicht, also auch kein Strich
+    if (pitch + lane.transpose < 0 || pitch + lane.transpose > 127) return
+    const x = Math.max(-1, tickToX(view, start))
+    const right = Math.min(view.width + 1, tickToX(view, end))
+    ctx.fillRect(x, top + (0.5 - (pitch - middle) / span) * (room - tall), Math.max(1, right - x - 0.5), tall)
+  })
+}
+
+function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, from: number, to: number): void {
+  const left = Math.max(-4, tickToX(view, block.start))
+  const right = Math.min(view.width + 4, tickToX(view, block.end))
+  const wide = Math.max(1, right - left - 1)
+  const strength = lane.quiet || block.mute ? QUIET : 1
+  ctx.fillStyle = lane.color
+  ctx.globalAlpha = 0.18 * strength
+  ctx.fillRect(left, y, wide, ROW_HEIGHT)
+  ctx.globalAlpha = 0.4 * strength
+  ctx.fillRect(left, y, wide, NAME_HEIGHT)
+  ctx.fillRect(left, y, 1, ROW_HEIGHT)
+  ctx.fillRect(left + wide - 1, y, 1, ROW_HEIGHT)
+  if (block.notes && block.notes.pattern.length * view.scale >= MIN_REPEAT_PX) {
+    for (const tick of repeatTicks(block.notes.part, block.notes.pattern.length, from, to)) {
+      ctx.fillRect(Math.round(tickToX(view, tick)), y, 1, ROW_HEIGHT)
+    }
+  }
+  ctx.globalAlpha = strength
+  drawNotes(ctx, view, lane, block, y, from, to)
+  if (block.name) {
+    ctx.fillStyle = TEXT
+    label(ctx, block.name, left, right, y + NAME_HEIGHT / 2 + 0.5)
+  }
+}
+
+/** Zeichnet die Zeilen von `top` bis `top + height`. Das Canvas selbst liegt an der Stelle `top`. */
+export function drawLanes(ctx: Ctx, { scene, view, loop, colors }: Picture, top: number, height: number): void {
+  const { width } = view
+  const from = xToTick(view, 0)
+  const to = xToTick(view, width)
+  const first = Math.max(0, Math.floor(top / ROW_PITCH))
+  const lanes = scene.lanes.slice(first, Math.ceil((top + height) / ROW_PITCH))
+  const yOf = (i: number) => (first + i) * ROW_PITCH - top
+  ctx.globalAlpha = 1
+  ctx.clearRect(0, 0, width, height)
+  ctx.fillStyle = colors.deep
+  lanes.forEach((_, i) => ctx.fillRect(0, yOf(i), width, ROW_HEIGHT))
+  for (const { tick, kind } of gridLines(scene.bars, from, to, view.scale)) {
+    ctx.fillStyle = kind === "bar" ? colors.strong : colors.edge
+    ctx.globalAlpha = kind === "bar" ? 0.7 : kind === "beat" ? 0.8 : 0.4
+    ctx.fillRect(Math.round(tickToX(view, tick)), 0, 1, height)
+  }
+  ctx.font = FONT
+  ctx.textBaseline = "middle"
+  lanes.forEach((lane, i) => {
+    for (const block of visibleBlocks(lane, from, to)) drawBlock(ctx, view, lane, block, yOf(i), from, to)
+  })
+  if (loop) {
+    const left = Math.max(0, tickToX(view, loop.from))
+    ctx.fillStyle = LOOP
+    ctx.globalAlpha = 0.07
+    ctx.fillRect(left, 0, Math.max(0, Math.min(width, tickToX(view, loop.to)) - left), height)
+  }
+  ctx.globalAlpha = 1
+}
