@@ -1,6 +1,8 @@
 """C1: Eingefrorene Spuren im echten Browser – klingen wie der Synthesizer und folgen Transport und Kanalzug."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from test_engine_browser import browser, chromium, port, seite  # noqa: F401 - Fixtures
 
@@ -50,3 +52,25 @@ def test_auftauen_einfrieren_und_tempo_im_lauf(seite):  # noqa: F811
     assert zu == 0 and offen >= 3 and wieder_zu <= 1 and neues_tempo >= 4 and neu_gerechnet <= 2
     assert max(o["fenster"]) - min(o["fenster"]) < 8, "nirgends ein Loch"
     assert abs(o["lage"]["ms"]) < 5 and o["lage"]["gleich"] > 0.9, "im neuen Tempo an der richtigen Stelle"
+
+
+def _renderer_mb(browser) -> float:  # noqa: F811
+    """Arbeitsspeicher des größten Seiten-Prozesses dieses Browsers"""
+    session = browser.new_browser_cdp_session()
+    pids = [p["id"] for p in session.send("SystemInfo.getProcessInfo")["processInfo"] if p["type"] == "renderer"]
+    session.detach()
+    try:
+        return max(int(line.split()[1]) for pid in pids for line in Path(f"/proc/{pid}/status").read_text().splitlines()
+                   if line.startswith("VmRSS")) / 1024
+    except FileNotFoundError:
+        pytest.skip("Prozessspeicher gibt es nur unter Linux")
+
+
+def test_verworfener_klang_gibt_den_speicher_frei(seite, browser):  # noqa: F811
+    page = seite(path="freeze")
+    mb = []
+    for _ in range(6):
+        page.evaluate("run.messen(1).then(() => { behalten = null })")
+        mb.append(round(_renderer_mb(browser)))
+    print("\n", mb)
+    assert max(mb[2:]) - mb[1] < 150, "Jeder Lauf ließ früher rund 120 MB liegen"
