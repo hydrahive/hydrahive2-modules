@@ -14,6 +14,7 @@ import { useStudio } from "./store"
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
 export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank"
   | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_unclear" | "chords_same" | "notes_same" | "notes_place" | "notes_clip"
+  | "step_full" | "step_tie" | "step_back" | "step_chord"
 interface Notice {
   error: unknown
   hint: EditHint | null
