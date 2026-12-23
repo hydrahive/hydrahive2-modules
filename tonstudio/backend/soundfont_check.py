@@ -14,7 +14,9 @@ from typing import BinaryIO
 from .uploads import UploadRejected
 
 _LISTS = [b"INFO", b"sdta", b"pdta"]
-_PDTA = [b"phdr", b"pbag", b"pmod", b"pgen", b"inst", b"ibag", b"imod", b"igen", b"shdr"]
+# Tabellen der Instrumentenliste mit der Länge eines Eintrags
+_PDTA = {b"phdr": 38, b"pbag": 4, b"pmod": 10, b"pgen": 4, b"inst": 22, b"ibag": 4,
+         b"imod": 10, b"igen": 4, b"shdr": 46}
 _MAX_BLOCKS = 64          # je Ebene; echte Klangbänke haben 3 bzw. 9
 
 
@@ -71,5 +73,11 @@ def check(f: BinaryIO) -> None:
         raise UploadRejected("Die Klangbank ist ungültig (Blöcke in falscher Reihenfolge)")
     if [b[0] for b in _blocks(f, *lists[b"sdta"])][:1] != [b"smpl"]:
         raise UploadRejected("In der Klangbank fehlen die Klangdaten (Block smpl)")
-    if [b[0] for b in _blocks(f, *lists[b"pdta"])] != _PDTA:
+    tables = _blocks(f, *lists[b"pdta"])
+    if [b[0] for b in tables] != list(_PDTA):
         raise UploadRejected("Die Instrumentenliste der Klangbank ist unvollständig (Block pdta)")
+    if any((stop - start) % _PDTA[name] for name, start, stop in tables):
+        raise UploadRejected("Die Instrumentenliste der Klangbank ist beschädigt (Block pdta)")
+    # Jede Tabelle endet mit einem Abschluss-Eintrag. Einer allein heißt: leer.
+    if any(stop - start < 2 * _PDTA[name] for name, start, stop in tables if name in (b"phdr", b"inst", b"shdr")):
+        raise UploadRejected("Die Klangbank enthält keine Instrumente")

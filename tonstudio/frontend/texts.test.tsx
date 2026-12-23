@@ -1,11 +1,9 @@
-// Die Texte laden mit der Seite nach (Start-Bundle). Geprüft: beide Sprachen gleich, kein benutzter Schlüssel fehlt,
-// und schon das erste Rendern zeigt Texte statt Schlüssel.
+// Die Texte laden mit der Seite nach (Start-Bundle). Geprüft: beide Sprachen gleich, kein benutzter Schlüssel fehlt.
+// Das erste Rendern prüft texts.render.test.tsx.
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { renderToStaticMarkup } from "react-dom/server"
-import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it } from "vitest"
-import i18n, { changeLanguage, i18nReady } from "@/i18n"
+import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { de, en, registerTonstudioTexts } from "./texts"
@@ -55,18 +53,5 @@ describe("Texte (tonstudio)", () => {
     registerTonstudioTexts()
     expect(i18n.getFixedT("de", "tonstudio")("title")).toBe("Tonstudio")
     expect(i18n.getFixedT("en", "tonstudio")("title")).toBe("Sound studio")
-  })
-
-  it("schon das erste Rendern zeigt Texte, auch nach dem Sprachwechsel", async () => {
-    await i18nReady
-    const { TonstudioPage } = await import("./TonstudioPage")
-    const html = () => renderToStaticMarkup(<MemoryRouter><TonstudioPage /></MemoryRouter>)
-    for (const [lng, texte] of [["de", de], ["en", en], ["de", de]] as const) {
-      await changeLanguage(lng)
-      const seite = html()
-      expect(seite).toContain(texte.no_projects)
-      expect(seite).toContain(texte.m1_hint)
-      expect(seite).not.toMatch(/m1_hint|no_projects|select_project/)
-    }
   })
 })

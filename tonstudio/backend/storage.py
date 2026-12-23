@@ -90,8 +90,8 @@ def safe_under(root: Path, rel: str) -> Path | None:
     """``rel`` unterhalb von ``root`` auflösen. None bei absolutem Pfad oder Ausbruch."""
     if not rel or rel.startswith("/") or "\x00" in rel:
         return None
-    candidate = (root / rel).resolve()
     try:
+        candidate = (root / rel).resolve()          # nicht speicherbare Zeichen sind auch ein ValueError
         candidate.relative_to(root.resolve())
     except ValueError:
         return None
