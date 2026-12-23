@@ -41,9 +41,11 @@ export const song = () => {
     tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], key: null, chords: [], sections: [],
     patterns, tracks, master: { gain_db: 0, loudness_lufs: -14 }, lyrics: { ref: null }, score: { ref: null }, created_at: "", updated_at: "" }
 }
-export async function aufbau() {
+/** `vorladen: false` lässt den Motor nicht wissen, welche Klänge kommen: So war es vor dem Vorladen. */
+export async function aufbau({ vorladen = true, s = song() } = {}) {
   const ctx = new AudioContext({ sampleRate: SR }), engine = await createEngine(ctx, loadBank)
-  const rec = await recorder(ctx, engine.output), t = new Transport(ctx, engine), s = song()
+  if (!vorladen) { const echt = engine.setTracks.bind(engine); engine.setTracks = (tracks) => echt(tracks) }
+  const rec = await recorder(ctx, engine.output), t = new Transport(ctx, engine)
   const t0 = performance.now()
   t.setSong(s)
   return { ctx, engine, rec, t, s, setSongMs: performance.now() - t0,
@@ -73,8 +75,8 @@ window.run = {
   },
 
   /** Der ganze Song am Stück, die Aufnahme danach gegen den Offline-Render verglichen */
-  async wiedergabe() {
-    const a = await aufbau(), { ctx, t, rec } = a, synth = [...a.engine.synths.values()][0].synth
+  async wiedergabe(vorladen = true) {
+    const a = await aufbau({ vorladen }), { ctx, t, rec } = a, synth = [...a.engine.synths.values()][0].synth
     // Die Statistik des Browsers kommt nur jede Sekunde: Aussetzer vom Laden der Klangbank sollen nicht mitzählen
     await a.engine.setTracks(songTracks(a.s)); await wait(2500)
     const geladen = { ...ctx.playbackStats?.toJSON() }
@@ -107,7 +109,7 @@ window.run = {
     return o
   },
 
-  /** Dieselben Noten als MIDI-Datei. Der erste Durchgang lädt auch die Bibliothek, wie beim ersten Import. */
+  /** Dieselben Noten als MIDI-Datei. Die Bibliothek ist schon geladen, der Motor braucht sie auch. */
   async importieren() {
     const soll = noten(), kanal = (k) => (k === SPUREN - 1 ? 9 : k < 9 ? k : k + 1)
     const datei = smf(1, 480, [track([tempo(0, 500000)]), ...soll.map((n, k) => track([
@@ -124,6 +126,49 @@ window.run = {
     const gelesen = song.tracks.map((t) => song.patterns[t.parts[0].pattern_id].notes)
     return { ms, kb: Math.round(datei.byteLength / 1024), spuren: gelesen.length, noten: gelesen.flat().length,
       gleich: gelesen.every((n, k) => sortiert(n) === sortiert(soll[k])) }
+  },
+
+  /** Wartezeit bis zum Start in ms: Klänge entpacken (Klangbank schon geladen), zweiter Start, dann ein kleiner Song */
+  async wartezeit() {
+    const klein = () => {
+      const s = song()
+      s.tracks = [s.tracks[0], s.tracks[4], s.tracks[15]]
+      for (const k of [0, 4, 15]) s.patterns[`m${k}`].notes = s.patterns[`m${k}`].notes.slice(0, 40)
+      return s
+    }
+    const messen = async (s) => {
+      const a = await aufbau({ s: { ...s, tracks: s.tracks.map((t) => ({ ...t, parts: [] })) } })
+      await a.t.play(0); a.t.stop(); await wait(300)
+      const start = async (f) => { const t0 = performance.now(); f(); await a.t.play(0); const ms = performance.now() - t0; a.t.stop(); return Math.round(ms * 10) / 10 }
+      const o = { erster: await start(() => a.t.setSong(s)), zweiter: await start(() => {}), nachRegler: await start(() => a.t.setSong({ ...s, tracks: s.tracks.map((t) => ({ ...t, gain_db: -13 })) })) }
+      await a.ende()
+      return o
+    }
+    return { gross: await messen(song()), klein: await messen(klein()) }
+  },
+
+  /** Großer Song geladen und stehen gelassen, für die Speichermessung */
+  async halten(vorladen) { const a = await aufbau({ vorladen }); await a.t.play(0); a.t.stop(); await wait(500) },
+
+  /** Im Lauf nacheinander acht Spuren auf neue Instrumente. Aussetzer und Zeit bis zum neuen Klang. */
+  async wechsel(vorladen) {
+    const a = await aufbau({ vorladen }), aussetzer = () => a.ctx.playbackStats.underrunEvents, ms = []
+    // Der Song selbst ist in beiden Fällen warm, sonst zählen seine eigenen Aussetzer mit
+    await Object.getPrototypeOf(a.engine).setTracks.call(a.engine, songTracks(a.s), a.t.events.tracks)
+    await a.t.play(0); await wait(2500)
+    const vorher = aussetzer()
+    let s = a.s
+    for (let k = 0; k < 8; k++) {
+      s = { ...s, tracks: s.tracks.map((t, i) => (i === k ? { ...t, instrument: { ...t.instrument, program: 105 + k } } : t)) }
+      const t0 = performance.now()
+      if (!vorladen) a.engine.events.clear()
+      a.t.setSong(s); await a.t.ready; ms.push(Math.round(performance.now() - t0))
+      await wait(1000)
+    }
+    await wait(1200)
+    const o = { aussetzer: aussetzer() - vorher, ms, late: a.t.stats.late, state: a.t.state() }
+    await a.ende()
+    return o
   },
 
   /** Gegenprobe: Steht die Seite länger als die Vorausschau, muss die Messung es zeigen. */

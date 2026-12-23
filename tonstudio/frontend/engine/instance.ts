@@ -1,10 +1,12 @@
 // Eine Synth-Instanz der Bibliothek: 16 Kanäle, eigene Klangbänke. Der Summen-Ausgang bleibt unverbunden, jeder Kanal
 // geht einzeln in seinen Kanalzug.
+import type { FlatEvent } from "../core/flatten"
 import type { MidiEvent } from "../types"
 import { BUILTIN, freeOffset, patchOf, shiftBank, type Patch } from "./banks"
 import { CHANNELS } from "./channelMap"
 import { EngineError } from "./errors"
-import type { SpessaLib } from "./library"
+import type { SpessaCore, SpessaLib } from "./library"
+import { Preloader } from "./preload"
 import type { EngineTrack, LoadBank } from "./types"
 
 type Synth = InstanceType<SpessaLib["WorkletSynthesizer"]>
@@ -35,8 +37,14 @@ export class SynthInstance {
   private readonly offsets = new Map<number, number>()
   /** Vorausgeplante Noten. Die Bibliothek kann sie nicht zurücknehmen, siehe `silence`. */
   private planned: { channel: number; time: number }[] = []
+  private lastNote = -Infinity
+  private readonly lib: SpessaLib
+  private readonly core: SpessaCore
+  private preloader: Preloader | null = null
 
-  constructor(ctx: AudioContext, lib: SpessaLib) {
+  constructor(ctx: AudioContext, { lib, core }: { lib: SpessaLib; core: SpessaCore }) {
+    this.lib = lib
+    this.core = core
     try {
       this.synth = new lib.WorkletSynthesizer(ctx, { eventsEnabled: false })
     } catch (e) {
@@ -67,6 +75,7 @@ export class SynthInstance {
         this.failed.delete(id)
         // Eine neue Bank setzt alle Kanäle der Instanz zurück: Instrumente danach neu setzen.
         this.applied.clear()
+        this.preloader?.forget()
       } catch (e) {
         const error = e instanceof EngineError ? e : new EngineError("soundfont_unavailable", e)
         this.failed.set(id, { error, at: Date.now() })
@@ -85,6 +94,7 @@ export class SynthInstance {
       await this.synth.soundBankManager.deleteSoundBank(id)
       this.banks.delete(id)
       this.applied.clear()                  // auch das setzt alle Kanäle zurück
+      this.preloader?.forget()
       return offset
     }
     throw new EngineError("soundfont_unavailable")
@@ -118,6 +128,18 @@ export class SynthInstance {
     this.cc(channel, 32, patch.lsb, time)
   }
 
+  /** Klingt etwas, oder ist etwas geplant? */
+  get busy(): boolean {
+    return this.synth.voiceCount > 0 || this.lastNote > this.synth.currentTime - 0.1
+  }
+
+  /** Entpackt die Klänge einer Spur vorab. Danach kostet ihr erster Anschlag nicht mehr als jeder andere. */
+  preload(track: EngineTrack, events: readonly FlatEvent[], busy: () => boolean, stale: () => boolean): Promise<void> {
+    this.preloader ??= new Preloader(this.lib, this.core, this.synth)
+    const offset = this.banks.get(track.soundfont) ?? 0
+    return this.preloader.load(events, patchOf(track, offset), offset, busy, stale)
+  }
+
   setInstrument(channel: number, track: EngineTrack): void {
     const offset = this.banks.get(track.soundfont) ?? 0
     const patch = patchOf(track, offset)
@@ -131,6 +153,7 @@ export class SynthInstance {
 
   noteOn(channel: number, pitch: number, velocity: number, time: number): void {
     const now = this.synth.currentTime
+    this.lastNote = Math.max(this.lastNote, time, now)
     if (time > now) {
       if (this.planned.length >= 512) this.planned = this.planned.filter((p) => p.time > now)
       this.planned.push({ channel, time })

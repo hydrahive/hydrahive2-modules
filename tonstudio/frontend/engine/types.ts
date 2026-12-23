@@ -1,3 +1,4 @@
+import type { TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
 
 export interface EngineTrack {
@@ -19,8 +20,11 @@ export interface EngineTrack {
 export interface StudioEngine {
   /** Summe aller Spuren. Hängt bereits am Ausgang des Kontexts. */
   readonly output: AudioNode
-  /** Fehlt eine Klangbank, werden trotzdem alle Spuren gesetzt (mit Ersatzklang) und danach der Fehler gemeldet. */
-  setTracks(tracks: EngineTrack[]): Promise<void>
+  /**
+   * Fehlt eine Klangbank, werden trotzdem alle Spuren gesetzt (mit Ersatzklang) und danach der Fehler gemeldet.
+   * Mit `events` sind danach auch alle Klänge entpackt, die diese Noten brauchen. Ohne gelten die zuletzt genannten.
+   */
+  setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[]): Promise<void>
   noteOn(trackId: string, pitch: number, velocity: number, time?: number): void
   noteOff(trackId: string, pitch: number, time?: number): void
   /** Der Tick im Ereignis wird nicht beachtet, es zählt `time`. */

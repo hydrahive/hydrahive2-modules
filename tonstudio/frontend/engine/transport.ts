@@ -39,7 +39,7 @@ export class Transport {
   /** Wirkt ab dem nächsten Start. */
   setSong(song: Song): void {
     this.events = this.cache.read(song)
-    this.ready = this.engine.setTracks(songTracks(song)).catch((error: unknown) => this.emit({ type: "error", error }))
+    this.ready = this.engine.setTracks(songTracks(song), this.events.tracks).catch((error: unknown) => this.emit({ type: "error", error }))
   }
 
   /** Ohne Angabe ab der letzten Position, am Songende wieder von vorn. Wartet, bis die Klänge geladen sind. */
