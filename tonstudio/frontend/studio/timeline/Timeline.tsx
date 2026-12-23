@@ -9,6 +9,7 @@ import { barBeat } from "./grid"
 import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
 import { buildScene, sameScene } from "./scene"
 import { SectionBar } from "./SectionBar"
+import { StripBar } from "./StripBar"
 import { useBlockKeys } from "./useBlockKeys"
 
 interface Props {
@@ -40,6 +41,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   const barContent = useRef<HTMLDivElement>(null)
   const headCursor = useRef<HTMLDivElement>(null)
   const laneCursor = useRef<HTMLDivElement>(null)
+  const stripCursor = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; from: number } | null>(null)
   const { blocks } = controller
   const [menu, setMenu] = useState<MenuPlace | null>(null)
@@ -54,7 +56,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   useEffect(() => controller.setPlayer(player), [controller, player])
   useEffect(() => controller.attach({
     head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,
-    bar: bar.current!, barContent: barContent.current!, cursors: [headCursor.current!, laneCursor.current!],
+    bar: bar.current!, barContent: barContent.current!, cursors: [headCursor.current!, laneCursor.current!, stripCursor.current!],
   }), [controller])
   useEffect(() => controller.setSpeak((b, beat) => t("timeline_at", { bar: b, beat })), [controller, t])
 
@@ -117,7 +119,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   const about = t("timeline_about", { tracks: scene.lanes.length, bars })
   return (
     <div ref={root} role="group" aria-label={t("overview")} data-timeline onKeyDown={keys} className="relative flex min-w-0 flex-col">
-      <div className="sticky top-0 z-[2] shrink-0 overflow-hidden" style={{ height: HEAD_HEIGHT }}>
+      <div className="sticky top-0 z-[2] shrink-0"><StripBar controller={controller} cursor={stripCursor} /><div className="relative overflow-hidden" style={{ height: HEAD_HEIGHT }}>
         <canvas ref={head} aria-hidden className="block" />
         <div ref={headCursor} aria-hidden className={line} style={{ visibility: "hidden" }}>
           <div className="absolute -left-[5px] h-0 w-0 border-x-[5px] border-t-[8px] border-x-transparent border-t-white" />
@@ -137,7 +139,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
           onPointerCancel={() => controller.rulerCancel()}
         />
         <SectionBar controller={controller} />
-      </div>
+      </div></div>
       <div
         ref={box} role="application" tabIndex={0} aria-label={t("blocks")} title={t("blocks_hint")} className={`relative min-w-0 flex-1 touch-pan-y overflow-hidden ${focus}`} style={{ minHeight: scene.lanes.length * ROW_PITCH - ROW_GAP }}
         onPointerDown={(e) => {

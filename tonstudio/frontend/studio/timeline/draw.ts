@@ -25,9 +25,9 @@ export interface Picture {
   kindName: (kind: Section["kind"]) => string
 }
 
-const FONT = "11px system-ui, sans-serif"
-const TEXT = "#e8eef8"
-const SOFT = "#9aa7bc"
+export const FONT = "11px system-ui, sans-serif"
+export const TEXT = "#e8eef8"
+export const SOFT = "#9aa7bc"
 const LOOP = "#69d7ff"
 const MARK = "#ffffff"
 export const SECTION_COLORS: Record<Section["kind"], string> = {
@@ -47,7 +47,7 @@ const MIN_REPEAT_PX = 8
 const SHARED_PX = 13
 
 /** Text ab dem sichtbaren Rand, gekürzt auf den Platz */
-function label(ctx: Ctx, text: string, left: number, right: number, y: number): void {
+export function label(ctx: Ctx, text: string, left: number, right: number, y: number): void {
   const x = Math.max(left, 0) + 5
   const room = right - x - 4
   if (room < 12) return

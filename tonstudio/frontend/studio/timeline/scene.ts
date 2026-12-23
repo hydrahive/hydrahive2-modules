@@ -4,6 +4,7 @@ import { isStatePart } from "../../edit/seamState"
 import { audibleIds } from "../../engine/strip"
 import type { Part, Pattern, Section, Song, Track } from "../../types"
 import { trackColor } from "../facts"
+import type { StripPoints } from "../strips"
 import { barEnd, barStretches, type BarStretch } from "./grid"
 import { noteIndex } from "./notes"
 
@@ -36,6 +37,8 @@ export interface Scene {
   lanes: Lane[]
   sections: Section[]
   bars: BarStretch[]
+  /** Für die Leisten, jeweils aufsteigend */
+  points: StripPoints
   /** Ende der Zeitachse, immer ein Taktstrich */
   end: number
 }
@@ -50,7 +53,7 @@ const transposeOf = (t: Track) => (t.kind === "midi" ? t.transpose : 0)
 export function sameScene(a: Song, b: Song): boolean {
   if (a === b) return true
   return a.patterns === b.patterns && a.sections === b.sections && a.signature_map === b.signature_map
-    && a.tempo_map === b.tempo_map && a.tracks.length === b.tracks.length
+    && a.tempo_map === b.tempo_map && a.chords === b.chords && a.tracks.length === b.tracks.length
     && a.tracks.every((x, i) => {
       const y = b.tracks[i]
       return x === y || (x.id === y.id && x.color === y.color && x.mute === y.mute && x.solo === y.solo
@@ -90,7 +93,9 @@ export function buildScene(song: Song): Scene {
   })
   const last = [...lanes.flatMap((l) => l.blocks.map((b) => b.end)), ...song.sections.map((s) => s.tick_end)]
     .reduce((m, n) => Math.max(m, n), 0)
-  return { lanes, sections: song.sections, bars, end: Math.max(barEnd(bars, last), bars[0].length * MIN_BARS) }
+  const { tempo_map, signature_map } = song
+  const points = { chords: [...song.chords].sort((a, b) => a.tick - b.tick), tempo_map, signature_map }
+  return { lanes, sections: song.sections, bars, points, end: Math.max(barEnd(bars, last), bars[0].length * MIN_BARS) }
 }
 
 /** Blöcke, die zwischen `from` und `to` zu sehen sind */

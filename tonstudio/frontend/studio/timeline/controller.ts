@@ -10,6 +10,8 @@ import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
 import type { Scene } from "./scene"
 import { SectionTool } from "./sectionTool"
+import { StripTool } from "./stripTool"
+import { surface } from "./surface"
 import { clampView, contentWidth, fitScale, fitView, followView, tickToX, xToTick, zoomAt, type View } from "./view"
 
 /** Was die Zeitachse von der Wiedergabe braucht. Alle Stellen sind Song-Ticks. */
@@ -51,6 +53,8 @@ export class TimelineController {
   readonly blocks = new BlockTool(this)
   /** Bedienung der Abschnittsleiste */
   readonly sections = new SectionTool(this)
+  /** Bedienung der Leisten für Akkorde, Tempo und Takt */
+  readonly strips = new StripTool(this)
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
   private penOn = false
   private follow: Follow = "on"
@@ -153,6 +157,7 @@ export class TimelineController {
   setScene(scene: Scene): void {
     this.blocks.cancel()          // der Song hat sich unter der Hand geändert
     this.sections.cancel()
+    this.strips.cancel()
     const fitted = this.fitted()
     this.scene = scene
     this.view = fitted ? fitView(this.view, scene.end) : clampView(this.view, scene.end)
@@ -353,6 +358,7 @@ export class TimelineController {
     const head = surface(el.head, view.width, HEAD_HEIGHT)
     const marks = this.sections.preview
     if (head) drawHead(head, marks ? { ...picture, scene: { ...scene, sections: [...marks] } } : picture)
+    this.strips.paint(colors)
     const lanes = surface(el.lanes, view.width, height)
     if (lanes && preview?.copies) this.drawCopies(lanes, { ...picture, scene, selected: NOTHING }, preview, height)
     else {
@@ -400,7 +406,7 @@ export class TimelineController {
     }
     const run = () => {
       this.playFrame = requestAnimationFrame(run)
-      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active && !this.sections.active) {
+      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active && !this.sections.active && !this.strips.active) {
         const next = followView(this.view, this.player.position(), this.scene.end)
         if (next !== this.view) {
           this.view = next
@@ -429,20 +435,4 @@ export class TimelineController {
     el.ruler.setAttribute("aria-valuetext", spoken)
     el.ruler.setAttribute("aria-valuenow", String(bar))
   }
-}
-
-/** Passt das Canvas an Größe und Bildschirmauflösung an. Neu angelegt wird es nur, wenn sich etwas geändert hat. */
-function surface(canvas: HTMLCanvasElement, width: number, height: number): CanvasRenderingContext2D | null {
-  const ratio = Math.min(3, window.devicePixelRatio || 1)
-  const w = Math.max(1, Math.round(width * ratio))
-  const h = Math.max(1, Math.round(height * ratio))
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w
-    canvas.height = h
-    canvas.style.width = `${width}px`
-    canvas.style.height = `${height}px`
-  }
-  const ctx = canvas.getContext("2d")
-  ctx?.setTransform(w / width, 0, 0, h / height, 0, 0)
-  return ctx
 }

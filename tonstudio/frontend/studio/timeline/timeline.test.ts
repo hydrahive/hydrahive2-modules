@@ -16,7 +16,7 @@ const spur = (id: string, parts: Part[], o: Partial<MidiTrack> = {}) => ({
   id, kind: "midi", name: id, color: null, gain_db: 0, pan: 0, mute: false, solo: false, transpose: 0, velocity_offset: 0, delay_ms: 0, parts, ...o,
 }) as MidiTrack
 const song = (o: Partial<Song>) => ({
-  tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], sections: [], patterns: {}, tracks: [], ...o,
+  tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], chords: [], sections: [], patterns: {}, tracks: [], ...o,
 }) as unknown as Song
 
 describe("Ausschnitt", () => {
