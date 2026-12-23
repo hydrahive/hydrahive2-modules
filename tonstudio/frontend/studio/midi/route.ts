@@ -2,6 +2,8 @@
 // Stelle mit, damit nichts hängen bleibt, wenn ein Gerät mitten im Ton verschwindet.
 import type { PlayEvent } from "../record/playEvents"
 import { attachDevices, useMidi, type MidiDevice } from "./access"
+import { turnKnob } from "./knobs"
+import { learnFrom, targetOf } from "./learn"
 import { parseMidi, type MidiMessage } from "./messages"
 import { accepts, sourceOf, useSources } from "./sources"
 
@@ -51,8 +53,13 @@ function releaseKey(ear: Ear, hand: Hand, pitch: number, time: number): void {
   ear.play({ type: "off", pitch, time })
 }
 
-function hear(ear: Ear, deviceId: string, { channel, event }: MidiMessage): void {
-  const hand = handOf(ear, deviceId, channel)
+function hear(ear: Ear, device: MidiDevice, { channel, event }: MidiMessage): void {
+  if (event.type === "cc") {
+    const target = targetOf(device, channel, event.controller)
+    if (target?.kind === "cc") event = { ...event, controller: target.controller }
+    else if (target) return turnKnob(ear.trackId, target.kind, event.value)          // gehört zur Spur, nicht in die Aufnahme
+  }
+  const hand = handOf(ear, device.id, channel)
   const time = ear.clock(event.time)
   if (event.type === "release") {
     for (const pitch of [...hand.keys]) releaseKey(ear, hand, pitch, time)
@@ -85,7 +92,8 @@ function message(device: MidiDevice, bytes: Uint8Array, stamp: number): void {
   running.set(device.id, parsed.running)
   const { devices } = useMidi.getState()
   for (const m of parsed.messages) {
-    for (const ear of [...ears]) if (accepts(sourceOf(ear.trackId), device.id, m.channel, devices)) hear(ear, device.id, m)
+    if (m.event.type === "cc" && learnFrom(device, m.channel, m.event.controller)) continue
+    for (const ear of [...ears]) if (accepts(sourceOf(ear.trackId), device.id, m.channel, devices)) hear(ear, device, m)
   }
 }
 
