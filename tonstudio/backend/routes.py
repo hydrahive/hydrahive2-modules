@@ -16,7 +16,7 @@ from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_qu
 from hydrahive.api.middleware.errors import coded
 
 from . import generate, library, providers, routes_sound, routes_versions, songs, storage
-from ._http import Auth, guard, invalid_song, song_not_found, song_or_404, version_conflict
+from ._http import Auth, guard, invalid_song, song_not_found, song_or_404, soundfont_missing, version_conflict
 
 router = APIRouter()
 router.include_router(routes_versions.router)
@@ -58,6 +58,8 @@ def create_song(project_id: str, body: dict, auth: Auth) -> dict:
     _check_sources(project_id, body)
     try:
         return songs.create(project_id, body)
+    except songs.SoundfontMissing as e:
+        raise soundfont_missing(e) from e
     except ValidationError as e:
         raise invalid_song(e) from e
 
@@ -77,6 +79,8 @@ def save_song(project_id: str, song_id: str, body: dict, auth: Auth) -> dict:
         saved = songs.save(project_id, song_id, body, expected_version=int(body.get("expected_version") or 0))
     except songs.VersionConflict as e:
         raise version_conflict(e) from e
+    except songs.SoundfontMissing as e:
+        raise soundfont_missing(e) from e
     except ValidationError as e:
         raise invalid_song(e) from e
     if saved is None:

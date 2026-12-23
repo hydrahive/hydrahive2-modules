@@ -3,28 +3,37 @@
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import { EngineError } from "./errors"
 
-const SHA256: Record<string, string> = {
-  builtin: "8a3141fa94f096648795266261b277bfaedb1f9427ca3fc3549badff179639d1",
+const BASE = "/api/modules/tonstudio"
+const BUILTIN_SHA256 = "8a3141fa94f096648795266261b277bfaedb1f9427ca3fc3549badff179639d1"
+
+/** Woher eine eigene Klangbank kommt. ``sha256`` steht in der Liste des Projekts (tonstudioApi.soundfonts). */
+export interface OwnSoundfont {
+  projectId: string
+  sha256: string
 }
+
 const CACHE = "tonstudio-soundfonts"
 const keyPrefix = (id: string) => `/tonstudio-soundfont/${id}/`
 
 /** Laufende Anfragen, damit mehrere Synth-Instanzen die Datei nicht mehrfach holen. */
 const pending = new Map<string, Promise<ArrayBuffer>>()
 
-/** Liefert immer eine eigene Kopie: Der Worklet übernimmt den Puffer, danach ist er hier leer. */
-export async function loadSoundfont(id: string): Promise<ArrayBuffer> {
-  let p = pending.get(id)
+/** „builtin“ oder die ID einer eigenen Klangbank, dann mit ``own``.
+ *  Liefert immer eine eigene Kopie: Der Worklet übernimmt den Puffer, danach ist er hier leer. */
+export async function loadSoundfont(id: string, own?: OwnSoundfont): Promise<ArrayBuffer> {
+  const sha = id === "builtin" ? BUILTIN_SHA256 : own?.sha256
+  if (!sha) throw new EngineError("soundfont_unavailable")
+  const project = id === "builtin" || !own ? "" : `/projects/${encodeURIComponent(own.projectId)}`
+  const url = `${BASE}${project}/soundfonts/${encodeURIComponent(id)}?v=${sha}`
+  let p = pending.get(url)
   if (!p) {
-    p = read(id).finally(() => pending.delete(id))
-    pending.set(id, p)
+    p = read(id, sha, url).finally(() => pending.delete(url))
+    pending.set(url, p)
   }
   return (await p).slice(0)
 }
 
-async function read(id: string): Promise<ArrayBuffer> {
-  const sha = SHA256[id]
-  if (!sha) throw new EngineError("soundfont_unavailable")
+async function read(id: string, sha: string, url: string): Promise<ArrayBuffer> {
   const key = keyPrefix(id) + sha
   const cache = await openCache()
   const hit = await cache?.match(key).catch(() => undefined)
@@ -32,15 +41,15 @@ async function read(id: string): Promise<ArrayBuffer> {
     const buf = await hit.arrayBuffer().catch(() => null)
     if (buf && isSoundfont(buf)) return buf
   }
-  const buf = await download(id, sha)
+  const buf = await download(url)
   if (cache) await remember(cache, id, key, buf)
   return buf
 }
 
-async function download(id: string, sha: string): Promise<ArrayBuffer> {
+async function download(url: string): Promise<ArrayBuffer> {
   try {
     const token = useAuthStore.getState().token
-    const res = await fetch(`/api/modules/tonstudio/soundfonts/${encodeURIComponent(id)}?v=${sha}`, {
+    const res = await fetch(url, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)

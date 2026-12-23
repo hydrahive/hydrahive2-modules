@@ -15,7 +15,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import storage, versions
+from . import soundfonts, storage, versions
 from .song_migrate import upgrade
 from .song_model import FORMAT, FORMAT_VERSION, SongFormatError, SongIn
 
@@ -25,13 +25,20 @@ _SERVER_FIELDS = ("id", "format", "format_version", "version", "created_at", "up
 
 # Lesen, Vergleichen und Schreiben gehören zusammen: Routen laufen in mehreren Threads, und zwei Speicher-Vorgänge mit
 # derselben ``expected_version`` dürfen nicht beide durchkommen.
-_LOCK = threading.RLock()
+LOCK = threading.RLock()
 
 
 class VersionConflict(RuntimeError):
     def __init__(self, current: int):
         super().__init__(f"Song wurde inzwischen geändert (Version {current})")
         self.current = current
+
+
+class SoundfontMissing(RuntimeError):
+    """Spuren benutzen eine Klangbank, die es im Projekt nicht gibt."""
+    def __init__(self, tracks: list[str]):
+        self.tracks = ", ".join(tracks[:10]) + (" …" if len(tracks) > 10 else "")
+        super().__init__(f"Klangbank fehlt für: {self.tracks}")
 
 
 def _now() -> str:
@@ -87,12 +94,21 @@ def _apply_display_values(body: dict, current: dict) -> dict:
     return out
 
 
+def _check_soundfonts(project_id: str, content: dict) -> None:
+    used = [(t["instrument"]["soundfont"], t["name"] or t["id"]) for t in content["tracks"] if t["kind"] == "midi"]
+    missing = {s for s in {s for s, _ in used} - {"builtin"} if soundfonts.find(project_id, s) is None}
+    if missing:
+        raise SoundfontMissing([name for s, name in used if s in missing])
+
+
 def create(project_id: str, body: dict) -> dict:
     song_id = storage.new_id()
     now = _now()
     song = {"format": FORMAT, "format_version": FORMAT_VERSION, "id": song_id, "version": 1,
             "created_at": now, "updated_at": now, **_normalize(body)}
-    storage.write_json(storage.songs_dir(project_id) / song_id / "song.json", song)
+    with LOCK:                      # sonst könnte die Klangbank zwischen Prüfen und Schreiben gelöscht werden
+        _check_soundfonts(project_id, song)
+        storage.write_json(storage.songs_dir(project_id) / song_id / "song.json", song)
     return song
 
 
@@ -103,7 +119,7 @@ def get(project_id: str, song_id: str) -> dict | None:
 
 
 def save(project_id: str, song_id: str, body: dict, *, expected_version: int) -> dict | None:
-    with _LOCK:
+    with LOCK:
         d = _dir(project_id, song_id)
         stored = _load(d) if d else None
         if stored is None:
@@ -114,6 +130,7 @@ def save(project_id: str, song_id: str, body: dict, *, expected_version: int) ->
         content = _normalize(_apply_display_values(body, current))
         if current is stored and all(current.get(k) == v for k, v in content.items()):
             return current
+        _check_soundfonts(project_id, content)
         _snapshot(d, int(current["version"]))
         song = {**current, **content, "version": int(current["version"]) + 1, "updated_at": _now()}
         storage.write_json(d / "song.json", song)
@@ -129,7 +146,7 @@ def list_versions(project_id: str, song_id: str) -> list[dict]:
 
 def label_version(project_id: str, song_id: str, version: int, name: str) -> bool:
     """Stand benennen (auch den aktuellen). ``False``, wenn es ihn nicht gibt."""
-    with _LOCK:
+    with LOCK:
         d = _dir(project_id, song_id)
         stored = _load(d) if d else None
         if stored is None or version not in (int(stored["version"]), *versions.numbers(d)):
@@ -140,7 +157,7 @@ def label_version(project_id: str, song_id: str, version: int, name: str) -> boo
 
 def restore_version(project_id: str, song_id: str, version: int, *, expected_version: int) -> dict | None:
     """Alten Stand als NEUE Version speichern. ``None``, wenn es Song oder Stand nicht gibt."""
-    with _LOCK:
+    with LOCK:
         d = _dir(project_id, song_id)
         stored = _load(d) if d else None
         if stored is None:
@@ -179,7 +196,7 @@ def list_trash(project_id: str) -> list[dict]:
 def _move(project_id: str, song_id: str, *, to_trash: bool) -> bool:
     src = _dir(project_id, song_id, trash=not to_trash)
     dst = _dir(project_id, song_id, trash=to_trash)
-    with _LOCK:
+    with LOCK:
         if not src or not dst or not (src / "song.json").is_file() or dst.exists():
             return False
         shutil.move(str(src), str(dst))

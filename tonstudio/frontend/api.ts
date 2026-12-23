@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, Song, SongSummary, SongVersion } from "./types"
+import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, Song, SongSummary, SongVersion, Soundfont } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -38,6 +38,15 @@ export const tonstudioApi = {
     api.post<{ ok: boolean }>(`${P(pid)}/library/label`, { source_rel, name }),
   deleteClip: (pid: string, source_rel: string): Promise<{ ok: boolean }> =>
     api.post<{ ok: boolean }>(`${P(pid)}/library/delete`, { source_rel }),
+
+  soundfonts: (pid: string): Promise<Soundfont[]> => api.get<Soundfont[]>(`${P(pid)}/soundfonts`),
+  uploadSoundfont: (pid: string, file: File): Promise<Soundfont> => {
+    const form = new FormData()
+    form.append("file", file)
+    return api.postForm<Soundfont>(`${P(pid)}/soundfonts`, form)
+  },
+  deleteSoundfont: (pid: string, id: string): Promise<{ ok: boolean }> =>
+    api.delete<{ ok: boolean }>(`${P(pid)}/soundfonts/${id}`),
 
   generate: (pid: string, model: string, request: MusicRequest): Promise<GenerateResult> =>
     api.post<GenerateResult>(`${P(pid)}/generate`, { model, request }),

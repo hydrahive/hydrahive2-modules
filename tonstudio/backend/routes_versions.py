@@ -54,6 +54,8 @@ def restore_version(project_id: str, song_id: str, version: int, body: VersionRe
         song = songs.restore_version(project_id, song_id, version, expected_version=body.expected_version)
     except songs.VersionConflict as e:
         raise _http.version_conflict(e) from e
+    except songs.SoundfontMissing as e:
+        raise _http.soundfont_missing(e) from e
     except songs.SongFormatError as e:
         raise _http.format_unknown(e) from e
     except ValidationError as e:
