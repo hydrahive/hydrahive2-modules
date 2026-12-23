@@ -9,8 +9,8 @@ import { chooseNotes, chosenNotes } from "../piano/noteSelection"
 import { buildRoll } from "../piano/roll"
 import { useStudio } from "../store"
 import { barStretches } from "../timeline/grid"
-import { BeatStroke, setSteps, setSwing, useBeatRows } from "./beatActions"
-import { BASIC_ROWS, fittingSteps, moreRows, readCells, rowCells, rowsOf, stepMarks, stepsFor, stepValue } from "./beatModel"
+import { BeatStroke, setRowMute, setRowSolo, setRowSwing, setSteps, setSwing, useBeatRows } from "./beatActions"
+import { BASIC_ROWS, fittingSteps, moreRows, quietRows, readCells, rowCells, rowsOf, stepMarks, stepsFor, stepValue } from "./beatModel"
 import { FIRST_DRUM, LAST_DRUM, rowName } from "./drumNames"
 
 const BAR = 1920
@@ -105,5 +105,26 @@ describe("Malen", () => {
     const { notes } = p()
     setSteps("p", 12); setSteps("p", 12); setSwing("p", 0.3); setSwing("p", 0.5)
     expect([p().grid, p().notes === notes, s().past.map((x) => x.label)]).toEqual([{ steps: 12, swing: 0.5 }, true, ["beat_steps", "beat_swing"]])
+  })
+})
+
+describe("Zeilen", () => {
+  it("stumm, solo und eigener Swing: je ein Schritt, zurück bleibt nichts übrig", () => {
+    const { grid } = p()
+    setRowMute("p", 38, true); setRowSolo("p", 36, true); setRowSwing("p", 42, 0)
+    expect(p().grid.rows).toEqual({ 38: { mute: true }, 36: { solo: true }, 42: { swing: 0 } })
+    expect(s().past.map((x) => x.label)).toEqual(["beat_row_mute", "beat_row_solo", "beat_row_swing"])
+    setRowMute("p", 38, false); setRowSolo("p", 36, false); setRowSwing("p", 42, null)
+    expect(p().grid).toEqual(grid)
+    setRowSwing("p", 42, null)
+    expect(s().past).toHaveLength(6)
+  })
+  it("es schweigt, was stumm ist oder neben einem Solo steht, stumm geht vor", () => {
+    const still = (rows: Pattern["grid"]["rows"]) => [36, 38, 42].filter(quietRows(muster([], { grid: { steps: 16, swing: 0, rows } })))
+    expect([still(undefined), still({ 38: { mute: true } }), still({ 38: { solo: true } }), still({ 38: { mute: true, solo: true } })]).toEqual([[], [38], [36, 42], [36, 38, 42]])
+  })
+  it("eine leere Zeile mit Solo bleibt sichtbar, sonst wüsste niemand, warum alles schweigt", () => {
+    setRowSolo("p", 56, true)
+    expect(rowsOf(roll(), [])).toEqual([36, 38, 42, 46, 56])
   })
 })

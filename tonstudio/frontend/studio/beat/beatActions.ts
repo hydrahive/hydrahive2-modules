@@ -1,6 +1,6 @@
 // Änderungen aus dem Beatcomputer. Ein Strich mit der Maus ist ein Schritt im Verlauf, auch wenn er schon beim Ziehen klingt.
 import { create } from "zustand"
-import { clearStep, setGrid, setStep } from "../../edit/beat"
+import { clearStep, setGrid, setRow, setStep } from "../../edit/beat"
 import type { Pattern } from "../../types"
 import { editSong } from "../blockActions"
 import { change } from "../piano/noteActions"
@@ -68,12 +68,18 @@ function paint(pattern: Pattern, cells: readonly CellAt[], fills: boolean) {
   return { notes: next.notes, chosen: new Set<Pattern["notes"][number]>() }
 }
 
-function withGrid(patternId: string, grid: Parameters<typeof setGrid>[1]) {
-  return (song: NonNullable<ReturnType<typeof useStudio.getState>["song"]>) => {
-    const pattern = song.patterns[patternId]
-    const next = pattern && setGrid(pattern, grid)
-    return next === pattern ? song : { ...song, patterns: { ...song.patterns, [patternId]: next } }
-  }
+type SongEdit = Parameters<typeof editSong>[1]
+/** Ändert Raster oder Zeilen, die Noten bleiben. Ohne Änderung bleibt auch der Song derselbe. */
+const onPattern = (patternId: string, edit: (pattern: Pattern) => Pattern): SongEdit => (song) => {
+  const pattern = song.patterns[patternId]
+  const next = pattern && edit(pattern)
+  return next === pattern ? song : { ...song, patterns: { ...song.patterns, [patternId]: next } }
 }
-export const setSteps = (patternId: string, steps: number): void => editSong("beat_steps", withGrid(patternId, { steps }))
-export const setSwing = (patternId: string, swing: number): void => editSong("beat_swing", withGrid(patternId, { swing }), "beat-swing")
+export const setSteps = (patternId: string, steps: number): void => editSong("beat_steps", onPattern(patternId, (p) => setGrid(p, { steps })))
+export const setSwing = (patternId: string, swing: number): void => editSong("beat_swing", onPattern(patternId, (p) => setGrid(p, { swing })), "beat-swing")
+
+export const setRowMute = (patternId: string, pitch: number, mute: boolean): void => editSong("beat_row_mute", onPattern(patternId, (p) => setRow(p, pitch, { mute })))
+export const setRowSolo = (patternId: string, pitch: number, solo: boolean): void => editSong("beat_row_solo", onPattern(patternId, (p) => setRow(p, pitch, { solo })))
+/** `null`: wieder wie das Raster */
+export const setRowSwing = (patternId: string, pitch: number, swing: number | null): void =>
+  editSong("beat_row_swing", onPattern(patternId, (p) => setRow(p, pitch, { swing })), `beat-row-swing-${pitch}`)

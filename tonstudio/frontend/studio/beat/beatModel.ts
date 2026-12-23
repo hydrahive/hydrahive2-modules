@@ -16,8 +16,16 @@ export function rowsOf({ pattern, track }: Roll, extra: readonly number[]): numb
   const { drums } = track.instrument
   const all = new Set(extra)
   for (const [tick, , pitch] of pattern.notes) if (tick < pattern.length) all.add(pitch)
+  // Eine Zeile mit Solo bringt alle anderen zum Schweigen. Sie muss zu sehen sein, auch wenn sie leer ist.
+  for (const [pitch, row] of Object.entries(pattern.grid.rows ?? {})) if (row.mute || row.solo || row.swing !== undefined) all.add(Number(pitch))
   if (!drums) return all.size > 0 ? [...all].sort((a, b) => b - a) : [MIDDLE_C]
   return [...BASIC_ROWS, ...[...all].filter((p) => !BASIC_ROWS.includes(p)).sort((a, b) => a - b)]
+}
+
+/** Welche Zeilen schweigen, nach derselben Regel wie beim Abspielen (`silentRows` in core/place.ts) */
+export function quietRows({ grid: { rows } }: Pattern): (pitch: number) => boolean {
+  const anySolo = Object.values(rows ?? {}).some((row) => row.solo)
+  return (pitch) => (rows?.[pitch]?.mute ?? false) || (anySolo && !rows?.[pitch]?.solo)
 }
 
 /** Zeilen, die sich noch hinzufügen lassen */
