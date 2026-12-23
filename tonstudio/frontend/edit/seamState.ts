@@ -11,15 +11,16 @@ import type { MidiEvent, MidiTrack, Part, Pattern, Song } from "../types"
 export const STATE = "state"
 export const isStateId = (id: string) => /^state\d+$/.test(id)
 
-/**
- * Stand-Blöcke stehen vorn in der Liste: Zur selben Zeit gelten sie vor den Reglern der anderen Blöcke. Hat jemand einen
- * verlängert, stumm geschaltet oder mit Noten gefüllt, ist er ein gewöhnlicher Block.
- */
+/** Hat jemand einen Stand-Block verlängert, stumm geschaltet oder mit Noten gefüllt, ist er ein gewöhnlicher Block. */
+export function isStatePart(patterns: Song["patterns"], part: Part): boolean {
+  if (!isStateId(part.id) || part.mute || part.length !== 1) return false
+  const pattern = patterns[part.pattern_id]
+  return pattern?.length === 1 && pattern.notes.length === 0
+}
+
+/** Stand-Blöcke stehen vorn in der Liste: Zur selben Zeit gelten sie vor den Reglern der anderen Blöcke. */
 export function stateParts(patterns: Song["patterns"], parts: readonly Part[]): Part[] {
-  const end = parts.findIndex((p) => {
-    const pattern = patterns[p.pattern_id]
-    return !(isStateId(p.id) && !p.mute && p.length === 1 && pattern.length === 1 && pattern.notes.length === 0)
-  })
+  const end = parts.findIndex((p) => !isStatePart(patterns, p))
   return parts.slice(0, end < 0 ? parts.length : end)
 }
 
