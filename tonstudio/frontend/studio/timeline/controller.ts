@@ -1,8 +1,11 @@
 // Steuert die Zeitachse außerhalb von React: Ausschnitt, Zeichnen, Abspielstrich, Mitlaufen und Lineal. So kostet ein Bild
 // beim Rollen nur das Zeichnen selbst.
 import type { Loop } from "../../engine/timeline"
+import { recall, remember } from "../memory"
+import { selected } from "../selection"
+import { BlockTool } from "./blockTool"
 import { drawHead, drawLanes } from "./draw"
-import { barBeat, snapTick, stepTick } from "./grid"
+import { barBeat, SNAP_MODES, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
 import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
 import type { Scene } from "./scene"
@@ -41,7 +44,10 @@ const IDLE_MS = 100
 
 export class TimelineController {
   view: View = { scale: 0, scroll: 0, width: 0 }
-  private scene: Scene | null = null
+  scene: Scene | null = null
+  /** Bedienung der Blöcke */
+  readonly blocks = new BlockTool(this)
+  private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
   private follow: Follow = "on"
   private speak: (bar: number, beat: number) => string = (bar, beat) => `${bar}.${beat}`
   private spoken = ""
@@ -61,6 +67,28 @@ export class TimelineController {
     return () => { this.listeners.delete(listener) }
   }
   getFollow = (): Follow => this.follow
+  getSnap = (): SnapMode => this.snap
+
+  setSnap(mode: SnapMode): void {
+    this.snap = mode
+    remember("snap", mode)
+    this.listeners.forEach((l) => l())
+  }
+
+  /** Nächster Rasterpunkt und der Abstand der Punkte dort, in ganzen Ticks */
+  snapAt(at: number): { tick: number; step: number } {
+    const tick = Math.max(0, at)
+    if (!this.scene) return { tick: Math.round(tick), step: 1 }
+    const { bars } = this.scene
+    return {
+      tick: Math.round(snapTick(bars, tick, this.view.scale, this.snap)),
+      step: Math.max(1, Math.round(snapStep(bars, tick, this.view.scale, this.snap))),
+    }
+  }
+
+  setCursor(cursor: string): void {
+    if (this.el && this.el.box.style.cursor !== cursor) this.el.box.style.cursor = cursor
+  }
 
   /** Verbindet mit der Seite. Liefert das Trennen. */
   attach(el: TimelineElements): () => void {
@@ -95,6 +123,7 @@ export class TimelineController {
   }
 
   setScene(scene: Scene): void {
+    this.blocks.cancel()          // der Song hat sich unter der Hand geändert
     const fitted = this.fitted()
     this.scene = scene
     this.view = fitted ? fitView(this.view, scene.end) : clampView(this.view, scene.end)
@@ -193,7 +222,7 @@ export class TimelineController {
   private tickAt(x: number, free: boolean): number {
     if (!this.scene) return 0
     const tick = xToTick(this.view, x)
-    return Math.min(this.scene.end, Math.round(free ? tick : snapTick(this.scene.bars, tick, this.view.scale)))
+    return Math.min(this.scene.end, Math.round(free ? tick : this.snapAt(tick).tick))
   }
 
   private seek(tick: number): void {
@@ -256,7 +285,7 @@ export class TimelineController {
     return bottom <= top || (top >= this.slab.top && bottom <= this.slab.top + this.slab.height)
   }
 
-  private invalidate(): void {
+  invalidate(): void {
     if (!this.el || this.frame) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
@@ -270,7 +299,8 @@ export class TimelineController {
     const { top, total } = this.visible()
     const height = Math.ceil(Math.min(total, window.innerHeight + 2 * MARGIN))
     this.slab = { top: Math.round(Math.min(Math.max(0, top - MARGIN), Math.max(0, total - height))), height }
-    const picture = { scene, view, colors, loop: this.drag?.moved ? this.drag.loop : this.player?.loop ?? null }
+    const loop = this.drag?.moved ? this.drag.loop : this.player?.loop ?? null
+    const picture = { scene, view, colors, loop, selected: selected(), area: this.blocks.area }
     const head = surface(el.head, view.width, HEAD_HEIGHT)
     if (head) drawHead(head, picture)
     const lanes = surface(el.lanes, view.width, height)
@@ -297,7 +327,7 @@ export class TimelineController {
     }
     const run = () => {
       this.playFrame = requestAnimationFrame(run)
-      if (this.follow === "on" && this.scene && this.player && !this.drag) {
+      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active) {
         const next = followView(this.view, this.player.position(), this.scene.end)
         if (next !== this.view) {
           this.view = next

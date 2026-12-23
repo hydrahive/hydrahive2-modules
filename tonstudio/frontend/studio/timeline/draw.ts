@@ -3,6 +3,7 @@
 import type { Loop } from "../../engine/timeline"
 import type { Section } from "../../types"
 import { gridLines } from "./grid"
+import type { Area } from "./hit"
 import { HEAD_HEIGHT, ROW_HEIGHT, ROW_PITCH, RULER_HEIGHT, SECTION_HEIGHT } from "./layout"
 import { noteIndex, repeatTicks, visibleNotes } from "./notes"
 import type { Palette } from "./palette"
@@ -16,12 +17,17 @@ export interface Picture {
   view: View
   loop: Loop | null
   colors: Palette
+  /** Ausgewählte Blöcke */
+  selected: ReadonlySet<string>
+  /** Auswahlrahmen */
+  area: Area | null
 }
 
 const FONT = "11px system-ui, sans-serif"
 const TEXT = "#e8eef8"
 const SOFT = "#9aa7bc"
 const LOOP = "#69d7ff"
+const MARK = "#ffffff"
 const SECTION_COLORS: Record<Section["kind"], string> = {
   intro: "#60a5fa", verse: "#34d399", prechorus: "#fbbf24", chorus: "#f472b6",
   bridge: "#a78bfa", solo: "#fb923c", outro: "#60a5fa", other: "#9aa7bc",
@@ -123,7 +129,7 @@ function drawNotes(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
   })
 }
 
-function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, from: number, to: number): void {
+function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, from: number, to: number, marked: boolean): void {
   const left = Math.max(-4, tickToX(view, block.start))
   const right = Math.min(view.width + 4, tickToX(view, block.end))
   const wide = Math.max(1, right - left - 1)
@@ -146,10 +152,19 @@ function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
     ctx.fillStyle = TEXT
     label(ctx, block.name, left, right, y + NAME_HEIGHT / 2 + 0.5)
   }
+  if (marked) {
+    ctx.globalAlpha = 0.14
+    ctx.fillStyle = MARK
+    ctx.fillRect(left, y, wide, ROW_HEIGHT)
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = MARK
+    ctx.lineWidth = 2
+    ctx.strokeRect(left + 1, y + 1, Math.max(1, wide - 2), ROW_HEIGHT - 2)
+  }
 }
 
 /** Zeichnet die Zeilen von `top` bis `top + height`. Das Canvas selbst liegt an der Stelle `top`. */
-export function drawLanes(ctx: Ctx, { scene, view, loop, colors }: Picture, top: number, height: number): void {
+export function drawLanes(ctx: Ctx, { scene, view, loop, colors, selected, area }: Picture, top: number, height: number): void {
   const { width } = view
   const from = xToTick(view, 0)
   const to = xToTick(view, width)
@@ -168,13 +183,23 @@ export function drawLanes(ctx: Ctx, { scene, view, loop, colors }: Picture, top:
   ctx.font = FONT
   ctx.textBaseline = "middle"
   lanes.forEach((lane, i) => {
-    for (const block of visibleBlocks(lane, from, to)) drawBlock(ctx, view, lane, block, yOf(i), from, to)
+    for (const block of visibleBlocks(lane, from, to)) drawBlock(ctx, view, lane, block, yOf(i), from, to, selected.has(block.id))
   })
   if (loop) {
     const left = Math.max(0, tickToX(view, loop.from))
     ctx.fillStyle = LOOP
     ctx.globalAlpha = 0.07
     ctx.fillRect(left, 0, Math.max(0, Math.min(width, tickToX(view, loop.to)) - left), height)
+  }
+  if (area) {
+    const box = [tickToX(view, area.from), area.top - top, (area.to - area.from) * view.scale, area.bottom - area.top] as const
+    ctx.fillStyle = LOOP
+    ctx.globalAlpha = 0.15
+    ctx.fillRect(...box)
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = LOOP
+    ctx.lineWidth = 1
+    ctx.strokeRect(...box)
   }
   ctx.globalAlpha = 1
 }

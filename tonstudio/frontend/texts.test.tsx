@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
+import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
 const DATEIEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
@@ -21,6 +22,7 @@ const VORLAGEN: Record<string, string[]> = {
   "group_${g}": GROUPS,
   "origin_${item.origin}": ["generated", "upload", "project"],
   "midi_step_${step}": ["read", "upload", "create"],
+  "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
   "view_${v}": ["studio", "library"],
 }

@@ -133,11 +133,27 @@ export function gridLines(bars: readonly BarStretch[], from: number, to: number,
   return out
 }
 
-/** Nächstgelegene Linie des feinsten sichtbaren Rasters */
-export function snapTick(bars: readonly BarStretch[], tick: number, scale: number): number {
+/** Raster zum Einrasten. `auto` nimmt die feinsten Linien, die gerade zu sehen sind. */
+export const SNAP_MODES = ["auto", "bar", "beat", "half", "quarter", "eighth", "third", "off"] as const
+export type SnapMode = (typeof SNAP_MODES)[number]
+const PER_BEAT = { beat: 1, half: 2, quarter: 4, eighth: 8, third: 3 }
+
+/** Abstand der Rasterpunkte an dieser Stelle in Ticks */
+export function snapStep(bars: readonly BarStretch[], tick: number, scale: number, mode: SnapMode): number {
   const s = bars[indexAt(bars, tick)]
-  const step = stepOf(s, scale)
-  return Math.min(s.end, s.start + Math.round((tick - s.start) / step) * step)
+  if (mode === "off") return 1
+  if (mode === "auto") return stepOf(s, scale)
+  return mode === "bar" ? s.length : s.beat / PER_BEAT[mode]
+}
+
+/** Nächstgelegener Rasterpunkt. Ein Taktwechsel ist immer einer, auch wenn er den Takt davor abschneidet. */
+export function snapTick(bars: readonly BarStretch[], tick: number, scale: number, mode: SnapMode = "auto"): number {
+  if (mode === "off") return tick
+  const s = bars[indexAt(bars, tick)]
+  const step = snapStep(bars, tick, scale, mode)
+  const low = s.start + Math.floor((tick - s.start) / step + EPS) * step
+  const high = Math.min(s.end, low + step)
+  return tick - low < high - tick ? low : high
 }
 
 /** Eine Rasterlinie weiter oder zurück, mit `whole` ein ganzer Takt */
