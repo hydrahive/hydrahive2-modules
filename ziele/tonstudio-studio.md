@@ -92,6 +92,17 @@ wie in einem guten MIDI-Studio, ich denke mal an früher. Nichts Abgespecktes, l
 - **H4** Probe: mehrstufiges Bearbeiten von Songs mit Gesang über OpenRouter. Ergebnis steht in der Spec. Geht es nicht, sagt die Oberfläche das.
 - **H5** Till hat gehört und gesagt, ob es taugt. **Nur Till.**
 
+### Paket T – Launchpad (Wunsch Till, 23.12.2026, vorgezogen nach dem ersten Stück von G)
+Wie bei Ableton, als reine Oberfläche ohne Hardware. Spalten sind MIDI-Spuren, Zeilen die Pattern-Plätze A bis H.
+- **T1** Pad startet seinen Clip am nächsten Taktende, aus dem Stillstand sofort. Stopp je Spur und für alle macht wirklich still, statt zu den Blöcken im Song zurückzukehren (Test mit Noten).
+- **T2** „Nur Pads“ (Voreinstellung): Spuren ohne gestarteten Pad schweigen, auch Audiospuren und eingefrorene. Ausgeschaltet läuft der Song auf ihnen weiter. Der Song, sein Verlauf und das Speichern merken vom Spielen nichts (Test).
+- **T3** Eine Zeile startet als Szene, alle Spuren im selben Takt. Spuren mit leerem Platz schweigen dann.
+- **T4** Das Spielen endet nicht von selbst: Nach 10 Minuten klingt alles noch im Takt, ohne Lücke und ohne doppelte Note (Test mit nachgebildeter Uhr).
+- **T5** Reiter „Launchpad“ im unteren Feld, auch groß: Pads leuchten in der Spurfarbe und zeigen leer, gefüllt, wartet und spielt, nicht nur über die Farbe. Mit Maus, Finger und Tastatur bedienbar, auch bei 20 Spuren.
+- **T6** „Aus dem Song füllen“: Jeder Abschnitt wird eine Zeile, ohne Abschnitte je 8 Takte. Belegte Plätze bleiben. Ein Schritt im Verlauf, Blöcke im Song ändern sich nicht (Test).
+- **T7** Tasten der PC-Tastatur starten Pads, ohne der Klaviatur und den anderen Kürzeln in die Quere zu kommen.
+- **T8** Das Gespielte lässt sich als Blöcke in den Song aufnehmen: Umschaltstellen auf den Tick genau, ein Schritt im Verlauf (Test).
+
 ## Etappe 3 – Mischen
 
 ### Paket J – Mischpult
