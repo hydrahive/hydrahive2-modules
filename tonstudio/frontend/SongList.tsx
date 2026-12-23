@@ -32,10 +32,7 @@ export function SongList({ projectId, songs, trash, onChanged }: Props) {
   async function rename(id: string, old: string) {
     const next = prompt(t("song_rename"), old)?.trim()
     if (!next || next === old) return
-    await run(async () => {
-      const song = await tonstudioApi.getSong(projectId, id)
-      await tonstudioApi.saveSong(projectId, { ...song, title: next })
-    })
+    await run(() => tonstudioApi.renameSong(projectId, id, next))
   }
 
   return (

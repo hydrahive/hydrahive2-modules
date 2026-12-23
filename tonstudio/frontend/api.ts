@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, Song, SongSummary } from "./types"
+import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, Song, SongSummary, SongVersion } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -13,6 +13,15 @@ export const tonstudioApi = {
   getSong: (pid: string, id: string): Promise<Song> => api.get<Song>(`${P(pid)}/songs/${id}`),
   saveSong: (pid: string, song: Song): Promise<Song> =>
     api.put<Song>(`${P(pid)}/songs/${song.id}`, { ...song, expected_version: song.version }),
+  /** Lädt den ganzen Song und schickt ihn mit neuem Titel zurück, damit Noten, Patterns und Blöcke erhalten bleiben. */
+  renameSong: async (pid: string, id: string, title: string): Promise<Song> =>
+    tonstudioApi.saveSong(pid, { ...(await tonstudioApi.getSong(pid, id)), title }),
+  versions: (pid: string, id: string): Promise<SongVersion[]> =>
+    api.get<SongVersion[]>(`${P(pid)}/songs/${id}/versions`),
+  labelVersion: (pid: string, id: string, version: number, name: string): Promise<{ ok: boolean }> =>
+    api.post<{ ok: boolean }>(`${P(pid)}/songs/${id}/versions/${version}/label`, { name }),
+  restoreVersion: (pid: string, song: Pick<Song, "id" | "version">, version: number): Promise<Song> =>
+    api.post<Song>(`${P(pid)}/songs/${song.id}/versions/${version}/restore`, { expected_version: song.version }),
   trashSong: (pid: string, id: string): Promise<{ ok: boolean }> =>
     api.delete<{ ok: boolean }>(`${P(pid)}/songs/${id}`),
   trash: (pid: string): Promise<SongSummary[]> => api.get<SongSummary[]>(`${P(pid)}/trash`),

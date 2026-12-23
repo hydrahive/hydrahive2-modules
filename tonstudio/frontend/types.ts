@@ -1,4 +1,4 @@
-// Typen passend zu backend/song_model.py (Format hydrahive.song v1) und backend/providers/_base.py.
+// Typen passend zu backend/song_model.py und song_model_midi.py (Format hydrahive.song v2) und backend/providers/_base.py.
 
 export interface SongSummary {
   id: string
@@ -22,32 +22,131 @@ export interface Clip {
   fade_out: number
 }
 
-export interface Track {
+/** Zusatz einer Note: Wahrscheinlichkeit 0..1, Wirbel 1..8, Verschiebung in Ticks */
+export interface NoteExtra {
+  p?: number
+  r?: number
+  s?: number
+}
+
+/** [Tick, Dauer, Tonhöhe 0–127, Anschlag 1–127], Ticks bezogen auf den Pattern-Anfang */
+export type Note =
+  | [tick: number, duration: number, pitch: number, velocity: number]
+  | [tick: number, duration: number, pitch: number, velocity: number, extra: NoteExtra]
+
+export type MidiEvent =
+  | [tick: number, type: "cc", controller: number, value: number]
+  | [tick: number, type: "bend", value: number]
+  | [tick: number, type: "program" | "pressure", value: number]
+
+export interface Pattern {
+  name: string
+  kind: "notes" | "drums"
+  length: number
+  grid: { steps: number; swing: number }
+  notes: Note[]
+  events: MidiEvent[]
+}
+
+/** Block auf der Zeitachse. Ist er länger als sein Pattern, wiederholt es sich. */
+export interface Part {
+  id: string
+  pattern_id: string
+  tick_start: number
+  length: number
+  offset: number
+  mute: boolean
+}
+
+export interface Instrument {
+  /** "builtin" oder die ID einer eigenen Klangbank */
+  soundfont: string
+  bank: number
+  program: number
+  drums: boolean
+  drum_map: string
+}
+
+interface TrackBase {
   id: string
   name: string
   role: "full" | "vocals" | "drums" | "bass" | "other" | "fx" | "guide"
+  color: string | null
   gain_db: number
   pan: number
   mute: boolean
   solo: boolean
+  inserts: Record<string, unknown>[]
+  sends: Record<string, number>
+  automation: Record<string, unknown>[]
+}
+
+export interface AudioTrack extends TrackBase {
+  kind: "audio"
   clips: Clip[]
 }
 
+export interface MidiTrack extends TrackBase {
+  kind: "midi"
+  instrument: Instrument
+  transpose: number
+  velocity_offset: number
+  delay_ms: number
+  parts: Part[]
+}
+
+export type Track = AudioTrack | MidiTrack
+
+export interface Section {
+  id: string
+  name: string
+  kind: "intro" | "verse" | "prechorus" | "chorus" | "bridge" | "solo" | "outro" | "other"
+  tick_start: number
+  tick_end: number
+  lyrics_section: string | null
+}
+
+export interface TempoPoint {
+  tick: number
+  bpm: number
+}
+
+export interface SignaturePoint {
+  tick: number
+  num: number
+  den: number
+}
+
+/** Alte v1-Songs hebt der Server beim Lesen an, hier kommt immer v2 an. */
 export interface Song {
   format: "hydrahive.song"
-  format_version: 1
+  format_version: 2
   id: string
   version: number
   title: string
-  bpm: number | null
-  key: string | null
+  ppq: 480
+  /** bpm und time_signature sind Anzeige-Werte und folgen dem ersten Eintrag der Karten */
+  bpm: number
   time_signature: string
-  sections: unknown[]
+  tempo_map: TempoPoint[]
+  signature_map: SignaturePoint[]
+  key: string | null
+  chords: { tick: number; name: string }[]
+  sections: Section[]
+  patterns: Record<string, Pattern>
   tracks: Track[]
   master: { gain_db: number; loudness_lufs: number }
   lyrics: { ref: unknown }
   score: { ref: unknown }
   created_at: string
+  updated_at: string
+}
+
+export interface SongVersion {
+  version: number
+  current: boolean
+  label: string
+  format_version: number
   updated_at: string
 }
 
