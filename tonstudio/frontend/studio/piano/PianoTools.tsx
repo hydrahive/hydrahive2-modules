@@ -7,6 +7,7 @@ import { SNAP_MODES, type SnapMode } from "../timeline/grid"
 import { useNoteSelection } from "./noteSelection"
 import type { PianoController } from "./pianoController"
 import type { Roll } from "./roll"
+import { TransformMenu } from "./TransformMenu"
 
 const small = "px-2 py-0.5"
 
@@ -29,6 +30,7 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
         className={`${small} mr-2 flex items-center gap-1`} tone={pen ? "primary" : "default"} aria-pressed={pen} title={t("piano_pen_hint")}
         onClick={() => controller.setPen(!pen)}
       ><Pencil size={12} aria-hidden />{t("piano_pen")}</CockpitButton>
+      <TransformMenu roll={roll} />
       <label title={t("piano_snap_hint")} className="mr-2 flex items-center gap-1 text-xs text-[#9aa7bc]">{t("piano_snap")}
         <select
           value={snap} onChange={(e) => controller.setSnap(e.target.value as SnapMode)}

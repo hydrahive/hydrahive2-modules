@@ -12,6 +12,7 @@ import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { STRIPS } from "./studio/strips"
+import { GRID_KINDS, TRANSFORMS } from "./studio/piano/noteCommands"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
@@ -47,6 +48,8 @@ const VORLAGEN: Record<string, string[]> = {
   "strip_add_${kind}": [...STRIPS],
   "strip_edit_${spot.kind}": [...STRIPS],
   "frozen_${state}": ["ready", "working", "waiting", "memory", "failed"],
+  "transform_${what}": [...TRANSFORMS],
+  "grid_${kind}": [...GRID_KINDS],
   "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
   "lower_${id}": [...LOWER_TABS],
