@@ -32,6 +32,10 @@ def _dicts(value: object) -> list[dict]:
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
+# Tiefer liegt keine Datei der Bibliothek. Jede Ebene kostet beim Auflösen Zeit, bei 8.192 Pads zählt das.
+MAX_SOURCE_DEPTH = 32
+
+
 def _check_sources(project_id: str, body: dict) -> None:
     """Jede Quelle eines Clips oder Pads muss im Projekt liegen (kein ``../``, kein absoluter Pfad), die eines Pads auch
     eine Audio-Endung haben. Ob es die Datei gibt, zählt nicht: Sonst ließe sich ein Song nicht mehr speichern, sobald
@@ -41,17 +45,22 @@ def _check_sources(project_id: str, body: dict) -> None:
     except ValueError as e:
         raise coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song", message=str(e)) from e
     root = storage.workspace_root(project_id)
+    sources: dict[str, bool] = {}          # jede Quelle nur einmal prüfen, True = eines Pads
     for t in _dicts(body.get("tracks")):
         for c in _dicts(t.get("clips")):
-            if storage.safe_under(root, str(c.get("source_rel") or "")) is None:
-                raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
+            sources.setdefault(str(c.get("source_rel") or ""), False)
         pads = t.get("pads")
         for pad in _dicts(list(pads.values()) if isinstance(pads, dict) else None):
-            path = storage.safe_under(root, str(pad.get("source_rel") or ""))
-            if path is None:
-                raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
-            if not storage.audio_ext(path.name):
-                raise coded(status.HTTP_400_BAD_REQUEST, "source_not_audio")
+            sources[str(pad.get("source_rel") or "")] = True
+    for rel, is_pad in sources.items():
+        if rel.count("/") >= MAX_SOURCE_DEPTH:
+            raise coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song",
+                        message=f"Der Pfad einer Audiodatei hat zu viele Ordner (höchstens {MAX_SOURCE_DEPTH - 1})")
+        path = storage.safe_under(root, rel)
+        if path is None:
+            raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
+        if is_pad and not storage.audio_ext(path.name):
+            raise coded(status.HTTP_400_BAD_REQUEST, "source_not_audio")
 
 
 # ── Modelle ────────────────────────────────────────────────────────────────────

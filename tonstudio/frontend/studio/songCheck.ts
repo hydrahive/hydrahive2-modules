@@ -42,7 +42,9 @@ const pattern = (v: unknown) => bag(v) && text(v.name) && (v.kind === "notes" ||
   && bag(v.grid) && int(v.grid.steps, 1, 256) && num(v.grid.swing, 0, 1) && rows(v.grid.rows)
   && list(v.notes, note) && list(v.events, event)
 
-const clip = (c: Bag) => text(c.id) && text(c.source_rel) && num(c.gain_db, -60, 24)
+/** Quelle im Projekt, nie darüber. Andere lehnte der Server beim Speichern ab, der Stand ließe sich dann nicht retten. */
+const source = (v: unknown) => text(v) && v !== "" && !v.startsWith("/") && !v.includes("\0") && !v.split("/").includes("..")
+const clip = (c: Bag) => text(c.id) && source(c.source_rel) && num(c.gain_db, -60, 24)
   && [c.t_start, c.src_start, c.src_end, c.fade_in, c.fade_out].every((n) => num(n, 0, Number.MAX_VALUE))
 
 const part = (p: Bag, patterns: Bag) => text(p.id) && text(p.pattern_id) && Object.hasOwn(patterns, p.pattern_id)
@@ -52,9 +54,10 @@ const part = (p: Bag, patterns: Bag) => text(p.id) && text(p.pattern_id) && Obje
 const slots = (v: unknown, patterns: Bag) => v === undefined || (bag(v) && Object.entries(v).every(([name, id]) => (
   (SLOTS as readonly string[]).includes(name) && text(id) && Object.hasOwn(patterns, id))))
 
-/** Eigene Samples je Tonhöhe. Ob die Quelle im Projekt liegt, weiß nur der Server. */
-const pad = (v: unknown) => bag(v) && text(v.source_rel) && v.source_rel !== "" && num(v.start_s, 0, Number.MAX_VALUE)
-  && (v.end_s === null || (num(v.end_s, 0, Number.MAX_VALUE) && (v.end_s as number) > (v.start_s as number)))
+const MAX_SAMPLE_TIME = 86_400
+/** Eigene Samples je Tonhöhe. Verweise im Projekt nach draußen kennt nur der Server. */
+const pad = (v: unknown) => bag(v) && source(v.source_rel) && num(v.start_s, 0, MAX_SAMPLE_TIME)
+  && (v.end_s === null || (num(v.end_s, 0, MAX_SAMPLE_TIME) && (v.end_s as number) > (v.start_s as number)))
   && num(v.tune, -24, 24) && num(v.gain_db, -60, 24) && num(v.pan, -1, 1) && int(v.choke, 0, 8)
 const pads = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => ROW_NAME.test(name) && pad(x)))
 

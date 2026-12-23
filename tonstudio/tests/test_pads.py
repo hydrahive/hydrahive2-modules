@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 
 import pytest
 from pydantic import ValidationError
@@ -134,6 +135,27 @@ def test_quelle_beim_anlegen_und_speichern(client, auth_headers, quelle, code):
             assert r.status_code == 200, r.text
         else:
             assert r.status_code == 400 and r.json()["detail"]["code"] == code
+
+
+def test_viele_tiefe_quellen_kosten_keine_zeit(client, auth_headers):
+    """64 Spuren mit je 128 Pads: gleiche Quellen prüft der Server einmal, zu tiefe lehnt er ab, ohne sie aufzulösen."""
+    def body(rel):
+        return {"tracks": [{"id": f"t{i}", "kind": "midi", "pads": {str(k): VORGABE | {"source_rel": rel(i, k)} for k in range(128)}}
+                           for i in range(64)]}
+    zeiten = []
+    for rel, code in ((lambda i, k: "a/" * 31 + "x.wav", 200), (lambda i, k: "a/" * 31 + f"{i}-{k}.wav", 200),
+                      (lambda i, k: "a/" * 240 + "x.wav", 422)):
+        start = time.perf_counter()
+        r = client.post(f"{P}/songs", json=body(rel), headers=auth_headers)
+        zeiten.append(round(time.perf_counter() - start, 2))
+        assert r.status_code == code, r.text[:300]
+    print("\nSekunden (gleich, verschieden, zu tief):", zeiten)
+    assert zeiten[0] < 1 and zeiten[1] < 3 and zeiten[2] < 1
+
+
+@pytest.mark.parametrize("feld", [{"start_s": 86_401}, {"end_s": 1e308}])
+def test_zeiten_haben_eine_obergrenze(client, auth_headers, feld):
+    assert client.post(f"{P}/songs", json=_mit({"36": VORGABE | feld}), headers=auth_headers).status_code == 422
 
 
 def test_verweis_aus_dem_projekt_heraus_und_auf_andere_dateien(client, auth_headers, ws, tmp_path):

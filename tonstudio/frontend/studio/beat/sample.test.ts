@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const server = vi.hoisted(() => ({ library: vi.fn(), upload: vi.fn() }))
-vi.mock("../../api", () => ({ tonstudioApi: server, audioUrl: () => "" }))
+vi.mock("../../api", () => ({ tonstudioApi: server, fetchAudio: vi.fn() }))
 vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
 

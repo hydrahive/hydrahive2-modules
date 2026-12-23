@@ -1,5 +1,5 @@
 // Wellenform einer Datei der Bibliothek. Nur zum Ansehen, deshalb grob abgetastet: Das spart Speicher bei langen Dateien.
-import { audioUrl } from "../../api"
+import { fetchAudio } from "../../api"
 
 const RATE = 8000
 /** Längere oder größere Dateien zeigt das Fenster ohne Wellenform. Beim Dekodieren liegen sie ganz im Speicher. */
@@ -26,7 +26,7 @@ export function loadWave(projectId: string, rel: string): Promise<Wave> {
 }
 
 async function read(projectId: string, rel: string): Promise<Wave> {
-  const answer = await fetch(audioUrl(projectId, rel))
+  const answer = await fetchAudio(projectId, rel)
   if (!answer.ok) throw new Error(`HTTP ${answer.status}`)
   if (Number(answer.headers.get("content-length")) > MAX_WAVE_BYTES) {
     void answer.body?.cancel()
