@@ -1,8 +1,9 @@
-import { ChevronLeft, ChevronRight, Loader2, Play, SkipBack, Square } from "lucide-react"
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Loader2, Play, SkipBack, Square } from "lucide-react"
 import { useEffect, useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { barAt, barBefore } from "../core/bars"
+import { sectionAfter, sectionBefore, sectionStarts } from "../core/sections"
 import { PPQ, tempoClock } from "../core/time"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
@@ -66,7 +67,13 @@ export function TransportBar({ song }: { song: Song }) {
   }, [])
 
   // Im Lauf ist der Taktstrich gleich wieder vorbei: einen Schlag lang gilt „zurück“ noch dem Takt davor
-  const back = () => seek(barBefore(map, position(), state === "playing" ? PPQ : 0))
+  const grace = state === "playing" ? PPQ : 0
+  const back = () => seek(barBefore(map, position(), grace))
+  const sections = useMemo(() => sectionStarts(song.sections, end), [song.sections, end])
+  const nextSection = () => {
+    const tick = sectionAfter(sections, position())
+    if (tick !== null) seek(tick)
+  }
   const gain = `${click.gainDb.toLocaleString(i18n.language, { signDisplay: "exceptZero" })} dB`
 
   return (
@@ -74,6 +81,9 @@ export function TransportBar({ song }: { song: Song }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div role="group" aria-label={t("transport_play_group")} className="flex gap-1">
           <CockpitButton disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seek(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
+          {sections.length > 0 && (
+            <CockpitButton aria-label={t("section_back")} title={t("section_back")} onClick={() => seek(sectionBefore(sections, position(), grace))}><ChevronsLeft size={14} aria-hidden /></CockpitButton>
+          )}
           <CockpitButton disabled={nothing} aria-label={t("bar_back")} title={t("bar_back")} onClick={back}><ChevronLeft size={14} aria-hidden /></CockpitButton>
           <CockpitButton
             tone="primary" disabled={nothing} className="flex w-28 items-center justify-center gap-1.5" onClick={toggle} data-state={loading ? "loading" : state}
@@ -83,6 +93,9 @@ export function TransportBar({ song }: { song: Song }) {
             {active ? t("stop") : t("play")}
           </CockpitButton>
           <CockpitButton disabled={nothing} aria-label={t("bar_next")} title={t("bar_next")} onClick={() => seek(barAt(map, position()).next)}><ChevronRight size={14} aria-hidden /></CockpitButton>
+          {sections.length > 0 && (
+            <CockpitButton aria-label={t("section_next")} title={t("section_next")} onClick={nextSection}><ChevronsRight size={14} aria-hidden /></CockpitButton>
+          )}
           <CockpitButton
             disabled={nothing} aria-pressed={looping} tone={looping ? "primary" : "default"} title={t("loop_hint")}
             onClick={() => setLoop(looping ? null : { from: 0, to: end })}
