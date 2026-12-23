@@ -20,6 +20,7 @@ DEFAULT_BPM = 120.0
 
 MAX_TRACKS = 64
 MAX_NOTES = 100_000
+MAX_EVENTS = 200_000               # Regler, Tonhöhenrad usw. kommen beim Import dichter als Noten
 MAX_PARTS = 2_000
 
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
@@ -111,6 +112,7 @@ def _check_limits(data: dict) -> None:
     for label, count, limit in (
         ("Spuren", len(tracks), MAX_TRACKS),
         ("Noten", sum(_items(p, "notes") for p in patterns), MAX_NOTES),
+        ("Ereignisse", sum(_items(p, "events") for p in patterns), MAX_EVENTS),
         ("Blöcke", sum(_items(t, "parts") for t in tracks), MAX_PARTS),
     ):
         if count > limit:

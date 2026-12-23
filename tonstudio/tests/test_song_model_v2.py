@@ -225,6 +225,12 @@ def _noten(n: int) -> dict:
                          "b": {"length": 1920, "notes": [[i, 1, 60, 100] for i in range(n - halb)]}}}
 
 
+def _ereignisse(n: int) -> dict:
+    halb = n // 2
+    return {"patterns": {"a": {"length": 1920, "events": [[i, "cc", 1, 64] for i in range(halb)]},
+                         "b": {"length": 1920, "events": [[i, "bend", 8192] for i in range(n - halb)]}}}
+
+
 def _bloecke(n: int) -> dict:
     parts = [{"id": f"b{i}", "pattern_id": "p", "tick_start": i, "length": 1} for i in range(n)]
     return {**_mit(), "tracks": [_midi(parts[:n // 2]), {**_midi(parts[n // 2:]), "id": "t2"}]}
@@ -233,6 +239,7 @@ def _bloecke(n: int) -> dict:
 @pytest.mark.parametrize("bauen,grenze,meldung", [
     (_spuren, 64, "Zu viele Spuren: 65 .*64"),
     (_noten, 100_000, "Zu viele Noten: 100.001 .*100.000"),
+    (_ereignisse, 200_000, "Zu viele Ereignisse: 200.001 .*200.000"),
     (_bloecke, 2_000, "Zu viele Blöcke: 2.001 .*2.000"),
 ])
 def test_grenze_genau_am_limit_ok_eins_darueber_abgelehnt(bauen, grenze, meldung):
