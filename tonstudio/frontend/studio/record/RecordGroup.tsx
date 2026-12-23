@@ -5,15 +5,16 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { MidiTrack, Song } from "../../types"
 import { MidiWindow } from "../midi/MidiWindow"
 import { useMidiInput } from "../midi/useMidiInput"
-import { chosenTrack, useTrackChoice } from "../trackChoice"
+import { useTrackChoice } from "../trackChoice"
+import { inputTrack } from "./inputTrack"
 import { showKeys, useKeys } from "./keysModel"
 import { RecordOptions } from "./RecordOptions"
-import { captureLast, startRecording, stopRecording, useRecorder } from "./recorder"
+import { captureLast, startRecording, stopRecording } from "./recorder"
+import { useRecorder } from "./recorderState"
 
-/** Die Spur, die spielt und aufnimmt: die in der Spurliste gewählte, sonst die erste */
 export function useInputTrack(song: Song): MidiTrack | null {
-  const track = chosenTrack(song, useTrackChoice((s) => s.id))
-  return track?.kind === "midi" ? track : null
+  const recording = useRecorder((s) => s.trackId)
+  return inputTrack(song, recording, useTrackChoice((s) => s.id))
 }
 
 /** Einspielen in der Transportleiste. `taken`: Gehört eine Buchstabentaste gerade jemand anderem? */

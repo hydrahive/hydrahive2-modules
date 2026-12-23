@@ -5,6 +5,7 @@ import { workerTicker, type Ticker } from "../engine/ticker"
 import type { MidiTrack, SlotName, Song } from "../types"
 import { choose, goalOf, heardTick, isOver, jumped, loopChanged, nextOf, nowOf, planAt, prepareJump, type LivePlace, type LivePlan } from "./livePlan"
 import { liveSong, type LiveCache } from "./liveSong"
+import { useEditNotice } from "./blockActions"
 import { attachLive, playedPosition, position, resend, usePlayer } from "./player"
 import { useStudio } from "./store"
 
@@ -33,11 +34,19 @@ const place = (song: Song, track: MidiTrack): LivePlace => {
   return { ...at, tick: heardTick(at, track.delay_ms) }
 }
 
+let locked: string | null = null
+/** Auf der Spur, die aufnimmt, spielt der Song: Live spielte statt ihrer Blöcke, und die Aufnahme wäre nicht zu hören. */
+export function lockLive(trackId: string | null): void {
+  locked = trackId
+  if (trackId !== null) switchTo(trackId, null)
+}
+
 /** Wählt einen Platz oder mit `null` wieder den Song. Leere Plätze und eingefrorene Spuren ändern nichts. */
 export function switchTo(trackId: string, slot: SlotName | null): void {
   const { song } = useStudio.getState()
   const track = midiTrack(song, trackId)
   if (!song || !track || track.frozen || (slot !== null && track.slots?.[slot] === undefined)) return
+  if (slot !== null && trackId === locked) return useEditNotice.setState({ error: null, hint: "live_record", trackId: undefined })
   tidy(song)
   const old = plans.get(trackId)
   if (!old && slot === null) return

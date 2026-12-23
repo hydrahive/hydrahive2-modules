@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const h = vi.hoisted(() => ({ ticks: new Set<() => void>(), ctx: { currentTime: 0, state: "running" }, notes: [] as [string, number, number, boolean][], events: [] as unknown[], gate: null as Promise<void> | null }))
+const api = vi.hoisted(() => ({ saveSong: vi.fn(), getSong: vi.fn(), importSong: vi.fn() }))
+vi.mock("../../api", () => ({ tonstudioApi: api }))
 vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
 vi.mock("../../engine/soundfont", () => ({ loadSoundfont: vi.fn() }))
@@ -30,11 +32,13 @@ vi.mock("../../engine/engine", () => ({
 import type { Loop } from "../../engine/timeline"
 import type { MidiTrack, Note, Pattern, Song } from "../../types"
 import { useEditNotice } from "../blockActions"
-import { switchTo } from "../live"
+import { switchTo, useLive } from "../live"
 import { close, heardAt, play, position, seek, setClick, setLoop, stop, usePlayer } from "../player"
 import { useStudio } from "../store"
 import { playIn, playedOn } from "./playIn"
-import { captureLast, setRecordOptions, startRecording, stopRecording, useRecorder } from "./recorder"
+import { inputTrack } from "./inputTrack"
+import { captureLast, MAX_PLAYED, startRecording, stopRecording } from "./recorder"
+import { setRecordOptions, useRecorder } from "./recorderState"
 
 const BAR = 1920
 const muster = (...notes: Note[]): Pattern => ({ name: "", kind: "notes", length: BAR, grid: { steps: 16, swing: 0 }, events: [], notes })
@@ -77,6 +81,9 @@ async function los(song = lied(), loop: Loop | null = null) {
 }
 
 beforeEach(async () => {
+  vi.clearAllMocks()
+  api.saveSong.mockImplementation(async (_p: string, s: Song) => ({ ...s, version: s.version + 1 }))
+  api.importSong.mockImplementation(async (_p: string, s: Song) => ({ ...s, id: "kopie" }))
   vi.stubGlobal("AudioContext", class { baseLatency = 0; destination = {}; get currentTime() { return h.ctx.currentTime } get state() { return h.ctx.state } async resume() {} async close() {} })
   stopRecording(); stop()
   useStudio.setState({ status: "saved" })
@@ -163,6 +170,79 @@ describe("Aufnehmen", () => {
     await startRecording("t"); an(61)
     useStudio.setState({ song: lied({}, "s3") })
     expect([r().state, track().parts, playedOn("t"), usePlayer.getState().error]).toEqual(["off", [], [], null])
+  })
+})
+
+describe("Nichts geht verloren", () => {
+  const anderer = () => lied({}, "s2")
+  const gespeichert = () => api.saveSong.mock.calls.map(([, s]) => [s.id, (s.tracks[0] as MidiTrack).parts.length])
+  it.each([
+    ["anderer Song", () => st().adopt("p1", anderer())],
+    ["Song öffnen", () => st().open("p1", "s2")],
+    ["Song schließen", () => st().close()],
+    ["als neuen Song sichern", () => st().saveAsNew("Kopie")],
+  ])("%s mitten in der Aufnahme: Sie landet vorher im alten Song und wird mit ihm gespeichert", async (name, weg) => {
+    api.getSong.mockResolvedValue(anderer())
+    await los(); await bis(0.5); an(60); await bis(1); aus(60)
+    await weg()
+    expect(r().state).toBe("off")
+    if (name === "als neuen Song sichern") expect((api.importSong.mock.calls[0][1].tracks[0] as MidiTrack).parts).toHaveLength(1)
+    else expect(gespeichert()).toEqual([["s1", 1]])
+  })
+  it("passt die Aufnahme nicht in den Song, lässt sie sich danach ganz übernehmen, auch nach über einer Minute", async () => {
+    await los(); await bis(0.5); an(60); await bis(1); aus(60)
+    await bis(70); an(62); await bis(70.5); aus(62)
+    const frei = st().song!.patterns
+    useStudio.setState({ song: { ...st().song!, patterns: { p: muster(...Array.from({ length: 100_000 }, (): Note => [0, 1, 1, 1])) } } })
+    stopRecording()
+    expect([st().past, useEditNotice.getState().error === null]).toEqual([[], false])
+    useStudio.setState({ song: { ...st().song!, patterns: frei } })
+    captureLast("t")
+    expect([noten().flat(), st().past.map((x) => x.label)]).toEqual([[[480, 480, 60], [67200, 480, 62]], ["record_last"]])
+    captureLast("t")
+    expect(useEditNotice.getState().hint).toBe("record_none")
+  })
+  it("ein Gerät im Dauerfeuer beendet die Aufnahme an der Obergrenze, mit Hinweis", async () => {
+    await los(); await bis(0.5); an(60); await bis(1); aus(60)
+    const time = heardAt()
+    for (let i = 0; i < MAX_PLAYED + 10 && r().state !== "off"; i++) playIn("t", { type: "bend", value: 8192, time })
+    expect([r().state, useEditNotice.getState().hint, noten()]).toEqual(["off", "record_full", [[[480, 480, 60]]]])
+  }, 30_000)
+  it("Stopp während des Ladens oder Vorzählens bricht auch den Start ab; eine laufende Wiedergabe bleibt", async () => {
+    let auf_ = () => {}
+    h.gate = new Promise((ok) => { auf_ = ok })
+    await auf()
+    const wartet = startRecording("t")
+    stopRecording(); auf_(); await wartet
+    expect([r().state, usePlayer.getState().state]).toEqual(["off", "stopped"])
+    setClick({ on: true, gainDb: 0, countInBars: 1 })
+    await startRecording("t"); await lauf(0.5)
+    expect(usePlayer.getState().state).toBe("counting")
+    stopRecording()
+    expect([r().state, usePlayer.getState().state]).toEqual(["off", "stopped"])
+    await play(); await lauf(0.5); void startRecording("t"); stopRecording()
+    expect(usePlayer.getState().state).toBe("counting")
+  })
+  it("die Eingabe bleibt während der Aufnahme auf ihrer Spur, danach gilt wieder die Wahl", async () => {
+    await los()
+    expect(inputTrack(st().song!, r().trackId, "x")?.id).toBe("t")
+    stopRecording()
+    expect(inputTrack(st().song!, r().trackId, "x")?.id).toBe("x")
+  })
+  it("Live endet auf der Aufnahmespur und bleibt dort gesperrt: Die Runden sind zu hören", async () => {
+    const song = lied()
+    song.patterns.q = muster([0, 240, 70, 100])
+    ;(song.tracks[0] as MidiTrack).slots = { A: "q" }
+    await auf(song, { from: 0, to: BAR })
+    switchTo("t", "A")
+    await startRecording("t"); start = h.ctx.currentTime + 0.1
+    await bis(0.5); an(60); await bis(0.75); aus(60)
+    switchTo("t", "A")
+    expect(useEditNotice.getState().hint).toBe("live_record")
+    await bis(5)
+    expect([toene(60), toene(70)]).toEqual([[0.5, 2.5, 4.5], []])
+    stopRecording(); switchTo("t", "A")
+    expect(useLive.getState().tracks.t?.next ?? useLive.getState().tracks.t?.now).toBe("A")
   })
 })
 

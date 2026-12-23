@@ -11,7 +11,7 @@ import { openWindow, useToolWindow } from "../piano/toolWindows"
 import { GridPick, Group, PICK, Row, ToolWindow } from "../piano/ToolWindow"
 import { usePlayer } from "../player"
 import { Slider } from "../Slider"
-import { DELAY_MAX, DELAY_MIN, setRecordOptions, useRecorder } from "./recorder"
+import { DELAY_MAX, DELAY_MIN, setRecordOptions, useRecorder } from "./recorderState"
 
 export const RECORD_MODES: readonly RecordMode[] = ["overdub", "replace", "takes"]
 const MAX_BAR = 9999

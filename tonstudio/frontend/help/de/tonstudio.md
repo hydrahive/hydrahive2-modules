@@ -69,6 +69,9 @@ gehört zu einem Projekt.
   der Song schon, beginnt die Aufnahme sofort. Ein weiterer Klick beendet sie, der Song läuft dann weiter. Am Songende
   hört die Aufnahme nicht auf, so geht es auch in einem leeren Song.
 - Die Noten erscheinen nach dem Beenden im Song, als ein Schritt zum Rückgängigmachen.
+- Bis dahin spielst du auf der Aufnahmespur, auch wenn du eine andere anklickst. **Live** umschalten geht auf ihr erst
+  danach wieder. Öffnest du einen anderen Song, wird die Aufnahme vorher beendet und gespeichert.
+- Passt eine Aufnahme nicht mehr in den Song, holst du sie mit **Gespieltes übernehmen** zurück, sobald Platz ist.
 - **Gespieltes übernehmen** (Uhr mit Pfeil) holt nachträglich, was du in der letzten Minute ohne Aufnahme gespielt hast. Lief
   dabei der Song, liegt es an derselben Stelle, sonst ab dem Abspielstrich.
 - **Aufnahme einstellen** (Regler) öffnet ein Fenster. Alles darin gilt ab der nächsten Aufnahme:
@@ -89,6 +92,7 @@ gehört zu einem Projekt.
 - **Ausgang:** Die Spur spielt dann auch auf einem angeschlossenen Klangerzeuger, auf Wunsch nur dort. Eigene Samples und
   eingefrorene Spuren klingen weiter im Studio.
 - **Takt senden (MIDI-Clock)** lässt Drum-Maschinen und Sequenzer im Tempo des Songs mitlaufen.
+- **Geräte freigeben** beendet die Verbindung. Die Erlaubnis merkt sich der Browser, du nimmst sie in seinen Seiteneinstellungen zurück.
 - Geräte, Kanäle und gelernte Regler merkt sich dein Browser, sie stehen nicht im Song.
 
 ### Spuren und Klänge

@@ -10,7 +10,7 @@ import { songEnd } from "./facts"
 import { failureText } from "./failure"
 import { panic, position, seek, setClick, setLoop, toggle, usePlayer } from "./player"
 import { RecordGroup } from "./record/RecordGroup"
-import { useRecorder } from "./record/recorder"
+import { useRecorder } from "./record/recorderState"
 import { Slider } from "./Slider"
 import { tap } from "./tapTempo"
 

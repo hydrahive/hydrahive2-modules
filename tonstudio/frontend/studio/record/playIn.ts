@@ -89,7 +89,8 @@ export function releaseAll(trackId?: string): void {
 
 /** Zuletzt auf der Spur Gespieltes */
 export const playedOn = (trackId: string): readonly PlayEvent[] => buffers.get(trackId) ?? []
-export const forgetPlayed = (trackId: string): void => void buffers.delete(trackId)
+/** `until`: nur, was bis zu dieser Uhrzeit gespielt wurde */
+export const forgetPlayed = (trackId: string, until = Infinity): void => void buffers.set(trackId, playedOn(trackId).filter((e) => e.time > until))
 
 /** Die Uhr ist gleich eine andere: Alte Zeiten gelten nicht mehr. */
 export function resetPlayed(): void {
