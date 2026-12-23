@@ -5,7 +5,7 @@ import { flattenSong } from "../core/flatten"
 import { tempoClock } from "../core/time"
 import type { MidiEvent, MidiTrack, Note, Part, Pattern, Section, Song } from "../types"
 import { deleteSection, duplicateSection, moveSection } from "./sections"
-import { synthStates } from "./synthState"
+import { synthStates } from "./synthState.test.helper"
 
 const T = 1920
 const pat = (length: number, notes: Note[], events: MidiEvent[] = []): Pattern =>

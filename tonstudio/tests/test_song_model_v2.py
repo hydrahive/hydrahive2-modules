@@ -117,6 +117,38 @@ def test_nur_bpm_geaendert_wirkt_auf_den_ersten_karteneintrag():
     assert s2["signature_map"][1:] == s["signature_map"][1:]
 
 
+RAMPE = [{"tick": 0, "bpm": 100.0, "ramp": True}, {"tick": 1920, "bpm": 140.0}, {"tick": 3840, "bpm": 90.5, "ramp": True}]
+
+
+def test_tempo_rampe_schreiben_und_lesen(ws):
+    """Auch am letzten Punkt bleibt das Feld stehen: Kommt später ein Punkt dahinter, gilt die Rampe."""
+    S = _songs()
+    s = S.create(PROJECT_ID, {**_full(), "tempo_map": copy.deepcopy(RAMPE)})
+    gelesen = S.get(PROJECT_ID, s["id"])
+    assert gelesen == s and gelesen["tempo_map"] == RAMPE and gelesen["bpm"] == 100
+    assert S.save(PROJECT_ID, s["id"], gelesen, expected_version=1)["version"] == 1
+    ohne = [{k: v for k, v in p.items() if k != "ramp"} for p in RAMPE]
+    assert S.save(PROJECT_ID, s["id"], {**gelesen, "tempo_map": ohne}, expected_version=1)["tempo_map"] == ohne
+
+
+def test_song_ohne_rampe_bekommt_kein_neues_feld():
+    d = _song_in({"tempo_map": [{"tick": 0, "bpm": 100}, {"tick": 960, "bpm": 90, "ramp": False}]})
+    assert d["tempo_map"] == [{"tick": 0, "bpm": 100.0}, {"tick": 960, "bpm": 90.0}]
+
+
+@pytest.mark.parametrize("wert", [1, 0, "true", None, "linear", {}])
+def test_rampe_ist_nur_ja_oder_nein(wert):
+    with pytest.raises(ValueError, match="ramp"):
+        _song_in({"tempo_map": [{"tick": 0, "bpm": 100, "ramp": wert}]})
+
+
+def test_nur_bpm_geaendert_behaelt_die_rampe():
+    S = _songs()
+    s = S.create(PROJECT_ID, {**_full(), "tempo_map": copy.deepcopy(RAMPE)})
+    s2 = S.save(PROJECT_ID, s["id"], {**s, "bpm": 110}, expected_version=1)
+    assert s2["tempo_map"] == [{"tick": 0, "bpm": 110.0, "ramp": True}, *RAMPE[1:]]
+
+
 @pytest.mark.parametrize("ticks", [[10], [0, 0], [0, 960, 480]])
 @pytest.mark.parametrize("karte", ["tempo_map", "signature_map"])
 def test_karten_beginnen_bei_null_und_steigen_an(karte, ticks):

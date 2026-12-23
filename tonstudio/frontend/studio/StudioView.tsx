@@ -12,6 +12,7 @@ import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
 import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
+import { SectionFlow } from "./SectionFlow"
 import { SongFacts } from "./SongFacts"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
@@ -136,6 +137,7 @@ export function StudioView(props: StudioProps) {
         <>
           <TransportBar song={song} />
           <SongFacts key={`facts-${song.id}`} song={song} />
+          <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
           <Arrange key={song.id} song={song} onSave={save} player={player} />
         </>
       ) : (

@@ -3,7 +3,7 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { clearNotice, useEditNotice } from "./blockActions"
 import { failureText } from "./failure"
 
-/** Warum die letzte Änderung an Blöcken nicht ging. Schwebt, damit kein Block unter der Maus wegrutscht. Verschwindet mit der nächsten Änderung. */
+/** Warum die letzte Änderung nicht ging. Schwebt, damit kein Block unter der Maus wegrutscht. Verschwindet mit der nächsten Änderung. */
 export function EditNotice() {
   const { t, i18n } = useTranslation("tonstudio")
   const { error, hint } = useEditNotice()

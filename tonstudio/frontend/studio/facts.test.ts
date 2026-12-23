@@ -17,6 +17,8 @@ describe("Angaben zum Song", () => {
     expect(noteCount(song.patterns, t)).toBe(3)
     expect(songSeconds(song)).toBe(3)
     expect(songSeconds({ ...song, tracks: [] })).toBe(0)
+    // Von 120 auf 60 über vier Viertel, danach ein Viertel mit 60
+    expect(songSeconds({ ...song, tempo_map: [{ tick: 0, bpm: 120, ramp: true }, { tick: 1920, bpm: 60 }] })).toBeCloseTo(4 * Math.LN2 + 1, 9)
   })
   it.each([
     [["Mein Lied"], "Mein Lied.mid"],

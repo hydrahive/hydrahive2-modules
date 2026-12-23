@@ -2,10 +2,10 @@
 import { tempoClock } from "../core/time"
 import type { MidiTrack, Song, Track } from "../types"
 
-const COLORS = ["#69d7ff", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#fb923c", "#60a5fa", "#e879f9"]
+export const TRACK_COLORS = ["#69d7ff", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#fb923c", "#60a5fa", "#e879f9"]
 
 /** Eigene Farbe der Spur, sonst eine nach ihrer Stelle */
-export const trackColor = (track: Track, index: number) => track.color ?? COLORS[index % COLORS.length]
+export const trackColor = (track: Track, index: number) => track.color ?? TRACK_COLORS[index % TRACK_COLORS.length]
 
 /** Noten in den Patterns der Spur. Ein mehrfach benutztes Pattern zählt einmal. */
 export function noteCount(patterns: Song["patterns"], track: MidiTrack): number {

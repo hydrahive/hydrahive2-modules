@@ -2,8 +2,8 @@
 // Abschnitten (sections.ts). Alles, was eine Zeit hat, wandert mit. Am Anfang jedes Stücks gelten Tempo, Takt und Akkord,
 // die dort schon galten, und derselbe Stand der Regler (seamState.ts). Nur `automation` wandert nicht mit, ihre Form legt
 // erst Paket J fest.
-import { PPQ, tempoClock, type TempoClock } from "../core/time"
-import type { Clip, Part, ScoreText, Section, SignaturePoint, Song } from "../types"
+import { cutTempo, PPQ, tempoClock, type TempoClock } from "../core/time"
+import type { Clip, Part, ScoreText, Section, SignaturePoint, Song, TempoPoint } from "../types"
 import { EditError } from "./errors"
 import { MAX_TICK, withinLimits, withinLooseLimit } from "./limits"
 import { endOf, freshIds, isMidi, wrap } from "./parts"
@@ -22,8 +22,13 @@ interface Placed extends Piece {
 /** Steht im Akkord-Verlauf, wo kein Akkord gilt, obwohl davor einer steht. */
 export const NO_CHORD = "N.C."
 
-/** Sekunden: Näher beieinander ist dieselbe Stelle, der Unterschied kommt vom Rechnen mit Kommazahlen. */
-const SAME_TIME = 1e-6
+/**
+ * Sekunden: Näher beieinander ist dieselbe Stelle. Der Unterschied kommt vom Rechnen mit Kommazahlen und vom letzten Tick
+ * einer geschnittenen Tempo-Rampe, der ein festes Tempo hat (`cutTempo`).
+ */
+const SAME_TIME = 1e-4
+/** BPM: Näher beieinander ist dasselbe Tempo, wenn geschnittene Rampen wieder zusammenwachsen. */
+const SAME_BPM = 1e-6
 
 export function rearrange(song: Song, pieces: Piece[]): Song {
   const placed = place(pieces)
@@ -31,7 +36,7 @@ export function rearrange(song: Song, pieces: Piece[]): Song {
   const grown = placed[placed.length - 1].at - placed[placed.length - 1].from
   if (grown > 0 && lastTick(song) + grown > MAX_TICK) throw new EditError("ticks", MAX_TICK)
 
-  const tempo_map = keep(song.tempo_map, movePoints(song.tempo_map, placed, (a, b) => a.bpm === b.bpm))
+  const tempo_map = keep(song.tempo_map, moveTempo(song.tempo_map, placed))
   const signature_map = keep(song.signature_map, moveSignatures(song.signature_map, placed))
   const texts = song.score.texts && keep(song.score.texts, moveTexts(song.score.texts, placed))
   const { tracks, patterns } = moveTracks(song, placed, tempoClock(tempo_map))
@@ -87,6 +92,31 @@ function movePoints<T extends { tick: number }>(list: readonly T[], placed: Plac
     for (const p of inside) out.push(at(p, p.tick - piece.from + piece.at))
   }
   return out
+}
+
+/** Ein Schnitt mitten in einer Rampe teilt sie. Liegen beide Teile wieder aneinander, wird sie eins. */
+function moveTempo(map: readonly TempoPoint[], placed: Placed[]): TempoPoint[] {
+  const out: TempoPoint[] = []
+  for (const { from, to, at: place } of placed) {
+    const [start, ...inside] = cutTempo(map, from, to).map((p) => at(p, p.tick - from + place))
+    const running = out.at(-1)
+    if (!running) out.push(start)
+    else {
+      if (onLine(out.at(-2), running, start)) out.pop()          // Endtempo des Schnitts, die Rampe geht hier weiter
+      const last = out[out.length - 1]
+      const same = !last.ramp && !start.ramp && last.bpm === start.bpm
+      if (!same && !(start.ramp && onLine(last, start, inside[0]))) out.push(start)
+    }
+    out.push(...inside)
+  }
+  return out
+}
+
+/** Liegt `point` auf einer Rampe, die von `before` geradewegs zu `after` läuft? */
+function onLine(before: TempoPoint | undefined, point: TempoPoint, after: TempoPoint | undefined): boolean {
+  if (!before?.ramp || !after) return false
+  const share = (point.tick - before.tick) / (after.tick - before.tick)
+  return Math.abs(before.bpm + (after.bpm - before.bpm) * share - point.bpm) <= SAME_BPM
 }
 
 function moveChords(chords: Song["chords"], placed: Placed[]): Song["chords"] {

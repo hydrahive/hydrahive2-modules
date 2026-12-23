@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { barAt, barBefore } from "../core/bars"
 import { sectionAfter, sectionBefore, sectionStarts } from "../core/sections"
-import { PPQ, tempoClock } from "../core/time"
+import { PPQ, tempoAt, tempoClock } from "../core/time"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
 import { failureText } from "./failure"
@@ -165,16 +165,15 @@ function Position({ song }: { song: Song }) {
     const draw = () => {
       const tick = position()
       const at = barAt(song.signature_map, tick)
-      const bpm = song.tempo_map.findLast((p) => p.tick <= tick + 1e-6)?.bpm ?? song.bpm
       write(place, `${at.bar}.${at.beat}.${String(at.tick).padStart(3, "0")}`)
       write(time, timeText(clock.toSeconds(tick)))
-      write(tempo, `${bpm.toLocaleString(i18n.language, { maximumFractionDigits: 2 })} BPM`)
+      write(tempo, `${tempoAt(song.tempo_map, tick).toLocaleString(i18n.language, { maximumFractionDigits: 2 })} BPM`)
       write(meter, `${at.signature.num}/${at.signature.den}`)
       if (running) frame = requestAnimationFrame(draw)
     }
     draw()
     return () => cancelAnimationFrame(frame)
-  }, [song.signature_map, song.tempo_map, song.bpm, clock, running, jumps, i18n.language])
+  }, [song.signature_map, song.tempo_map, clock, running, jumps, i18n.language])
 
   return (
     <dl className="flex items-baseline gap-4">

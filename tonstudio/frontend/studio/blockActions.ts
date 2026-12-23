@@ -11,33 +11,40 @@ import { select, selected } from "./selection"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "paste" | "split" | "glue" | "release"
+export type EditHint = "paste" | "split" | "glue" | "release" | "section"
 interface Notice {
   error: unknown
   hint: EditHint | null
 }
 const QUIET: Notice = { error: null, hint: null }
 
-/** Meldung zur letzten Änderung an Blöcken */
+/** Meldung zur letzten Änderung am Song */
 export const useEditNotice = create<Notice>()(() => QUIET)
 export const clearNotice = (): void => useEditNotice.setState(QUIET)
 
 useStudio.subscribe(({ song }, { song: before }) => {
-  if (song?.id !== before?.id || song?.tracks !== before?.tracks) clearNotice()
+  if (song?.id !== before?.id || song?.tracks !== before?.tracks || song?.sections !== before?.sections) clearNotice()
 })
 
-/** Ändert Blöcke als einen Schritt. Passt es nicht in die Grenzen, bleibt der Song und die Meldung erscheint. */
-export function editParts(label: string, fn: (song: Song) => Song, pickNew = false): void {
-  const { song, change } = useStudio.getState()
-  if (!song) return
+/**
+ * Ändert den Song als einen Schritt. Passt es nicht in die Grenzen, bleibt er und die Meldung erscheint.
+ * `merge` wie bei `useStudio.change`
+ */
+export function editSong(label: string, fn: (song: Song) => Song, merge?: string): void {
   clearNotice()
   try {
-    change(label, fn)
+    useStudio.getState().change(label, fn, merge)
   } catch (error) {
     if (!(error instanceof EditError || error instanceof EngineError)) throw error
     useEditNotice.setState({ error })
-    return
   }
+}
+
+/** Wie `editSong`, für Blöcke. `pickNew`: Neue Blöcke sind danach ausgewählt. */
+export function editParts(label: string, fn: (song: Song) => Song, pickNew = false): void {
+  const { song } = useStudio.getState()
+  if (!song) return
+  editSong(label, fn)
   const next = useStudio.getState().song
   if (pickNew && next && next !== song) select(addedParts(song, next))
 }

@@ -11,6 +11,7 @@ import { tap } from "./tapTempo"
 
 const lied = (id: string) => ({
   id, bpm: 120, tempo_map: [{ tick: 0, bpm: 120 }, { tick: 1920, bpm: 90 }], signature_map: [{ tick: 0, num: 4, den: 4 }],
+  chords: [], sections: [], patterns: {}, tracks: [],
 }) as unknown as Song
 const tempi = () => useStudio.getState().song!.tempo_map.map((p) => p.bpm)
 

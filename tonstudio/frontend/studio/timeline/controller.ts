@@ -9,6 +9,7 @@ import { barBeat, SNAP_MODES, snapCell, snapStep, snapTick, stepTick, type SnapM
 import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
 import type { Scene } from "./scene"
+import { SectionTool } from "./sectionTool"
 import { clampView, contentWidth, fitScale, fitView, followView, tickToX, xToTick, zoomAt, type View } from "./view"
 
 /** Was die Zeitachse von der Wiedergabe braucht. Alle Stellen sind Song-Ticks. */
@@ -48,10 +49,13 @@ export class TimelineController {
   scene: Scene | null = null
   /** Bedienung der Blöcke */
   readonly blocks = new BlockTool(this)
+  /** Bedienung der Abschnittsleiste */
+  readonly sections = new SectionTool(this)
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
   private penOn = false
   private follow: Follow = "on"
   private speak: (bar: number, beat: number) => string = (bar, beat) => `${bar}.${beat}`
+  private kindName: Picture["kindName"] = (kind) => kind
   private spoken = ""
   private el: TimelineElements | null = null
   private player: TimelinePlayer | null = null
@@ -148,6 +152,7 @@ export class TimelineController {
 
   setScene(scene: Scene): void {
     this.blocks.cancel()          // der Song hat sich unter der Hand geändert
+    this.sections.cancel()
     const fitted = this.fitted()
     this.scene = scene
     this.view = fitted ? fitView(this.view, scene.end) : clampView(this.view, scene.end)
@@ -166,6 +171,11 @@ export class TimelineController {
   setSpeak(speak: (bar: number, beat: number) => string): void {
     this.speak = speak
     this.placeCursor()
+  }
+
+  setKindName(kindName: Picture["kindName"]): void {
+    this.kindName = kindName
+    this.invalidate()
   }
 
   // --- Ausschnitt ---
@@ -339,9 +349,10 @@ export class TimelineController {
     const height = Math.ceil(Math.min(total, window.innerHeight + 2 * MARGIN))
     this.slab = { top: Math.round(Math.min(Math.max(0, top - MARGIN), Math.max(0, total - height))), height }
     const loop = this.drag?.moved ? this.drag.loop : this.player?.loop ?? null
-    const picture = { scene: preview?.scene ?? scene, view, colors, loop, selected: preview?.ids ?? selected(), area: this.blocks.area }
+    const picture = { scene: preview?.scene ?? scene, view, colors, loop, selected: preview?.ids ?? selected(), area: this.blocks.area, kindName: this.kindName }
     const head = surface(el.head, view.width, HEAD_HEIGHT)
-    if (head) drawHead(head, picture)
+    const marks = this.sections.preview
+    if (head) drawHead(head, marks ? { ...picture, scene: { ...scene, sections: [...marks] } } : picture)
     const lanes = surface(el.lanes, view.width, height)
     if (lanes && preview?.copies) this.drawCopies(lanes, { ...picture, scene, selected: NOTHING }, preview, height)
     else {
@@ -389,7 +400,7 @@ export class TimelineController {
     }
     const run = () => {
       this.playFrame = requestAnimationFrame(run)
-      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active) {
+      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active && !this.sections.active) {
         const next = followView(this.view, this.player.position(), this.scene.end)
         if (next !== this.view) {
           this.view = next

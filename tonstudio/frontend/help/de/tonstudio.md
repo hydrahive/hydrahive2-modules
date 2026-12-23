@@ -35,6 +35,9 @@ gehört zu einem Projekt.
   „Gespeichert“ oder „Noch nicht gespeichert“.
 - Wurde der Song woanders geändert, etwa in einem zweiten Fenster, fragt das Studio, welcher Stand gelten soll. Du
   kannst deinen Stand als neuen Song speichern.
+- Solange etwas nicht gespeichert ist, liegt der Song zusätzlich in deinem Browser. Nach einem Absturz oder ohne
+  Verbindung fragt das Studio beim nächsten Öffnen des Songs, ob du diesen Stand **Übernehmen** oder **Verwerfen und
+  löschen** möchtest. Das klappt nur im selben Browser und mit demselben Benutzer. Nach 30 Tagen wird er gelöscht.
 - **Angaben zum Stück** klappt Tempo, Takt, Tonart, Länge, Abschnitte und Dateinamen auf, soweit bekannt.
 
 ### Abspielen
