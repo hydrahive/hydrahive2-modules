@@ -2,7 +2,7 @@
 // mehrmals schnell gedrückte zusammen einer.
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import { glueNotes, moveNotes, noteEnd, resizeNotes, span, splitNotes, tickOf } from "../../edit/noteEdits"
-import type { NoteEdit } from "../../edit/noteList"
+import type { NoteEdit, NoteSet } from "../../edit/noteList"
 import { moveInScale } from "../../edit/scales"
 import type { Note, Pattern } from "../../types"
 import { useEditNotice } from "../blockActions"
@@ -29,6 +29,13 @@ function stepAt(c: PianoController, tick: number): number {
   const { from, to } = c.cellAt(tick)
   return Math.max(1, to - from)
 }
+/** Auswahl nach dem letzten Tastendruck. Wer andere Noten wählt, beginnt einen neuen Schritt, auch innerhalb einer Sekunde. */
+let moving: NoteSet | null = null
+let run = 0
+function hold(what: string): string {
+  if (chosenNotes() !== moving) run++
+  return `${what}-${run}`
+}
 const inOrder = (): Note[] => [...chosenNotes()].sort((a, b) => a[0] - b[0] || a[2] - b[2])
 
 /** Pfeile: `steps` Rasterschritte und `pitch` Halbtöne, beim Einrasten auf eine Tonleiter geht ein Halbton als Leiterstufe. Ans Ende stößt die Gruppe ganz oder gar nicht, sonst läge sie neben dem Raster. */
@@ -40,7 +47,8 @@ export function nudge(c: PianoController, steps: number, pitch: number): void {
   const chosen = chosenNotes()
   grab()
   const scale = Math.abs(pitch) === 1 ? c.harmony.snap : null
-  const moved = change("note_move", c.roll.part.pattern_id, (p) => (scale ? moveInScale(p, chosen, scale, pitch) : moveNotes(p, chosen, { ticks, pitch })), "note-nudge")
+  const moved = change("note_move", c.roll.part.pattern_id, (p) => (scale ? moveInScale(p, chosen, scale, pitch) : moveNotes(p, chosen, { ticks, pitch })), hold("note-nudge"))
+  moving = chosenNotes()
   const [first] = inOrder()
   if (moved && pitch !== 0) c.sound(first[2], first[3])
 }
@@ -51,7 +59,8 @@ export function stretch(c: PianoController, steps: number): void {
   const chosen = chosenNotes()
   const ticks = steps * stepAt(c, first[0])
   grab()
-  change("note_resize", c.roll.part.pattern_id, (p) => resizeNotes(p, chosen, ticks, "end", LEAST), "note-stretch")
+  change("note_resize", c.roll.part.pattern_id, (p) => resizeNotes(p, chosen, ticks, "end", LEAST), hold("note-stretch"))
+  moving = chosenNotes()
 }
 
 /** Ohne Auswahl die erste oder letzte Note, sonst die nächste in der Zeit. Sie erklingt und kommt ins Bild. */

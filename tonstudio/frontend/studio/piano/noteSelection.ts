@@ -25,7 +25,8 @@ export const clearNotes = (): void => chooseNotes("", [])
 
 useStudio.subscribe(({ song }, { song: before }) => {
   const { patternId, chosen } = useNoteSelection.getState()
-  if (chosen.size === 0 || song === before) return
+  // Auch ohne Auswahl: Nach dem Löschen bringt Rückgängig sie zurück.
+  if (patternId === "" || song === before) return
   if (song?.id !== before?.id) clearNotes()
-  else if (song?.patterns[patternId] !== before?.patterns[patternId]) chooseNotes(patternId, choices.get(song?.patterns[patternId]?.notes ?? []) ?? chosen)
+  else if (song?.patterns[patternId]?.notes !== before?.patterns[patternId]?.notes) chooseNotes(patternId, choices.get(song?.patterns[patternId]?.notes ?? []) ?? chosen)
 })

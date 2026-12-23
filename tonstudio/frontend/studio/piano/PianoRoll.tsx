@@ -16,6 +16,7 @@ import { useNoteSelection } from "./noteSelection"
 import { PianoController } from "./pianoController"
 import { pianoKeys } from "./pianoKeys"
 import { PianoTools } from "./PianoTools"
+import { openWindow } from "./toolWindows"
 import { buildRoll, chosenPart, VELOCITY, type Roll } from "./roll"
 
 const BAR = 12
@@ -78,6 +79,7 @@ function RollView({ song, roll, tools }: { song: Song; roll: Roll; tools: HTMLEl
   useEffect(() => { controller.sound = (pitches, velocity) => void audition(trackId, pitches, velocity) }, [controller, trackId])
   useEffect(() => controller.setPlayer({ playing, position, seek }), [controller, playing])
   useEffect(() => useNoteSelection.subscribe(() => controller.invalidate()), [controller])
+  useEffect(() => () => openWindow(null), [])          // sonst ginge es beim nächsten Öffnen von selbst wieder auf
   useEffect(() => controller.attach({
     box: box.current!, canvas: canvas.current!, cursor: cursor.current!, across: across.current!, down: down.current!,
   }), [controller])

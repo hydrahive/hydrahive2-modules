@@ -8,6 +8,8 @@ vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () =>
 import type { MidiTrack, Note, Song } from "../../types"
 import { useEditNotice } from "../blockActions"
 import { useStudio } from "../store"
+import { saveVelocity } from "./lanes/laneActions"
+import { addNote, deleteNotes } from "./noteActions"
 import { chooseNext, copyNotes, cutNotes, doubleNotes, glueChosen, nudge, pasteNotes, splitChosen, stretch } from "./noteKeyActions"
 import { chooseNotes, chosenNotes } from "./noteSelection"
 import { PianoController } from "./pianoController"
@@ -60,6 +62,26 @@ describe("Pfeile", () => {
     expect([noten()[0][0], schritte()]).toEqual([480, ["note_move", "note_move"]])
     s().undo(); s().undo()
     expect([noten(), [...chosenNotes()]]).toEqual([[A, B], [A]])
+  })
+  it("andere Noten sind ein neuer Schritt, auch gleich danach", () => {
+    chooseNotes("p", [A]); nudge(c, 0, 1); nudge(c, 0, 1)
+    chooseNotes("p", [B]); nudge(c, 0, 1); nudge(c, 0, 1)
+    expect(schritte()).toEqual(["note_move", "note_move"])
+    s().undo()
+    expect([noten()[0][2], noten()[1]]).toEqual([62, B])
+  })
+  it("Löschen, Ausschneiden, Anschlag und Zeichnen: Rückgängig bringt auch die Auswahl zurück", () => {
+    const wahl = () => [...chosenNotes()]
+    chooseNotes("p", [A]); deleteNotes(); expect(wahl()).toEqual([])
+    s().undo(); expect(wahl()).toEqual([A])
+    cutNotes(); s().undo(); expect(wahl()).toEqual([A])
+    const lauter: Note = [0, 480, 60, 99]
+    saveVelocity("p", { notes: [lauter, B], chosen: new Set([lauter]) })
+    expect(wahl()).toEqual([lauter])
+    s().undo(); expect(wahl()).toEqual([A])
+    s().redo(); expect(wahl()).toEqual([lauter])
+    s().undo(); addNote("p", [480, 100, 70, 100]); expect(wahl()).toEqual([[480, 100, 70, 100]])
+    s().undo(); expect(wahl()).toEqual([A])
   })
   it("am Ende hält die Gruppe auf dem Raster an, Länge ändert nur das Ende", () => {
     chooseNotes("p", [A, B])

@@ -173,6 +173,16 @@ describe("Hintergrund-Spuren", () => {
     // Durchläufe ab −240, 240, 720 und 1200. Der letzte klingt nicht mehr: Der Block endet bei 1200.
     expect(zu().map((n) => [n[0], n[1], n[2]])).toEqual([[0, 480, 52], [240, 100, 50], [480, 480, 52], [720, 100, 50], [960, 240, 52]])
   })
+  it("eigener Versatz in Schleife: Der Teil davor zeigt, was im zweiten Durchlauf dazu klingt", async () => {
+    const fremd: Note[] = [[1920, 100, 50, 80], [2820, 200, 51, 80], [2880, 100, 52, 80], [3800, 400, 53, 80]]
+    const eigen = (length: number) => ({ parts: [{ id: "a0", pattern_id: "p", tick_start: 1920, length, offset: 960, mute: false }] })
+    await neu(lied([], null, { ...andere([{ length: 7680 }], fremd, 7680), own: eigen(1920) }))
+    // Songstelle 1920 ist hier Tick 960, Songstelle 2880 Tick 0 im zweiten Durchlauf
+    const vorn = () => zu().filter((n) => n[0] < 1920).map((n) => [n[0], n[1], n[2]]).sort((x, y) => x[0] - y[0] || x[2] - y[2])
+    expect(vorn()).toEqual([[0, 140, 51], [0, 100, 52], [920, 40, 53], [960, 100, 50], [1860, 200, 51]])
+    await neu(lied([], null, { ...andere([{ length: 7680 }], fremd, 7680), own: eigen(960) }))
+    expect(vorn()).toEqual([[960, 100, 50], [1860, 200, 51]])
+  })
   it("transponiert wie zu hören, ohne stumme Blöcke, Schlagzeug nur hinter Schlagzeug", async () => {
     await neu(lied([], null, { ...andere([{}], [[0, 100, 50, 80]], BAR, { transpose: 12 }), own: { transpose: 2 } }))
     expect(zu()[0][2]).toBe(60)

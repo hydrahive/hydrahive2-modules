@@ -90,6 +90,11 @@ describe("Zurück", () => {
     const b = stepTie(muster([verschoben]), e.cursor, 240)
     expect([b.accepted, b.notes]).toEqual([false, [verschoben]])
   })
+  it("steht die Schreibstelle vor dem letzten Ton, verlängert der Bindebogen nichts", () => {
+    const e = spiele(muster(), 1440, ton(60))
+    const b = stepTie(muster(e.notes as Note[]), { ...e.cursor, tick: 960 }, 240)
+    expect([b.accepted, b.notes]).toEqual([false, e.notes])
+  })
 })
 
 describe("Pattern-Ende", () => {

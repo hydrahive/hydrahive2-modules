@@ -1,17 +1,14 @@
 // Änderungen aus den Leisten. Jede ist ein Schritt im Verlauf.
 import { eraseEvents, eventsWithin, withEvents, type LaneEdit } from "../../../edit/lanes"
-import { withNotes, type NoteEdit } from "../../../edit/noteList"
+import type { NoteEdit } from "../../../edit/noteList"
 import { editSong } from "../../blockActions"
 import { useStudio } from "../../store"
-import { chooseNotes } from "../noteSelection"
+import { change } from "../noteActions"
 import { laneOf, type LaneId } from "./laneModel"
 
 /** Die Noten sind danach neue Objekte. Eine Auswahl wandert mit. */
 export function saveVelocity(patternId: string, edit: NoteEdit): void {
-  const { song } = useStudio.getState()
-  editSong("lane_velocity", (s) => withNotes(s, patternId, edit.notes))
-  // Abgewiesen (eingefrorene Spur): Die alten Noten stehen noch da und bleiben ausgewählt.
-  if (edit.chosen.size > 0 && useStudio.getState().song !== song) chooseNotes(patternId, edit.chosen)
+  change("lane_velocity", patternId, () => edit)
 }
 
 export function saveLane(patternId: string, id: LaneId, edit: LaneEdit, erased: boolean): void {

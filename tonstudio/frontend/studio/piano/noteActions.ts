@@ -17,7 +17,8 @@ export function change(label: string, patternId: string, tool: (pattern: Pattern
   const { song } = useStudio.getState()
   const pattern = song?.patterns[patternId]
   if (!pattern) return false
-  const before = chosenNotes()
+  const own = useNoteSelection.getState()
+  const before: NoteSet = own.patternId === patternId ? own.chosen : new Set()
   let chosen: NoteSet = new Set()
   editSong(label, (s) => {
     const edit = tool(pattern)
@@ -25,7 +26,7 @@ export function change(label: string, patternId: string, tool: (pattern: Pattern
     return withNotes(s, patternId, edit.notes)
   }, merge)
   if (useStudio.getState().song === song) return false
-  if (before.size > 0) rememberChoice(pattern.notes, before)
+  rememberChoice(pattern.notes, before)
   rememberChoice(notesOf(patternId), chosen)
   chooseNotes(patternId, chosen)
   return true
@@ -45,14 +46,14 @@ export const glue = (patternId: string, notes: NoteSet): boolean => change("note
 
 /** Löscht genau diese Noten. Die übrige Auswahl bleibt. */
 export function erase(patternId: string, notes: NoteSet, label: "note_delete" | "note_cut" = "note_delete"): void {
-  editSong(label, (s) => (s.patterns[patternId] ? withNotes(s, patternId, eraseNotes(s.patterns[patternId], notes).notes) : s))
+  const chosen = chosenNotes()
+  const rest = new Set([...chosen].filter((n) => !notes.has(n)))
+  change(label, patternId, (p) => ({ notes: eraseNotes(p, notes).notes, chosen: rest }))
 }
 
 /** Die neue Note ist danach ausgewählt. */
 export function addNote(patternId: string, note: Note): void {
-  const before = notesOf(patternId)
-  editSong("note_add", (s) => withNotes(s, patternId, [...before, note]))
-  if (notesOf(patternId) !== before) chooseNotes(patternId, [note])
+  change("note_add", patternId, (p) => ({ notes: [...p.notes, note], chosen: new Set([note]) }))
 }
 
 export function deleteNotes(label?: "note_cut"): void {
