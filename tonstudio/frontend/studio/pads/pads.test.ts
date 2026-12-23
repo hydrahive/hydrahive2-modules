@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { codeLabel, firstPitch, movePads, PAD_CODES, PAD_COUNT, PAD_ORDER, touchVelocity } from "./padModel"
+import { firstPitch, movePads, PAD_CODES, PAD_COUNT, PAD_ORDER, touchVelocity } from "./padModel"
+import { codeLabel } from "./useKeyLabels"
 
 describe("16 Pads", () => {
   it("das erste Pad liegt unten links, jede Nummer kommt genau einmal vor", () => {
@@ -15,6 +16,6 @@ describe("16 Pads", () => {
     expect([touchVelocity(1), touchVelocity(0), touchVelocity(3), touchVelocity(-1)]).toEqual([127, 40, 127, 40])
   })
   it("ohne Auskunft des Browsers steht auf deutschen Tastaturen das Y unten links", () => {
-    expect([codeLabel("KeyZ", true), codeLabel("KeyZ", false), codeLabel("Digit3", true)]).toEqual(["Y", "Z", "3"])
+    expect([codeLabel("KeyZ", true), codeLabel("KeyZ", false), codeLabel("Digit3", true), codeLabel("KeyY", true), codeLabel("Semicolon", true), codeLabel("Semicolon", false)]).toEqual(["Y", "Z", "3", "Z", "Ö", ";"])
   })
 })

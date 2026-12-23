@@ -1,7 +1,7 @@
 # Tonstudio – MIDI-Songs bauen, bearbeiten und abspielen, Musik-Clips mit KI erzeugen
 
 Im Tonstudio öffnest du MIDI-Dateien, hörst sie mit eingebauten Klängen an und baust sie um: Spuren, Blöcke, Songablauf,
-Akkorde und Tempo. In der Pianorolle schreibst und änderst du einzelne Noten, im Beatcomputer baust du Schlagzeug-Muster. Außerdem lässt du kurze Musikstücke von einer KI erzeugen, lädst eigene Audiodateien hoch und sammelst alles in einer Bibliothek. Alles
+Akkorde und Tempo. In der Pianorolle schreibst und änderst du einzelne Noten, im Beatcomputer baust du Schlagzeug-Muster, und mit Klaviatur, PC-Tastatur oder MIDI-Keyboard spielst du selbst ein. Außerdem lässt du kurze Musikstücke von einer KI erzeugen, lädst eigene Audiodateien hoch und sammelst alles in einer Bibliothek. Alles
 gehört zu einem Projekt.
 
 ## So startest du
@@ -59,6 +59,37 @@ gehört zu einem Projekt.
   bei 6/8 also in Achteln.
 - **Panik** schaltet alle Töne sofort aus.
 - Wechselst du in die Bibliothek oder auf eine andere Seite, stoppt die Wiedergabe.
+
+### Einspielen
+- Gespielt und aufgenommen wird immer auf der Spur, die du in der Spurliste gewählt hast.
+- **Klaviatur:** Der Knopf mit den Tasten öffnet sie ganz unten. Du spielst mit Maus, Finger oder den Buchstaben der
+  PC-Tastatur, die passende Taste steht jeweils auf der Klaviatur. **−** und **+** wechseln die Oktave. Solange sie offen
+  ist, gehören ihr diese Buchstaben, auch die Tasten zum Teilen oder Verdoppeln von Blöcken.
+- **Aufnehmen** (oder die Taste R) startet den Song mit dem eingestellten **Vorzähler** und nimmt auf, was du spielst. Läuft
+  der Song schon, beginnt die Aufnahme sofort. Ein weiterer Klick beendet sie, der Song läuft dann weiter. Am Songende
+  hört die Aufnahme nicht auf, so geht es auch in einem leeren Song.
+- Die Noten erscheinen nach dem Beenden im Song, als ein Schritt zum Rückgängigmachen.
+- **Gespieltes übernehmen** (Uhr mit Pfeil) holt nachträglich, was du in der letzten Minute ohne Aufnahme gespielt hast. Lief
+  dabei der Song, liegt es an derselben Stelle, sonst ab dem Abspielstrich.
+- **Aufnahme einstellen** (Regler) öffnet ein Fenster. Alles darin gilt ab der nächsten Aufnahme:
+  - **Überlagern** legt Neues zu den vorhandenen Noten. **Ersetzen** löscht, worüber du spielst. **Fassungen** legt jede
+    bespielte Loop-Runde auf einen eigenen Platz A bis H, im Song liegt die letzte.
+  - **Ans Raster rücken** schiebt die Noten gleich beim Einspielen auf den Takt, je nach Stärke ganz oder ein Stück.
+  - **Ein- und Ausstieg** nimmt nur in bestimmten Takten auf.
+  - **Verzögerung ausgleichen** brauchst du, wenn Eingespieltes hörbar zu spät oder zu früh liegt, zum Beispiel mit
+    Bluetooth-Kopfhörern.
+- Im Loop hörst du beim Überlagern und Ersetzen jede Runde ab der nächsten mit.
+
+### MIDI-Geräte
+- Der Knopf mit dem Kabel öffnet **MIDI-Geräte**. Klicke auf **Geräte suchen** und erlaube den Zugriff im Browser. Das geht in
+  Chrome, Edge und Firefox über https. Safari kennt keine MIDI-Geräte. Geht es nicht, steht der Grund im Fenster.
+- **Eingang:** Ohne Auswahl spielt jedes Keyboard auf der gewählten Spur. Je Spur kannst du ein Gerät und einen Kanal festlegen.
+- **Regler lernen:** Ziel wählen, auf **Lernen** klicken und den Regler am Gerät bewegen. Er stellt danach zum Beispiel die
+  Lautstärke der gewählten Spur.
+- **Ausgang:** Die Spur spielt dann auch auf einem angeschlossenen Klangerzeuger, auf Wunsch nur dort. Eigene Samples und
+  eingefrorene Spuren klingen weiter im Studio.
+- **Takt senden (MIDI-Clock)** lässt Drum-Maschinen und Sequenzer im Tempo des Songs mitlaufen.
+- Geräte, Kanäle und gelernte Regler merkt sich dein Browser, sie stehen nicht im Song.
 
 ### Spuren und Klänge
 - **+ MIDI** und **+ Schlagzeug** legen eine leere Spur an. Ein Doppelklick auf den Namen benennt sie um.
@@ -208,7 +239,7 @@ gehört zu einem Projekt.
 ### Pads zum Anspielen
 - Die Hand in der Werkzeugzeile des Beatcomputers öffnet 16 Pads. Du spielst sie mit Maus, Finger oder Tastatur, das erste
   liegt unten links. Oben im Pad klingt es lauter als unten.
-- **−** und **+** blättern zu tieferen und höheren Klängen. Aufgenommen wird dabei nichts.
+- **−** und **+** blättern zu tieferen und höheren Klängen. Läuft eine Aufnahme, nimmt sie die Pads mit auf.
   Liegt ein eigenes Sample auf einem Klang, steht sein Name auf dem Pad.
 
 ### Tasten
@@ -217,6 +248,7 @@ gehört zu einem Projekt.
 |---|---|
 | Leertaste | Abspielen und Stopp |
 | T | Tempo tippen |
+| R | Aufnahme starten und beenden |
 | Strg+Z / Strg+Umschalt+Z oder Strg+Y | rückgängig / wiederholen |
 | Strg+A | alle sichtbaren Blöcke auswählen |
 | Strg+X / Strg+C / Strg+V | Blöcke ausschneiden, kopieren, einfügen |
@@ -269,6 +301,14 @@ Solange die **Schritt-Eingabe** offen ist:
 | Eingabe | gesammelten Akkord setzen |
 | Esc | Schritt-Eingabe beenden |
 
+Solange die **Klaviatur** offen ist, auf einer deutschen Tastatur:
+
+| Taste | Wirkung |
+|---|---|
+| A bis Ö | weiße Tasten, mit Umschalt laut |
+| W E, T Z U, O P | schwarze Tasten |
+| Y / X | eine Oktave tiefer oder höher |
+
 Solange die **Pads** offen sind und du dort oder im Raster arbeitest:
 
 | Taste | Wirkung |
@@ -280,8 +320,7 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Mit einem MIDI-Keyboard einspielen, gespielte Pads aufnehmen, Effekte und das Sichern als Audiodatei gibt
-es noch nicht. Audiospuren lassen sich noch nicht anlegen.
+Effekte und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren lassen sich noch nicht anlegen.
 
 ## Die Bibliothek
 

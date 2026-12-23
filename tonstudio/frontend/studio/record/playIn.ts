@@ -8,6 +8,8 @@ import type { PlayEvent } from "./playEvents"
 
 interface Held {
   trackId: string
+  /** Wie im Pattern */
+  pitch: number
   /** Taste im Motor, samt `transpose` der Spur. `null`: klingt (noch) nicht oder als Sample, das von selbst endet */
   key: number | null
 }
@@ -17,6 +19,14 @@ const buffers = new Map<string, readonly PlayEvent[]>()
 type Hook = (trackId: string, event: PlayEvent) => void
 let recorder: Hook | null = null
 export const attachRecorder = (hook: Hook): void => { recorder = hook }
+
+type Watcher = (trackId: string, pitch: number, down: boolean) => void
+const watchers = new Set<Watcher>()
+/** Meldet gedrückte und losgelassene Tasten, egal woher sie kommen. Liefert die Abmeldung. */
+export function watchPlayed(watcher: Watcher): () => void {
+  watchers.add(watcher)
+  return () => void watchers.delete(watcher)
+}
 
 const nameOf = (trackId: string, pitch: number) => `${pitch} ${trackId}`
 const trackOf = (id: string) => useStudio.getState().song?.tracks.find((t): t is MidiTrack => t.id === id && t.kind === "midi")
@@ -45,8 +55,9 @@ function sound(trackId: string, event: PlayEvent): void {
   }
   const name = nameOf(trackId, event.pitch)
   letGo(name)
-  const mine: Held = { trackId, key: null }
+  const mine: Held = { trackId, pitch: event.pitch, key: null }
   held.set(name, mine)
+  for (const w of watchers) w(trackId, event.pitch, true)
   if (ready) return strike(now, mine, event.pitch, event.velocity)
   // Lädt es noch, klingt der Ton danach nur, wenn die Taste dann noch gedrückt ist.
   void loadAudio().then((loaded) => { if (loaded && held.get(name) === mine) strike(loaded, mine, event.pitch, event.velocity) })
@@ -66,6 +77,7 @@ function strike({ ctx, engine, transport }: StudioAudio, mine: Held, pitch: numb
 function letGo(name: string): void {
   const old = held.get(name)
   held.delete(name)
+  if (old) for (const w of watchers) w(old.trackId, old.pitch, false)
   const now = audio()
   if (old && old.key !== null && now) now.engine.noteOff(old.trackId, old.key, now.ctx.currentTime)
 }

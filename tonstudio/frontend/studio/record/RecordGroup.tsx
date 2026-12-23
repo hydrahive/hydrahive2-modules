@@ -1,0 +1,61 @@
+import { Circle, History, Piano } from "lucide-react"
+import { useEffect } from "react"
+import { useTranslation } from "react-i18next"
+import { CockpitButton } from "@/features/cockpit/CockpitButton"
+import type { MidiTrack, Song } from "../../types"
+import { MidiWindow } from "../midi/MidiWindow"
+import { useMidiInput } from "../midi/useMidiInput"
+import { chosenTrack, useTrackChoice } from "../trackChoice"
+import { showKeys, useKeys } from "./keysModel"
+import { RecordOptions } from "./RecordOptions"
+import { captureLast, startRecording, stopRecording, useRecorder } from "./recorder"
+
+/** Die Spur, die spielt und aufnimmt: die in der Spurliste gewählte, sonst die erste */
+export function useInputTrack(song: Song): MidiTrack | null {
+  const track = chosenTrack(song, useTrackChoice((s) => s.id))
+  return track?.kind === "midi" ? track : null
+}
+
+/** Einspielen in der Transportleiste. `taken`: Gehört eine Buchstabentaste gerade jemand anderem? */
+export function RecordGroup({ song, taken }: { song: Song; taken: (target: EventTarget | null) => boolean }) {
+  const { t } = useTranslation("tonstudio")
+  const track = useInputTrack(song)
+  const { state, takes } = useRecorder()
+  const keys = useKeys((s) => s.open)
+  const on = state !== "off"
+  const id = track?.id
+  useMidiInput(id)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "KeyR" || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return
+      if (useRecorder.getState().state !== "off") stopRecording()
+      else if (id !== undefined) void startRecording(id)
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [id, taken])
+
+  const name = track?.name || t("track_unnamed")
+  const about = on ? t("record_stop_hint") : track ? t("record_hint", { name }) : t("record_no_track")
+  return (
+    <div role="group" aria-label={t("record_group")} className="flex flex-wrap items-center gap-1">
+      <CockpitButton
+        tone={on ? "danger" : "default"} disabled={!on && !track} aria-pressed={on} data-record={state} title={about} className="flex items-center gap-1.5"
+        onClick={() => { if (on) stopRecording(); else if (id !== undefined) void startRecording(id) }}
+      >
+        <Circle size={12} aria-hidden fill="currentColor" className={`text-rose-400 ${state === "recording" ? "motion-safe:animate-pulse" : ""}`} />{t("record")}
+      </CockpitButton>
+      <CockpitButton disabled={on || !track} aria-label={t("record_last")} title={t("record_last_hint", { name })} onClick={() => id !== undefined && captureLast(id)}><History size={14} aria-hidden /></CockpitButton>
+      <RecordOptions song={song} />
+      <CockpitButton disabled={!track} tone={keys ? "primary" : "default"} aria-pressed={keys} aria-label={t("keys")} title={t("keys_open_hint")} onClick={() => showKeys(!keys)}><Piano size={14} aria-hidden /></CockpitButton>
+      <MidiWindow track={track} />
+      <span role="status" className="text-xs text-rose-200">
+        {/* Sichtbar ist es am Knopf. Als Text bräche die Leiste mitten in der Aufnahme um. */}
+        {state === "recording" && <span className="sr-only">{t("record_on")}</span>}
+        {!on && takes && takes.slots.length > 0 && t("record_takes", { slots: takes.slots.join(", ") })}
+        {!on && takes && takes.dropped > 0 && ` ${t("record_dropped", { count: takes.dropped })}`}
+      </span>
+    </div>
+  )
+}

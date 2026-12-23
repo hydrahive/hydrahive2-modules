@@ -222,8 +222,8 @@ export async function loadAudio(): Promise<StudioAudio | null> {
   return session === s ? audio() : null
 }
 
-/** Uhr der Seite (`event.timeStamp`) → was gerade zu hören war, auf der Uhr des AudioContext. Legt ihn an, wenn es ihn noch nicht gibt. */
-export const heardAt = (stamp = performance.now()): number => audioTime((session ??= open(useStudio.getState().projectId)).ctx, stamp)
+/** Uhr der Seite (`event.timeStamp`) → was gerade zu hören war, auf der Uhr des AudioContext. 0, solange es ihn nicht gibt. */
+export const heardAt = (stamp = performance.now()): number => (session ? audioTime(session.ctx, stamp) : 0)
 
 /** So lange klingt ein vorgehörter Ton */
 const AUDITION_S = 0.3

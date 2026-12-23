@@ -20,6 +20,3 @@ export const PAD_ORDER: readonly number[] = Array.from({ length: PAD_COUNT }, (_
 const SOFT = 40
 /** Anschlag nach der Höhe im Pad: unten leise, oben laut. `share` 0 unten bis 1 oben */
 export const touchVelocity = (share: number): number => Math.round(SOFT + (127 - SOFT) * Math.min(1, Math.max(0, share)))
-
-/** Beschriftung ohne Auskunft des Browsers: Auf deutschen Tastaturen liegt dort das Y. */
-export const codeLabel = (code: PadCode, german: boolean): string => (code === "KeyZ" && german ? "Y" : code.slice(-1))

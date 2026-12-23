@@ -14,6 +14,7 @@ import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
+import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
@@ -62,6 +63,9 @@ const VORLAGEN: Record<string, string[]> = {
   "scale_mode_${m}": [...SCALE_MODES],
   "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
   "arp_mode_${mode}": [...ARPEGGIO_MODES],
+  "record_mode_${m}": [...RECORD_MODES],
+  "record_mode_hint_${mode}": [...RECORD_MODES],
+  "midi_state_${state}": ["off", "asking", "denied", "unsupported", "insecure"],
   "beat_lane_${k}": [...LANE_KINDS],
   "beat_lane_${kind}": [...LANE_KINDS],
   "beat_lane_hint_${k}": [...LANE_KINDS],

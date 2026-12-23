@@ -175,6 +175,9 @@ usePlayer.subscribe((now, before) => {
   if (now.state === "stopped") finish()
   else if (now.state === "playing") set({ state: "recording" })
 })
-useStudio.subscribe(({ song }) => {
+useStudio.subscribe(({ song }, { song: before }) => {
+  // Der Bereich gehört zum Song, die übrigen Einstellungen nicht.
+  if (song?.id !== before?.id && useRecorder.getState().range) set({ range: undefined })
+  if (song?.id !== before?.id && useRecorder.getState().takes) set({ takes: null })
   if (run && (song?.id !== run.songId || !midiTrack(song, run.trackId))) finish()
 })

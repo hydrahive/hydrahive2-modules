@@ -51,8 +51,10 @@ export function Field({ label, value, mixed, hint, maxLength, valid, onCommit, o
     const { key, shiftKey } = e
     const letter = key.toLowerCase()
     if (key === "Enter") commit()
-    else if (key === "Escape") setDraft(null)
-    else if (onStep && (key === "ArrowUp" || key === "ArrowDown")) {
+    else if (key === "Escape") {
+      if (draft === null) return          // nichts zu verwerfen: Esc gehört dem Fenster darum herum
+      setDraft(null)
+    } else if (onStep && (key === "ArrowUp" || key === "ArrowDown")) {
       setDraft(null)
       grab()
       onStep(key === "ArrowUp" ? 1 : -1, shiftKey)
