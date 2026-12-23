@@ -3,11 +3,11 @@
 import type { MidiEvent } from "../types"
 import type { FlatEvent, TrackEvents } from "./flatten"
 
-const CC_RESET = 121
+export const CC_RESET = 121
 /** Bankwahl und (N)RPN wirken erst in ihrer Reihenfolge, hier zählt nicht nur der letzte Wert. */
-const ORDERED = new Set([0, 32, 6, 38, 96, 97, 98, 99, 100, 101])
+export const ORDERED = new Set([0, 32, 6, 38, 96, 97, 98, 99, 100, 101])
 /** Setzt „Regler zurücksetzen“ auf Grundstellung (RP-15), frühere Werte sind damit hinfällig. */
-const RESET_BY_121 = ["bend", "pressure", ...[1, 11, 33, 43, 64, 65, 66, 67].map((cc) => `cc${cc}`)]
+export const RESET_BY_121 = ["bend", "pressure", ...[1, 11, 33, 43, 64, 65, 66, 67].map((cc) => `cc${cc}`)]
 
 /** Alle Ereignisse ab `from`. Der Stand der Regler davor steht mit der Zeit `from` am Anfang. */
 export function eventsFrom(track: TrackEvents, from: number): FlatEvent[] {

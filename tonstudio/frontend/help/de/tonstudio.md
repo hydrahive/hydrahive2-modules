@@ -1,7 +1,7 @@
-# Tonstudio – MIDI-Songs umbauen und abspielen, Musik-Clips mit KI erzeugen
+# Tonstudio – MIDI-Songs bauen, bearbeiten und abspielen, Musik-Clips mit KI erzeugen
 
 Im Tonstudio öffnest du MIDI-Dateien, hörst sie mit eingebauten Klängen an und baust sie um: Spuren, Blöcke, Songablauf,
-Akkorde und Tempo. Einzelne Noten lassen sich noch nicht bearbeiten. Außerdem lässt du kurze Musikstücke von einer KI erzeugen, lädst eigene Audiodateien hoch und sammelst alles in einer Bibliothek. Alles
+Akkorde und Tempo. In der Pianorolle schreibst und änderst du einzelne Noten. Außerdem lässt du kurze Musikstücke von einer KI erzeugen, lädst eigene Audiodateien hoch und sammelst alles in einer Bibliothek. Alles
 gehört zu einem Projekt.
 
 ## So startest du
@@ -130,10 +130,40 @@ gehört zu einem Projekt.
 - Der **Inspektor** rechts zeigt die gewählte Spur: Name, Farbe, Klang, **Transponieren**, **Anschlag** und
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
-- Das Feld **Editoren** unten hat schon Reiter für Pianorolle, Beatcomputer, Liste, Noten, Mischpult und Produzieren.
-  Die Editoren selbst kommen noch.
+- Das Feld **Editoren** unten hat Reiter für Pianorolle, Beatcomputer, Liste, Noten, Mischpult und Produzieren.
+  Bisher gibt es davon die Pianorolle.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
+
+### Pianorolle: Noten schreiben und ändern
+- Ein Doppelklick auf einen Block öffnet unten seine Noten. **Editor groß** gibt ihnen den Platz der Zeitachse dazu.
+- Ein Doppelklick auf eine freie Stelle setzt eine Note. Ziehen verschiebt sie, am Rand ändert es die Länge, mit Strg
+  entsteht eine Kopie. Mit gehaltener Alt-Taste rastet nichts ein.
+- Die Werkzeuge: **Auswählen**, **Zeichnen**, **Pinsel** (malt eine Reihe von Noten), **Radierer**, **Schere**,
+  **Kleber** und **Akkord**.
+- In der **Leiste** unter den Noten zeichnest du Anschlag, Lautstärke, Ausdruck, Haltepedal, Modulation oder
+  Tonhöhenrad: freihand, als Linie oder als Kurve.
+- **Quantisieren** rückt Noten ans Raster, auch triolisch, punktiert oder mit Swing. Dort übernimmst du auch den **Groove**
+  eines anderen Blocks oder machst Noten mit **Vermenschlichen** etwas ungenauer. Liegen danach gleiche Noten
+  aufeinander, steht es dort. Entfernt werden sie erst auf Klick.
+- **Umformen** ändert Tonhöhen, dreht die Folge um, verbindet Noten (Legato) und gleicht Längen an.
+- Diese Befehle gelten für die ausgewählten Noten, ohne Auswahl für den ganzen Block.
+- Geister-Kopien teilen sich ihre Noten: Eine Änderung gilt in allen.
+
+### Harmonie, Arpeggiator und Schritt-Eingabe
+- **Harmonie** öffnet die **Tonleiter-Hilfe**. **zeigen** dunkelt die Töne außerhalb der Tonleiter ab, **zeigen und
+  einrasten** lässt Zeichnen und Ziehen nur Töne der Leiter treffen. Hat der Song eine Tonart, gilt sie. Sonst wählst du
+  den Grundton selbst.
+- **Auf die Leiter rücken** verschiebt falsche Töne auf den nächsten passenden. **Stufe höher** und **Stufe tiefer**
+  verschieben eine Melodie, ohne die Tonart zu verlassen.
+- Im selben Fenster wählst du **Akkordart** und **Umkehrung** für das Werkzeug **Akkord**: Ein Klick in die Noten setzt
+  den ganzen Akkord, der Klick gibt den Grundton vor.
+- **Andere Spuren** zeigt blass im Hintergrund, was die übrigen Spuren zur selben Zeit spielen.
+- Der **Arpeggiator** löst Akkorde in einzelne Noten auf: aufwärts, abwärts, auf und ab, wie gespielt oder zufällig.
+- Mit der **Schritt-Eingabe** schreibst du Noten nacheinander, ohne dass etwas läuft. Klick dafür die Tasten links in der
+  Pianorolle an oder tippe die Tonnamen. Die gelbe Linie zeigt, wo die nächste Note hinkommt, ein Klick ins Lineal
+  versetzt sie. Mit **Akkord sammeln** wählst du erst mehrere Töne und setzt sie dann zusammen.
+- Bei einem Schlagzeug steht jede Taste für ein Instrument, deshalb gibt es dort keine Tonleiter.
 
 ### Tasten
 
@@ -163,13 +193,34 @@ gehört zu einem Projekt.
 | V in der Klang-Auswahl | den Klang mit dem Fokus vorhören |
 | 0 oder Entf auf einem Regler der Spur | zurück auf 0 dB oder Mitte |
 
+In der Pianorolle gelten diese Tasten für die Noten:
+
+| Taste | Wirkung |
+|---|---|
+| 1 bis 7 | Werkzeug wählen |
+| ↑ / ↓ | Noten einen Halbton verschieben, mit Umschalt eine Oktave. Beim Einrasten auf eine Tonleiter eine Stufe |
+| ← / → | Noten einen Rasterschritt verschieben, mit Strg die Länge ändern, mit Umschalt die nächste Note wählen |
+| Strg+A / Strg+X / Strg+C / Strg+V | alle auswählen, ausschneiden, kopieren, am Abspielstrich einfügen |
+| D / G / S | Noten verdoppeln, zusammenkleben, am Abspielstrich teilen |
+| Entf | ausgewählte Noten löschen |
+| B | Stift ein und aus |
+
+Solange die **Schritt-Eingabe** offen ist:
+
+| Taste | Wirkung |
+|---|---|
+| C D E F G A H (oder B) | Ton setzen, mit Umschalt einen Halbton höher. Es gilt die Oktave, die dem letzten Ton am nächsten liegt |
+| 0 / T / Rücktaste | Pause, Bindebogen, letzte Eingabe zurück |
+| ← / → | Schreibstelle versetzen |
+| Eingabe | gesammelten Akkord setzen |
+| Esc | Schritt-Eingabe beenden |
+
 Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen ist. Liegt der Fokus auf einem
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Einzelne Noten eingeben oder ändern, Schlagzeug-Muster bauen, aufnehmen, Effekte und das Sichern als Audiodatei gibt es
-noch nicht. In einem leer angelegten Song kannst du Spuren und leere Blöcke anlegen, Noten kommen bisher nur aus
-MIDI-Dateien. Audiospuren lassen sich noch nicht anlegen.
+Schlagzeug-Muster im Beatcomputer bauen, mit einem MIDI-Keyboard einspielen, Effekte und das Sichern als Audiodatei gibt
+es noch nicht. Audiospuren lassen sich noch nicht anlegen.
 
 ## Die Bibliothek
 
@@ -249,4 +300,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.6.0, 23.12.2026*
+*Stand: Tonstudio 0.7.0, 23.12.2026*

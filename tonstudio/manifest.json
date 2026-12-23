@@ -1,7 +1,7 @@
 {
   "id": "tonstudio",
   "name": "Tonstudio",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "MIDI-Songs öffnen, mit eingebauten oder eigenen Klangbänken abspielen, umbauen (Spuren, Blöcke, Songablauf, Akkorde, Tempo) und wieder sichern. Dazu Musik-Clips mit KI erzeugen (Lyria über OpenRouter), eigene Audiodateien hochladen und Songs verwalten, je Projekt. Einzelne Noten bearbeiten folgt.",
   "icon": "AudioLines",
   "nav_group": "working",

@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { BLOCK_ACTIONS, possible, runAction, type BlockAction } from "../blockActions"
-import { Menu, MenuItem, type Place } from "../Menu"
+import { openPiano } from "../lowerStore"
+import { Menu, MenuItem, MenuLine, type Place } from "../Menu"
 import { selected } from "../selection"
 import { useStudio } from "../store"
 
@@ -20,6 +21,8 @@ export function BlockMenu({ place, onClose }: { place: MenuPlace; onClose: () =>
   const enabled = (action: BlockAction) => can !== null && (action === "paste" || action === "split" || action === "glue" || action === "release" ? can[action] : can.any)
   return (
     <Menu place={place} label={t("blocks_menu")} onClose={onClose}>
+      <MenuItem disabled={!can?.any} shortcut={t("piano_open_key")} onPick={openPiano}>{t("piano_open")}</MenuItem>
+      <MenuLine />
       {BLOCK_ACTIONS.map((action) => (
         <MenuItem key={action} disabled={!enabled(action)} shortcut={t(`block_key_${action}`)} onPick={() => runAction(action, place.tick)}>
           {action === "mute" && can?.allMuted ? t("block_unmute") : t(`block_${action}`)}

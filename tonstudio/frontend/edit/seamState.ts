@@ -41,7 +41,7 @@ interface Controls {
 
 const NULL: Pair = [127, 127]
 /** Grundstellung der Regler wie im Klang-Kern (vendor/spessasynth), alle übrigen stehen auf 0 */
-const DEFAULTS = new Map<string, number>([
+export const DEFAULTS = new Map<string, number>([
   ["bend", 8192], ["cc7", 100], ["cc8", 64], ["cc10", 64], ["cc11", 127], ["cc81", 64], ["cc83", 64], ["cc91", 40],
   ...[71, 72, 73, 74, 75, 76, 77, 78].map((cc): [string, number] => [`cc${cc}`, 64]),
 ])

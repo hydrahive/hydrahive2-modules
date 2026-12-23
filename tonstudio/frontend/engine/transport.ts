@@ -109,6 +109,11 @@ export class Transport {
     if (fresh) this.scheduler.update(this.arrangement(this.events!), false)
   }
 
+  /** Wartet, bis die Klänge des zuletzt gesetzten Songs geladen sind. */
+  loaded(): Promise<void> {
+    return this.ready
+  }
+
   /** Ohne Angabe ab der letzten Position, am Songende wieder von vorn. Wartet, bis die Klänge geladen sind, zählt dann vor. */
   async play(fromTick?: number): Promise<void> {
     const run = ++this.run

@@ -13,7 +13,11 @@ vi.mock("../engine/engine", () => ({
   createEngine: (_: unknown, loadBank: typeof fake.loadBank) => {
     fake.log.push("motor")
     fake.loadBank = loadBank
-    const engine = { dispose: async () => { fake.log.push("motor weg") } }
+    const engine = {
+      dispose: async () => { fake.log.push("motor weg") },
+      noteOn: (id: string, pitch: number, velocity: number) => { fake.log.push(`an ${id} ${pitch} ${velocity}`) },
+      noteOff: (id: string, pitch: number, time: number) => { if (time > 0.1) fake.log.push(`aus ${id} ${pitch}`) },
+    }
     return new Promise((done, no) => {
       const finish = (ok: boolean) => (ok ? done(engine) : no(Object.assign(new Error("gesperrt"), { code: "audio_blocked" })))
       if (fake.hold) fake.open.push(finish)
@@ -32,6 +36,7 @@ vi.mock("../engine/transport", () => ({
       this.id = s.id
       fake.log.push(`song ${s.id} ${s.title}`)
     }
+    async loaded() {}
     setLoop(l: unknown) { if (l) fake.log.push("loop") }
     setClick() {}
     setFrozen() {}
@@ -45,7 +50,7 @@ vi.mock("../engine/transport", () => ({
 }))
 
 import type { Song } from "../types"
-import { close, play, position, seek, setLoop, stop, toggle, usePlayer } from "./player"
+import { audition, close, play, position, seek, setLoop, stop, toggle, usePlayer } from "./player"
 import { useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
@@ -58,7 +63,7 @@ const p = () => usePlayer.getState()
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
 
 beforeEach(async () => {
-  vi.stubGlobal("AudioContext", class { async resume() {} async close() { fake.log.push("kontext zu") } })
+  vi.stubGlobal("AudioContext", class { currentTime = 0; async resume() {} async close() { fake.log.push("kontext zu") } })
   zeige(null)
   close()
   await flush()
@@ -151,6 +156,25 @@ describe("Spieler", () => {
     fake.open[0](false)
     await Promise.all([first, second])
     expect(p()).toMatchObject({ state: "stopped", loading: false, error: { code: "audio_blocked" } })
+  })
+  it("Vorhören: eigener Klang der Spur, beim Laden nur der letzte Ton, nach dem Schließen keiner", async () => {
+    const song = lied("s1")
+    Object.assign(song.tracks[0], { id: "a", transpose: 12, velocity_offset: 40 })
+    zeige(song)
+    fake.hold = true
+    const first = audition("a", 60, 100)
+    const second = audition("a", 62, 100)
+    fake.open[0](true)
+    await Promise.all([first, second])
+    expect(fake.log.filter((x) => /^(an|aus|play)/.test(x))).toEqual(["an a 74 127", "aus a 74"])
+    fake.log.length = 0
+    await audition("a", 120, 100)          // mit Transponieren über 127 hinaus
+    await audition("fehlt", 60, 100)
+    const late = audition("a", 60, 100)
+    close()
+    await late
+    expect(fake.log.filter((x) => /^an/.test(x))).toEqual([])
+    expect(p().state).toBe("stopped")
   })
   it("Schließen merkt sich die Stelle", async () => {
     await play()

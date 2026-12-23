@@ -8,20 +8,27 @@ import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { BLOCK_ACTIONS } from "./studio/blockActions"
 import { GROUP_ACTIONS } from "./studio/groupActions"
-import { LOWER_TABS } from "./studio/LowerPanel"
+import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
+import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { STRIPS } from "./studio/strips"
+import { ARPEGGIO_MODES } from "./edit/arpeggio"
+import { SCALE_KINDS } from "./edit/scales"
+import { CHORD_SHAPES, SCALE_MODES } from "./studio/piano/harmony/harmonyStore"
+import { GRID_KINDS, TRANSFORMS } from "./studio/piano/noteCommands"
+import { NAMED_LANES } from "./studio/piano/lanes/laneModel"
+import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
 const QUELLEN = DATEIEN.filter(({ text }) => text.includes('useTranslation("tonstudio")'))
 /** Bezeichnungen aller Änderungen am Song, `change("…"`: Jede steht im Tooltip von Rückgängig. */
-const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong|added)\("(\w+)"/g)].map((m) => m[1]) : [])))]
+const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong|added|runNotes|change|deleteNotes|enter)\("(\w+)"/g)].map((m) => m[1]) : [])))]
 
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
@@ -41,13 +48,24 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same"],
+  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],
   "strip_edit_${spot.kind}": [...STRIPS],
   "frozen_${state}": ["ready", "working", "waiting", "memory", "failed"],
+  "transform_${what}": [...TRANSFORMS],
+  "grid_${kind}": [...GRID_KINDS],
+  "scale_kind_${kind}": [...SCALE_KINDS],
+  "scale_mode_${m}": [...SCALE_MODES],
+  "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
+  "arp_mode_${mode}": [...ARPEGGIO_MODES],
+  "lane_name_${id}": [...NAMED_LANES],
+  "lane_shape_${s}": [...LANE_SHAPES],
+  "lane_shape_hint_${s}": [...LANE_SHAPES],
   "snap_${mode}": [...SNAP_MODES],
+  "piano_tool_${name}": [...ROLL_TOOLS],
+  "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
   "lower_${id}": [...LOWER_TABS],
   "lower_${tab}": [...LOWER_TABS],
