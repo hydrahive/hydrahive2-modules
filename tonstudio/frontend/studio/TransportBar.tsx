@@ -9,6 +9,7 @@ import { songEnd } from "./facts"
 import { failureText } from "./failure"
 import { panic, position, seek, setClick, setLoop, toggle, usePlayer } from "./player"
 import { Slider } from "./Slider"
+import { tap } from "./tapTempo"
 
 const CLICK_MIN = -40
 const CLICK_MAX = 6
@@ -19,6 +20,12 @@ function spaceIsTaken(target: EventTarget | null): boolean {
   if (document.querySelector("[aria-modal='true']")) return true
   return target instanceof Element
     && target.closest("input:not([type=range]), textarea, select, button, a[href], summary, [contenteditable=true], [role=button]") !== null
+}
+
+/** Buchstaben gehören Eingabefeldern und Auswahllisten (dort springen sie zum Eintrag) */
+function letterIsTaken(target: EventTarget | null): boolean {
+  if (document.querySelector("[aria-modal='true']")) return true
+  return target instanceof Element && target.closest("input:not([type=range]), textarea, select, [contenteditable=true]") !== null
 }
 
 /** 83,45 s → 1:23.4 */
@@ -49,6 +56,15 @@ export function TransportBar({ song }: { song: Song }) {
     return () => document.removeEventListener("keydown", onSpace)
   }, [nothing])
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "t" || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || letterIsTaken(e.target)) return
+      tap(e.timeStamp)
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [])
+
   // Im Lauf ist der Taktstrich gleich wieder vorbei: einen Schlag lang gilt „zurück“ noch dem Takt davor
   const back = () => seek(barBefore(map, position(), state === "playing" ? PPQ : 0))
   const gain = `${click.gainDb.toLocaleString(i18n.language, { signDisplay: "exceptZero" })} dB`
@@ -76,6 +92,13 @@ export function TransportBar({ song }: { song: Song }) {
           <CockpitButton tone="danger" title={t("panic_hint")} onClick={panic}>{t("panic")}</CockpitButton>
         </div>
         <Position song={song} />
+        {/* Beim Drücken, nicht beim Loslassen: Das ist der Schlag. Ein Klick ohne Zeiger kommt von der Tastatur. */}
+        <CockpitButton
+          title={t("tap_hint")} onPointerDown={(e) => { if (e.button === 0) tap(e.timeStamp) }}
+          onClick={(e) => { if (e.detail === 0) tap(e.timeStamp) }}
+        >
+          {t("tap")}
+        </CockpitButton>
         <div role="group" aria-label={t("click")} className="flex items-center gap-2">
           <CockpitButton aria-pressed={click.on} tone={click.on ? "primary" : "default"} title={t("click_hint")} onClick={() => setClick({ on: !click.on })}>
             {t("click")}
