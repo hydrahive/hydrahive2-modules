@@ -57,7 +57,7 @@ function sequenceOf(held: readonly Note[], mode: ArpeggioMode, octaves: number):
 }
 
 /** Noten, die fast gleichzeitig beginnen, nach Zeit. Bei gleichem Einsatz zählt die Reihenfolge der Liste. */
-function onsets(notes: readonly Note[]): Note[][] {
+export function onsets(notes: readonly Note[]): Note[][] {
   const out: Note[][] = []
   for (const note of [...notes].sort((a, b) => a[0] - b[0])) {
     const last = out[out.length - 1]
