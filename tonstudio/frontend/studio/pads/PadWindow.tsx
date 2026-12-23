@@ -87,7 +87,7 @@ function Pads({ roll }: { roll: Roll }) {
               style={lit.has(pitch) ? { backgroundColor: roll.color, color: "#0d1420" } : undefined}
               className="flex h-14 min-w-0 flex-col justify-between rounded-[6px] border border-[rgb(var(--hh-s-rand-hover,70_97_127))] bg-[rgb(var(--hh-s-innen,17_24_39))] p-1 text-left text-[#e8eef8] outline-none hover:border-[#69d7ff]/70 focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
             >
-              <span className="line-clamp-2 text-[10px] font-bold leading-3">{name(pitch)}</span>
+              <span lang={i18n.language} className="line-clamp-2 hyphens-auto break-words text-[10px] font-bold leading-3">{name(pitch)}</span>
               <kbd aria-hidden className="self-end font-sans text-[10px] opacity-70">{labels[nr]}</kbd>
             </button>
           )
