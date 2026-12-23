@@ -30,7 +30,7 @@ export function SampleSettings({ track, pitch, pad }: { track: MidiTrack; pitch:
       <Row label="">
         <Slider
           label={t("sample_tune_slider")} value={tune} min={-TUNE_MAX} max={TUNE_MAX} step={1} reset={0} spoken={t("sample_semitones", { value: signed(tune, 2) })}
-          hint={t("zero_hint")} className="w-[230px]" onChange={(v) => setTune(id, pitch, v)}
+          hint={t("zero_hint")} className="w-[180px]" onChange={(v) => setTune(id, pitch, v)}
         />
       </Row>
       <Row label={t("sample_gain")}>

@@ -104,10 +104,9 @@ export function SampleWave({ trackId, pitch, pad, duration, locked }: Props) {
           </>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-x-3">
-        {field("start", t("sample_start"), start_s)}
-        {field("end", t("sample_end"), end_s ?? total)}
-      </div>
+      {/* Untereinander: Nebeneinander wären die Felder zu schmal für drei Nachkommastellen. */}
+      {field("start", t("sample_start"), start_s)}
+      {field("end", t("sample_end"), end_s ?? total)}
       <div className="flex gap-1">
         <CockpitButton className="px-2 py-1" aria-pressed={zoom !== null} tone={zoom ? "primary" : "default"} disabled={!data} title={t("sample_zoom_hint")} onClick={() => setZoom(zoom || !data ? null : closeUp(pad, data.duration))}>{t("sample_zoom")}</CockpitButton>
         <CockpitButton className="px-2 py-1" title={t("sample_whole_hint")} onClick={() => { setZoom(null); wholeFile(trackId, pitch) }}>{t("sample_whole")}</CockpitButton>

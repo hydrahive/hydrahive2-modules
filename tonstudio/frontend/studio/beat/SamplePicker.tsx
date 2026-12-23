@@ -57,7 +57,7 @@ export function SamplePicker({ trackId, pitch, current }: Props) {
           <CockpitButton className="px-2 py-1" onClick={() => void load(projectId)}>{t("sample_again")}</CockpitButton>
         </div>
       )}
-      <div className="flex h-44 flex-col gap-1.5 overflow-y-auto rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] p-1" style={{ scrollbarWidth: "thin" }}>
+      <div className="flex h-36 flex-col gap-1.5 overflow-y-auto rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] p-1" style={{ scrollbarWidth: "thin" }}>
         {!items && error === null && <p role="status" className="p-1">{t("sample_loading")}</p>}
         {items && groups.length === 0 && <p role="status" className="p-1">{items.length > 0 ? t("sample_none") : t("sample_empty")}</p>}
         {groups.map(({ g, list }) => (
