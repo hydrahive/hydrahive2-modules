@@ -94,7 +94,12 @@ window.run = {
     await engine.setTracks([track("neu"), ...rest]); await wait(150)
     o.t17 = engine.level("t17"); o.t2 = engine.level("t2"); o.neuStill = engine.level("neu"); o.weg = engine.level("t5")
     engine.panic(); await wait(100)
-    o.neu = (await play("neu", ["neu"])).neu
+    const ids = ["neu", ...rest.map((t) => t.id)]
+    o.danach = []
+    for (const id of ["neu", "t17", "t2"]) {
+      const { [id]: eigen, ...andere } = await play(id, ids)
+      o.danach.push([eigen, Math.max(...Object.values(andere))])
+    }
     await stop()
     return o
   },
@@ -143,6 +148,26 @@ window.run = {
     o.gmDanach = (await play("gm", ["gm"])).gm; o.eigenDanach = await halten("eigen")
     await stop()
     return o
+  },
+
+  /** Orgel hält den Ton, das Grundinstrument Klavier nicht. */
+  async bankSpaeter() {
+    const orgel = track("orgel", { program: 19 })
+    await start([orgel])
+    await engine.setTracks([orgel, track("eigen", { soundfont: EIGEN })])
+    engine.noteOn("orgel", 84, 110); await wait(200)
+    const a = engine.level("orgel"); await wait(1500)
+    const b = engine.level("orgel")
+    await stop()
+    return b / a
+  },
+
+  async ersatzklang() {
+    await start()
+    const code = await engine.setTracks([track("x", { soundfont: "f".repeat(32) })]).catch((e) => e.code)
+    const pegel = (await play("x", ["x"])).x
+    await stop()
+    return { code, pegel }
   },
 
   async instanzen(n) {

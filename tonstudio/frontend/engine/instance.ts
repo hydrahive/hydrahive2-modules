@@ -1,7 +1,7 @@
 // Eine Synth-Instanz der Bibliothek: 16 Kanäle, eigene Klangbänke. Der Summen-Ausgang bleibt unverbunden, jeder Kanal
 // geht einzeln in seinen Kanalzug.
 import type { MidiEvent } from "../types"
-import { freeOffset, patchOf, shiftBank } from "./banks"
+import { BUILTIN, freeOffset, patchOf, shiftBank } from "./banks"
 import { CHANNELS } from "./channelMap"
 import { EngineError } from "./errors"
 import type { SpessaLib } from "./library"
@@ -56,6 +56,8 @@ export class SynthInstance {
       // Eine neue Bank setzt alle Kanäle der Instanz zurück: Instrumente danach neu setzen.
       this.applied.clear()
     }
+    // Ganz ohne Bank bliebe die Instanz stumm: dann spielt die mitgelieferte als Ersatz.
+    if (failed && this.banks.size === 0 && !wanted.has(BUILTIN)) await this.loadBanks([BUILTIN], load)
     return failed
   }
 

@@ -166,7 +166,9 @@ def test_aendern_der_spurliste_stoert_klingende_nachbarn_nicht(seite):
     o = seite().evaluate("run.nachbarn()")
     print("\n", o)
     assert o["t17"] > 0.01 and o["t2"] > 0.01
-    assert o["neuStill"] < STILL and o["weg"] == 0 and o["neu"] > 0.02
+    assert o["neuStill"] < STILL and o["weg"] == 0
+    for eigen, fremd in o["danach"]:
+        assert eigen > 0.02 and fremd < STILL, "danach spielt jede Spur weiter nur auf ihrem Kanalzug"
 
 
 def test_zwei_schlagzeuge_und_melodie_auf_kanal_10(seite):
@@ -191,6 +193,15 @@ def test_eigene_klangbank_neben_der_mitgelieferten(seite):
     assert o["gm"] < 0.5 < 0.8 < o["eigen"], "Klavier klingt aus, der Sägezahn der eigenen Bank hält"
     assert o["fehler"] == "soundfont_unavailable"
     assert o["gmDanach"] > 0.02 and o["eigenDanach"] > 0.8, "fehlende Bank stört die übrigen Spuren nicht"
+
+
+def test_spaeter_geladene_klangbank_aendert_kein_instrument(seite):
+    assert seite().evaluate("run.bankSpaeter()") > 0.7, "Orgel ist zum Klavier geworden"
+
+
+def test_fehlt_die_einzige_klangbank_spielt_der_ersatzklang(seite):
+    o = seite().evaluate("run.ersatzklang()")
+    assert o["code"] == "soundfont_unavailable" and o["pegel"] > 0.02
 
 
 def test_ohne_https_gibt_es_einen_eigenen_fehlercode(seite):
