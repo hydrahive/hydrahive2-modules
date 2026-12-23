@@ -1,6 +1,6 @@
 // Merkt sich je Browser, wo man zuletzt war: Ansicht, Projekt und der offene Song je Projekt.
 const PREFIX = "tonstudio-"
-type Slot = "view" | "project" | "snap" | `song-${string}`
+type Slot = "view" | "project" | "snap" | "inspector" | "lower" | "lower-height" | "lower-tab" | `song-${string}`
 
 /** Gesperrter Speicher (privates Fenster) ist kein Fehler, dann merkt sich die Seite eben nichts. */
 export function recall(slot: Slot): string {

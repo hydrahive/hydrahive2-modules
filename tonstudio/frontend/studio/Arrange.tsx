@@ -24,8 +24,8 @@ export function Arrange({ song, onSave, player = null }: Props) {
   const [controller] = useState(() => new TimelineController())
   return (
     <><EditNotice /><CockpitPanel
-      eyebrow={t("tracks")} actions={<><AddTrack /><TimelineTools controller={controller} /></>} flush className="shrink-0 lg:min-h-0 lg:flex-1"
-      bodyClassName="overflow-x-hidden lg:grid lg:grid-cols-[480px_minmax(0,1fr)] lg:overflow-y-auto"
+      eyebrow={t("tracks")} actions={<><AddTrack /><TimelineTools controller={controller} /></>} flush className="min-w-0 flex-1 [&>header>div:last-child]:shrink [&>header>div:last-child]:flex-wrap"
+      bodyClassName="overflow-x-hidden lg:grid lg:grid-cols-[clamp(400px,36%,480px)_minmax(0,1fr)] lg:overflow-y-auto"
     >
       <div className="min-w-0 px-1 max-lg:py-2">
         <div aria-hidden className="sticky top-0 z-[2] bg-[rgb(var(--hh-s-box,23_32_48))] max-lg:hidden" style={{ height: HEAD_HEIGHT }} />

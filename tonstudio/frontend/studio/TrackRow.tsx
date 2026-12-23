@@ -8,8 +8,7 @@ import { gripAction } from "./gripKeys"
 import { InlineName } from "./InlineName"
 import type { Place } from "./Menu"
 import { Slider } from "./Slider"
-import { builtinLabel, findSound, gmLabel } from "./soundNames"
-import { BUILTIN, isMissing, useSounds } from "./soundStore"
+import { useSoundLabel } from "./soundLabel"
 import { useStudio } from "./store"
 import { ROW_HEIGHT } from "./timeline/layout"
 import type { TrackAction } from "./trackActions"
@@ -26,10 +25,13 @@ interface Props {
   onSound: (id: string) => void
   /** Der Name wird gerade geändert */
   naming: boolean
+  /** Der Inspektor zeigt diese Spur */
+  chosen: boolean
   /** Wird gerade gezogen */
   dragged: boolean
   /** Hier käme die gezogene Spur hin */
   drop: "before" | "after" | null
+  onChoose: (id: string) => void
   onGrip: (e: PointerEvent, id: string) => void
   onMenu: (id: string, place: Place) => void
   onAction: (id: string, action: TrackAction, held?: boolean) => void
@@ -54,7 +56,7 @@ const METER: CSSProperties = { transform: "scaleY(0)" }
 
 /** Eine Spur: Griff zum Sortieren, Name, Stumm, Solo, Instrument, Lautstärke und Panorama. Zeichnet nur neu, wenn sie sich selbst ändert. */
 export const TrackRow = memo(function TrackRow(props: Props) {
-  const { track, index, patterns, quietBySolo, naming, dragged, drop, onSave, onSound, onGrip, onMenu, onAction, onNaming, onName } = props
+  const { track, index, patterns, quietBySolo, naming, chosen, dragged, drop, onSave, onSound, onChoose, onGrip, onMenu, onAction, onNaming, onName } = props
   const { t, i18n } = useTranslation("tonstudio")
   const change = useStudio((s) => s.change)
   const name = track.name || t("track_unnamed")
@@ -65,20 +67,7 @@ export const TrackRow = memo(function TrackRow(props: Props) {
   const pan = side === 0 ? t("pan_center") : track.pan < 0 ? t("pan_left", { value: side }) : t("pan_right", { value: side })
   const quiet = track.mute || quietBySolo
 
-  const instrument = track.kind === "midi" ? track.instrument : null
-  const presets = useSounds((s) => (instrument ? s.presets[instrument.soundfont] : undefined))
-  const missing = useSounds((s) => instrument !== null && isMissing(s.banks, instrument.soundfont))
-  const bankName = useSounds((s) => s.banks?.find((b) => b.id === instrument?.soundfont)?.name)
-
-  const sound = () => {
-    if (!instrument) return t("sound_audio")
-    if (missing) return t("sound_missing")
-    const { soundfont, program, drums } = instrument
-    const found = findSound(presets, instrument)
-    if (soundfont !== BUILTIN) return `${found?.name || t("sound_program", { program: program + 1 })} · ${bankName ?? t("bank_own")}`
-    if (drums) return found ? `${t("sound_drums")}: ${builtinLabel(found, i18n.language)}` : t("sound_drums")
-    return found ? builtinLabel(found, i18n.language) : gmLabel(program, i18n.language)
-  }
+  const { text: sound, missing } = useSoundLabel(track)
   const amount = () => {
     const count = track.kind === "audio" ? track.clips.length : noteCount(patterns, track)
     const shown = { count, replace: { count: count.toLocaleString(i18n.language) } }
@@ -93,8 +82,10 @@ export const TrackRow = memo(function TrackRow(props: Props) {
 
   return (
     <li
-      aria-label={name} data-item={id} style={{ "--row": `${ROW_HEIGHT}px`, boxShadow: drop ? DROP[drop] : undefined } as CSSProperties}
-      className={`flex gap-2 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-innen,17_24_39))] py-1 pl-1 pr-2 lg:h-[var(--row)] lg:overflow-hidden ${dragged ? "opacity-50" : ""}`}
+      aria-label={name} data-item={id} aria-current={chosen || undefined} style={{ "--row": `${ROW_HEIGHT}px`, boxShadow: drop ? DROP[drop] : undefined } as CSSProperties}
+      className={`flex gap-2 rounded-[4px] border ${chosen ? "border-[#69d7ff]/70" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} bg-[rgb(var(--hh-s-innen,17_24_39))] py-1 pl-1 pr-2 lg:h-[var(--row)] lg:overflow-hidden ${dragged ? "opacity-50" : ""}`}
+      // Knöpfe und Regler wirken, ohne die Wahl zu ändern. Griff, Name und freie Fläche wählen die Spur.
+      onPointerDown={(e) => { if (!(e.target as Element).closest("input, button:not([data-grip])")) onChoose(id) }}
       onContextMenu={(e) => {
         e.preventDefault()
         // Menü-Taste: Es gibt keine Stelle, das Menü geht am Griff auf
@@ -105,7 +96,7 @@ export const TrackRow = memo(function TrackRow(props: Props) {
       <button
         type="button" data-grip aria-label={t("track_grip", { name })} title={t("track_grip_hint")} aria-haspopup="menu"
         className="flex w-4 shrink-0 cursor-grab touch-none justify-center rounded-[4px] outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff] active:cursor-grabbing"
-        onPointerDown={(e) => onGrip(e, id)} onClick={(e) => onMenu(id, below(e.currentTarget))} onKeyDown={gripKeys}
+        onPointerDown={(e) => onGrip(e, id)} onClick={(e) => onMenu(id, below(e.currentTarget))} onKeyDown={gripKeys} onFocus={() => onChoose(id)}
       >
         <span aria-hidden className={`h-full w-1.5 rounded-full ${quiet ? "opacity-30" : ""}`} style={{ backgroundColor: trackColor(track, index) }} />
       </button>
@@ -136,16 +127,16 @@ export const TrackRow = memo(function TrackRow(props: Props) {
           ><EllipsisVertical size={16} aria-hidden /></button>
         </div>
         <div className={`flex flex-wrap items-center justify-end gap-x-2 ${quiet ? "opacity-55" : ""}`}>
-          {instrument ? (
+          {track.kind === "midi" ? (
             <button
-              type="button" aria-label={t("sound_choose", { name, sound: sound() })} title={missing ? t("sound_missing_long") : sound()} onClick={() => onSound(id)}
+              type="button" aria-label={t("sound_choose", { name, sound })} title={missing ? t("sound_missing_long") : sound} onClick={() => onSound(id)}
               className={`min-w-0 flex-1 truncate rounded-[4px] border px-2 py-0.5 text-left text-xs ${missing
                 ? "border-rose-400/50 bg-rose-500/10 text-rose-200"
                 : "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#e8eef8] hover:border-[#69d7ff]/40"}`}
             >
-              {missing && "⚠ "}{sound()}
+              {missing && "⚠ "}{sound}
             </button>
-          ) : <span className="min-w-0 flex-1 truncate text-xs text-[#9aa7bc]">{sound()}</span>}
+          ) : <span className="min-w-0 flex-1 truncate text-xs text-[#9aa7bc]">{sound}</span>}
           <Slider
             label={t("gain", { name })} value={track.gain_db} min={GAIN_MIN} max={GAIN_MAX} step={0.5} reset={0}
             spoken={track.gain_db <= GAIN_MIN ? t("quiet_gain") : gain} shown={gain} hint={t("gain_hint")} className="w-24"

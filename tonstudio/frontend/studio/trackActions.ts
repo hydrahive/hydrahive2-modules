@@ -4,18 +4,21 @@ import { editSong } from "./blockActions"
 import { grab } from "./history"
 import { placeFor } from "./reorder"
 import { useStudio } from "./store"
+import { chooseTrack } from "./trackChoice"
 
 export const TRACK_ACTIONS = ["up", "down", "double", "ghost", "delete"] as const
 export type TrackAction = (typeof TRACK_ACTIONS)[number]
 
 const indexOf = (id: string) => useStudio.getState().song?.tracks.findIndex((t) => t.id === id) ?? -1
 
-/** Liefert die ID der neuen Spur, wenn eine entstanden ist. */
+/** Liefert die ID der neuen Spur, wenn eine entstanden ist. Sie ist dann gewählt. */
 function added(edit: () => void): string | undefined {
   const before = useStudio.getState().song
   edit()
   const { song } = useStudio.getState()
-  return before && song ? addedTracks(before, song)[0] : undefined
+  const id = before && song ? addedTracks(before, song)[0] : undefined
+  if (id) chooseTrack(id)
+  return id
 }
 
 export const newTrack = (kind: "midi" | "drums", name: string): string | undefined =>

@@ -10,6 +10,7 @@ import { midiFileName } from "./facts"
 import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
+import { Inspector } from "./Inspector"
 import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
 import { SectionFlow } from "./SectionFlow"
@@ -138,7 +139,10 @@ export function StudioView(props: StudioProps) {
           <TransportBar song={song} />
           <SongFacts key={`facts-${song.id}`} song={song} />
           <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
-          <Arrange key={song.id} song={song} onSave={save} player={player} />
+          <div key={song.id} className="flex min-h-[260px] flex-1 gap-[10px]">
+            <Arrange song={song} onSave={save} player={player} />
+            <Inspector song={song} />
+          </div>
         </>
       ) : (
         <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">

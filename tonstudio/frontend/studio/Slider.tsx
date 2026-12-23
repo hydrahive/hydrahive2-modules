@@ -13,8 +13,8 @@ interface Props {
   reset: number
   /** Wert in Worten für Vorleser */
   spoken: string
-  /** Kurzer Wert neben dem Regler */
-  shown: string
+  /** Kurzer Wert neben dem Regler. Fehlt er, steht der Wert schon in einem Feld daneben. */
+  shown?: string
   hint: string
   className: string
   onChange: (value: number) => void
@@ -32,7 +32,7 @@ export function Slider({ label, value, min, max, step, reset, spoken, shown, hin
         onKeyDown={({ code }) => { grab(); if (RESET_CODES.includes(code)) onChange(reset) }}
         className={`h-4 cursor-pointer accent-[#69d7ff] ${className}`}
       />
-      <span aria-hidden className="w-11 text-right text-[11px] tabular-nums text-[#9aa7bc]">{shown}</span>
+      {shown !== undefined && <span aria-hidden className="w-11 text-right text-[11px] tabular-nums text-[#9aa7bc]">{shown}</span>}
     </span>
   )
 }
