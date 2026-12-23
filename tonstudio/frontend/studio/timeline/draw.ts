@@ -45,6 +45,9 @@ const NOTES_PER_PX = 3
 const MIN_REPEAT_PX = 8
 /** Zeichen für Geister-Kopien vor dem Namen: zwei versetzte Kästchen */
 const SHARED_PX = 13
+/** Übersicht einer Gruppe: Rand oben und unten, größte Höhe eines Streifens */
+const OVERVIEW_PAD = 5
+const OVERVIEW_MAX = 12
 
 /** Text ab dem sichtbaren Rand, gekürzt auf den Platz */
 function label(ctx: Ctx, text: string, left: number, right: number, y: number): void {
@@ -175,6 +178,21 @@ function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
   }
 }
 
+/** Kopfzeile einer Gruppe: je Spur ein schmaler Streifen mit ihren Blöcken, in der Reihenfolge der Liste */
+function drawOverview(ctx: Ctx, view: View, members: readonly Lane[], y: number, from: number, to: number, selected: ReadonlySet<string>): void {
+  const pitch = (ROW_HEIGHT - 2 * OVERVIEW_PAD) / members.length
+  const tall = Math.max(1, Math.min(OVERVIEW_MAX, pitch - (pitch > 3 ? 1 : 0)))
+  members.forEach((lane, i) => {
+    for (const block of visibleBlocks(lane, from, to)) {
+      const left = Math.max(-1, tickToX(view, block.start))
+      const right = Math.min(view.width + 1, tickToX(view, block.end))
+      ctx.fillStyle = selected.has(block.id) ? MARK : lane.color
+      ctx.globalAlpha = lane.quiet || block.mute ? 0.7 * QUIET : 0.7
+      ctx.fillRect(left, y + OVERVIEW_PAD + i * pitch + (pitch - tall) / 2, Math.max(1, right - left - 1), tall)
+    }
+  })
+}
+
 /** Zeichnet Blöcke auf das, was schon da ist. `only`: nur diese */
 export function drawBlocks(
   ctx: Ctx, { scene, view, selected }: Pick<Picture, "scene" | "view" | "selected">, top: number, height: number, only?: ReadonlySet<string>,
@@ -185,6 +203,7 @@ export function drawBlocks(
   ctx.font = FONT
   ctx.textBaseline = "middle"
   scene.lanes.slice(first, Math.ceil((top + height) / ROW_PITCH)).forEach((lane, i) => {
+    if (lane.members && !only) drawOverview(ctx, view, lane.members, (first + i) * ROW_PITCH - top, from, to, selected)
     for (const block of visibleBlocks(lane, from, to)) {
       if (!only || only.has(block.id)) drawBlock(ctx, view, lane, block, (first + i) * ROW_PITCH - top, from, to, selected.has(block.id))
     }
@@ -202,8 +221,10 @@ export function drawLanes(ctx: Ctx, { scene, view, loop, colors, selected, area 
   const yOf = (i: number) => (first + i) * ROW_PITCH - top
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, width, height)
-  ctx.fillStyle = colors.deep
-  lanes.forEach((_, i) => ctx.fillRect(0, yOf(i), width, ROW_HEIGHT))
+  lanes.forEach((lane, i) => {
+    ctx.fillStyle = lane.members ? colors.head : colors.deep
+    ctx.fillRect(0, yOf(i), width, ROW_HEIGHT)
+  })
   for (const { tick, kind } of gridLines(scene.bars, from, to, view.scale)) {
     ctx.fillStyle = kind === "bar" ? colors.strong : colors.edge
     ctx.globalAlpha = kind === "bar" ? 0.7 : kind === "beat" ? 0.8 : 0.4

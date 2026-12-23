@@ -25,6 +25,7 @@ function isTaken(e: KeyboardEvent): boolean {
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
     || (e.key === "Delete" && inside(e.target, "input"))
     || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
+    || (e.code === "KeyG" && inside(e.target, "ul [data-grip]"))
 }
 
 /** Tasten für Blöcke. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */

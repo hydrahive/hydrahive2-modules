@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { useTranslation } from "react-i18next"
 import type { Song } from "../../types"
 import { getClip } from "../clipboard"
+import { useFolds } from "../folds"
 import { selected, useSelection } from "../selection"
 import { BlockMenu, type MenuPlace } from "./BlockMenu"
 import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./controller"
@@ -30,7 +31,8 @@ const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-
 /** Zeitachse: Taktlineal, Abschnitte und Blöcke. Regler, Titel und Klänge zeichnen hier nichts neu. */
 export const Timeline = memo(function Timeline({ song, controller, player }: Props) {
   const { t } = useTranslation("tonstudio")
-  const scene = useMemo(() => buildScene(song), [song])
+  const folds = useFolds((s) => s.ids)
+  const scene = useMemo(() => buildScene(song, folds), [song, folds])
   const root = useRef<HTMLDivElement>(null)
   const head = useRef<HTMLCanvasElement>(null)
   const ruler = useRef<HTMLDivElement>(null)
@@ -114,7 +116,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
 
   const bars = barBeat(scene.bars, scene.end - 1).bar
   const names = scene.sections.slice(0, 50).map((s) => s.name || t(`kind_${s.kind}`)).join(", ")
-  const about = t("timeline_about", { tracks: scene.lanes.length, bars })
+  const about = t("timeline_about", { tracks: song.tracks.length, bars })
   return (
     <div ref={root} role="group" aria-label={t("overview")} data-timeline onKeyDown={keys} className="relative flex min-w-0 flex-col">
       <div className="sticky top-0 z-[2] shrink-0 overflow-hidden" style={{ height: HEAD_HEIGHT }}>

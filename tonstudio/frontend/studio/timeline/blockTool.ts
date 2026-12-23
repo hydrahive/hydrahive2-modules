@@ -5,6 +5,7 @@ import { EditError } from "../../edit/errors"
 import { paintPart, type Stroke } from "../../edit/paint"
 import { addedParts, copyParts, moveParts, resizeEnd, resizeStart } from "../../edit/parts"
 import { editParts } from "../blockActions"
+import { folded } from "../folds"
 import { select, selected } from "../selection"
 import { useStudio } from "../store"
 import type { Song } from "../../types"
@@ -212,7 +213,7 @@ export class BlockTool {
     this.stroke = { at: press.tick, from, to }
     try {
       const next = paintPart(song, trackId, this.stroke)
-      this.preview = next === song ? null : { scene: buildScene(next), ids: new Set(addedParts(song, next)), copies: true }
+      this.preview = next === song ? null : { scene: buildScene(next, folded()), ids: new Set(addedParts(song, next)), copies: true }
     } catch (e) {
       if (!(e instanceof EditError)) throw e
       this.preview = null
@@ -254,7 +255,7 @@ export class BlockTool {
       const ids = selected()
       const next = apply(song, [...ids], plan, true)
       const copied = plan.kind === "copy" || plan.kind === "ghost"
-      this.preview = next === song ? null : { scene: buildScene(next), ids: copied ? new Set(addedParts(song, next)) : ids, copies: copied }
+      this.preview = next === song ? null : { scene: buildScene(next, folded()), ids: copied ? new Set(addedParts(song, next)) : ids, copies: copied }
     } catch (e) {
       if (!(e instanceof EditError)) throw e
       this.preview = null           // zu viele Blöcke: Die Meldung kommt beim Loslassen
@@ -278,10 +279,11 @@ export class BlockTool {
 
   /** So viele MIDI-Spuren liegt der Zeiger tiefer. Über einer Audiospur gilt die nächstgelegene MIDI-Spur. */
   private rows(from: number): number {
-    const midi = this.host.scene!.lanes.flatMap((l, i) => (l.midi ? [i] : []))
+    const { lanes } = this.host.scene!
+    const midi = lanes.flatMap((l, i) => (l.midi ? [i] : []))
     const row = Math.floor(this.at.y / ROW_PITCH)
     const near = midi.reduce((best, i) => (Math.abs(i - row) < Math.abs(best - row) ? i : best), from)
-    return midi.indexOf(near) - midi.indexOf(from)
+    return lanes[near].nr - lanes[from].nr
   }
 
   private hover(x: number, y: number): void {

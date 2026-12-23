@@ -3,7 +3,7 @@ import type { KeyboardEvent } from "react"
 import { focusItem, type Axis } from "./reorder"
 
 /** `back` und `on`: einen Platz nach vorn oder hinten verschieben */
-export type GripAction = "back" | "on" | "rename" | "double" | "ghost" | "delete"
+export type GripAction = "back" | "on" | "rename" | "double" | "ghost" | "delete" | "group" | "ungroup"
 
 const ARROWS = { y: ["ArrowUp", "ArrowDown"], x: ["ArrowLeft", "ArrowRight"] }
 
@@ -19,7 +19,8 @@ export function gripAction(e: KeyboardEvent<HTMLElement>, axis: Axis, index: num
     return undefined
   }
   const action = step === 0 ? "back" : step === 1 ? "on" : key === "F2" ? "rename"
-    : key === "Delete" || key === "Backspace" ? "delete" : key.toLowerCase() === "d" ? (shiftKey ? "ghost" : "double") : undefined
+    : key === "Delete" || key === "Backspace" ? "delete" : key.toLowerCase() === "d" ? (shiftKey ? "ghost" : "double")
+    : axis === "y" && key.toLowerCase() === "g" ? (shiftKey ? "ungroup" : "group") : undefined
   if (!action) return undefined
   e.preventDefault()
   // Gehalten verschiebt nur der Pfeil weiter, alles andere geschähe sonst mehrfach

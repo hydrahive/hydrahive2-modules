@@ -33,7 +33,7 @@ export const SectionFlow = memo(function SectionFlow({ sections }: { sections: S
   const { t } = useTranslation("tonstudio")
   const loop = usePlayer((s) => s.loop)
   const list = useRef<HTMLOListElement>(null)
-  const { drag, start } = useReorder(list, "x", dropSection)
+  const { drag, start } = useReorder(list, "x", (id, gap) => dropSection(id, gap))
   const { menu, naming } = useSectionMenu()
   const setNaming = (id: string | null) => useSectionMenu.setState({ naming: id })
   const openMenu = (id: string, place: Place) => useSectionMenu.setState({ menu: { id, place } })
@@ -65,6 +65,7 @@ export const SectionFlow = memo(function SectionFlow({ sections }: { sections: S
     if (action === "rename") setNaming(id)
     else if (action === "delete") act(id, e.shiftKey ? "delete" : "marker")
     else if (action === "ghost") act(id, "double")
+    else if (action === "group" || action === "ungroup") return
     else if (action) act(id, action === "back" ? "earlier" : action === "on" ? "later" : action, e.repeat)
   }
 

@@ -4,6 +4,7 @@ import { isStatePart } from "../../edit/seamState"
 import { audibleIds } from "../../engine/strip"
 import type { Part, Pattern, Section, Song, Track } from "../../types"
 import { trackColor } from "../facts"
+import { groupItem, rowsOf } from "../rows"
 import { barEnd, barStretches, type BarStretch } from "./grid"
 import { noteIndex } from "./notes"
 
@@ -23,6 +24,10 @@ export interface Lane {
   id: string
   color: string
   midi: boolean
+  /** Platz unter den MIDI-Spuren des Songs, auch eingeklappte zählen. Sonst -1 */
+  nr: number
+  /** Nur in der Kopfzeile einer Gruppe: ihre Spuren für die Übersicht. Eigene Blöcke hat sie nicht. */
+  members?: Lane[]
   /** Stumm oder still, weil eine andere Spur auf Solo steht */
   quiet: boolean
   transpose: number
@@ -33,6 +38,7 @@ export interface Lane {
 }
 
 export interface Scene {
+  /** Eine je Zeile der Spurliste */
   lanes: Lane[]
   sections: Section[]
   bars: BarStretch[]
@@ -58,15 +64,19 @@ export function sameScene(a: Song, b: Song): boolean {
     })
 }
 
-export function buildScene(song: Song): Scene {
+const OPEN: ReadonlySet<string> = new Set()
+
+/** `folded`: eingeklappte Gruppen */
+export function buildScene(song: Song, folded: ReadonlySet<string> = OPEN): Scene {
   const clock = tempoClock(song.tempo_map)
   const audible = audibleIds(song.tracks, song.groups)
   const bars = barStretches(song.signature_map)
   const users = new Map<string, number>()
   for (const t of song.tracks) if (t.kind === "midi") for (const p of t.parts) users.set(p.pattern_id, (users.get(p.pattern_id) ?? 0) + 1)
-  const lanes = song.tracks.map((track, i): Lane => {
+  let midi = 0
+  const all = song.tracks.map((track, i): Lane => {
     const lane: Lane = {
-      id: track.id, color: trackColor(track, i), midi: track.kind === "midi", quiet: !audible.has(track.id), transpose: transposeOf(track), low: 127, high: 0, blocks: [],
+      id: track.id, color: trackColor(track, i), midi: track.kind === "midi", nr: track.kind === "midi" ? midi++ : -1, quiet: !audible.has(track.id), transpose: transposeOf(track), low: 127, high: 0, blocks: [],
     }
     if (track.kind === "audio") {
       lane.blocks = track.clips.map((c) => ({
@@ -88,7 +98,15 @@ export function buildScene(song: Song): Scene {
     }
     return lane
   })
-  const last = [...lanes.flatMap((l) => l.blocks.map((b) => b.end)), ...song.sections.map((s) => s.tick_end)]
+  const lanes = rowsOf(song, folded).map((row): Lane => {
+    if (row.kind === "track") return all[row.index]
+    const members = all.slice(row.index, row.index + row.tracks.length)
+    return {
+      id: groupItem(row.group.id), color: row.group.color ?? members[0].color, midi: false, nr: -1, members, quiet: members.every((m) => m.quiet),
+      transpose: 0, low: 127, high: 0, blocks: [],
+    }
+  })
+  const last = [...all.flatMap((l) => l.blocks.map((b) => b.end)), ...song.sections.map((s) => s.tick_end)]
     .reduce((m, n) => Math.max(m, n), 0)
   return { lanes, sections: song.sections, bars, end: Math.max(barEnd(bars, last), bars[0].length * MIN_BARS) }
 }

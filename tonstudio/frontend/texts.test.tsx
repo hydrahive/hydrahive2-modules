@@ -7,6 +7,7 @@ import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { BLOCK_ACTIONS } from "./studio/blockActions"
+import { GROUP_ACTIONS } from "./studio/groupActions"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { SNAP_MODES } from "./studio/timeline/grid"
@@ -18,7 +19,7 @@ const DATEIEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync
 
 const QUELLEN = DATEIEN.filter(({ text }) => text.includes('useTranslation("tonstudio")'))
 /** Bezeichnungen aller Änderungen am Song, `change("…"`: Jede steht im Tooltip von Rückgängig. */
-const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong)\("(\w+)"/g)].map((m) => m[1]) : [])))]
+const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong|added)\("(\w+)"/g)].map((m) => m[1]) : [])))]
 
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
@@ -29,6 +30,10 @@ const VORLAGEN: Record<string, string[]> = {
   "block_key_${action}": [...BLOCK_ACTIONS],
   "track_${action}": [...TRACK_ACTIONS],
   "track_key_${action}": [...TRACK_ACTIONS],
+  "group_${action}": [...GROUP_ACTIONS],
+  "group_key_${action}": [...GROUP_ACTIONS],
+  "quiet_${quietBy}": ["solo", "group"],
+  "quiet_${quietBy}_short": ["solo", "group"],
   "section_${action}": [...SECTION_ACTIONS],
   "section_key_${action}": [...SECTION_ACTIONS],
   "kind_${kind}": [...SECTION_KINDS],
