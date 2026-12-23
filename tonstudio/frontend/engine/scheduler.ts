@@ -60,12 +60,15 @@ export class Scheduler {
     return this.line
   }
 
-  /** Spielt ab einer Stelle im Song. Gibt zurück, wann sie erklingt (Uhr des Kontexts). Läuft schon etwas, stoppt es. */
-  play(song: readonly TrackEvents[] | Arrangement, fromSecond = 0, countIn = 0): number {
+  /**
+   * Spielt ab einer Stelle im Song. Gibt zurück, wann sie erklingt (Uhr des Kontexts). Läuft schon etwas, stoppt es.
+   * `countIn`: Sekunden Vorlauf fürs Vorzählen, `notBefore`: früheste Uhrzeit.
+   */
+  play(song: readonly TrackEvents[] | Arrangement, fromSecond = 0, countIn = 0, notBefore = 0): number {
     this.stop()
     const { tracks, clock, loop, end }: Arrangement =
       "tracks" in song ? song : { tracks: song, clock: this.clock, loop: null }
-    const start = Math.max(this.ctx.currentTime + LEAD_S, this.plannedUntil + 0.01) + countIn
+    const start = Math.max(this.ctx.currentTime + LEAD_S, this.plannedUntil + 0.01, notBefore) + countIn
     this.clock = clock
     this.end = end ?? Infinity
     this.line = new Timeline(start, fromSecond, clock, loop)

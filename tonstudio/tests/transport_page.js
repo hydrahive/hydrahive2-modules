@@ -10,13 +10,15 @@ export const lied = (tracks, patterns, more = {}) => ({
   tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], key: null, chords: [], sections: [],
   patterns, tracks, master: { gain_db: 0, loudness_lufs: -14 }, lyrics: { ref: null }, score: { ref: null }, created_at: "", updated_at: "", ...more })
 
-/** Motor, Aufnahme und Transport. `log` hält fest, was der Transport meldet. */
-export async function aufbau(song) {
+/** Motor, Aufnahme und Transport. `log` hält fest, was der Transport meldet. `klick` nimmt den Klick getrennt auf. */
+export async function aufbau(song, klick) {
   const ctx = new AudioContext({ sampleRate: SR }), engine = await createEngine(ctx, loadBank)
-  const rec = await recorder(ctx, engine.output), t = new Transport(ctx, engine), log = []
+  const rec = await recorder(ctx, engine.output), log = [], ziel = klick && new GainNode(ctx)
+  const recKlick = ziel && (await recorder(ctx, ziel)), t = new Transport(ctx, engine, ziel)
+  if (klick) t.setClick(klick)
   t.subscribe((e) => log.push(e.type === "state" ? e.state : e.type))
   t.setSong(song)
-  return { ctx, engine, rec, t, log,
+  return { ctx, engine, rec, recKlick, t, log,
     bis: async (time) => { while (ctx.currentTime < time) await wait(5) },
     ende: async () => { t.dispose(); await engine.dispose(); await ctx.close() } }
 }
