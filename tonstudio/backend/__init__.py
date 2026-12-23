@@ -1,6 +1,6 @@
 """Tonstudio — Songs mit KI erzeugen, arrangieren, mischen (SPEC.md).
 
-M1: Songs (Format hydrahive.song v1, Versionen, Papierkorb), Bibliothek (eigene Clips + Projekt-Audio + Upload),
+M1: Songs (Format hydrahive.song v2, Versionen, Papierkorb), Bibliothek (eigene Clips + Projekt-Audio + Upload),
 Clips erzeugen über austauschbare Anbieter (providers/, erster Adapter: Lyria über OpenRouter).
 """
 from __future__ import annotations

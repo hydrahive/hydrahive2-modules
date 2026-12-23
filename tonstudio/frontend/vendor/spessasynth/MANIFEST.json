@@ -1,0 +1,67 @@
+{
+  "packages": {
+    "spessasynth_lib": {
+      "version": "4.4.13",
+      "license": "Apache-2.0",
+      "dir": "lib",
+      "source": "https://registry.npmjs.org/spessasynth_lib/-/spessasynth_lib-4.4.13.tgz",
+      "integrity": "sha512-8VYCqSBAsX10dq92P/RtaEgJgHkfpnYjz9M5AI/nWrYUotCEpDFj8rolKzGQ50eNmMOSoeCFs+FjsLNcIay1Tg=="
+    },
+    "spessasynth_core": {
+      "version": "4.4.16",
+      "license": "Apache-2.0",
+      "dir": "core",
+      "source": "https://registry.npmjs.org/spessasynth_core/-/spessasynth_core-4.4.16.tgz",
+      "integrity": "sha512-2/wq9pcn5ER2/wQxVThX6ARBjL3saMR5SSSD5pGyf5huU/ywbqTRpMWTpNgAtnLtR81OebBQRmInHQZWU2dsSg=="
+    },
+    "stb-vorbis": {
+      "version": "0.0.8",
+      "license": "Apache-2.0",
+      "dir": "stb-vorbis",
+      "source": "https://registry.npmjs.org/stb-vorbis/-/stb-vorbis-0.0.8.tgz",
+      "integrity": "sha512-Ie2aMUt/su9FkfDefNy0Zmbx1U3/UO8MQU0vpdPfrymgGL4DaWXt17aT6KX7ZjrpLHicij4x+e3pTtGQEP3duw=="
+    },
+    "fflate": {
+      "version": "0.8.3",
+      "license": "MIT",
+      "dir": "fflate",
+      "source": "https://registry.npmjs.org/fflate/-/fflate-0.8.3.tgz",
+      "integrity": "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
+    }
+  },
+  "changed": {
+    "lib/index.js": {
+      "original_sha256": "d79ab387c31e238c68ee991afc4d58dde711fdaaa108c257f45282971e1d2ec8",
+      "imports": {
+        "\"spessasynth_core\"": "\"../core/index.js\""
+      }
+    },
+    "lib/index.d.ts": {
+      "original_sha256": "ef6f4e9ea35e668922c566326222a6ffdb1eeaee0326c052712b555a497c3110",
+      "imports": {
+        "\"spessasynth_core\"": "\"../core/index.js\""
+      }
+    },
+    "core/index.js": {
+      "original_sha256": "b243c2f52da92614142b1e10441c1f6d4ebd83ea85b1c472e382d81fc6446a62",
+      "imports": {
+        "\"stb-vorbis\"": "\"../stb-vorbis/index.js\"",
+        "\"fflate\"": "\"../fflate/browser.js\""
+      }
+    }
+  },
+  "files": {
+    "lib/index.js": "cc9cc1633cb10c319654c4296f3fc3c7cd01f59dc9879d7485a16a6ef30f01a7",
+    "lib/index.d.ts": "112a9d147dda2fcb41f3b90a2659e66fd2f3664e0e9b7d3053a5247ae8611110",
+    "lib/spessasynth_processor.min.js": "756740905886bf994faa2232fd22715899f63ddae619e2ac7bf42bd31d232655",
+    "lib/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "core/index.js": "4ec117a55dc3f8d0bfe7fb2dfc574b579805503f1d52fc69449af663a0d4ea95",
+    "core/index.d.ts": "d6c00f8147b447dfe59626566fb5542a4cd47f7f69fb718fec8b371c4bc8b1dd",
+    "core/rolldown-runtime-D8jQpDG7.js": "a83931411698d3bbecc61f7d68f11b1653219778388942ccee581b460e5417ba",
+    "core/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "stb-vorbis/index.js": "a8f0833c061aa71a71dd03f26151790e4ddf38d3c07db6ef7f9cc0a9c8ab0c1e",
+    "stb-vorbis/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "fflate/browser.js": "b7ca4450b19559a1d50eb381adcee94b82449674be4cd17789d9beba7e6122a1",
+    "fflate/LICENSE": "0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551"
+  }
+}

@@ -10,7 +10,11 @@ import { errText, registerTonstudioErrors } from "./errors"
 import { GenerateDialog } from "./GenerateDialog"
 import { Library } from "./Library"
 import { SongList } from "./SongList"
+import { registerTonstudioTexts } from "./texts"
 import type { LibraryItem, SongSummary } from "./types"
+
+// Beim Laden der Seite, also vor ihrem ersten Rendern.
+registerTonstudioTexts()
 
 /** Tonstudio M1 als Cockpit-Seite (nav cockpit:true → der Kern rendert ohne Theme-Rahmen, das Gerüst kommt von hier:
  *  CockpitShell + CockpitTopbar + Raster links/Mitte/rechts wie Projekt-Cockpit). Zeitachse/Mixdown folgen in M2. */

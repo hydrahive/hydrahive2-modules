@@ -85,8 +85,9 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
 - Ist ein Block länger als sein Pattern, wiederholt es sich.
 - `bpm` und `time_signature` aus v1 bleiben als Anzeige-Werte und folgen dem ersten Eintrag der Karten.
 - Anheben von v1: Tempo-Karte aus `bpm` (sonst 120), Sekunden der Abschnitte werden in Ticks umgerechnet, Spuren
-  bekommen `kind: "audio"`. Der v1-Stand bleibt als Version liegen.
-- Grenzen: 64 Spuren, 100.000 Noten je Song, 2.000 Blöcke. Darüber eine klare Meldung statt eines trägen Studios.
+  bekommen `kind: "audio"`. Doppelte Spur-IDs werden eindeutig (`t`, `t-2`), v2 lehnt sie ab. Der v1-Stand bleibt als
+  Version liegen.
+- Grenzen: 64 Spuren, 100.000 Noten, 200.000 Ereignisse und 2.000 Blöcke je Song, je 20.000 Akkorde, Tempo- und Taktwechsel, je 5.000 Patterns und Clips, 4 MB für Effekte, Automation, Liedtext und Noten zusammen, 16 MB je Anfrage. Darüber eine klare Meldung statt eines trägen Studios.
 - **Versionen ausdünnen:** Automatisches Speichern erzeugt viele Stände. Behalten werden die letzten 50, dazu einer je
   Tag und jeder von Hand benannte Stand.
 - **Notenvorlage aus Teil 1 (§5.4):** Importierte MIDI-Dateien liegen unverändert unter `scores/`, der Song merkt sich die Herkunft.

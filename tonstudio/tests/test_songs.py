@@ -1,4 +1,4 @@
-"""Song-Format v1 und Speicherung (SPEC.md §4, §5.1)."""
+"""Song-Format und Speicherung (SPEC.md §4, §5.1). Format v2 im Einzelnen: test_song_model_v2.py."""
 from __future__ import annotations
 
 import json
@@ -27,7 +27,7 @@ def test_clip_und_spurfelder_heissen_wie_im_videoeditor():
 
 def test_neuer_song_hat_format_und_version_eins():
     s = _songs().create(PROJECT_ID, {"title": "Die Klans V"})
-    assert s["format"] == "hydrahive.song" and s["format_version"] == 1
+    assert s["format"] == "hydrahive.song" and s["format_version"] == 2
     assert s["version"] == 1 and s["title"] == "Die Klans V"
     assert s["tracks"] == [] and s["sections"] == []
     assert s["lyrics"] == {"ref": None} and s["score"] == {"ref": None}
@@ -68,7 +68,7 @@ def test_speichern_erhoeht_version_und_legt_schnappschuss_an(ws):
     assert s2["version"] == 2 and s2["bpm"] == 132
     snaps = sorted((ws / "tonstudio" / "songs" / s["id"] / "versions").iterdir())
     assert [p.name for p in snaps] == ["1.json"]
-    assert json.loads(snaps[0].read_text())["bpm"] is None
+    assert json.loads(snaps[0].read_text())["bpm"] == 120    # v2: ohne Angabe 120
 
 
 def test_veraltete_version_gibt_konflikt():
