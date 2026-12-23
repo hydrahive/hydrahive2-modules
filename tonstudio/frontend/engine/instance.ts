@@ -10,6 +10,13 @@ import type { EngineTrack, LoadBank } from "./types"
 type Synth = InstanceType<SpessaLib["WorkletSynthesizer"]>
 type Controller = Parameters<Synth["controllerChange"]>[1]
 
+/** Noten, die gerade erst fällig waren, kann der Worklet noch vor sich haben. So lange zählen sie als geplant. */
+const JUST_DUE_S = 0.05
+/** „Ton aus“ für solche Noten: sicher hinter ihnen und vor dem frühesten Neustart (0,1 s Vorlauf) */
+const AFTER_DUE_S = 0.02
+/** Etwas mehr als ein Rechenblock des Worklets (128 Werte) */
+const BLOCK_S = 0.005
+
 const CC_BANK = 0
 const CC_SOUND_OFF = 120
 const CC_RESET = 121
@@ -135,7 +142,7 @@ export class SynthInstance {
   noteOn(channel: number, pitch: number, velocity: number, time: number): void {
     const now = this.synth.currentTime
     if (time > now) {
-      if (this.planned.length >= 512) this.planned = this.planned.filter((p) => p.time > now)
+      if (this.planned.length >= 512) this.planned = this.planned.filter((p) => p.time > now - JUST_DUE_S)
       this.planned.push({ channel, time })
     }
     this.synth.noteOn(channel, pitch, velocity, { time })
@@ -170,9 +177,15 @@ export class SynthInstance {
     this.cc(channel, CC_SOUND_OFF, 0)
     this.cc(channel, CC_RESET, 0)
     const now = this.synth.currentTime
-    for (const p of this.planned) {
-      if (p.channel === channel && p.time > now) this.cc(channel, CC_SOUND_OFF, 0, p.time)
+    const times = this.planned.filter((p) => p.channel === channel && p.time > now - JUST_DUE_S).map((p) => p.time)
+    // Kommt ein „Ton aus“ erst an, wenn es schon fällig ist, wirkt es sofort und überholt die Note, die noch in der
+    // Warteschlange steht. Deshalb folgt jeder Note ein zweites, das sicher hinter ihr liegt.
+    for (const time of times) {
+      if (time <= now) continue
+      this.cc(channel, CC_SOUND_OFF, 0, time)
+      this.cc(channel, CC_SOUND_OFF, 0, time + BLOCK_S)
     }
+    if (times.some((time) => time <= now)) this.cc(channel, CC_SOUND_OFF, 0, now + AFTER_DUE_S)
     this.planned = this.planned.filter((p) => p.channel !== channel)
   }
 

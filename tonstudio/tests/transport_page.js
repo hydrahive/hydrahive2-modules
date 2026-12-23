@@ -25,13 +25,13 @@ const nullpunkt = (ctx, t) => {
   const now = ctx.currentTime
   return now - t.position() / TPS
 }
-async function start(a, tick) {
+export async function start(a, tick) {
   await a.t.play(tick)
   while (a.t.position() <= tick) await wait(2)
   return nullpunkt(a.ctx, a.t) + tick / TPS
 }
 /** Alle Einsätze: Der Pegel springt nach Stille wieder an. */
-function einsaetze([l, r], schwelle = 0.004) {
+export function einsaetze([l, r], schwelle = 0.004) {
   const d = mono([l, r]), out = []
   let still = 1e9
   for (let i = 0; i < d.length; i++) {
@@ -42,7 +42,7 @@ function einsaetze([l, r], schwelle = 0.004) {
   return out
 }
 /** Sekunden nach `ab`, bis zuletzt etwas über -60 dB lag. Der Ausschnitt beginnt 0,1 s früher, negativ heißt: schon davor still. */
-function verklungen(rec, ab, dauer) {
+export function verklungen(rec, ab, dauer) {
   const letzter = (d) => { let i = d.length - 1; while (i >= 0 && Math.abs(d[i]) < 0.001) i--; return (i + 1) / SR - 0.1 }
   return Math.max(...rec.cut(ab - 0.1, dauer + 0.1).map(letzter))
 }

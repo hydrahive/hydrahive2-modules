@@ -55,3 +55,112 @@ def test_songende_und_abgebrochener_start(seite):  # noqa: F811
     assert o["wieder"] == 0
     assert o["abgebrochen"] == "stopped"
     assert o["log"] == ["playing", "stopped", "end", "playing", "stopped"]
+
+
+def _live(seite, ruf: str):  # noqa: F811
+    o = seite(path="live").evaluate(f"run.{ruf}")
+    print("\n", ruf, o)
+    return o
+
+
+def _unveraendert(spur: dict) -> None:
+    assert spur["pegel"] > 0.01
+    assert max(abs(spur["vor"]), abs(spur["nach"])) < 0.5, "die andere Spur spielt weiter wie im Render"
+    assert spur["ab"] == 0, "ohne Einbruch"
+
+
+def test_stumm_und_wieder_an_im_lauf(seite):  # noqa: F811
+    o = _live(seite, "stumm()")
+    print(f"Stumm wirkt nach {o['a']['ab']} ms")
+    assert abs(o["a"]["vor"]) < 0.5 and o["a"]["nach"] < -60 and o["a"]["ab"] <= 100
+    _unveraendert(o["b"])
+    o = _live(seite, "wieder_an()")
+    print(f"Wieder an nach {o['a']['ab']} ms, mitten im gehaltenen Ton")
+    assert o["a"]["vor"] < -60 and abs(o["a"]["nach"]) < 0.5 and o["a"]["ab"] <= 100
+
+
+def test_solo_im_lauf(seite):  # noqa: F811
+    o = _live(seite, "solo()")
+    print(f"Solo wirkt nach {o['a']['ab']} ms")
+    assert abs(o["a"]["vor"]) < 0.5 and o["a"]["nach"] < -60 and o["a"]["ab"] <= 100
+    _unveraendert(o["b"])
+
+
+def test_lautstaerke_im_lauf(seite):  # noqa: F811
+    o = _live(seite, "lautstaerke()")
+    print(f"-12 dB: gemessen {o['a']['nach'] - o['a']['vor']:.2f} dB nach {o['a']['ab']} ms")
+    assert o["a"]["nach"] - o["a"]["vor"] == pytest.approx(-12, abs=0.5) and o["a"]["ab"] <= 100
+    _unveraendert(o["b"])
+
+
+@pytest.mark.parametrize("s", [1.1, 1.93])
+def test_instrumentwechsel_im_lauf(seite, s):  # noqa: F811
+    """Bei 1,93 s ist die Grundstellung für den Loop-Punkt bei 2 s schon geplant."""
+    noten = _live(seite, f"instrument({s})")["noten"]
+    vor, nach = [n for n in noten if n["ms"] < -250], [n for n in noten if n["ms"] > 20]
+    print(f"Erste Note mit neuem Klang {nach[0]['ms']:.0f} ms nach der Änderung")
+    assert all(n["alt"] > 0.9 > n["neu"] for n in vor)
+    assert all(n["neu"] > 0.9 > n["alt"] for n in nach), "ab der nächsten Note, auch nach dem Loop-Punkt"
+
+
+def test_verschobene_note_im_lauf(seite):  # noqa: F811
+    o = _live(seite, "note()")
+    assert len(o["zeiten"]) == 2, "an der alten Stelle bleibt es still"
+    daneben = (o["zeiten"][1] - o["zeiten"][0] - o["ziel"]) * 1000
+    print(f"Note {(o['ziel'] - o['ruf']) * 1000:.0f} ms nach der Änderung gespielt, {daneben:+.2f} ms daneben")
+    assert abs(daneben) <= 3
+
+
+@pytest.mark.parametrize("loop", ["false", "true"])
+def test_tempowechsel_im_lauf(seite, loop):  # noqa: F811
+    o = _live(seite, f"tempo({loop})")
+    z = [t - o["zeiten"][0] for t in o["zeiten"]]
+    i = next(k for k, t in enumerate(z) if t > o["ruf"])
+    # Zwischen z[i-1] und z[i] liegt ein Viertel: x Sekunden im alten Tempo, der Rest doppelt so schnell
+    x = 2 * (z[i] - z[i - 1]) - 0.5
+    reaktion = (z[i - 1] + x - o["ruf"]) * 1000
+    print(f"Neues Tempo nach {reaktion:.0f} ms")
+    assert 100 < reaktion < 170, "nach der Vorausschau, ohne Sprung in der Songstelle"
+    assert [b - a for a, b in zip(z[:i - 1], z[1:i], strict=True)] == pytest.approx([0.5] * (i - 1), abs=0.003)
+    danach = [b - a for a, b in zip(z[i:], z[i + 1:], strict=False)]
+    assert len(danach) >= 5 and danach == pytest.approx([0.25] * len(danach), abs=0.003)
+    assert abs(o["sprung"]) < 10
+
+
+def test_geloeschte_und_neue_spur_im_lauf(seite):  # noqa: F811
+    o = _live(seite, "spuren()")
+    print(f"Gelöschte Spur still nach {o['weg'] * 1000:.0f} ms, neue zuerst nach {o['neu'][0] * 1000:.0f} ms zu hören")
+    assert o["vor"] > 0.01 and -0.03 < o["weg"] < 0.1
+    assert o["neu"][0] < 0.45, "die nächste Note hinter der Vorausschau"
+    raster = [((t + o["ruf"]) % 0.25) for t in o["neu"]]
+    assert max(raster) - min(raster) < 0.003 and max(raster) < 0.03, "im Takt des laufenden Songs"
+
+
+def test_anderer_song_im_lauf(seite):  # noqa: F811
+    o = _live(seite, "anderer()")
+    print(f"Still {o['still'] * 1000:.0f} ms nach dem Wechsel")
+    assert o["vor"] > 0.01 and -0.06 < o["still"] < 0.1
+    assert o["state"] == "stopped" and o["position"] == 0
+    cent = 1200 * math.log2(o["ton"] / 659.26)
+    assert abs((cent + 600) % 1200 - 600) < 40, "danach klingt nur der neue Song"
+    assert o["log"] == ["playing", "stopped", "playing", "stopped"]
+
+
+def test_neue_klangbank_und_schnelle_reglerzuege_im_lauf(seite):  # noqa: F811
+    p = _live(seite, "klangbank()")["pegel"]
+    assert max(map(abs, p[1:4])) < 1
+    assert p[-4:] == pytest.approx([-6] * 4, abs=1), "letzter Reglerzug gilt, CC 7 aus dem Song steht wieder"
+
+
+def test_panic(seite):  # noqa: F811
+    o = _live(seite, "panic()")
+    print(f"Still {o['still'] * 1000:.0f} ms nach panic(), von Hand gespielte Note {o['still2'] * 1000:.0f} ms")
+    assert o["state"] == "stopped" and o["position"] == pytest.approx(o["soll"], abs=15)
+    assert -0.03 < o["still"] < 0.1
+    assert o["von_hand"] > 0.01 and -0.03 < o["still2"] < 0.1
+    assert o["log"] == ["playing", "stopped"]
+
+
+def test_note_im_augenblick_des_stopps_haengt_nicht(seite):  # noqa: F811
+    rest = _live(seite, "augenblick()")["rest"]
+    assert max(rest) < 0.0001, f"{sum(r > 0.0001 for r in rest)} von {len(rest)} Stopps lassen einen Ton hängen"
