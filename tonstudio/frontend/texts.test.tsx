@@ -35,7 +35,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["split", "glue", "release", "section", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_same"],
+  "edit_hint_${hint}": ["split", "glue", "release", "section", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],

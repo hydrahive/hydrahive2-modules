@@ -146,6 +146,9 @@ describe("Akkorde erkennen", () => {
     const vorher = song()
     findChords({ per: "half", from: 10 * BAR, to: 12 * BAR })
     expect([hinweis(), song() === vorher]).toEqual(["chords_none", true])
+    s().change("x", (x) => ({ ...x, chords: [], patterns: { p: { ...x.patterns.p, notes: [[0, 240, 60, 90]] } } }))
+    findChords({ per: "bar" })
+    expect([hinweis(), labels()]).toEqual(["chords_unclear", ["x"]])
   })
 })
 

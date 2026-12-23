@@ -52,7 +52,9 @@ export function StripBar({ controller, cursor }: { controller: TimelineControlle
     e.preventDefault()
     const r = e.currentTarget.getBoundingClientRect()
     // Menü-Taste oder Umschalt+F10: Es gibt keine Stelle, es gilt der ausgewählte Eintrag oder die Abspielstelle.
-    const byKeys = e.button !== 2 && !(e.nativeEvent as globalThis.PointerEvent).pointerType
+    // Chromium meldet sie mit Knopf −1 und der Zeigerart „mouse“, andere Browser ohne Zeigerart.
+    const { pointerType } = e.nativeEvent as globalThis.PointerEvent
+    const byKeys = pointerType !== "touch" && (e.button < 0 || (e.button !== 2 && !pointerType))
     const own = selected?.kind === kind && song && pointAt(song, selected) ? selected : null
     const spot = byKeys ? own : strips.hit(kind, at(e))
     const tick = spot?.tick ?? (byKeys ? controller.snapAt(controller.splitTick()).tick : strips.tickAt(at(e)))

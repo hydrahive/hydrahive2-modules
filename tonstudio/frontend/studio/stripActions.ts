@@ -139,16 +139,23 @@ export function toggleRamp(tick: number): void {
   afterTempo(before)
 }
 
+/** Nichts Neues gefunden: Klingt dort nichts, ist es kein eindeutiger Akkord, oder steht schon alles da? */
+function whyNothing(song: Song, options: DetectOptions): EditHint {
+  // Ein Platzhalter wird nur ersetzt, wenn im Bereich Noten klingen.
+  const probe = { ...song, chords: [{ tick: Math.max(0, Math.round(options.from ?? 0)), name: "?" }] }
+  if (detectChords(probe, { ...options, overwrite: true }) === probe) return "chords_none"
+  return detectChords({ ...song, chords: [] }, options).chords.some((c) => c.name !== NO_CHORD) ? "chords_same" : "chords_unclear"
+}
+
 export function findChords(options: DetectOptions): void {
   const before = current()
   if (!before) return
-  let heard = true
+  let why: EditHint = "chords_same"
   editSong("chord_detect", (s) => {
     const next = detectChords(s, options)
-    // Nichts Neues: Klingt dort nichts, oder steht schon alles da?
-    if (next === s) heard = detectChords({ ...s, chords: [] }, options).chords.length > 0
+    if (next === s) why = whyNothing(s, options)
     return next
   })
   if (current() !== before) pick("chords", null)
-  else if (useEditNotice.getState().error === null) hint(heard ? "chords_same" : "chords_none")
+  else if (useEditNotice.getState().error === null) hint(why)
 }

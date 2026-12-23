@@ -9,7 +9,7 @@ import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
 export type EditHint = "split" | "glue" | "release" | "section"
-  | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_same"
+  | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_unclear" | "chords_same"
 interface Notice {
   error: unknown
   hint: EditHint | null
