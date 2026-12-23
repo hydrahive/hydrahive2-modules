@@ -95,7 +95,7 @@ export const outweighs = (a: Note, b: Note) => a[1] > b[1] || (a[1] === b[1] && 
  */
 export function addNote(pattern: Pattern, note: Note): NoteEdit {
   if (![note[0], note[1], note[2], note[3]].every(Number.isFinite)) return unchanged(pattern, new Set())
-  const [tick, pitch] = [whole(note[0]), whole(note[2])]
+  const [tick, pitch] = [whole(note[0]) || 0, whole(note[2]) || 0]      // nie −0
   if (tick < 0 || tick >= pattern.length || pitch < 0 || pitch > TOP_PITCH) return unchanged(pattern, new Set())
   const there = pattern.notes.find((n) => n[0] === tick && n[2] === pitch)
   if (there) return { notes: pattern.notes, chosen: new Set([there]) }
@@ -183,7 +183,7 @@ export function glueNotes(pattern: Pattern, chosen: NoteSet): NoteEdit {
 export function brushNotes(pattern: Pattern, stroke: BrushStroke): NoteEdit {
   const none = unchanged(pattern, new Set())
   if (![stroke.from, stroke.to, stroke.pitch, stroke.step, stroke.length, stroke.velocity].every(Number.isFinite)) return none
-  const [from, to, pitch] = [whole(stroke.from), whole(stroke.to), whole(stroke.pitch)]
+  const [from, to, pitch] = [whole(stroke.from), whole(stroke.to), whole(stroke.pitch) || 0]
   if (pitch < 0 || pitch > TOP_PITCH) return none
   const step = Math.max(1, whole(stroke.step))
   // Felder zählen ab `from`: nach rechts, solange sie vor `to` beginnen, nach links, solange sie nach `to` enden.

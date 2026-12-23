@@ -26,6 +26,7 @@ describe("Zeichnen und Löschen", () => {
   })
   it("rundet, hält Länge und Anschlag im Bereich", () => {
     expect(addNote(P, [959.6, 0, 62, 0]).notes.at(-1)).toEqual([960, 1, 62, 1])
+    expect(addNote(P, [-0.4, 9, -0.4, 9]).notes.at(-1)).toEqual([0, 9, 0, 9])
     expect(addNote(P, [1919, 5000, 127, 200]).notes.at(-1)).toEqual([1919, 5000, 127, 127])
   })
   it("außerhalb geschieht nichts, auf demselben Ton wird der vorhandene ausgewählt", () => {
