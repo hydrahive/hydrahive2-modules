@@ -18,8 +18,11 @@ const audio = { id: "x", kind: "audio", clips: [] } as unknown as Track
 const lied = (patterns: Song["patterns"], ...tracks: Track[]) =>
   ({ title: "T", tempo_map: [{ tick: 0, bpm: 120 }, { tick: 3000, bpm: 90 }], signature_map: [], chords: [], sections: [], patterns, tracks }) as unknown as Song
 
-/** Vier Viertel, die letzte Note ragt über das Pattern hinaus, dazu Bank vor Programm am selben Tick */
-const P = pat(1920, [[0, 400, 60, 100], [480, 960, 62, 90], [960, 100, 64, 80, { p: 0.5 }], [1440, 900, 65, 70]],
+/**
+ * Vier Viertel, die letzte Note ragt über das Pattern hinaus, dazu Bank vor Programm am selben Tick.
+ * Der Zusatz muss mitkommen. Er würfelt nicht: Kopien und geklebte Blöcke fallen neu.
+ */
+const P = pat(1920, [[0, 400, 60, 100], [480, 960, 62, 90], [960, 100, 64, 80, { p: 1 }], [1440, 900, 65, 70]],
   [[0, "cc", 7, 90], [960, "cc", 0, 8], [960, "program", 5], [1700, "bend", 9000]])
 const Q = pat(960, [[0, 480, 40, 100], [500, 100, 41, 100]])
 const teile = (s: Song, spurId = "a") => (s.tracks.find((t) => t.id === spurId) as MidiTrack).parts
@@ -109,7 +112,7 @@ describe("Teilen und Kleben", () => {
     const n = glueParts(s, ["b1", "b2", "b3", "b4"])
     expect(kurz(n)).toEqual([["b1", "p1", 480, 6020, 0]])
     expect(klang(n)).toEqual(klang(s))
-    expect([n.patterns.p1.name, n.patterns.p1.notes.filter((x) => x[4])]).toEqual(["P1920", [[260, 100, 64, 80, { p: 0.5 }], [2180, 100, 64, 80, { p: 0.5 }]]])
+    expect([n.patterns.p1.name, n.patterns.p1.notes.filter((x) => x[4])]).toEqual(["P1920", [[260, 100, 64, 80, { p: 1 }], [2180, 100, 64, 80, { p: 1 }]]])
     expect([n.patterns.p, n.tracks[1]]).toEqual([P, s.tracks[1]])
     expect(n.tracks[1]).toBe(s.tracks[1])
     expect(P.notes[0]).toEqual([0, 400, 60, 100])
@@ -156,7 +159,7 @@ describe("Kopien", () => {
     const n = releaseParts(s, rechts)
     expect(klang(n)).toEqual(klang(s))
     expect(teile(n)[1]).toMatchObject({ offset: 0, length: 1440 })
-    expect(n.patterns.p1).toMatchObject({ length: 1440, notes: [[0, 960, 62, 90], [480, 100, 64, 80, { p: 0.5 }], [960, 480, 65, 70]] })
+    expect(n.patterns.p1).toMatchObject({ length: 1440, notes: [[0, 960, 62, 90], [480, 100, 64, 80, { p: 1 }], [960, 480, 65, 70]] })
     const lang = lied({ p: P }, spur("a", block("b1", "p", 0, 4000, 700), block("b2", "p", 4000, 1920)))
     const m = releaseParts(lang, ["b1"])
     expect([m.patterns.p1.notes, teile(m)[0].offset, klang(m)]).toEqual([P.notes, 700, klang(lang)])

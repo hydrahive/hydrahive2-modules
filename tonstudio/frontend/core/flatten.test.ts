@@ -68,8 +68,8 @@ describe("Song ausschreiben", () => {
     const flat = flattenSong(song([[480, 100, 60, 100], [0, 480, 60, 100]], {}, {}, 960, events))[0].events
     expect(flat.map((e) => (e.type === "event" ? e.event[1] : e.type))).toEqual(["on", "off", "cc", "program", "on", "off"])
   })
-  it("spielt Noten mit Zusatz normal", () => {
-    expect(notes(song([[0, 100, 60, 100, { p: 0, r: 8, s: 50 }]], {}))).toEqual([[0, 100, 60, 100]])
+  it("wendet die Zusätze der Noten an", () => {
+    expect(notes(song([[0, 100, 60, 100, { p: 0 }], [480, 100, 62, 100, { p: 1 }]], {}))).toEqual([[480, 580, 62, 100]])
   })
   it("lässt stumme Blöcke und Audiospuren weg", () => {
     expect(notes(song([[0, 100, 60, 100]], { mute: true }))).toEqual([])

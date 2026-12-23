@@ -1,6 +1,7 @@
 // Akkorde aus den Noten erkennen, je Takt oder halbem Takt. Gezählt wird, wie lange welcher Ton klingt. Der Akkord, der
 // das am besten erklärt, gewinnt, der tiefste Ton am Anfang entscheidet mit. Reicht es nicht, steht dort „N.C.“.
-// Nicht berücksichtigt: Haltepedal, Tonhöhenrad und der Zeitversatz der Spur.
+// Nicht berücksichtigt: Haltepedal, Tonhöhenrad, der Zeitversatz der Spur und die Zusätze der Noten samt Swing. Ein Ton
+// mit Wahrscheinlichkeit gehört zum Akkord, auch wenn er gerade nicht fällt.
 import { barAt } from "../core/bars"
 import { Budget, placeTrack, type PlacedNote } from "../core/place"
 import { PPQ } from "../core/time"
@@ -89,7 +90,7 @@ function harmony(song: Song, from: number, to: number): PlacedNote[] {
   const muted = new Set(song.groups?.filter((g) => g.mute).map((g) => g.id))
   return song.tracks.filter(isMidi).filter((t) => !t.mute && !muted.has(t.group ?? "") && !isDrums(t)).flatMap((t) => {
     const parts = t.parts.filter((p) => p.tick_start < to && endOf(p) > from && song.patterns[p.pattern_id]?.kind !== "drums")
-    return placeTrack(song.patterns, { ...t, parts }, budget).notes.filter((n) => n.start < to && n.end > from)
+    return placeTrack(song.patterns, { ...t, parts }, budget, true).notes.filter((n) => n.start < to && n.end > from)
   })
 }
 

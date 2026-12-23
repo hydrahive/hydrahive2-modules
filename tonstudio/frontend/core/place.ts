@@ -1,8 +1,8 @@
 // Schreibt Blöcke und Wiederholungen einer MIDI-Spur in Song-Ticks aus. Wiedergabe, Render und MIDI-Export benutzen
-// denselben Code. Zusätze einer Note (Wahrscheinlichkeit, Wirbel, Verschiebung) und Swing kommen in Paket E, bis dahin
-// zählt die Note normal.
+// denselben Code, auch für die Zusätze einer Note. Die gespeicherten Noten ändern sich dabei nie.
 import { EngineError } from "../engine/errors"
 import type { MidiEvent, MidiTrack, Note, Part, Pattern, Song } from "../types"
+import { seededRandom } from "./random"
 
 /** Noten und Regler-Ereignisse zusammen. Doppelt so viel, wie ein Song selbst höchstens enthält (Backend-Grenzen). */
 export const MAX_FLAT_EVENTS = 600_000
@@ -33,16 +33,20 @@ export class Budget {
   }
 }
 
-/** Mit Transponieren und Anschlag-Versatz, ohne den Zeitversatz der Spur (`delay_ms`). Stumme Blöcke fehlen. */
-export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget: Budget): PlacedTrack {
+/**
+ * Mit Transponieren und Anschlag-Versatz, ohne den Zeitversatz der Spur (`delay_ms`). Stumme Blöcke fehlen. `plain`: jede
+ * Note so, wie sie geschrieben steht, ohne Zusätze und Raster.
+ */
+export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget: Budget, plain = false): PlacedTrack {
   const out: PlacedTrack = { notes: [], events: [] }
   for (const part of track.parts) {
     const pattern = patterns[part.pattern_id]
     if (!pattern || part.mute || pattern.length < 1) continue
     const partEnd = part.tick_start + part.length
-    eachRepeat(part, pattern, budget, (base, from, to) => {
-      for (const [tick, duration, pitch, velocity] of pattern.notes) {
-        if (tick < from || tick >= to) continue
+    eachRepeat(part, pattern, budget, (base, from, to, round) => {
+      for (const note of pattern.notes) {
+        const [tick, duration, pitch, velocity] = note
+        if (tick < from || tick >= to || !(plain || falls(part.id, round, note))) continue
         const transposed = pitch + track.transpose
         if (transposed < 0 || transposed > 127) continue
         out.notes.push({
@@ -60,9 +64,26 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
   return out
 }
 
-/** Ruft `visit` je Durchlauf mit dem Pattern-Anfang im Song und dem hörbaren Ausschnitt des Patterns auf. */
+/**
+ * Würfelt, ob eine Note in diesem Durchlauf klingt. Der Startwert hängt nur an Block, Durchlauf, Stelle und Tonhöhe:
+ * Andere Noten ändern nichts daran, und Wiedergabe, Render und Export würfeln dasselbe. Wird ein Block geteilt, bekommt
+ * die rechte Hälfte eine neue ID und zählt ihre Durchläufe von vorn. Sie fällt danach anders, das ist so gewollt.
+ */
+function falls(partId: string, round: number, [tick, , pitch, , extra]: Note): boolean {
+  const chance = extra?.p ?? 1
+  return chance >= 1 || seededRandom(seedOf(`${partId}/${round}/${tick}/${pitch}`))() < chance
+}
+
+/** Startwert aus einem Text (FNV-1a) */
+function seedOf(text: string): number {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  return hash
+}
+
+/** Ruft `visit` je Durchlauf (ab 0) mit dem Pattern-Anfang im Song und dem hörbaren Ausschnitt des Patterns auf. */
 export function eachRepeat(
-  part: Part, pattern: Pattern, budget: Budget, visit: (base: number, from: number, to: number) => void,
+  part: Part, pattern: Pattern, budget: Budget, visit: (base: number, from: number, to: number, round: number) => void,
 ): void {
   const size = pattern.notes.length + pattern.events.length
   if (size === 0) return
@@ -81,6 +102,6 @@ export function eachRepeat(
       const sounds = ([tick]: Note | MidiEvent) => tick >= from && tick < to
       budget.take(pattern.notes.filter(sounds).length + pattern.events.filter(sounds).length)
     }
-    visit(part.tick_start - offset + skipped, from, to)
+    visit(part.tick_start - offset + skipped, from, to, round)
   }
 }
