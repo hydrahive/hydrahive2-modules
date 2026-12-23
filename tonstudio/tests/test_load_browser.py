@@ -19,6 +19,30 @@ def test_takt_kommt_aus_dem_worker(browser, port):  # noqa: F811
     page.close()
 
 
+def test_vorladen_trifft_alle_klaenge_und_verstellt_nichts(seite):  # noqa: F811
+    """Auch Instrument- und Bankwechsel im Song, Schlagzeug, Verschiebung per Regler und eigene Klangbänke."""
+    o = seite(path="load").evaluate("run.abdeckung()")
+    print("\nKlänge:", o)
+    for name, fall in o.items():
+        assert fall["klaenge"] >= 4 and fall["stimmen"] > 0, name
+        assert fall["fehlen"] == 0, f"{name}: erst beim Spielen entpackt"
+        assert fall["gleich"], f"{name}: Das Vorladen hat einen Kanal verstellt"
+
+
+def test_wartezeit_vor_dem_start(seite):  # noqa: F811
+    o = seite(path="load").evaluate("run.wartezeit()")
+    print("\nWartezeit in ms:", o)
+    assert o["gross"]["erster"] < 2000
+    assert max(o["gross"]["zweiter"], o["gross"]["nachRegler"]) < 30, "derselbe Song wartet nicht noch einmal"
+
+
+def test_neue_instrumente_im_lauf_ohne_aussetzer(seite):  # noqa: F811
+    o = seite(path="load").evaluate("run.wechsel(4)")
+    print("\n15 Instrumente im Lauf:", o)
+    assert o["aussetzer"] == o["late"] == 0
+    assert o["dbAbweichung"] < 3, "bis zum Wechsel klingt der alte Stand ungestört weiter"
+
+
 def test_15000_noten_ohne_aussetzer(seite):  # noqa: F811
     page = seite(path="load")
     page.set_default_timeout(180_000)

@@ -1,12 +1,14 @@
 // Prüfseite für test_load_browser.py: Zeitgeber aus dem Worker und ein großer Song unter Last.
 import { intervalTicker, workerTicker } from "/frontend/engine/ticker"
 import { createEngine } from "/frontend/engine/engine"
+import { SynthInstance } from "/frontend/engine/instance"
+import { loadLibrary } from "/frontend/engine/library"
 import { songTracks } from "/frontend/engine/songTracks"
 import { Transport } from "/frontend/engine/transport"
 import { readMidi } from "/frontend/midi/read"
 import { cc, note, program, smf, tempo, track } from "/frontend/midi/testfile"
 import { midiToSong } from "/frontend/midi/toSong"
-import { both, loadBank, muster, recorder, renderSong, spur, SR, wait } from "/audio_tools.js"
+import { both, EIGEN, loadBank, muster, recorder, renderSong, spur, SR, wait } from "/audio_tools.js"
 
 const TPS = 960 // Ticks je Sekunde bei 120 BPM
 const DAUER = 60, SPUREN = 16, NOTEN = 15000
@@ -150,23 +152,79 @@ window.run = {
   /** Großer Song geladen und stehen gelassen, für die Speichermessung */
   async halten(vorladen) { const a = await aufbau({ vorladen }); await a.t.play(0); a.t.stop(); await wait(500) },
 
-  /** Im Lauf nacheinander acht Spuren auf neue Instrumente. Aussetzer und Zeit bis zum neuen Klang. */
-  async wechsel(vorladen) {
-    const a = await aufbau({ vorladen }), aussetzer = () => a.ctx.playbackStats.underrunEvents, ms = []
-    // Der Song selbst ist in beiden Fällen warm, sonst zählen seine eigenen Aussetzer mit
-    await Object.getPrototypeOf(a.engine).setTracks.call(a.engine, songTracks(a.s), a.t.events.tracks)
-    await a.t.play(0); await wait(2500)
-    const vorher = aussetzer()
-    let s = a.s
-    for (let k = 0; k < 8; k++) {
-      s = { ...s, tracks: s.tracks.map((t, i) => (i === k ? { ...t, instrument: { ...t.instrument, program: 105 + k } } : t)) }
-      const t0 = performance.now()
-      if (!vorladen) a.engine.events.clear()
-      a.t.setSong(s); await a.t.ready; ms.push(Math.round(performance.now() - t0))
-      await wait(1000)
+  /**
+   * Dieselbe Bibliothek ohne Audio-Thread, damit man hineinsehen kann: Was fehlt nach dem Vorladen noch, wenn die Spur
+   * wirklich spielt? Dazu, ob das Vorladen einen Kanal verstellt.
+   */
+  async abdeckung() {
+    const { core } = await loadLibrary(), o = {}
+    const faelle = {
+      klavier: [{}, []],
+      schlagzeug: [{ drums: true }, []],
+      schlagzeugWechsel: [{ drums: true }, [[1, "program", 25]]],
+      wechsel: [{ program: 5 }, [[1, "program", 56], [2, "program", 73]]],
+      bankwechsel: [{ program: 5 }, [[1, "cc", 0, 8], [1, "program", 80]]],
+      verschoben: [{}, [[1, "cc", 101, 0], [1, "cc", 100, 2], [1, "cc", 6, 69]]],
+      eigene: [{ soundfont: EIGEN }, []],
+      eigeneWechsel: [{ soundfont: EIGEN }, [[1, "cc", 0, 0], [1, "program", 3]]],
     }
+    for (const [name, [instrument, wechsel]] of Object.entries(faelle)) {
+      let proc
+      class Synth {
+        isReady = Promise.resolve(); currentTime = 0
+        constructor() {
+          proc = new core.SpessaSynthProcessor(44100, { eventsEnabled: false }); this.midiChannels = proc.midiChannels
+          this.soundBankManager = { addSoundBank: async (b, id, off) => proc.soundBankManager.addSoundBank(core.SoundBankLoader.fromArrayBuffer(b), id, off) }
+        }
+        setSystemParameter() {}
+        controllerChange(ch, cc, v) { proc.processMessage([0xb0 | ch, cc, v]) }
+        pitchWheel(ch, v) { proc.processMessage([0xe0 | ch, v & 127, v >> 7]) }
+        programChange(ch, p) { proc.processMessage([0xc0 | ch, p]) }
+        noteOn(ch, p, v) { proc.processMessage([0x90 | ch, p, v]) }
+      }
+      class Sequencer {
+        eventHandler = { addEvent: (e, _, f) => { if (e === "songChange") this.fertig = f } }
+        constructor() { this.seq = new core.SpessaSynthSequencer(proc) }
+        set externalMIDIPlayback(v) { this.seq.externalMIDIPlayback = v }
+        loadNewSongList(l) { this.seq.loadNewSongList(l); setTimeout(this.fertig) }
+      }
+      const synth = new SynthInstance({}, { lib: { WorkletSynthesizer: Synth, Sequencer }, core }), t = { soundfont: "builtin", bank: 0, program: 0, drums: false, ...instrument }
+      await proc.processorInitialized
+      await synth.loadBanks(["builtin", t.soundfont], loadBank)
+      synth.setInstrument(3, t); synth.event(3, [0, "cc", 7, 33], 0); synth.event(3, [0, "bend", 9000], 0)
+      const noten = [0, 1, 2].flatMap((time) => [
+        ...wechsel.filter((w) => w[0] === time).map((event) => ({ time, type: "event", event })),
+        ...[38, 42, 60, 67].map((pitch, i) => ({ time, type: "on", pitch, velocity: 50 + i * 20 }))])
+      const aktiv = () => proc.voices.filter((v) => v.isActive).length
+      const stand = () => JSON.stringify(proc.getSnapshot()), vorher = stand()
+      await synth.preload(t, noten, () => false, () => false)
+      const klaenge = proc.cachedVoices.size, gleich = vorher === stand() && aktiv() === 0
+      for (const e of noten) e.type === "on" ? synth.noteOn(3, e.pitch, e.velocity, 0) : synth.event(3, e.event, 0)
+      o[name] = { klaenge, fehlen: proc.cachedVoices.size - klaenge, gleich, stimmen: aktiv() }
+    }
+    return o
+  },
+
+  /**
+   * Im Lauf wechseln alle 15 Melodie-Spuren zugleich das Instrument, `vorher` Sekunden vor der dichten Stelle. Dort
+   * schlagen 75 Töne auf einmal an. `ms`: So lange spielen die alten Klänge weiter.
+   */
+  async wechsel(vorher, vorladen = true) {
+    const a = await aufbau(), aussetzer = () => a.ctx.playbackStats.underrunEvents
+    const von = DICHT - vorher - 2.5
+    await a.t.play(von * TPS)
+    while (a.t.position() < (DICHT - vorher) * TPS) await wait(5)
+    const n = aussetzer(), t0 = performance.now(), at = a.ctx.currentTime - (a.t.position() / TPS - von)
+    if (!vorladen) { const echt = a.engine.setTracks.bind(a.engine); a.engine.setTracks = (t) => { a.engine.events.clear(); return echt(t) } }
+    a.t.setSong({ ...a.s, tracks: a.s.tracks.map((t, i) => (i < 15 ? { ...t, instrument: { ...t.instrument, program: 17 + i } } : t)) })
+    await a.t.ready
+    const ms = Math.round(performance.now() - t0)
+    while (a.t.position() < (DICHT + 3) * TPS) await wait(20)
     await wait(1200)
-    const o = { aussetzer: aussetzer() - vorher, ms, late: a.t.stats.late, state: a.t.state() }
+    // Bis zum Wechsel klingt es wie der alte Song: Das Vorladen stört keinen laufenden Ton
+    const dauer = 2.4 + ms / 1000, live = a.rec.cut(at, dauer), render = await renderSong(a.s, von, von + dauer), db = [], f = SR / 10
+    for (let i = 0; i + f <= live[0].length; i += f) db.push(Math.abs(20 * Math.log10(both(live, i, i + f) / both(render, i, i + f))))
+    const o = { aussetzer: aussetzer() - n, ms, late: a.t.stats.late, dbAbweichung: Math.max(...db) }
     await a.ende()
     return o
   },

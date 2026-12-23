@@ -15,6 +15,9 @@ type Controller = Parameters<Synth["controllerChange"]>[1]
 /** So lange gilt eine Klangbank als nicht ladbar. Sonst löst jeder Lautstärke-Zug einen neuen Versuch aus. */
 const RETRY_MS = 5000
 
+/** So lange nach der letzten Note gilt der Song noch als laufend */
+const PLAYING_S = 2
+
 const CC_BANK = 0
 const CC_SOUND_OFF = 120
 const CC_RESET = 121
@@ -128,13 +131,13 @@ export class SynthInstance {
     this.cc(channel, 32, patch.lsb, time)
   }
 
-  /** Klingt etwas, oder ist etwas geplant? */
+  /** Klingt etwas, oder ist etwas geplant? Eine Pause im Song zählt noch mit, `silenceAll` beendet es sofort. */
   get busy(): boolean {
-    return this.synth.voiceCount > 0 || this.lastNote > this.synth.currentTime - 0.1
+    return this.synth.voiceCount > 0 || this.lastNote > this.synth.currentTime - PLAYING_S
   }
 
   /** Entpackt die Klänge einer Spur vorab. Danach kostet ihr erster Anschlag nicht mehr als jeder andere. */
-  preload(track: EngineTrack, events: readonly FlatEvent[], busy: () => boolean, stale: () => boolean): Promise<void> {
+  preload(track: EngineTrack, events: readonly FlatEvent[], busy: () => boolean, stale: () => boolean): Promise<boolean> {
     this.preloader ??= new Preloader(this.lib, this.core, this.synth)
     const offset = this.banks.get(track.soundfont) ?? 0
     return this.preloader.load(events, patchOf(track, offset), offset, busy, stale)
@@ -195,6 +198,7 @@ export class SynthInstance {
   }
 
   silenceAll(): void {
+    this.lastNote = -Infinity
     for (let channel = 0; channel < CHANNELS; channel++) this.silence(channel)
   }
 

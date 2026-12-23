@@ -99,8 +99,13 @@ class Engine implements StudioEngine {
     })
     if (this.disposed) return
     // Vor dem Instrumentwechsel: Bis die neuen Klänge bereit sind, spielt die Spur mit dem alten weiter
-    await Promise.race([this.preload(tracks, slots, call), this.aborted]).catch(() => undefined)
+    const done = await Promise.race([this.preload(tracks, slots, call), this.aborted]).catch(() => true)
+    const failure = failures.find((f) => f !== null)
     if (this.disposed) return
+    if (!done) {                            // der neuere Stand macht weiter
+      if (failure) throw failure
+      return
+    }
 
     for (const t of tracks) {
       const settings = this.mix.get(t.id)
@@ -116,18 +121,18 @@ class Engine implements StudioEngine {
       voice.slot = slot
       this.voices.set(t.id, voice)
     }
-    const failure = failures.find((f) => f !== null)
     if (failure) throw failure
   }
 
   /** Nacheinander, denn alle Instanzen rechnen im selben Audio-Thread. Kommt ein neuer Stand, übernimmt der. */
-  private async preload(tracks: EngineTrack[], slots: ReadonlyMap<string, ChannelSlot>, call: number): Promise<void> {
+  private async preload(tracks: EngineTrack[], slots: ReadonlyMap<string, ChannelSlot>, call: number): Promise<boolean> {
     const busy = () => [...this.synths.values()].some((s) => s.busy)
     const stale = () => this.disposed || call !== this.latest
     for (const t of tracks) {
       const events = this.events.get(t.id)
-      if (events) await this.synths.get(slots.get(t.id)!.instance)!.preload(t, events, busy, stale)
+      if (events && !(await this.synths.get(slots.get(t.id)!.instance)!.preload(t, events, busy, stale))) return false
     }
+    return true
   }
 
   /** Laden, das `dispose` abbricht. Der Download selbst läuft im Hintergrund aus und landet im Browser-Speicher. */

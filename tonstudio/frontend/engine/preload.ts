@@ -11,7 +11,7 @@ type Status = Parameters<InstanceType<SpessaCore["MIDIBuilder"]>["addEvent"]>[2]
 /** Tasten je Auftrag, solange nichts klingt */
 const IDLE_KEYS = 64
 /** Klingt etwas, kommt eine Taste nach der anderen, mit Pause: So passt das Entpacken zwischen die Ausgabepuffer. */
-const BUSY_PAUSE_MS = 25
+const BUSY_PAUSE_MS = 5
 const [NOTE_ON, CC, PROGRAM] = [0x90, 0xb0, 0xc0]
 const DRUM_CHANNEL = 9
 
@@ -63,10 +63,12 @@ export class Preloader {
   /** Fertige Spuren, damit ein Zug am Lautstärke-Regler nicht 15.000 Noten durchsucht */
   private tracks = new WeakMap<readonly FlatEvent[], string>()
 
-  /** Der Sequenzer spielt nie. Beim Laden eines Songs entpackt er dessen Klänge und lässt die Kanäle in Ruhe. */
+  /** Der Sequenzer spielt nie, er entpackt nur beim Laden eines Songs dessen Klänge. */
   constructor(lib: SpessaLib, core: SpessaCore, synth: Synth) {
     this.core = core
     this.sequencer = new lib.Sequencer(synth)
+    // Sonst setzt jedes Laden den ganzen Synth zurück: Alle Töne brächen ab, alle Kanäle verlören ihr Instrument
+    this.sequencer.externalMIDIPlayback = true
     // Scheitert es, spielt der Song trotzdem: Der Klang wird dann wie sonst beim ersten Anschlag entpackt
     for (const name of ["songChange", "midiError"] as const) {
       this.sequencer.eventHandler.addEvent(name, "preload", () => this.settle())
@@ -79,15 +81,15 @@ export class Preloader {
     this.tracks = new WeakMap()
   }
 
-  /** `busy`: Es klingt gerade etwas. `stale`: Das Ergebnis braucht niemand mehr. */
-  async load(events: readonly FlatEvent[], patch: Patch, offset: number, busy: () => boolean, stale: () => boolean): Promise<void> {
+  /** `busy`: Es klingt gerade etwas. `stale`: Es gibt einen neueren Stand, dann bricht es ab und gibt `false` zurück. */
+  async load(events: readonly FlatEvent[], patch: Patch, offset: number, busy: () => boolean, stale: () => boolean): Promise<boolean> {
     const track = JSON.stringify([patch, offset])
-    if (this.tracks.get(events) === track) return
+    if (this.tracks.get(events) === track) return true
     const missing = keysOf(events, patch, offset)
       .map((k) => ({ ...k, velocities: new Set([...k.velocities].filter((v) => !this.ready.has(id(k, v)))) }))
       .filter((k) => k.velocities.size > 0)
     for (let i = 0; i < missing.length;) {
-      if (stale()) return
+      if (stale()) return false
       const slow = busy()
       const keys = missing.slice(i, i + (slow ? 1 : IDLE_KEYS))
       await this.send(keys)
@@ -96,6 +98,7 @@ export class Preloader {
       if (slow) await new Promise((r) => setTimeout(r, BUSY_PAUSE_MS))
     }
     this.tracks.set(events, track)
+    return true
   }
 
   private send(keys: readonly Key[]): Promise<void> {
