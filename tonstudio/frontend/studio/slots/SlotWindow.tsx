@@ -7,6 +7,7 @@ import type { Roll } from "../piano/roll"
 import { openWindow, useToolWindow } from "../piano/toolWindows"
 import { PICK, ToolWindow, useKept } from "../piano/ToolWindow"
 import { useStudio } from "../store"
+import { LiveSwitch } from "./LiveSwitch"
 import { copySlotOf, emptySlot, fillSlotOf, freeSlot, keepOnSlot, openSlot, placeChain, varySlotOf } from "./slotActions"
 
 const small = "px-2 py-1"
@@ -70,6 +71,7 @@ function SlotPanel({ roll }: { roll: Roll }) {
           {shown && <CockpitButton className={small} tone="danger" title={t("slot_clear_hint")} onClick={() => emptySlot(track.id, shown)}>{t("slot_clear", { slot: shown })}</CockpitButton>}
         </div>
       </div>
+      <LiveSwitch track={track} />
       <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); placeChain(track.id, chain) }}>
         <label htmlFor="slot-chain"><b className="text-[#e8eef8]">{t("slot_chain")}</b> {t("slot_chain_hint")}</label>
         <div className="flex gap-1">
