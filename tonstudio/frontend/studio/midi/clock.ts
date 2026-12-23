@@ -28,3 +28,36 @@ function audibleNow(ctx: Context, now: number): number {
   // Ersatzweg: auf einige Millisekunden genau, weil `currentTime` blockweise springt
   return ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0)
 }
+
+const WINDOW = 33
+/** So weit daneben ist es keine Schwankung mehr: Der Kontext stand, oder die Ausgabe hat gewechselt. */
+const JUMP_MS = 100
+
+/**
+ * Umkehrung für den MIDI-Ausgang: Wann auf der Uhr der Seite (ms) ist zu hören, was für `time` geplant ist? Einzelne
+ * Messungen schwanken um Millisekunden, das hörte man am Gerät als Wackeln. Es gilt deshalb die Mitte der letzten.
+ */
+export class PageClock {
+  private readonly ctx: Context
+  private offsets: number[] = []
+  private middle = 0
+
+  constructor(ctx: Context) {
+    this.ctx = ctx
+  }
+
+  /** Misst nach. Der Ablaufplaner ruft das bei jedem Planen, rund 40-mal je Sekunde. */
+  sample(now = performance.now()): void {
+    if (this.ctx.state !== "running" && this.offsets.length > 0) return
+    const offset = now - audibleNow(this.ctx, now) * 1000
+    if (Math.abs(offset - this.middle) > JUMP_MS) this.offsets = []
+    this.offsets.push(offset)
+    if (this.offsets.length > WINDOW) this.offsets.shift()
+    this.middle = [...this.offsets].sort((a, b) => a - b)[this.offsets.length >> 1]
+  }
+
+  stamp(time: number): number {
+    if (this.offsets.length === 0) this.sample()
+    return time * 1000 + this.middle
+  }
+}
