@@ -3,8 +3,8 @@
 import type { Loop } from "../../engine/timeline"
 import { recall, remember } from "../memory"
 import { selected } from "../selection"
-import { BlockTool } from "./blockTool"
-import { drawHead, drawLanes } from "./draw"
+import { BlockTool, type Preview } from "./blockTool"
+import { drawBlocks, drawHead, drawLanes, type Picture } from "./draw"
 import { barBeat, SNAP_MODES, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
 import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
@@ -41,6 +41,7 @@ export const ZOOM_STEP = 1.5
 const MARGIN = 256
 const DRAG_PX = 4
 const IDLE_MS = 100
+const NOTHING: ReadonlySet<string> = new Set()
 
 export class TimelineController {
   view: View = { scale: 0, scroll: 0, width: 0 }
@@ -60,6 +61,8 @@ export class TimelineController {
   private idle: ReturnType<typeof setInterval> | undefined
   private slab = { top: 0, height: 0 }
   private barLeft = 0
+  /** Fertiges Bild der Zeilen ohne die Kopien, die gerade gezogen werden, und wofür es gilt */
+  private still: { canvas: HTMLCanvasElement; basis: unknown[] } | null = null
   private drag: { x: number; tick: number; moved: boolean; loop: Loop | null } | null = null
 
   subscribe = (listener: () => void): (() => void) => {
@@ -319,7 +322,11 @@ export class TimelineController {
     const head = surface(el.head, view.width, HEAD_HEIGHT)
     if (head) drawHead(head, picture)
     const lanes = surface(el.lanes, view.width, height)
-    if (lanes) drawLanes(lanes, picture, this.slab.top, height)
+    if (lanes && preview?.copies) this.drawCopies(lanes, { ...picture, scene, selected: NOTHING }, preview, height)
+    else {
+      this.still = null
+      if (lanes) drawLanes(lanes, picture, this.slab.top, height)
+    }
     el.lanes.style.transform = `translateY(${this.slab.top}px)`
     const content = `${contentWidth(view, end)}px`
     if (el.barContent.style.width !== content) el.barContent.style.width = content
@@ -329,6 +336,24 @@ export class TimelineController {
     }
     this.placeCursor()
     if (this.blocks.pull()) this.invalidate()
+  }
+
+  /** Beim Kopieren bleibt alles Vorhandene stehen: einmal zeichnen, dann nur noch die Kopien darüberlegen. */
+  private drawCopies(ctx: CanvasRenderingContext2D, rest: Picture, { scene, ids }: Preview, height: number): void {
+    const { top } = this.slab
+    const { view } = rest
+    const basis = [rest.scene, rest.colors, rest.loop, view.scale, view.scroll, view.width, top, ctx.canvas.width, ctx.canvas.height]
+    let still = this.still
+    if (!still || still.basis.some((v, i) => v !== basis[i])) {
+      still = { canvas: still?.canvas ?? document.createElement("canvas"), basis }
+      const base = surface(still.canvas, view.width, height)
+      if (!base) return
+      drawLanes(base, rest, top, height)
+      this.still = still
+    }
+    ctx.clearRect(0, 0, view.width, height)
+    ctx.drawImage(still.canvas, 0, 0, view.width, height)
+    drawBlocks(ctx, { scene, view, selected: ids }, top, height, ids)
   }
 
   /** Beim Abspielen je Bild, sonst gemütlich: Auch die Transportleiste kann im Stand springen. */

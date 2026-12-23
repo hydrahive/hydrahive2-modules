@@ -173,6 +173,23 @@ function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
   }
 }
 
+/** Zeichnet Blöcke auf das, was schon da ist. `only`: nur diese */
+export function drawBlocks(
+  ctx: Ctx, { scene, view, selected }: Pick<Picture, "scene" | "view" | "selected">, top: number, height: number, only?: ReadonlySet<string>,
+): void {
+  const from = xToTick(view, 0)
+  const to = xToTick(view, view.width)
+  const first = Math.max(0, Math.floor(top / ROW_PITCH))
+  ctx.font = FONT
+  ctx.textBaseline = "middle"
+  scene.lanes.slice(first, Math.ceil((top + height) / ROW_PITCH)).forEach((lane, i) => {
+    for (const block of visibleBlocks(lane, from, to)) {
+      if (!only || only.has(block.id)) drawBlock(ctx, view, lane, block, (first + i) * ROW_PITCH - top, from, to, selected.has(block.id))
+    }
+  })
+  ctx.globalAlpha = 1
+}
+
 /** Zeichnet die Zeilen von `top` bis `top + height`. Das Canvas selbst liegt an der Stelle `top`. */
 export function drawLanes(ctx: Ctx, { scene, view, loop, colors, selected, area }: Picture, top: number, height: number): void {
   const { width } = view
@@ -190,11 +207,7 @@ export function drawLanes(ctx: Ctx, { scene, view, loop, colors, selected, area 
     ctx.globalAlpha = kind === "bar" ? 0.7 : kind === "beat" ? 0.8 : 0.4
     ctx.fillRect(Math.round(tickToX(view, tick)), 0, 1, height)
   }
-  ctx.font = FONT
-  ctx.textBaseline = "middle"
-  lanes.forEach((lane, i) => {
-    for (const block of visibleBlocks(lane, from, to)) drawBlock(ctx, view, lane, block, yOf(i), from, to, selected.has(block.id))
-  })
+  drawBlocks(ctx, { scene, view, selected }, top, height)
   if (loop) {
     const left = Math.max(0, tickToX(view, loop.from))
     ctx.fillStyle = LOOP

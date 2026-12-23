@@ -51,6 +51,8 @@ export interface Preview {
   scene: Scene
   /** Blöcke, die gerade gezogen werden */
   ids: ReadonlySet<string>
+  /** Es entstehen Kopien, alle vorhandenen Blöcke bleiben, wo sie sind. */
+  copies: boolean
 }
 
 const DRAG_PX = 4
@@ -196,7 +198,7 @@ export class BlockTool {
       const ids = selected()
       const next = apply(song, [...ids], plan, true)
       const copied = plan.kind === "copy" || plan.kind === "ghost"
-      this.preview = next === song ? null : { scene: buildScene(next), ids: copied ? new Set(addedParts(song, next)) : ids }
+      this.preview = next === song ? null : { scene: buildScene(next), ids: copied ? new Set(addedParts(song, next)) : ids, copies: copied }
     } catch (e) {
       if (!(e instanceof EditError)) throw e
       this.preview = null           // zu viele Blöcke: Die Meldung kommt beim Loslassen
