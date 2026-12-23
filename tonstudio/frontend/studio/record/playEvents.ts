@@ -1,6 +1,8 @@
+// Gespieltes aus jeder Quelle: PC-Tastatur, Bildschirm-Klaviatur, Pads und MIDI-Geräte liefern dieselben Ereignisse.
+
 /**
- * Gespieltes von PC-Tastatur, Bildschirm-Klaviatur, Pads und MIDI-Geräten, überall in dieser Form. `time` ist die Uhr des
- * AudioContext in Sekunden, `pitch` die Tonhöhe wie im Pattern, ohne `transpose` der Spur.
+ * `time`: Uhr des AudioContext in Sekunden. `pitch` wie im Pattern, ohne `transpose` der Spur. `velocity` 1–127,
+ * `value` wie im Song: Regler 0–127, Tonhöhenrad 0–16383 mit 8192 als Mitte.
  */
 export type PlayEvent =
   | { type: "on"; pitch: number; velocity: number; time: number }
