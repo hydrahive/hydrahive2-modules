@@ -3,7 +3,7 @@
 // Ergebnis nicht in die Grenzen des Song-Formats, wirft die Funktion einen `EditError`.
 import { Budget, eachRepeat } from "../core/place"
 import type { MidiEvent, MidiTrack, Note, Part, Pattern, Song } from "../types"
-import { MAX_TICK, withinLimits } from "./limits"
+import { MAX_TICK, patternUsers, withinLimits } from "./limits"
 
 export type PartIds = readonly string[]
 
@@ -250,10 +250,12 @@ export function copyParts(song: Song, ids: PartIds, by: Shift, ghost = false): S
   return withinLimits(ghost ? next : { ...next, patterns })
 }
 
-/** Löst Geister-Kopien: Jeder gewählte Block bekommt ein eigenes Pattern, sofern ein anderer Block seines mitbenutzt. */
+/**
+ * Löst Geister-Kopien: Jeder gewählte Block bekommt ein eigenes Pattern, sofern ein anderer Block oder ein Platz seines
+ * mitbenutzt. Das Pattern auf dem Platz bleibt dabei immer das Original.
+ */
 export function releaseParts(song: Song, ids: PartIds): Song {
-  const users = new Map<string, number>()
-  for (const t of song.tracks) if (isMidi(t)) for (const p of t.parts) users.set(p.pattern_id, (users.get(p.pattern_id) ?? 0) + 1)
+  const users = patternUsers(song)
   const newPattern = freshPatternIds(song)
   const patterns = { ...song.patterns }
   const next = replaceParts(song, ids, (part) => {

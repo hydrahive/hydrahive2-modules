@@ -5,7 +5,7 @@
 import { cutTempo, PPQ, tempoClock, type TempoClock } from "../core/time"
 import type { Clip, Part, ScoreText, Section, SignaturePoint, Song, TempoPoint } from "../types"
 import { EditError } from "./errors"
-import { MAX_TICK, withinLimits, withinLooseLimit } from "./limits"
+import { MAX_TICK, patternsOf, withinLimits, withinLooseLimit } from "./limits"
 import { endOf, freshIds, isMidi, wrap } from "./parts"
 import { restoreState, STATE, stateParts } from "./seamState"
 
@@ -261,7 +261,7 @@ function moveTracks(song: Song, placed: Placed[], newClock: TempoClock): Pick<So
 /** Nimmt neue Stand-Patterns auf und wirft die der weggefallenen Stand-Blöcke hinaus, wenn sie niemand sonst benutzt. */
 function replacePatterns(old: Song["patterns"], added: Song["patterns"], gone: Set<string>, tracks: Song["tracks"]): Song["patterns"] {
   if (gone.size === 0 && Object.keys(added).length === 0) return old
-  for (const t of tracks) if (isMidi(t)) for (const p of t.parts) gone.delete(p.pattern_id)
+  for (const t of tracks) for (const id of patternsOf(t)) gone.delete(id)
   return { ...Object.fromEntries(Object.entries(old).filter(([id]) => !gone.has(id))), ...added }
 }
 

@@ -3,7 +3,7 @@
 import type { AudioTrack, MidiTrack, Pattern, Song, Track } from "../types"
 import { CUT, isCut } from "./arrange"
 import { inGroup, inside, outside, withTracks } from "./groupList"
-import { withinLimits, withinLooseLimit } from "./limits"
+import { mapSlots, patternsOf, withinLimits, withinLooseLimit } from "./limits"
 import { clamp, freshIds, isMidi } from "./parts"
 import { isStateId, STATE } from "./seamState"
 
@@ -66,7 +66,7 @@ export function moveTrack(song: Song, id: string, index: number, group?: string)
 
 /**
  * Kopie mit Inhalt und allen Einstellungen direkt darunter, in derselben Gruppe. Sie bekommt eigene Patterns,
- * Geister-Kopien innerhalb der Spur bleiben untereinander verbunden. `ghost`: Beide Spuren benutzen dieselben Patterns.
+ * auch auf den Plätzen. Geister-Kopien innerhalb der Spur bleiben untereinander verbunden. `ghost`: Beide Spuren benutzen dieselben Patterns.
  */
 export function duplicateTrack(song: Song, id: string, ghost = false): Song {
   const index = song.tracks.findIndex((t) => t.id === id)
@@ -85,12 +85,14 @@ export function copyTracks(song: Song, tracks: readonly Track[], ghost: boolean)
   const newPattern = freshIds("p", Object.keys(song.patterns))
   const names = new Set(song.tracks.map((t) => t.name))
   const own = new Map<string, string>()
-  if (!ghost) for (const t of tracks) if (isMidi(t)) for (const p of t.parts) if (!own.has(p.pattern_id)) own.set(p.pattern_id, newPattern())
+  if (!ghost) for (const t of tracks) for (const id of patternsOf(t)) if (!own.has(id)) own.set(id, newPattern())
+  const target = (id: string) => own.get(id) ?? id
   const copies = tracks.map((track): Track => {
     const head = { id: newTrack(), name: copyName(names, track.name) }
     names.add(head.name)
     if (!isMidi(track)) return { ...track, ...head, clips: track.clips.map((c) => withId(c, clip)) }
-    return { ...track, ...head, parts: track.parts.map((p) => ({ ...withId(p, block), pattern_id: own.get(p.pattern_id) ?? p.pattern_id })) }
+    const parts = track.parts.map((p) => ({ ...withId(p, block), pattern_id: target(p.pattern_id) }))
+    return { ...track, ...head, parts, ...(track.slots && { slots: mapSlots(track.slots, target) }) }
   })
   const added = [...own].map(([from, to]): [string, Pattern] => [to, { ...song.patterns[from] }])
   return { patterns: added.length > 0 ? { ...song.patterns, ...Object.fromEntries(added) } : song.patterns, tracks: copies }

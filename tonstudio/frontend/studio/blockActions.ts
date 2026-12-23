@@ -2,6 +2,7 @@
 import { create } from "zustand"
 import { clipParts, pasteParts } from "../edit/clipboard"
 import { EditError } from "../edit/errors"
+import { patternUsers } from "../edit/limits"
 import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts, splitParts } from "../edit/parts"
 import { EngineError } from "../engine/errors"
 import type { Part, Song } from "../types"
@@ -73,14 +74,13 @@ export interface Possible {
 }
 
 export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Possible {
-  const users = new Map<string, number>()
+  const users = patternUsers(song)
   const out: Possible = { any: ids.size > 0, paste: getClip() !== null, split: false, glue: false, release: false, allMuted: true }
   const all: Part[] = []
   for (const track of song.tracks) {
     if (track.kind !== "midi") continue
     const count = { true: 0, false: 0 }
     for (const part of track.parts) {
-      users.set(part.pattern_id, (users.get(part.pattern_id) ?? 0) + 1)
       if (!ids.has(part.id)) continue
       all.push(part)
       count[`${part.mute}`]++

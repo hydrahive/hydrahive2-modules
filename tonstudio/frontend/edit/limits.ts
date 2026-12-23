@@ -1,5 +1,5 @@
 // Grenzen aus backend/song_model.py und Aufräumen unbenutzter Patterns.
-import type { SlotName, Song } from "../types"
+import type { MidiTrack, SlotName, Song, Track } from "../types"
 import { EditError, type EditLimit } from "./errors"
 
 /** Letzter Tick im Song (MAX_TICK in backend/song_model_midi.py) */
@@ -32,9 +32,24 @@ function exceeded(song: Song): EditLimit | undefined {
   return (Object.keys(count) as Counted[]).find((k) => count[k] > LIMITS[k])
 }
 
-/** Entfernt Patterns, die kein Block mehr benutzt. */
+/** Patterns einer Spur, je Block und je Platz einmal genannt */
+export const patternsOf = (track: Track): string[] =>
+  track.kind === "midi" ? [...track.parts.map((p) => p.pattern_id), ...Object.values(track.slots ?? {})] : []
+
+/** Dieselben Plätze mit anderen Patterns */
+export const mapSlots = (slots: NonNullable<MidiTrack["slots"]>, target: (id: string) => string): NonNullable<MidiTrack["slots"]> =>
+  Object.fromEntries(Object.entries(slots).map(([slot, id]) => [slot, target(id)]))
+
+/** Wie viele Blöcke und Plätze ein Pattern benutzen */
+export function patternUsers(song: Song): Map<string, number> {
+  const users = new Map<string, number>()
+  for (const t of song.tracks) for (const id of patternsOf(t)) users.set(id, (users.get(id) ?? 0) + 1)
+  return users
+}
+
+/** Entfernt Patterns, die in keinem Block und auf keinem Platz mehr stehen. */
 export function dropUnusedPatterns(song: Song): Song {
-  const used = new Set(partsOf(song).map((p) => p.pattern_id))
+  const used = patternUsers(song)
   const all = Object.entries(song.patterns)
   const kept = all.filter(([id]) => used.has(id))
   return kept.length === all.length ? song : { ...song, patterns: Object.fromEntries(kept) }

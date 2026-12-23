@@ -1,5 +1,6 @@
 // Änderungen an einer Spur als reine Funktionen für `useStudio.change`. Ändert sich nichts, kommt derselbe Song zurück.
 // Alle anderen Spuren und die Patterns bleiben dieselben Objekte, damit die Oberfläche nur die eine Zeile neu zeichnet.
+import { mapSlots, patternsOf } from "../edit/limits"
 import type { Instrument, MidiEvent, MidiTrack, Song, Track } from "../types"
 
 /** Grenzen aus backend/song_model_midi.py. Ab `GAIN_MIN` ist die Spur für den Klangmotor stumm. */
@@ -59,8 +60,8 @@ export function setSound(song: Song, id: string, { soundfont, bank, program, dru
   })
 }
 
-/** Patterns, die eine Spur in ihren Blöcken benutzt */
-const usedBy = (track: Track) => new Set(track.kind === "midi" ? track.parts.map((p) => p.pattern_id) : [])
+/** Patterns, die eine Spur in ihren Blöcken und auf ihren Plätzen benutzt */
+const usedBy = (track: Track) => new Set(patternsOf(track))
 const isProgram = (e: MidiEvent) => e[1] === "program"
 /** Die Bankwahl (CC 0 und 32) wirkt nur zusammen mit einem Instrumentwechsel. */
 const isSoundEvent = (e: MidiEvent) => isProgram(e) || (e[1] === "cc" && (e[2] === 0 || e[2] === 32))
@@ -88,6 +89,9 @@ export function removeSoundChanges(song: Song, id: string): Song {
   }
   if (Object.keys(patterns).every((k) => patterns[k] === song.patterns[k])) return song
   const next = { ...song, patterns }
-  return copies.size === 0 ? next
-    : editTrack(next, id, () => ({ parts: track.parts.map((p) => ({ ...p, pattern_id: copies.get(p.pattern_id) ?? p.pattern_id })) }))
+  if (copies.size === 0) return next
+  const target = (old: string) => copies.get(old) ?? old
+  return editTrack(next, id, () => ({
+    parts: track.parts.map((p) => ({ ...p, pattern_id: target(p.pattern_id) })), ...(track.slots && { slots: mapSlots(track.slots, target) }),
+  }))
 }
