@@ -5,6 +5,7 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Roll } from "../piano/roll"
 import { Slider } from "../Slider"
 import { setSteps, setSwing } from "./beatActions"
+import { BeatMenu } from "./BeatMenu"
 import { fittingSteps, STEP_KINDS, stepsFor, stepValue } from "./beatModel"
 
 const ALL_STEPS = Array.from({ length: MAX_STEPS - MIN_STEPS + 1 }, (_, i) => MIN_STEPS + i)
@@ -36,6 +37,7 @@ export function BeatTools({ roll }: { roll: Roll }) {
         {roll.others > 0 && <span className="min-w-0 truncate text-[#fbbf24]" title={`${t("piano_shared", { count: roll.others })}. ${t("piano_shared_hint")}`}>{t("piano_shared", { count: roll.others })}</span>}
         {stepTicks(pattern) > PPQ && <span className="shrink-0 text-[#fbbf24]" title={t("beat_long_hint")}>{t("beat_long")}</span>}
       </div>
+      <BeatMenu roll={roll} />
       <label title={t("beat_steps_hint")} className="flex items-center gap-1">{t("beat_steps")}
         <select
           value={steps} onChange={(e) => setSteps(id, Number(e.target.value))}
