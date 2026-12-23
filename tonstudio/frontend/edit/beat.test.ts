@@ -226,6 +226,11 @@ describe("Variante", () => {
     expect(neu(0.1).length).toBeLessThan(viel.length)
     expect(viel.some((n) => n[2] === 46) && viel.some((n) => n[4]?.r === 2)).toBe(true)
   })
+  it("ein neuer Wirbel behält Wahrscheinlichkeit und Verschiebung, ein eigener bleibt", () => {
+    const p = muster([[120, 50, HAT, 80, { p: 0.5, s: -3 }], [360, 50, HAT, 80, { r: 5, s: 1 }]])
+    const zusaetze = STARTWERTE.flatMap((s) => variation(p, s, 1).notes).filter((n) => n[4]).map((n) => JSON.stringify(n[4]))
+    expect([...new Set(zusaetze)].sort()).toEqual(['{"p":0.5,"s":-3,"r":2}', '{"p":0.5,"s":-3}', '{"r":5,"s":1}'].sort())
+  })
   it("Stärke 0, leeres Pattern oder Melodie: dieselbe Liste", () => {
     const p = beat()
     for (const x of [0, -1, NaN]) expect(variation(p, 1, x).notes).toBe(p.notes)
