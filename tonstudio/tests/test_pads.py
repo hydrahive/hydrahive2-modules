@@ -107,6 +107,9 @@ def test_viele_kaputte_pads_brechen_frueh_ab(client, auth_headers, monkeypatch):
     r = client.post(f"{P}/songs", json=_mit({str(i): {} for i in range(8_193)}), headers=auth_headers)
     assert r.status_code == 422 and "Zu viele Pads: 8.193 (höchstens 8.192)" in r.json()["detail"]["params"]["message"]
     assert geprueft == []
+    # ``tracks`` als Wörterbuch zählt niemand, also darf es auch keine Pfadprüfungen auslösen
+    r = client.post(f"{P}/songs", json={"tracks": {"a": _mit({str(i): VORGABE for i in range(9_000)})["tracks"][0]}}, headers=auth_headers)
+    assert r.status_code == 422 and geprueft == []
 
 
 def test_alle_spuren_voll_belegt():

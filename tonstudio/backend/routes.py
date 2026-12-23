@@ -28,8 +28,7 @@ router.include_router(routes_scores.router)
 
 
 def _dicts(value: object) -> list[dict]:
-    """Nur die Objekte einer Liste oder eines Wörterbuchs. Falsche Formen meldet danach die Song-Prüfung (422)."""
-    value = list(value.values()) if isinstance(value, dict) else value
+    """Nur die Objekte einer Liste. Falsche Formen meldet danach die Song-Prüfung (422)."""
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
@@ -46,7 +45,8 @@ def _check_sources(project_id: str, body: dict) -> None:
         for c in _dicts(t.get("clips")):
             if storage.safe_under(root, str(c.get("source_rel") or "")) is None:
                 raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
-        for pad in _dicts(t.get("pads")):
+        pads = t.get("pads")
+        for pad in _dicts(list(pads.values()) if isinstance(pads, dict) else None):
             path = storage.safe_under(root, str(pad.get("source_rel") or ""))
             if path is None:
                 raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
