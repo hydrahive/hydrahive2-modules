@@ -31,6 +31,8 @@ interface Voice {
   level: number
   start: number
   end: number
+  /** Ab hier blendet sie bis `end` aus */
+  fade: number
   audition: boolean
 }
 
@@ -89,12 +91,14 @@ export class PadPlayer implements SampleOutput {
       gain.linearRampToValueAtTime(level, start + Math.min(FADE_IN_S, seconds / 2))
     }
     const end = start + seconds
-    if (pad.end_s !== null && pad.end_s < buffer.duration) {
-      gain.setValueAtTime(level, end - Math.min(CUT_S, seconds / 2))
+    const cut = pad.end_s !== null && pad.end_s < buffer.duration
+    const fade = cut ? end - Math.min(CUT_S, seconds / 2) : end
+    if (cut) {
+      gain.setValueAtTime(level, fade)
       gain.linearRampToValueAtTime(0, end)
     }
     source.start(start, pad.start_s, seconds * rate)
-    const voice: Voice = { trackId, choke: pad.choke, source, envelope, level, start, end, audition }
+    const voice: Voice = { trackId, choke: pad.choke, source, envelope, level, start, end, fade, audition }
     this.voices.add(voice)
     source.onended = () => {
       pan.disconnect()
@@ -191,9 +195,11 @@ export class PadPlayer implements SampleOutput {
       return
     }
     gain.cancelScheduledValues(time)
-    gain.setValueAtTime(v.level, time)
+    // Blendet sie schon aus, geht es von dort weiter statt noch einmal vom vollen Pegel.
+    gain.setValueAtTime(time > v.fade ? (v.level * (v.end - time)) / (v.end - v.fade) : v.level, time)
     gain.linearRampToValueAtTime(0, time + fade)
     v.source.stop(time + fade)
+    v.fade = time
     v.end = time + fade
   }
 }

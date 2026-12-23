@@ -86,6 +86,8 @@ function follow(song: Song | null, before: Song | null): void {
 
 /** Nach einem Fehler (zum Beispiel ohne Verbindung) noch einmal */
 export function retryFrozen(): void {
+  const rate = sampleRate()
+  if (rate) samplesFor(useStudio.getState().projectId, rate).retry()
   set({ problems: {} })
   later(0)
 }

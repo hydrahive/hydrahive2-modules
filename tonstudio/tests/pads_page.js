@@ -97,6 +97,14 @@ window.run = {
     return { runden: [0, 1, 2, 3, 4, 5].map((r) => +db(both(lang, Math.round((r + 0.5) * SR), Math.round((r + 0.9) * SR))).toFixed(2)), einsaetze: einsaetze(schlag).map((x) => +x.toFixed(4)) }
   },
 
+  /** Eine Gruppe schneidet einen Klang ab, der nach dem Loop-Sprung schon ausblendet: größter Pegel in den 20 ms danach */
+  async abschneiden() {
+    const pads = { 36: pad("lang.wav", { choke: 1 }), 37: pad("kurz.wav", { choke: 1, gain_db: -60 }) }
+    const t = await aufnehmen(lied([spur("a", "m", { drums: true }, { pads })], { m: muster([[192, 60, 37, 127], [480, 60, 36, 127]]) }), lager(), 1.5, (a) => a.t.setLoop({ from: 0, to: 960 }))
+    const spitze = (von, bis) => mono(t).subarray(Math.round(von * SR), Math.round(bis * SR)).reduce((m, x) => Math.max(m, Math.abs(x)), 0)
+    return { vorher: spitze(1.19, 1.2), danach: spitze(1.2, 1.22), still: spitze(1.21, 1.4) }
+  },
+
   /** Unbrauchbare Dateien: Meldung und Klang aus dem Kit, das gute Sample daneben spielt */
   async ersatz(datei) {
     const song = lied([spur("a", "m", { drums: true }, { pads: { 36: pad(datei), 38: pad("kurz.wav") } })], { m: muster([[0, 240, 36, 127], [960, 240, 38, 127]]) })

@@ -46,6 +46,12 @@ def test_loop(seite):  # noqa: F811
     assert len(o["einsaetze"]) == 8 and all(abs(x - i * 0.5) < 0.004 for i, x in enumerate(o["einsaetze"]))
 
 
+def test_gruppe_schneidet_waehrend_des_ausblendens(seite):  # noqa: F811
+    o = seite(path="pads").evaluate("run.abschneiden()")
+    print("\n", o)
+    assert 0.02 < o["vorher"] < 0.4 and o["danach"] <= o["vorher"] and o["still"] < 0.001
+
+
 @pytest.mark.parametrize(("datei", "code"), [("weg.wav", "sample_unavailable"), ("kaputt.wav", "sample_unavailable"), ("stunden.wav", "sample_too_large")])
 def test_unbrauchbare_datei_klang_aus_dem_kit(seite, datei, code):  # noqa: F811
     o = seite(path="pads").evaluate(f"run.ersatz('{datei}')")
