@@ -1,7 +1,7 @@
 # Tonstudio – Spec Teil 2: das MIDI-Studio
 
-Status: **ENTWURF**, wartet auf Tills Freigabe. Stand: 23.12.2026. Task `ae837ea0`.
-Grundlage bleibt `SPEC.md` (Teil 1). **Wo sich beide widersprechen, gilt nach der Freigabe dieses Dokument.**
+Status: **FREIGEGEBEN** durch Till (23.12.2026). Reihenfolge: alle Pakete der Reihe nach, kein Termin. Task `ae837ea0`.
+Grundlage bleibt `SPEC.md` (Teil 1). **Wo sich beide widersprechen, gilt dieses Dokument.**
 Abnahme-Punkte: `ziele/tonstudio-studio.md`.
 
 ---
@@ -241,7 +241,7 @@ eigener Lautstärke, Vorzähler (0–2 Takte), Tippen fürs Tempo, Panik-Knopf (
 | **5 Agenten** | R Werkzeuge und Vorschläge | mit dem Buddy zusammen komponieren |
 | **6 Anbindungen** | S Storyteller, Video, Trennen, Vorlagen | Songs überall weiterverwenden |
 
-Reihenfolge: A → B → C, danach D, E und F. G braucht nur A und B und darf vorgezogen werden, wenn es für einen Contest eilt.
+Reihenfolge: A → B → C, danach D, E und F. G wird nicht vorgezogen (Till, 23.12.: kein Contest-Termin).
 
 ## 10. Bewusst nicht dabei
 

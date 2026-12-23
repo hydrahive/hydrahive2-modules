@@ -1,14 +1,14 @@
 # Zieldokument: Tonstudio wird ein richtiges MIDI-Studio
 
 Spec: `tonstudio/SPEC-STUDIO.md` (Teil 2, gilt vor `tonstudio/SPEC.md`). Task `ae837ea0`.
-Status: **ENTWURF**, gebaut wird erst nach Tills Freigabe.
+Status: **FREIGEGEBEN** durch Till (23.12.2026): alles der Reihe nach, Güte vor Tempo.
 
 ## Tills Ziel (seine Worte, sinngemäß)
 Wenn ich Musik machen will, dann richtig und nicht nur durch Prompting. MIDIs hören, bearbeiten, eingeben, am besten
 wie in einem guten MIDI-Studio, ich denke mal an früher. Nichts Abgespecktes, lieber ein Punkt mehr.
 
 ## Regeln
-- **Ein Paket = ein PR.** Reihenfolge A → B → C, danach D, E, F. G braucht nur A und B.
+- **Ein Paket = ein PR.** Reihenfolge A → B → C, danach D, E, F, dann G bis S in dieser Folge.
 - Vor jedem Paket ein kurzer Umsetzungsplan mit Aufgaben, die je in 20 Minuten fertig werden. Commit und Push nach jeder Aufgabe.
 - Fertig heißt: jeder Punkt ✅ **mit Beleg** (Testname, Messwert, Screenshot, CI-Link). Klang wird gemessen, nicht behauptet.
 - Bestehendes bleibt: Songs, Papierkorb, Bibliothek, Clip erzeugen. Alte Songs müssen sich öffnen lassen.
