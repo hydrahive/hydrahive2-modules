@@ -13,7 +13,7 @@ const spur = (id: string, extra = {}) => ({
 })
 const lied = (gruppe: object) => ({
   tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], sections: [], chords: [],
-  patterns: { p: { name: "", kind: "notes", length: 960, notes: [[0, 480, 60, 90]], events: [] } },
+  patterns: { p: { grid: { steps: 16, swing: 0 }, name: "", kind: "notes", length: 960, notes: [[0, 480, 60, 90]], events: [] } },
   tracks: [spur("a", { group: "g" }), spur("b", { solo: true })], groups: [{ id: "g", name: "", color: null, mute: false, solo: false, ...gruppe }],
 }) as unknown as Song
 

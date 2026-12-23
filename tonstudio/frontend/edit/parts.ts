@@ -152,7 +152,19 @@ function joinNeighbours(song: Song, group: Part[]): Part[] {
   return out
 }
 
-/** Schreibt Blöcke in ein Pattern ab `from` aus. Noten enden wie beim Abspielen spätestens mit ihrem Block. */
+/** So viele Schritte hat ein Raster höchstens (backend/song_model_midi.py). */
+const MAX_STEPS = 256
+
+/** Raster für eine andere Länge: Die Schritte bleiben so lang, wie sie waren, also ändert sich ihre Zahl. */
+function gridFor({ grid, length: before }: Pattern, length: number): Pattern["grid"] {
+  const steps = clamp(Math.round((grid.steps * length) / before), 1, MAX_STEPS)
+  return steps === grid.steps ? grid : { ...grid, steps }
+}
+
+/**
+ * Schreibt Blöcke in ein Pattern ab `from` aus. Noten enden wie beim Abspielen spätestens mit ihrem Block. Swing und
+ * Zeilen kommen vom ersten Block.
+ */
 function writeOut(song: Song, parts: Part[], from: number, length: number): Pattern {
   const notes: Note[] = []
   const events: MidiEvent[] = []
@@ -177,7 +189,8 @@ function writeOut(song: Song, parts: Part[], from: number, length: number): Patt
     })
   }
   const byTick = (a: Note | MidiEvent, b: Note | MidiEvent) => a[0] - b[0]      // stabil: Bank bleibt vor Programm
-  return { ...song.patterns[parts[0].pattern_id], length, notes: notes.sort(byTick), events: events.sort(byTick) }
+  const first = song.patterns[parts[0].pattern_id]
+  return { ...first, length, grid: gridFor(first, length), notes: notes.sort(byTick), events: events.sort(byTick) }
 }
 
 /**

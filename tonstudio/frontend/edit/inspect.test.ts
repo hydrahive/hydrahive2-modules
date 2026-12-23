@@ -55,6 +55,17 @@ describe("Blöcke", () => {
     expect(an(setLength(lied(), ["b1"], 2880)).map((x) => x[0]).filter((ms) => ms === 2000)).toHaveLength(1)
     expect(teil(setLength(lied(), ["b1"], 0), "b1").length).toBe(1)
   })
+  it("zählt Wirbel wie die Wiedergabe: Was sich eintippen lässt, lässt sich auch abspielen", () => {
+    const mitWirbel = (r: number): Song => {
+      const s = lied()
+      return { ...s, patterns: { ...s.patterns, p: { ...s.patterns.p, notes: [[0, 240, 60, 100, { r, p: 0.1 }]] } } }
+    }
+    const lang = 100_000 * 1920
+    const ohne = setLength(mitWirbel(1), ["b1"], lang)
+    expect(flattenSong(ohne)[0].events.length).toBeGreaterThan(1000)
+    expect(() => setLength(mitWirbel(8), ["b1"], lang)).toThrow()
+    expect(() => flattenSong({ ...ohne, patterns: mitWirbel(8).patterns })).toThrow()
+  })
   it("eine Länge, die niemand abspielen kann, wird verständlich abgelehnt", () => {
     const zuLang = () => setLength(lied(), ["b1"], MAX_TICK)
     expect(zuLang).toThrow()
