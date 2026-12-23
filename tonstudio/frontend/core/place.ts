@@ -52,12 +52,13 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
         // Swing und Verschiebung schieben eine Note höchstens bis an den Rand ihres Blocks.
         const wanted = base + (plain ? tick : swung(pattern, tick, pitch) + (note[4]?.s ?? 0))
         const start = Math.max(part.tick_start, Math.min(wanted, partEnd - 1))
-        out.notes.push({
-          start,
-          end: Math.min(start + duration, partEnd),
-          pitch: transposed,
-          velocity: Math.min(127, Math.max(1, velocity + track.velocity_offset)),
-        })
+        const loud = Math.min(127, Math.max(1, velocity + track.velocity_offset))
+        const count = plain ? 1 : strokes(note)
+        for (let k = 0; k < count; k++) {
+          const at = start + Math.round((k * duration) / count)
+          if (at >= partEnd) break
+          out.notes.push({ start: at, end: Math.min(start + Math.round(((k + 1) * duration) / count), partEnd), pitch: transposed, velocity: loud })
+        }
       }
       for (const event of pattern.events) {
         if (event[0] >= from && event[0] < to) out.events.push({ tick: base + event[0], event })
@@ -103,11 +104,27 @@ function seedOf(text: string): number {
   return hash
 }
 
-/** Ruft `visit` je Durchlauf (ab 0) mit dem Pattern-Anfang im Song und dem hörbaren Ausschnitt des Patterns auf. */
+/** Schläge eines Wirbels: Sie teilen sich die Länge der Note, jeder dauert mindestens einen Tick. */
+const strokes = ([, duration, , , extra]: Note): number => Math.max(1, Math.min(extra?.r ?? 1, duration))
+const strokesOf = (notes: readonly Note[]): number => notes.reduce((sum, note) => sum + strokes(note), 0)
+
+/** Einmal je Notenliste gezählt, der Song ist unveränderlich. */
+const counted = new WeakMap<readonly Note[], number>()
+function allStrokes(notes: readonly Note[]): number {
+  let count = counted.get(notes)
+  if (count === undefined) counted.set(notes, count = strokesOf(notes))
+  return count
+}
+
+/**
+ * Ruft `visit` je Durchlauf (ab 0) mit dem Pattern-Anfang im Song und dem hörbaren Ausschnitt des Patterns auf. Vorher
+ * zählt es alles, was klingen kann, im Budget: jeden Schlag eines Wirbels, auch von Noten, die dann nicht fallen oder in
+ * stummen Zeilen stehen. So hängt es nicht am Würfeln, ob sich ein Song abspielen lässt.
+ */
 export function eachRepeat(
   part: Part, pattern: Pattern, budget: Budget, visit: (base: number, from: number, to: number, round: number) => void,
 ): void {
-  const size = pattern.notes.length + pattern.events.length
+  const size = allStrokes(pattern.notes) + pattern.events.length
   if (size === 0) return
   const offset = part.offset % pattern.length
   const rounds = Math.ceil((part.length + offset) / pattern.length)
@@ -122,7 +139,7 @@ export function eachRepeat(
     const to = Math.min(pattern.length, part.length + offset - skipped)
     if (!whole(round)) {
       const sounds = ([tick]: Note | MidiEvent) => tick >= from && tick < to
-      budget.take(pattern.notes.filter(sounds).length + pattern.events.filter(sounds).length)
+      budget.take(strokesOf(pattern.notes.filter(sounds)) + pattern.events.filter(sounds).length)
     }
     visit(part.tick_start - offset + skipped, from, to, round)
   }

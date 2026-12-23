@@ -93,3 +93,34 @@ describe("Verschiebung und Swing", () => {
     expect(klingt(muster([[1800, 500, 36, 90]]))).toEqual([[1800, BAR, 36]])
   })
 })
+
+describe("Wirbel", () => {
+  it("teilt die Länge der Note in gleiche Schläge ohne Lücke", () => {
+    expect(klingt(muster([[480, 120, 38, 90, { r: 4 }]]))).toEqual([[480, 510, 38], [510, 540, 38], [540, 570, 38], [570, 600, 38]])
+    for (let duration = 1; duration <= 40; duration++) {
+      for (let r = 1; r <= 8; r++) {
+        const schlaege = klingt(muster([[0, duration, 38, 90, { r }]]))
+        expect(schlaege).toHaveLength(Math.min(r, duration))
+        expect([schlaege[0][0], schlaege[schlaege.length - 1][1]]).toEqual([0, duration])
+        expect(schlaege.every(([a, b], i) => b > a && (i === 0 || a === schlaege[i - 1][1]))).toBe(true)
+      }
+    }
+  })
+  it("endet mit dem Block und fällt als Ganzes", () => {
+    expect(klingt(muster([[1800, 240, 38, 90, { r: 4 }]]))).toEqual([[1800, 1860, 38], [1860, 1920, 38]])
+    expect(klingt(muster([[0, 120, 38, 90, { r: 4 }]]), {}, true)).toEqual([[0, 120, 38]])
+    const anzahl = klingt(muster([[0, 120, 38, 90, { r: 4, p: 0.5 }]]), { length: 100 * BAR }).length
+    expect([anzahl % 4, anzahl > 0, anzahl < 400]).toEqual([0, true, true])
+  })
+  it("jeder Schlag zählt im Budget, bevor er entsteht", () => {
+    const zaehlt = (pattern: Pattern, part: Partial<Part>, limit: number) => {
+      try { return placeTrack({ p: pattern }, spur(part), new Budget(limit)).notes.length } catch (e) { return (e as { code?: string }).code }
+    }
+    const pattern = muster([[0, 120, 38, 90, { r: 8 }], [960, 3, 38, 90, { r: 8 }]])
+    expect([zaehlt(pattern, { length: 2 * BAR }, 22), zaehlt(pattern, { length: 2 * BAR }, 21)]).toEqual([22, "too_many_events"])
+    expect([zaehlt(pattern, { length: 960 }, 8), zaehlt(pattern, { length: 960 }, 7)]).toEqual([8, "too_many_events"])
+    const start = performance.now()
+    expect(zaehlt(pattern, { length: 900_000_000 }, 600_000)).toBe("too_many_events")
+    expect(performance.now() - start).toBeLessThan(100)
+  })
+})
