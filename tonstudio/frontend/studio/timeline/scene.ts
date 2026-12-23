@@ -1,6 +1,7 @@
 // Was die Zeitachse vom Song braucht, ohne Regler, Titel und Klänge. Reine Funktionen.
 import { tempoClock } from "../../core/time"
 import { isStatePart } from "../../edit/seamState"
+import { slotOf } from "../../edit/slots"
 import { audibleIds } from "../../engine/strip"
 import type { Part, Pattern, Section, Song, Track } from "../../types"
 import { trackColor } from "../facts"
@@ -54,6 +55,9 @@ const MIN_BARS = 4
 
 const content = (t: Track) => (t.kind === "midi" ? t.parts : t.clips)
 const transposeOf = (t: Track) => (t.kind === "midi" ? t.transpose : 0)
+const slotsOf = (t: Track) => (t.kind === "midi" ? t.slots : undefined)
+/** Liegt das Pattern auf einem Platz, steht dessen Buchstabe vorn: In einer Folge heißen sonst alle Blöcke gleich. */
+const blockName = (track: Track, patternId: string, name: string) => [slotOf(track, patternId), name].filter(Boolean).join(" · ")
 
 /** Gleiches Bild? Lautstärke, Panorama, Klang und Titel zählen nicht. */
 export function sameScene(a: Song, b: Song): boolean {
@@ -63,7 +67,7 @@ export function sameScene(a: Song, b: Song): boolean {
     && a.tracks.every((x, i) => {
       const y = b.tracks[i]
       return x === y || (x.id === y.id && x.color === y.color && x.mute === y.mute && x.solo === y.solo && x.group === y.group
-        && content(x) === content(y) && transposeOf(x) === transposeOf(y))
+        && content(x) === content(y) && transposeOf(x) === transposeOf(y) && slotsOf(x) === slotsOf(y))
     })
 }
 
@@ -95,7 +99,7 @@ export function buildScene(song: Song, folded: ReadonlySet<string> = OPEN): Scen
       lane.low = Math.min(lane.low, low)
       lane.high = Math.max(lane.high, high)
       lane.blocks.push({
-        id: part.id, start: part.tick_start, end: part.tick_start + part.length, name: pattern.name, mute: part.mute,
+        id: part.id, start: part.tick_start, end: part.tick_start + part.length, name: blockName(track, part.pattern_id, pattern.name), mute: part.mute,
         shared: users.get(part.pattern_id)! > 1, notes: { part, pattern },
       })
     }

@@ -14,12 +14,6 @@ const isSlot = (slot: string): slot is SlotName => (SLOTS as readonly string[]).
 const midiTrack = (song: Song, id: string): MidiTrack | undefined => song.tracks.filter(isMidi).find((t) => t.id === id)
 const swap = (song: Song, track: MidiTrack, next: MidiTrack): Song => ({ ...song, tracks: song.tracks.map((t) => (t === track ? next : t)) })
 
-/** Pattern auf einem Platz */
-function patternAt(song: Song, track: MidiTrack | undefined, slot: SlotName): Pattern | undefined {
-  const id = isSlot(slot) ? track?.slots?.[slot] : undefined
-  return id === undefined ? undefined : song.patterns[id]
-}
-
 /** Platz, auf dem ein Pattern liegt. Liegt es auf mehreren, der erste. */
 export const slotOf = (track: Track, patternId: string): SlotName | undefined =>
   track.kind === "midi" ? SLOTS.find((slot) => track.slots?.[slot] === patternId) : undefined
@@ -47,16 +41,25 @@ function putPattern(song: Song, trackId: string, slot: SlotName, pattern: Patter
   return withinLimits(assignSlot({ ...song, patterns: { ...song.patterns, [id]: pattern } }, trackId, slot, id))
 }
 
-/** Kopiert auf einen anderen Platz, als eigenes Pattern. Ein leerer Platz ändert nichts. */
-export function copySlot(song: Song, trackId: string, from: SlotName, to: SlotName): Song {
-  const pattern = patternAt(song, midiTrack(song, trackId), from)
-  return !pattern || from === to ? song : putPattern(song, trackId, to, { ...pattern })
+/** Legt eine Kopie des Patterns als eigenes auf einen Platz. */
+export function copyToSlot(song: Song, trackId: string, patternId: string, to: SlotName): Song {
+  if (!midiTrack(song, trackId) || !Object.hasOwn(song.patterns, patternId)) return song
+  return putPattern(song, trackId, to, { ...song.patterns[patternId] })
 }
 
+/** Kopiert auf einen anderen Platz, als eigenes Pattern. Ein leerer Platz ändert nichts. */
+export function copySlot(song: Song, trackId: string, from: SlotName, to: SlotName): Song {
+  const id = isSlot(from) ? midiTrack(song, trackId)?.slots?.[from] : undefined
+  return id === undefined || from === to ? song : copyToSlot(song, trackId, id, to)
+}
+
+const deriveSlot = (song: Song, trackId: string, from: SlotName, to: SlotName, edit: (pattern: Pattern) => NoteEdit): Song =>
+  deriveToSlot(song, trackId, (isSlot(from) && midiTrack(song, trackId)?.slots?.[from]) || "", to, edit)
+
 /** Neues Pattern aus geänderten Noten. Hat die Funktion nichts zu ändern, bleibt auch der Song, wie er ist. */
-function deriveSlot(song: Song, trackId: string, from: SlotName, to: SlotName, edit: (pattern: Pattern) => NoteEdit): Song {
-  const pattern = patternAt(song, midiTrack(song, trackId), from)
-  if (!pattern) return song
+export function deriveToSlot(song: Song, trackId: string, patternId: string, to: SlotName, edit: (pattern: Pattern) => NoteEdit): Song {
+  if (!midiTrack(song, trackId) || !Object.hasOwn(song.patterns, patternId)) return song
+  const pattern = song.patterns[patternId]
   const { notes } = edit(pattern)
   return notes === pattern.notes ? song : putPattern(song, trackId, to, { ...pattern, notes: [...notes] })
 }

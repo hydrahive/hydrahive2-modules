@@ -64,6 +64,7 @@ export function laneSteps(pattern: Pattern, id: LaneId): LaneStep[] {
  */
 export function laneBefore(patterns: Song["patterns"], track: MidiTrack, part: Part, lane: LaneKind): number {
   const own = track.parts.findIndex((p) => p.id === part.id)
+  if (own < 0) return standardValue(lane)          // nur auf einem Platz, davor spielt nichts
   const start = part.tick_start
   const silent: Song["patterns"] = {}
   for (const p of track.parts) if (p.tick_start <= start) silent[p.pattern_id] = { ...patterns[p.pattern_id], notes: [] }

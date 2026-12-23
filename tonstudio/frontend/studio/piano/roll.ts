@@ -1,6 +1,7 @@
 // Was die Pianorolle von einem Block zeigt. Alle Ticks zählen ab Pattern-Anfang. Reine Funktionen.
 import { isStatePart } from "../../edit/seamState"
-import type { MidiTrack, Note, Part, Pattern, Song } from "../../types"
+import { slotOf } from "../../edit/slots"
+import type { MidiTrack, Note, Part, Pattern, SlotName, Song } from "../../types"
 import { trackColor } from "../facts"
 import { barEnd, barStretches, type BarStretch } from "../timeline/grid"
 
@@ -26,6 +27,10 @@ export interface Roll {
   end: number
   /** So viele andere Blöcke benutzen dieselben Noten. */
   others: number
+  /** Platz der Spur, auf dem das Pattern liegt */
+  slot: SlotName | undefined
+  /** Das Pattern liegt nur auf seinem Platz, `part` ist gedacht und steht nicht im Song (`slotPart`). */
+  loose: boolean
 }
 
 /** Takte des Songs aus Sicht des Patterns. Beginnt es vor dem Song, zählen sie rückwärts weiter. */
@@ -50,14 +55,14 @@ export function chosenPart(song: Song | null, ids: ReadonlySet<string>): { track
   return null
 }
 
-export function buildRoll(song: Song, track: MidiTrack, part: Part): Roll {
+export function buildRoll(song: Song, track: MidiTrack, part: Part, loose = false): Roll {
   const pattern = song.patterns[part.pattern_id]
   const origin = part.tick_start - part.offset
   const bars = barsFrom(barStretches(song.signature_map), origin)
   const last = Math.max(pattern.length, noteOrder(pattern).end)
   const users = song.tracks.reduce((n, t) => n + (t.kind === "midi" ? t.parts.filter((p) => p.pattern_id === part.pattern_id).length : 0), 0)
   return {
-    track, part, pattern, origin, bars, others: users - 1,
+    track, part, pattern, origin, bars, others: loose ? 0 : users - 1, slot: slotOf(track, part.pattern_id), loose,
     color: trackColor(track, song.tracks.indexOf(track)), end: Math.max(barEnd(bars, last), last + bars[0].beat),
   }
 }

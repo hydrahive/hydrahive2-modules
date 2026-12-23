@@ -36,7 +36,8 @@ function stretches({ part, pattern, end }: Roll): Stretch[] {
 
 /** `pick`: `off`, `all` oder die ID einer Spur */
 export function ghostLayers(song: Song, roll: Roll, pick: string): GhostLayer[] {
-  if (pick === "off") return []
+  // Ein Pattern ohne Block klingt zu keiner Stelle des Songs.
+  if (pick === "off" || roll.loose) return []
   const out: GhostLayer[] = []
   const pieces = stretches(roll)
   let room = MAX_GHOSTS

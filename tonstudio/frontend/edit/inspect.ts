@@ -1,10 +1,11 @@
 // Werte des Inspektors: feste Angaben für eine Spur oder mehrere Blöcke, als reine Funktionen für `useStudio.change`.
 // Ändert sich nichts, kommt derselbe Song zurück. Stand-Blöcke des Songablaufs bleiben immer unberührt.
 import { Budget, eachRepeat } from "../core/place"
-import type { MidiTrack, Part, Song } from "../types"
-import { MAX_TICK } from "./limits"
+import type { MidiTrack, Part, SlotName, Song } from "../types"
+import { MAX_TICK, patternUsers } from "./limits"
 import { clamp, isMidi, moveParts, type PartIds, resizeEnd, whole, wrap } from "./parts"
 import { isStatePart } from "./seamState"
+import { slotOf } from "./slots"
 
 /** Grenzen aus backend/song_model_midi.py, jeweils in beide Richtungen */
 export const TRANSPOSE_MAX = 127
@@ -109,10 +110,12 @@ export interface PartsInfo {
   length: number | null
   offset: number | null
   mute: boolean | null
-  /** So viele der gewählten teilen ihre Noten mit einem anderen Block, gewählt oder nicht. */
+  /** So viele der gewählten teilen ihre Noten mit einem anderen Block oder einem Platz, gewählt oder nicht. */
   ghosts: number
   /** Blöcke im Song, die Noten mit den gewählten teilen, die gewählten eingeschlossen */
   sharing: number
+  /** Platz, auf dem Noten der gewählten liegen, bei mehreren der erste */
+  slot: SlotName | undefined
 }
 
 /** Was der Inspektor über die gewählten Blöcke zeigt. `null`: Es ist keiner gewählt. */
@@ -125,7 +128,9 @@ export function partsInfo(song: Song, ids: ReadonlySet<string>): PartsInfo | nul
   }
   const users = new Map<string, number>()
   for (const t of song.tracks) if (isMidi(t)) for (const p of t.parts) users.set(p.pattern_id, (users.get(p.pattern_id) ?? 0) + 1)
-  const shared = new Set(parts.map((p) => p.pattern_id).filter((id) => users.get(id)! > 1))
+  const all = patternUsers(song)          // zählt auch die Plätze
+  const own = [...new Set(parts.map((p) => p.pattern_id))]
+  const shared = new Set(own.filter((id) => all.get(id)! > 1))
   return {
     count: parts.length,
     ids: parts.map((p) => p.id),
@@ -137,5 +142,6 @@ export function partsInfo(song: Song, ids: ReadonlySet<string>): PartsInfo | nul
     mute: same((p) => p.mute),
     ghosts: parts.filter((p) => shared.has(p.pattern_id)).length,
     sharing: [...shared].reduce((n, id) => n + users.get(id)!, 0),
+    slot: song.tracks.flatMap((t) => own.map((id) => slotOf(t, id))).find((slot) => slot !== undefined),
   }
 }

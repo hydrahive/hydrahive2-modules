@@ -2,7 +2,7 @@ import { Drum } from "lucide-react"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
-import { placeBeat } from "../../beats/placeBeat"
+import { fillWithBeat, placeBeat } from "../../beats/placeBeat"
 import { startBeats, type StartBeat } from "../../beats/startBeats"
 import { barAt } from "../../core/bars"
 import { fill, variation } from "../../edit/beat"
@@ -28,7 +28,7 @@ export function BeatMenu({ roll }: { roll: Roll }) {
   const item = (b: StartBeat) => (
     <MenuItem key={b.id} shortcut={`${b.num}/${b.den} · ${t("beat_bpm", { bpm: b.bpm })}`} onPick={() => {
       const { id } = b
-      editSong("beat_start", (s) => placeBeat(s, roll.part.id, id, t(`startbeat_${id}`)))
+      editSong("beat_start", (s) => (roll.loose ? fillWithBeat(s, roll.part.pattern_id, id, t(`startbeat_${id}`)) : placeBeat(s, roll.part.id, id, t(`startbeat_${id}`))))
     }}>{t(`startbeat_${b.id}`)}</MenuItem>
   )
   const others = startBeats.filter((b) => !fits(b))

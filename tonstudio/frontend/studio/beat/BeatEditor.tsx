@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { stepTicks } from "../../edit/beat"
 import { VELOCITY, type Roll } from "../piano/roll"
+import { openWindow } from "../piano/toolWindows"
 import { useRoll } from "../piano/useRoll"
 import { audition, position, usePlayer } from "../player"
 import { BeatStroke, keepRow, rowsId, toggleAccent, useBeatRows, type CellAt } from "./beatActions"
@@ -23,6 +24,7 @@ const NO_ROWS: readonly number[] = []
 export function BeatEditor({ tools }: { tools: HTMLElement | null }) {
   const { t } = useTranslation("tonstudio")
   const found = useRoll()
+  useEffect(() => () => openWindow(null), [])          // sonst ginge es beim nächsten Öffnen von selbst wieder auf
   if (!found) {
     return (
       <div className="grid min-h-0 flex-1 place-items-center p-4 text-center">
@@ -178,7 +180,7 @@ function useLamp(lamp: { current: HTMLDivElement | null }, roll: Roll): void {
   const playing = usePlayer((s) => s.state === "playing")
   useEffect(() => {
     const el = lamp.current!
-    const { part, pattern, origin } = roll
+    const { part, pattern, origin, loose } = roll
     let frame = 0
     let shown = -1
     const show = (step: number) => {
@@ -191,7 +193,7 @@ function useLamp(lamp: { current: HTMLDivElement | null }, roll: Roll): void {
     const run = () => {
       frame = requestAnimationFrame(run)
       const now = position()
-      const inside = now >= part.tick_start && now < part.tick_start + part.length
+      const inside = !loose && now >= part.tick_start && now < part.tick_start + part.length
       show(inside ? Math.min(pattern.grid.steps - 1, Math.floor(((now - origin) % pattern.length) / stepTicks(pattern))) : -1)
     }
     if (playing) run()

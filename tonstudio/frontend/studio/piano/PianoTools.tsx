@@ -12,6 +12,7 @@ import { useNoteSelection } from "./noteSelection"
 import type { PianoController } from "./pianoController"
 import { QuantizePanel } from "./QuantizePanel"
 import type { Roll } from "./roll"
+import { SlotWindow } from "../slots/SlotWindow"
 import { ROLL_TOOLS, type RollToolName } from "./rollTool"
 import { openWindow, useToolWindow, type ToolWindowName } from "./toolWindows"
 import { ToolWindow } from "./ToolWindow"
@@ -32,7 +33,7 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
   return (
     <div data-piano-tools className="flex w-full min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
       {/* Feste Grundbreite: Bräche die Zeile mit der Auswahl um, rutschten die Noten unter der Maus weg. */}
-      <div className="mr-2 flex min-w-0 grow basis-32 items-center justify-end gap-2 text-xs">
+      <div className="mr-2 flex min-w-0 grow basis-20 items-center justify-end gap-2 text-xs">
         <span title={`${roll.track.name || t("track_unnamed")} · ${name}`} className="min-w-0 truncate text-[#9aa7bc]">
           <span aria-hidden className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: roll.color }} />
           {roll.track.name || t("track_unnamed")} · <b className="text-[#e8eef8]">{name}</b>
@@ -40,6 +41,7 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
         {roll.others > 0 && <span className="min-w-0 truncate text-[#fbbf24]" title={`${t("piano_shared", { count: roll.others })}. ${t("piano_shared_hint")}`}>{t("piano_shared", { count: roll.others })}</span>}
         <span role="status" className="shrink-0 whitespace-nowrap text-[#c8f2ff]">{count > 0 && t("notes_selected", { count })}</span>
       </div>
+      <SlotWindow roll={roll} />
       <div role="group" aria-label={t("piano_tools")} className="mr-2 flex gap-0.5">
         {ROLL_TOOLS.map((name, i) => {
           const Icon = ICONS[name]
