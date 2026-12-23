@@ -117,6 +117,20 @@ describe("Teilen und Kleben", () => {
     expect(n.tracks[1]).toBe(s.tracks[1])
     expect(P.notes[0]).toEqual([0, 400, 60, 100])
   })
+  it("die Schrittlänge des Rasters bleibt, auch bei Ausschnitten; höchstens 256 Schritte", () => {
+    const raster = { steps: 16, swing: 0.5, rows: { 40: { swing: 0 }, 41: { swing: 0 } } }
+    const beat = { ...P, grid: raster }
+    const s = lied({ p: beat, q: Q }, spur("a", block("b1", "p", 0, 1920), block("b2", "q", 1920, 960), block("b3", "p", 3840, 1920)))
+    const n = glueParts(s, ["b1", "b2"])
+    expect([n.patterns.p1.length, n.patterns.p1.grid]).toEqual([2880, { ...raster, steps: 24 }])
+    expect(klang(n)).toEqual(klang(s))
+    expect(releaseParts(splitParts(s, ["b1"], 480), ["b1"]).patterns.p1.grid.steps).toBe(4)
+    expect(releaseParts(splitParts(s, ["b1"], 10), ["b1"]).patterns.p1.grid.steps).toBe(1)
+    expect(glueParts(moveParts(s, ["b3"], { ticks: 90_000 }), ["b1", "b3"]).patterns.p1.grid.steps).toBe(256)
+    // Gleiche Länge: dasselbe Raster
+    expect(releaseParts(s, ["b1"]).patterns.p1.grid).toBe(raster)
+    expect(beat.grid.steps).toBe(16)
+  })
   it("stumme Blöcke werden nicht hörbar", () => {
     const s = lied({ p: P, q: Q }, spur("a", block("b1", "p", 0, 1920), block("b2", "q", 1920, 960, 0, true), block("b3", "q", 2880, 960)))
     const n = glueParts(s, ["b1", "b2", "b3"])
