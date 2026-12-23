@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont } from "./types"
+import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -47,6 +47,9 @@ export const tonstudioApi = {
     return api.postForm<ScoreFile>(`${P(pid)}/scores`, form)
   },
 
+  /** Klänge der mitgelieferten Klangbank („builtin“) oder einer eigenen */
+  presets: (pid: string, id: string): Promise<SoundPreset[]> =>
+    api.get<SoundPreset[]>(`${id === "builtin" ? BASE : P(pid)}/soundfonts/${encodeURIComponent(id)}/presets`),
   soundfonts: (pid: string): Promise<Soundfont[]> => api.get<Soundfont[]>(`${P(pid)}/soundfonts`),
   uploadSoundfont: (pid: string, file: File): Promise<Soundfont> => {
     const form = new FormData()

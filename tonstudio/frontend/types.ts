@@ -179,6 +179,14 @@ interface StoredFile {
 /** Eigene Klangbank eines Projekts */
 export type Soundfont = StoredFile
 
+/** Klang einer Klangbank. Der Name ist bei eigenen Klangbänken Fremdtext. */
+export interface SoundPreset {
+  name: string
+  bank: number
+  program: number
+  drums: boolean
+}
+
 /** Original einer importierten MIDI-Datei, `source_rel` kommt in `Score.ref` */
 export interface ScoreFile extends StoredFile {
   source_rel: string
