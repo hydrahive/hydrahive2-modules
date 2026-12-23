@@ -7,7 +7,7 @@ import { clampView, contentWidth, fitView, followView, tickToX, xToTick, zoomAt,
 import { drawRoll, KEYS_WIDTH, RULER } from "./drawRoll"
 import { chosenNotes, clearNotes, useNoteSelection } from "./noteSelection"
 import { noteOrder, PITCHES, type Roll } from "./roll"
-import { RollTool, type RollHost } from "./rollTool"
+import { RollTool, type RollHost, type RollToolName } from "./rollTool"
 
 export interface PianoElements {
   box: HTMLElement
@@ -40,7 +40,7 @@ export class PianoController implements RollHost {
   readonly tool = new RollTool(this)
   sound: RollHost["sound"] = () => undefined
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("piano-snap")) ?? "auto"
-  private penOn = false
+  toolName: RollToolName = "select"
   private hoverPitch = -1
   private el: PianoElements | null = null
   private colors: Palette | null = null
@@ -63,14 +63,21 @@ export class PianoController implements RollHost {
     remember("piano-snap", mode)
     this.listeners.forEach((l) => l())
   }
-  get pen(): boolean {
-    return this.penOn
-  }
-  getPen = (): boolean => this.penOn
-  setPen(on: boolean): void {
-    this.penOn = on
+  getTool = (): RollToolName => this.toolName
+  setTool(name: RollToolName): void {
+    this.tool.cancel()
+    this.tool.leave()
+    this.toolName = name
     this.setCursor("")
     this.listeners.forEach((l) => l())
+  }
+  /** Der Stift ist ein Werkzeug wie die anderen. Ausgeschaltet gilt wieder „Auswählen“, gleich welches gerade dran war. */
+  get pen(): boolean {
+    return this.toolName === "pen"
+  }
+  getPen = (): boolean => this.pen
+  setPen(on: boolean): void {
+    this.setTool(on ? "pen" : "select")
   }
 
   setCursor(cursor: string): void {
@@ -183,6 +190,7 @@ export class PianoController implements RollHost {
   }
 
   hover(pitch: number): void {
+    if (pitch < 0) this.tool.leave()
     if (pitch === this.hoverPitch) return
     this.hoverPitch = pitch
     this.invalidate()
@@ -229,7 +237,7 @@ export class PianoController implements RollHost {
     const { el, roll, colors, view, row, top, height } = this
     if (!el || !roll || !colors || view.width < 1 || height < 1) return
     const ctx = surface(el.canvas, KEYS_WIDTH + view.width, RULER + height)
-    if (ctx) drawRoll(ctx, { roll, view, row, top, height, colors, chosen: chosenNotes(), area: this.tool.area, draft: this.tool.draft, hover: this.hoverPitch })
+    if (ctx) drawRoll(ctx, { roll, view, row, top, height, colors, chosen: chosenNotes(), area: this.tool.area, draft: this.tool.draft, preview: this.tool.preview, cut: this.tool.cut, hover: this.hoverPitch })
     const inner = (bar: HTMLElement) => (bar.firstElementChild as HTMLElement).style
     const [wide, tall] = [`${contentWidth(view, roll.end)}px`, `${PITCHES * row + RULER}px`]
     if (inner(el.across).width !== wide) inner(el.across).width = wide
