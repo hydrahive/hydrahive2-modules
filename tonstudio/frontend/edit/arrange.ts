@@ -180,8 +180,8 @@ function moveSections(sections: Section[], placed: Placed[]): Section[] {
  * wenn beide Hälften erneut aneinander liegen: Sonst blieben Noten, die über die Grenze klingen, nach dem Zurückschieben
  * gekappt. Was der Nutzer selbst geteilt oder nebeneinander gelegt hat, bleibt getrennt.
  */
-const CUT = "cut"
-const isCut = (id: string) => /^cut\d+$/.test(id)
+export const CUT = "cut"
+export const isCut = (id: string) => /^cut\d+$/.test(id)
 
 /** Wer den alten Anfang behält, behält beim ersten Mal auch die ID. */
 function namer(prefix: string, taken: string[]): (item: { id: string }, ownStart: boolean) => string {
