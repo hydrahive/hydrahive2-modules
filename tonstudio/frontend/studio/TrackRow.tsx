@@ -90,12 +90,12 @@ export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBy
           <Slider
             label={t("gain", { name })} value={track.gain_db} min={GAIN_MIN} max={GAIN_MAX} step={0.5} reset={0}
             spoken={track.gain_db <= GAIN_MIN ? t("quiet_gain") : gain} shown={gain} hint={t("gain_hint")} className="w-24"
-            onChange={(v) => change("gain", (s) => setGain(s, id, v))}
+            onChange={(v) => change("gain", (s) => setGain(s, id, v), `gain ${id}`)}
           />
           <Slider
             label={t("pan", { name })} value={track.pan} min={-1} max={1} step={0.05} reset={0}
             spoken={pan} shown={side === 0 ? t("pan_center") : `${track.pan < 0 ? "L" : "R"} ${side}`} hint={t("pan_hint")} className="w-14"
-            onChange={(v) => change("pan", (s) => setPan(s, id, v))}
+            onChange={(v) => change("pan", (s) => setPan(s, id, v), `pan ${id}`)}
           />
         </div>
       </div>

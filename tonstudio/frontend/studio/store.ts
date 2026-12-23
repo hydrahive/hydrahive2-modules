@@ -4,6 +4,7 @@ import { create } from "zustand"
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import { tonstudioApi } from "../api"
 import type { Song } from "../types"
+import { gripKey, keepSame, record, travel, type Step } from "./history"
 
 const SAVE_DELAY_MS = 2000
 const RETRY_MS = 10_000
@@ -22,8 +23,16 @@ interface StudioState {
   error: string
   /** Bezeichnung der letzten Änderung */
   lastChange: string
-  /** Die einzige Tür für Änderungen am Song. `fn` liefert einen neuen Song und lässt den alten unverändert. */
-  change(label: string, fn: (song: Song) => Song): void
+  /** Schritte zum Rückgängigmachen und Wiederholen, der nächste steht jeweils am Ende */
+  past: Step[]
+  future: Step[]
+  /**
+   * Die einzige Tür für Änderungen am Song. `fn` liefert einen neuen Song und lässt den alten unverändert.
+   * `label` benennt den Schritt (Text `step_…`). Mit demselben `merge` bleibt es im selben Handgriff ein Schritt.
+   */
+  change(label: string, fn: (song: Song) => Song, merge?: string): void
+  undo(): void
+  redo(): void
   /** Speichert sofort, was offen ist. `false`: Es ist noch etwas ungespeichert. */
   flush(): Promise<boolean>
   /** Öffnet einen Song. Lässt sich der bisherige nicht speichern, bleibt er offen (`false`). */
@@ -42,6 +51,7 @@ interface StudioState {
 
 type Failure = Error & { status?: number }
 const EMPTY = { projectId: "", song: null, status: "saved", error: "", lastChange: "" } as const
+const NO_STEPS = { past: [], future: [] }
 const currentUser = () => useAuthStore.getState().username
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -70,7 +80,15 @@ function show(projectId: string, song: Song | null): void {
   clearTimeout(timer)
   turn++
   owner = currentUser()
-  useStudio.setState({ ...EMPTY, projectId, song })
+  useStudio.setState({ ...EMPTY, ...NO_STEPS, projectId, song })
+}
+
+/** Übernimmt einen geänderten Song und merkt ihn zum Speichern vor. */
+function put(next: Partial<StudioState>): void {
+  const { status } = useStudio.getState()
+  const halted = status === "conflict" || status === "gone"
+  useStudio.setState({ ...next, ...(halted || status === "saving" ? {} : { status: "dirty", error: "" }) })
+  if (!halted) schedule(SAVE_DELAY_MS)
 }
 
 async function save(): Promise<void> {
@@ -82,7 +100,7 @@ async function save(): Promise<void> {
     const saved = await tonstudioApi.saveSong(projectId, sent)
     if (mine !== turn) return
     const now = useStudio.getState().song
-    if (now === sent || !now) useStudio.setState({ song: saved, status: "saved" })
+    if (now === sent || !now) useStudio.setState({ song: keepSame(sent, saved), status: "saved" })
     // Während des Speicherns ging die Arbeit weiter: nur die Version übernehmen
     else useStudio.setState({ song: { ...now, version: saved.version, updated_at: saved.updated_at }, status: "dirty" })
   } catch (e) {
@@ -101,15 +119,26 @@ async function save(): Promise<void> {
 
 export const useStudio = create<StudioState>()((set, get) => ({
   ...EMPTY,
+  ...NO_STEPS,
 
-  change(label, fn) {
-    const { song, status } = get()
+  change(label, fn, merge) {
+    const { song, past } = get()
     if (!song) return
     const next = fn(song)
     if (next === song) return
-    const halted = status === "conflict" || status === "gone"
-    set({ song: next, lastChange: label, ...(halted || status === "saving" ? {} : { status: "dirty", error: "" }) })
-    if (!halted) schedule(SAVE_DELAY_MS)
+    put({ song: next, lastChange: label, past: record(past, { label, song, merge: merge && gripKey(merge) }), future: [] })
+  },
+
+  undo() {
+    const { song, past, future } = get()
+    const step = song && travel(song, past, future)
+    if (step) put({ song: step.song, past: step.from, future: step.to })
+  },
+
+  redo() {
+    const { song, past, future } = get()
+    const step = song && travel(song, future, past)
+    if (step) put({ song: step.song, past: step.to, future: step.from })
   },
 
   async flush() {
@@ -157,7 +186,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     const mine = turn
     try {
       const fresh = await tonstudioApi.getSong(projectId, song.id)
-      if (mine === turn && get().song === song && fresh.version !== song.version) set({ song: fresh })
+      if (mine === turn && get().song === song && fresh.version !== song.version) set({ song: fresh, ...NO_STEPS })
     } catch (e) {
       if ((e as Failure).status === 404 && mine === turn && get().song === song) show("", null)
       throw e

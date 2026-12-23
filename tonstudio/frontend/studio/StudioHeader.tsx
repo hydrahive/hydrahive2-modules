@@ -2,9 +2,11 @@ import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Song } from "../types"
+import { grab } from "./history"
 import { SaveState } from "./SaveState"
 import { useStudio } from "./store"
 import type { StudioProps } from "./StudioView"
+import { UndoButtons } from "./UndoButtons"
 
 const field = "min-w-0 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-2 py-1.5 text-sm text-[#e8eef8] disabled:opacity-50"
 
@@ -20,7 +22,7 @@ interface Props extends StudioProps {
   onSave: () => void
 }
 
-/** Kopfzeile: Projekt, Song, Titel, Speicherstand, MIDI öffnen und sichern. */
+/** Kopfzeile: Projekt, Song, Titel, Rückgängig, Speicherstand, MIDI öffnen und sichern. */
 export function StudioHeader({ projects, projectId, songs, busy, onProject, onSong, onFile, onSave, onChanged }: Props) {
   const { t } = useTranslation("tonstudio")
   const song = useStudio((s) => s.song)
@@ -39,6 +41,7 @@ export function StudioHeader({ projects, projectId, songs, busy, onProject, onSo
         {others.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
       </select></Labeled>
       {song && <TitleField key={song.id} song={song} />}
+      {song && <UndoButtons />}
       <SaveState onChanged={onChanged} />
       <div className="ml-auto flex gap-2">
         <input
@@ -67,7 +70,8 @@ function TitleField({ song }: { song: Song }) {
       onChange={(e) => {
         setDraft(e.target.value)
         const title = e.target.value.trim()
-        if (title) change("title", (s) => (s.title === title ? s : { ...s, title }))
+        grab()
+        if (title) change("title", (s) => (s.title === title ? s : { ...s, title }), "title")
       }}
       onBlur={() => setDraft(null)}
     /></Labeled>
