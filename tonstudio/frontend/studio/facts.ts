@@ -9,8 +9,8 @@ const COLORS = ["#69d7ff", "#a78bfa", "#f472b6", "#fbbf24", "#34d399", "#fb923c"
 export const trackColor = (track: Track, index: number) => track.color ?? COLORS[index % COLORS.length]
 
 /** Noten in den Patterns der Spur. Ein mehrfach benutztes Pattern zählt einmal. */
-export function noteCount(song: Song, track: MidiTrack): number {
-  return [...new Set(track.parts.map((p) => p.pattern_id))].reduce((n, id) => n + (song.patterns[id]?.notes.length ?? 0), 0)
+export function noteCount(patterns: Song["patterns"], track: MidiTrack): number {
+  return [...new Set(track.parts.map((p) => p.pattern_id))].reduce((n, id) => n + (patterns[id]?.notes.length ?? 0), 0)
 }
 
 /** Name nach General MIDI, `null` bei Schlagzeug und eigenen Klangbänken: Dort passt die Nummer nicht zum Namen. */

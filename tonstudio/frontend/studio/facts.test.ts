@@ -14,7 +14,7 @@ describe("Angaben zum Song", () => {
       tempo_map: [{ tick: 0, bpm: 120 }, { tick: 1920, bpm: 60 }], tracks: [t],
       patterns: { a: { notes: [1, 2] }, b: { notes: [3] } },
     } as unknown as Song
-    expect(noteCount(song, t)).toBe(3)
+    expect(noteCount(song.patterns, t)).toBe(3)
     expect(songSeconds(song)).toBe(3)
     expect(songSeconds({ ...song, tracks: [] })).toBe(0)
   })

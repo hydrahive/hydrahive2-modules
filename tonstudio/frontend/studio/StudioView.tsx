@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent } from "react"
+import { useCallback, useEffect, useState, type DragEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitPanel } from "@/features/cockpit/CockpitPanel"
 import type { Project } from "@/features/projects/types"
@@ -78,15 +78,17 @@ export function StudioView(props: StudioProps) {
     if (await runImport(projectId, file)) onChanged()
   }
 
-  function save(track?: Track) {
-    if (!song) return
+  /** Bleibt dieselbe Funktion, solange die Sprache gleich ist: Sonst zeichnet jeder Regler-Zug alle Spuren neu. */
+  const save = useCallback((track?: Track) => {
+    const open = useStudio.getState().song
+    if (!open) return
     setError("")
     try {
-      download(songToMidi(song, track && { trackIds: [track.id] }), midiFileName(song.title, track?.name))
+      download(songToMidi(open, track && { trackIds: [track.id] }), midiFileName(open.title, track?.name))
     } catch (e) {
-      failed(e)
+      setError(failureText(e, i18n.language, t("offline")))
     }
-  }
+  }, [i18n.language, t])
 
   function drop(e: DragEvent) {
     if (!hasFiles(e)) return
@@ -113,7 +115,7 @@ export function StudioView(props: StudioProps) {
           <section aria-label={t("transport")} className="shrink-0 rounded-[6px] border border-dashed border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-2 text-sm text-[#9aa7bc]">
             {t("transport_soon")}
           </section>
-          <div className="grid gap-[10px] lg:min-h-0 lg:flex-1 lg:grid-cols-[380px_minmax(0,1fr)]">
+          <div className="grid gap-[10px] lg:min-h-0 lg:flex-1 lg:grid-cols-[480px_minmax(0,1fr)]">
             <CockpitPanel eyebrow={t("tracks")} bodyClassName="overflow-y-auto"><TrackList song={song} onSave={save} /></CockpitPanel>
             <CockpitPanel eyebrow={t("overview")} bodyClassName="overflow-y-auto"><SongFacts song={song} /></CockpitPanel>
           </div>
