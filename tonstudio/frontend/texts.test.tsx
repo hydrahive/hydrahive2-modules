@@ -19,13 +19,13 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
 const QUELLEN = DATEIEN.filter(({ text }) => text.includes('useTranslation("tonstudio")'))
 /** Bezeichnungen aller Änderungen am Song, `change("…"`: Jede steht im Tooltip von Rückgängig. */
-const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong|added|runNotes|change|deleteNotes)\("(\w+)"/g)].map((m) => m[1]) : [])))]
+const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong|added|runNotes|change|deleteNotes|enter)\("(\w+)"/g)].map((m) => m[1]) : [])))]
 
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
@@ -45,7 +45,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip"],
+  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],
