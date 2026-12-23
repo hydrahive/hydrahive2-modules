@@ -2,7 +2,7 @@
 // denselben Code. Zusätze einer Note (Wahrscheinlichkeit, Wirbel, Verschiebung) und Swing kommen in Paket E, bis dahin
 // zählt die Note normal.
 import { EngineError } from "../engine/errors"
-import type { MidiEvent, MidiTrack, Part, Pattern, Song } from "../types"
+import type { MidiEvent, MidiTrack, Note, Part, Pattern, Song } from "../types"
 
 /** Noten und Regler-Ereignisse zusammen. Doppelt so viel, wie ein Song selbst höchstens enthält (Backend-Grenzen). */
 export const MAX_FLAT_EVENTS = 600_000
@@ -61,21 +61,26 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
 }
 
 /** Ruft `visit` je Durchlauf mit dem Pattern-Anfang im Song und dem hörbaren Ausschnitt des Patterns auf. */
-function eachRepeat(
+export function eachRepeat(
   part: Part, pattern: Pattern, budget: Budget, visit: (base: number, from: number, to: number) => void,
 ): void {
   const size = pattern.notes.length + pattern.events.length
   if (size === 0) return
   const offset = part.offset % pattern.length
   const rounds = Math.ceil((part.length + offset) / pattern.length)
-  // Auch Durchläufe zählen, in denen nur ein Teil des Patterns klingt: Sie kosten dieselbe Rechenzeit.
-  budget.take(rounds * size)
+  // Ganze Durchläufe zählen sofort. Von angeschnittenen (höchstens der erste und der letzte) zählt, was klingt: Sonst
+  // ließe sich ein langes Pattern nach vielen Schnitten nicht mehr abspielen.
+  const whole = (round: number) => (round > 0 || offset === 0) && part.length + offset >= (round + 1) * pattern.length
+  const cut = (whole(0) ? 0 : 1) + (rounds > 1 && !whole(rounds - 1) ? 1 : 0)
+  budget.take((rounds - cut) * size)
   for (let round = 0; round < rounds; round++) {
     const skipped = round * pattern.length
-    visit(
-      part.tick_start - offset + skipped,
-      round === 0 ? offset : 0,
-      Math.min(pattern.length, part.length + offset - skipped),
-    )
+    const from = round === 0 ? offset : 0
+    const to = Math.min(pattern.length, part.length + offset - skipped)
+    if (!whole(round)) {
+      const sounds = ([tick]: Note | MidiEvent) => tick >= from && tick < to
+      budget.take(pattern.notes.filter(sounds).length + pattern.events.filter(sounds).length)
+    }
+    visit(part.tick_start - offset + skipped, from, to)
   }
 }
