@@ -12,6 +12,7 @@ import type { LoadBank, StudioEngine } from "../engine/types"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
 import { audioTime } from "./midi/clock"
+import { MidiOut } from "./midi/out"
 import { samplesFor } from "./samples"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
@@ -300,7 +301,7 @@ function open(projectId: string): Session {
     // Während des Ladens geschlossen: `close` kannte den Motor noch nicht
     if (session !== s) return engine.dispose()
     s.engine = engine
-    const transport = s.transport = new Transport(ctx, engine, ctx.destination, samplesFor(projectId, ctx.sampleRate))
+    const transport = s.transport = new Transport(ctx, engine, ctx.destination, samplesFor(projectId, ctx.sampleRate), new MidiOut(ctx))
     transport.subscribe((e) => {
       if (session !== s) return
       if (e.type === "state") set({ state: e.state })

@@ -55,7 +55,7 @@ export function chooseSource(trackId: string, change: Partial<Source>): void {
  * Das gewählte Gerät, solange es angesteckt ist. Manche Browser vergeben beim Anstecken eine neue ID, dann zählt der
  * Name, aber nur, wenn er eindeutig ist.
  */
-export function chosenDevice<D extends Pick<MidiDevice, "id" | "name">>({ device }: Source, devices: readonly D[]): D | undefined {
+export function chosenDevice<D extends Pick<MidiDevice, "id" | "name">>({ device }: Pick<Source, "device">, devices: readonly D[]): D | undefined {
   if (!device) return undefined
   const same = devices.filter((d) => d.name === device.name && d.name !== "")
   return devices.find((d) => d.id === device.id) ?? (same.length === 1 ? same[0] : undefined)

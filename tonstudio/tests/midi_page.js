@@ -15,7 +15,7 @@ function geraet(id, name) {
   const p = { id, name, type: "input", state: "connected", onmidimessage: null, open: async () => p, close: async () => p }
   return Object.assign(p, { spiele: (bytes, timeStamp = performance.now()) => p.onmidimessage?.({ data: Uint8Array.from(bytes), timeStamp }) })
 }
-const zugriff = (...ports) => ({ inputs: new Map(ports.map((p) => [p.id, p])), onstatechange: null })
+const zugriff = (...ports) => ({ inputs: new Map(ports.map((p) => [p.id, p])), outputs: new Map(), onstatechange: null })
 
 window.run = {
   /** Der Browser antwortet selbst, nichts ist nachgebildet. Dazu, was er roh sagt. */
