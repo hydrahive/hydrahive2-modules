@@ -7,7 +7,7 @@ import { familyName, soundGroups, type SoundGroup } from "./soundNames"
 import { BUILTIN, isMissing, MAX_BANK_MB, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { StudioDialog } from "./StudioDialog"
-import { setSound, type SoundChoice } from "./trackEdits"
+import { removeSoundChanges, setSound, soundChanges, type SoundChoice } from "./trackEdits"
 
 const field = "min-w-0 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-2 py-1.5 text-sm text-[#e8eef8]"
 
@@ -31,6 +31,9 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
   const [bankId, setBankId] = useState(lost ? BUILTIN : instrument.soundfont)
   const [search, setSearch] = useState("")
   const [asking, setAsking] = useState(false)
+  /** Gewählter Klang, solange offen ist, was mit den Instrumentwechseln im Stück geschieht */
+  const [chosen, setChosen] = useState<{ sound: SoundChoice; label: string } | null>(null)
+  const changes = useStudio((s) => (s.song ? soundChanges(s.song.patterns, track) : 0))
   const [error, setError] = useState("")
   const input = useRef<HTMLInputElement>(null)
   const listBox = useRef<HTMLDivElement>(null)
@@ -58,6 +61,7 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
   function show(id: string) {
     setBankId(id)
     setAsking(false)
+    setChosen(null)
     setError("")
   }
 
@@ -83,9 +87,18 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
     setAsking(false)
   }
 
-  function choose(sound: SoundChoice) {
-    useStudio.getState().change("sound", (s) => setSound(s, track.id, sound))
+  function apply(sound: SoundChoice, wholeTrack: boolean) {
+    useStudio.getState().change("sound", (s) => {
+      const next = setSound(s, track.id, sound)
+      return wholeTrack ? removeSoundChanges(next, track.id) : next
+    })
     onClose()
+  }
+
+  function choose(sound: SoundChoice, label: string) {
+    if (changes === 0) return apply(sound, false)
+    setAsking(false)
+    setChosen({ sound, label })
   }
 
   const groupName = (id: SoundGroup["id"]) =>
@@ -119,7 +132,7 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
           <CockpitButton disabled={busy !== null || !projectId} onClick={() => input.current?.click()}>
             {busy === "upload" ? t("uploading") : t("bank_upload")}
           </CockpitButton>
-          {bank && !asking && <CockpitButton tone="danger" disabled={busy !== null} onClick={() => setAsking(true)}>{t("bank_delete")}</CockpitButton>}
+          {bank && !asking && <CockpitButton tone="danger" disabled={busy !== null} onClick={() => { setChosen(null); setAsking(true) }}>{t("bank_delete")}</CockpitButton>}
         </div>
         {lost && <p className="text-sm text-rose-200">{t("sound_missing_long")}</p>}
         {asking && bank && (
@@ -127,6 +140,14 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
             <span className="min-w-0 flex-1 break-words">{t("bank_delete_ask", { name: bank.name })}</span>
             <CockpitButton autoFocus disabled={busy !== null} onClick={() => setAsking(false)}>{t("cancel")}</CockpitButton>
             <CockpitButton tone="danger" disabled={busy !== null} onClick={() => void removeBank()}>{t("bank_delete_yes")}</CockpitButton>
+          </div>
+        )}
+        {chosen && (
+          <div role="group" aria-label={t("sound_changes_title")} className="flex flex-wrap items-center gap-2 rounded-[4px] border border-[#69d7ff]/35 bg-[#69d7ff]/10 px-3 py-2 text-sm text-[#c8f2ff]">
+            <p className="w-full break-words">{t("sound_changes_ask", { sound: chosen.label, count: changes })}</p>
+            <CockpitButton key={chosen.label} autoFocus tone="primary" onClick={() => apply(chosen.sound, true)}>{t("sound_changes_all")}</CockpitButton>
+            <CockpitButton onClick={() => apply(chosen.sound, false)}>{t("sound_changes_start")}</CockpitButton>
+            <CockpitButton onClick={() => setChosen(null)}>{t("cancel")}</CockpitButton>
           </div>
         )}
         {error && <p role="alert" className="break-words rounded-[4px] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
@@ -142,7 +163,7 @@ export function SoundDialog({ track, onClose }: { track: MidiTrack; onClose: () 
                   const on = current(choice)
                   return (
                     <button
-                      key={`${preset.bank}-${preset.program}`} type="button" aria-pressed={on} title={label} onClick={() => choose(choice)}
+                      key={`${preset.bank}-${preset.program}`} type="button" aria-pressed={on} title={label} onClick={() => choose(choice, label)}
                       className={`truncate rounded-[4px] border px-2 py-1 text-left text-sm ${on
                         ? "border-[#69d7ff]/60 bg-[#69d7ff]/15 font-bold text-[#c8f2ff]"
                         : "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-innen,17_24_39))] text-[#e8eef8] hover:border-[#69d7ff]/40"}`}
