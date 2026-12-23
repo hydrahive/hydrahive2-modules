@@ -16,7 +16,7 @@ const spur = (id: string, ...parts: Part[]) => ({
 }) as unknown as MidiTrack
 const audio = { id: "x", kind: "audio", clips: [] } as unknown as Track
 const lied = (patterns: Song["patterns"], ...tracks: Track[]) =>
-  ({ title: "T", tempo_map: [{ tick: 0, bpm: 120 }, { tick: 3000, bpm: 90 }], patterns, tracks }) as unknown as Song
+  ({ title: "T", tempo_map: [{ tick: 0, bpm: 120 }, { tick: 3000, bpm: 90 }], signature_map: [], chords: [], sections: [], patterns, tracks }) as unknown as Song
 
 /** Vier Viertel, die letzte Note ragt über das Pattern hinaus, dazu Bank vor Programm am selben Tick */
 const P = pat(1920, [[0, 400, 60, 100], [480, 960, 62, 90], [960, 100, 64, 80, { p: 0.5 }], [1440, 900, 65, 70]],
