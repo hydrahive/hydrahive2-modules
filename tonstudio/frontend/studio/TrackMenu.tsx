@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { Track } from "../types"
 import { TRACK_COLORS } from "./facts"
@@ -12,12 +13,14 @@ interface Props {
   onClose: () => void
   onRename: () => void
   onAction: (action: TrackAction) => void
+  /** Befehle zum Gruppieren */
+  children?: ReactNode
 }
 
 /** Menü einer Spur: Name, Farbe, Platz, Kopien und Löschen */
-export function TrackMenu({ track, index, count, place, onClose, onRename, onAction }: Props) {
+export function TrackMenu({ track, index, count, place, onClose, onRename, onAction, children }: Props) {
   const { t } = useTranslation("tonstudio")
-  const blocked = (action: TrackAction) => (action === "up" && index === 0) || (action === "down" && index === count - 1)
+  const blocked = (action: TrackAction) => (track.group === undefined && ((action === "up" && index === 0) || (action === "down" && index === count - 1)))
     // Eine Audiospur hat keine Patterns, die sich zwei Spuren teilen könnten
     || (action === "ghost" && track.kind === "audio")
   return (
@@ -30,6 +33,7 @@ export function TrackMenu({ track, index, count, place, onClose, onRename, onAct
           <MenuColor key={color} color={color} name={t("color_number", { number: i + 1 })} checked={track.color?.toLowerCase() === color} onPick={() => colorTrack(track.id, color)} />
         ))}
       </div>
+      {children}
       <MenuLine />
       {TRACK_ACTIONS.map((action) => (
         <MenuItem key={action} disabled={blocked(action)} danger={action === "delete"} shortcut={t(`track_key_${action}`)} onPick={() => onAction(action)}>

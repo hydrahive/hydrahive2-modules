@@ -6,10 +6,20 @@ const t = (id: string, mute = false, solo = false) => ({ id, mute, solo })
 
 describe("Stumm und Solo", () => {
   it("ohne Solo klingt alles, was nicht stumm ist", () => {
-    expect([...audibleIds([t("a"), t("b", true)])]).toEqual(["a"])
+    expect([...audibleIds([t("a"), t("b", true)], undefined)]).toEqual(["a"])
   })
   it("mit Solo klingen nur Solo-Spuren, Stumm gewinnt", () => {
-    expect([...audibleIds([t("a"), t("b", false, true), t("c", true, true)])]).toEqual(["b"])
+    expect([...audibleIds([t("a"), t("b", false, true), t("c", true, true)], [])]).toEqual(["b"])
+  })
+  it("Gruppen: Stumm und Solo gelten für alle ihre Spuren, die eigenen Schalter wirken weiter", () => {
+    const spuren = [{ ...t("a"), group: "g" }, { ...t("b", true), group: "g" }, t("c"), { ...t("d"), group: "h" }]
+    const klingt = (g: [boolean, boolean], h: [boolean, boolean] = [false, false], liste = spuren) => [...audibleIds(liste, [t("g", ...g), t("h", ...h)])].join("")
+    expect([klingt([false, false]), klingt([true, false]), klingt([false, true]), klingt([true, true])]).toEqual(["acd", "cd", "a", ""])
+    expect(klingt([false, true], [true, true])).toBe("a")
+    // Eine Spur auf Solo und eine Gruppe auf Solo klingen zusammen
+    expect(klingt([false, true], [false, false], [...spuren, t("e", false, true)])).toBe("ae")
+    // Solo einer Spur in einer stummen Gruppe: Stumm gewinnt
+    expect(klingt([true, false], [false, false], [{ ...t("a", false, true), group: "g" }, t("c")])).toBe("")
   })
 })
 

@@ -43,7 +43,8 @@ const instrument = (v: unknown) => bag(v) && text(v.soundfont) && int(v.bank, 0,
 
 function track(t: Bag, patterns: Bag): boolean {
   if (!text(t.id) || !text(t.name) || !text(t.role) || !textOrNull(t.color) || !num(t.gain_db, -60, 24) || !num(t.pan, -1, 1)
-    || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !list(t.automation, bag)) return false
+    || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !list(t.automation, bag)
+    || (t.group !== undefined && !text(t.group))) return false
   if (t.kind === "audio") return bags(t.clips, clip)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
     && num(t.delay_ms, -1000, 1000) && bags(t.parts, (p) => part(p, patterns))
@@ -53,6 +54,16 @@ function track(t: Bag, patterns: Bag): boolean {
 const map = (v: unknown, each: (x: Bag) => boolean) => bags(v, (x) => tick(x.tick) && each(x))
   && (v as { tick: number }[])[0]?.tick === 0
   && (v as { tick: number }[]).every((x, i, all) => i === 0 || x.tick > all[i - 1].tick)
+
+const group = (g: Bag) => text(g.id) && text(g.name) && textOrNull(g.color) && flag(g.mute) && flag(g.solo)
+
+/** Jede Gruppe einer Spur gibt es genau einmal, und ihre Spuren stehen beieinander. */
+function grouped(tracks: Bag[], groups: unknown): boolean {
+  if (groups !== undefined && !bags(groups, group)) return false
+  const ids = ((groups ?? []) as Bag[]).map((g) => g.id)
+  const runs = tracks.map((t) => t.group).filter((id, i, all) => id !== undefined && id !== all[i - 1])
+  return new Set(ids).size === ids.length && new Set(runs).size === runs.length && runs.every((id) => ids.includes(id))
+}
 
 const section = (s: Bag) => text(s.id) && text(s.name) && text(s.kind) && tick(s.tick_start) && tick(s.tick_end) && textOrNull(s.lyrics_section)
 
@@ -66,7 +77,7 @@ export function isSong(v: unknown): v is Song {
     && bags(v.chords, (x) => tick(x.tick) && text(x.name))
     && bags(v.sections, section)
     && bag(patterns) && Object.values(patterns).every(pattern)
-    && bags(v.tracks, (t) => track(t, patterns))
+    && bags(v.tracks, (t) => track(t, patterns)) && grouped(v.tracks as Bag[], v.groups)
     && bag(master) && num(master.gain_db, -60, 24) && num(master.loudness_lufs, -40, 0)
     && bag(lyrics) && bag(score) && [score.copyright, score.file_name].every((x) => x === undefined || text(x))
 }

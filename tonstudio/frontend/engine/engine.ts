@@ -67,7 +67,7 @@ class Engine implements StudioEngine {
     this.latest = tracks
     if (events) this.events = new Map(events.map((t) => [t.trackId, t.events]))
     // Sofort: Löschen, Stumm, Solo und Lautstärke warten nicht auf eine Klangbank.
-    const audible = audibleIds(tracks)
+    const audible = audibleIds(tracks, undefined)
     this.mix = new Map(tracks.map((t) => [t.id, { gainDb: t.gainDb, pan: t.pan, audible: audible.has(t.id) }]))
     for (const [id, voice] of [...this.voices]) {
       const settings = this.mix.get(id)

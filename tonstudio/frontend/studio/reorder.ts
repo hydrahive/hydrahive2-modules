@@ -18,6 +18,8 @@ export const placeFor = (from: number, gap: number): number => (gap > from ? gap
 export interface Dragged {
   id: string
   gap: number
+  /** Nur untereinander: Der Zeiger liegt noch auf der Zeile vor der Lücke. */
+  over: boolean
 }
 
 const DRAG_PX = 4
@@ -36,7 +38,7 @@ function scroller(el: HTMLElement): HTMLElement | null {
  * Einträge tragen `data-item="<id>"`. `start` gehört an `onPointerDown` des Griffs, `onDrop` bekommt die Lücke, in der
  * losgelassen wurde. Esc bricht ab, andere Tasten ruhen beim Ziehen.
  */
-export function useReorder(list: RefObject<HTMLElement | null>, axis: Axis, onDrop: (id: string, gap: number) => void) {
+export function useReorder(list: RefObject<HTMLElement | null>, axis: Axis, onDrop: (id: string, gap: number, over: boolean) => void) {
   const [drag, setDrag] = useState<Dragged | null>(null)
   const drop = useRef(onDrop)
   const stop = useRef<(() => void) | null>(null)
@@ -50,13 +52,16 @@ export function useReorder(list: RefObject<HTMLElement | null>, axis: Axis, onDr
     const from = { x: e.clientX, y: e.clientY }
     const at = { ...from }
     let gap: number | null = null
+    let over = false
     let frame = 0
     const look = () => {
       const boxes = [...(list.current?.querySelectorAll("[data-item]") ?? [])].map((el) => el.getBoundingClientRect())
       const next = gapAt(boxes, at.x, at.y, axis)
-      if (next === gap) return
+      const still = axis === "y" && next > 0 && at.y <= boxes[next - 1].bottom
+      if (next === gap && still === over) return
       gap = next
-      setDrag({ id, gap })
+      over = still
+      setDrag({ id, gap, over })
     }
     const roll = () => {
       frame = requestAnimationFrame(roll)
@@ -96,7 +101,7 @@ export function useReorder(list: RefObject<HTMLElement | null>, axis: Axis, onDr
       if (ev.pointerId !== pointerId) return
       const target = gap
       end()
-      if (target !== null) drop.current(id, target)
+      if (target !== null) drop.current(id, target, over)
     }
     const cancel = (ev: PointerEvent) => { if (ev.pointerId === pointerId) end() }
     const key = (ev: KeyboardEvent) => {

@@ -124,6 +124,16 @@ class Instrument(BaseModel):
     drum_map: str = Field(default="gm", min_length=1, max_length=64)
 
 
+class TrackGroup(BaseModel):
+    """Spuren unter einer gemeinsamen Kopfzeile. Welche dazugehören, steht an der Spur (``TrackBase.group``)."""
+    model_config = ConfigDict(extra="ignore")
+    id: Id
+    name: str = Field(default="", max_length=120)
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    mute: bool = False
+    solo: bool = False
+
+
 class TrackBase(BaseModel):
     """Kanalzug-Felder, die Audio- und MIDI-Spuren gemeinsam haben. Effekte (``inserts``, ``automation``) bekommen
     ihre genaue Form mit dem Mischpult (Paket J) und werden bis dahin unverändert durchgereicht."""
@@ -139,6 +149,15 @@ class TrackBase(BaseModel):
     inserts: FastList[dict[str, Any]] = Field(default_factory=list, max_length=64)
     sends: FastDict[str, float] = Field(default_factory=dict)
     automation: FastList[dict[str, Any]] = Field(default_factory=list)
+    group: Id | None = None            # ID aus ``groups``
+
+    @model_serializer(mode="wrap")
+    def _only_real_group(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Ohne Gruppe fehlt das Feld, siehe ``TempoPoint``."""
+        out = handler(self)
+        if self.group is None:
+            out.pop("group", None)
+        return out
 
 
 class MidiTrack(TrackBase):

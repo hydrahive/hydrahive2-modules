@@ -1,8 +1,11 @@
 // Befehle für Spuren, gleich für Menü, Tasten und Maus. Gerechnet wird in edit/tracks.ts.
 import { addedTracks, addTrack, deleteTrack, duplicateTrack, moveTrack, renameTrack, setTrackColor } from "../edit/tracks"
+import { stepTrack } from "../edit/groups"
 import { editSong } from "./blockActions"
+import { folded } from "./folds"
 import { grab } from "./history"
 import { placeFor } from "./reorder"
+import { rowsOf, targetAt } from "./rows"
 import { useStudio } from "./store"
 import { chooseTrack } from "./trackChoice"
 
@@ -27,22 +30,24 @@ export const newTrack = (kind: "midi" | "drums", name: string): string | undefin
 export const nameTrack = (id: string, name: string): void => editSong("track_rename", (s) => renameTrack(s, id, name))
 export const colorTrack = (id: string, color: string | null): void => editSong("track_color", (s) => setTrackColor(s, id, color))
 
-/** Verschiebt in eine Lücke der Liste, 0 ist vor der ersten Spur. */
-export function dropTrack(id: string, gap: number): void {
+/** Verschiebt in eine Lücke zwischen den Zeilen, 0 ist vor der ersten. `over` wie bei `targetAt` */
+export function dropTrack(id: string, gap: number, over = false): void {
+  const { song } = useStudio.getState()
   const from = indexOf(id)
-  if (from >= 0) editSong("track_move", (s) => moveTrack(s, id, placeFor(from, gap)))
+  if (!song || from < 0) return
+  const { index, group } = targetAt(rowsOf(song, folded()), gap, over, song.tracks.length)
+  editSong("track_move", (s) => moveTrack(s, id, placeFor(from, index), group))
 }
 
 /** `held`: Die Taste wird gehalten, dann bleibt es ein Schritt. Liefert die ID einer neuen Spur. */
 export function runTrack(action: TrackAction, id: string, held = false): string | undefined {
-  const from = indexOf(id)
-  if (from < 0) return undefined
+  if (indexOf(id) < 0) return undefined
   if (action === "double") return added(() => editSong("track_double", (s) => duplicateTrack(s, id)))
   if (action === "ghost") return added(() => editSong("track_ghost", (s) => duplicateTrack(s, id, true)))
   if (action === "delete") editSong("track_delete", (s) => deleteTrack(s, id))
   else {
     if (!held) grab(-1)
-    editSong("track_move", (s) => moveTrack(s, id, Math.max(0, from + (action === "up" ? -1 : 1))), `track_move ${id}`)
+    editSong("track_move", (s) => stepTrack(s, id, action === "up" ? -1 : 1, folded()), `track_move ${id}`)
   }
   return undefined
 }

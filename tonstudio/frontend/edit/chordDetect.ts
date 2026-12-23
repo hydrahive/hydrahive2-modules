@@ -86,7 +86,8 @@ const isDrums = ({ instrument: i, role }: MidiTrack) =>
 /** Alles, was im Bereich Töne spielt. Schlagzeug, stumme Blöcke und stumme Spuren fehlen, Solo zählt nicht. */
 function harmony(song: Song, from: number, to: number): PlacedNote[] {
   const budget = new Budget()
-  return song.tracks.filter(isMidi).filter((t) => !t.mute && !isDrums(t)).flatMap((t) => {
+  const muted = new Set(song.groups?.filter((g) => g.mute).map((g) => g.id))
+  return song.tracks.filter(isMidi).filter((t) => !t.mute && !muted.has(t.group ?? "") && !isDrums(t)).flatMap((t) => {
     const parts = t.parts.filter((p) => p.tick_start < to && endOf(p) > from && song.patterns[p.pattern_id]?.kind !== "drums")
     return placeTrack(song.patterns, { ...t, parts }, budget).notes.filter((n) => n.start < to && n.end > from)
   })

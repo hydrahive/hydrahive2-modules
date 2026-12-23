@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { runAction, type BlockAction } from "../blockActions"
-import { select, selectAll, selected } from "../selection"
+import { selectVisible } from "../folds"
+import { select, selected } from "../selection"
 import type { TimelineController } from "./controller"
 
 const LETTERS: Record<string, BlockAction | undefined> = { s: "split", g: "glue", d: "double", l: "release", m: "mute" }
@@ -25,6 +26,7 @@ function isTaken(e: KeyboardEvent): boolean {
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
     || (e.key === "Delete" && inside(e.target, "input"))
     || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
+    || (e.key.toLowerCase() === "g" && inside(e.target, "ul [data-grip]"))          // gruppiert Spuren
 }
 
 /** Tasten für Blöcke. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */
@@ -54,7 +56,7 @@ export function useBlockKeys(controller: TimelineController): void {
         const letter = e.key.toLowerCase()
         const action = CLIPBOARD[letter]
         if (e.shiftKey || (letter !== "a" && !action)) return
-        if (!action) selectAll()
+        if (!action) selectVisible()
         // Ohne ausgewählte Blöcke oder mit markiertem Text gilt die normale Zwischenablage des Browsers.
         else if (action !== "paste" && (selected().size === 0 || !window.getSelection()?.isCollapsed)) return
         else if (!e.repeat) runAction(action, controller.splitTick())

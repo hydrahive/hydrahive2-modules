@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import soundfonts, storage, versions
 from .song_migrate import upgrade
-from .song_model import FORMAT, FORMAT_VERSION, SongFormatError, SongIn
+from .song_model import FORMAT, FORMAT_VERSION, OPTIONAL_FIELDS, SongFormatError, SongIn
 
 _READABLE = (1, FORMAT_VERSION)
 _SERVER_FIELDS = ("id", "format", "format_version", "version", "created_at", "updated_at")
@@ -139,11 +139,15 @@ def save(project_id: str, song_id: str, body: dict, *, expected_version: int) ->
         if int(expected_version) != int(current["version"]):
             raise VersionConflict(int(current["version"]))
         content = _normalize(_apply_display_values(body, current))
-        if current is stored and all(current.get(k) == v for k, v in content.items()):
+        # Was der neue Stand weglässt, darf nicht aus dem alten stehen bleiben (z. B. die letzte Gruppe).
+        gone = [k for k in OPTIONAL_FIELDS if k in current and k not in content]
+        if current is stored and not gone and all(current.get(k) == v for k, v in content.items()):
             return current
         _check_soundfonts(project_id, content)
         _snapshot(d, int(current["version"]))
         song = {**current, **content, "version": int(current["version"]) + 1, "updated_at": _now()}
+        for k in gone:
+            del song[k]
         storage.write_json(d / "song.json", song)
         versions.prune(d)
         return song
