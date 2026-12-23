@@ -137,10 +137,25 @@ export interface Song {
   tracks: Track[]
   master: { gain_db: number; loudness_lufs: number }
   lyrics: { ref: unknown }
-  score: { ref: unknown }
+  score: Score
   created_at: string
   updated_at: string
 }
+
+/** Text aus einer MIDI-Datei. Fremdtext: nur als Text anzeigen. */
+export type ScoreText = [tick: number, kind: "text" | "name" | "instrument" | "lyric" | "cue" | "program" | "device", text: string]
+
+/** Herkunft der Noten. `ref` ist der Pfad des Originals im Projekt. */
+export interface Score {
+  ref: unknown
+  format?: "midi"
+  file_name?: string
+  copyright?: string
+  texts?: ScoreText[]
+}
+
+/** Neuer Song, wie ihn der Browser anlegt. Den Rest setzt der Server. */
+export type SongDraft = Omit<Song, "format" | "format_version" | "id" | "version" | "created_at" | "updated_at">
 
 export interface SongVersion {
   version: number
