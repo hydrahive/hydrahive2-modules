@@ -59,4 +59,39 @@ describe("Regler stehen nur in Abschnitt 1", () => {
     const s = importiert()
     gleicherStand(s, duplicateSection(s, "a"), [[0, T, 0], [0, 3 * T, T]])
   })
+  it("klingt an der Nahtstelle nichts, stimmt der Stand beim nächsten Block", () => {
+    const s = lied({ k: pat(480, [], KOPF.slice(0, 5)), n: pat(480, viertel(480)) }, spur("t", block("b1", "k", 0, 480), block("b2", "n", 2 * T + 960, 480)))
+    const n = deleteSection(s, "a")
+    expect(stand(n, "t", [T + 960])).toEqual(stand(s, "t", [2 * T + 960]))
+    expect(midi(n, "t").parts).toHaveLength(2)
+  })
+})
+
+describe("Nebenwirkungen", () => {
+  it("Geister-Kopien und fremde Blöcke bleiben unberührt, stumme Blöcke zählen nicht", () => {
+    const patterns = { k: pat(T, viertel(T), KOPF), g: pat(T, viertel(T)), m: pat(T, [], [[0, "cc", 7, 1]]) }
+    const s = lied(patterns, spur("t", block("b1", "k", 0, T), block("m", "m", 0, T, true), block("b2", "g", T, T), block("b3", "g", 2 * T, T)), spur("ohne", block("b4", "g", T, 2 * T)))
+    const n = deleteSection(s, "a")
+    gleicherStand(s, n, [[T, 3 * T, 0]])
+    expect(midi(n, "t").parts.map((p) => [p.pattern_id, p.length])).toEqual([["state1", 1], ["g", T], ["g", T]])
+    expect([n.patterns.g === patterns.g, n.patterns.k === patterns.k]).toEqual([true, true])
+    expect(midi(n, "ohne").parts.map((p) => p.pattern_id)).toEqual(["g"])
+    expect(n.patterns.state1.events).toContainEqual([0, "cc", 7, 127])
+    expect(n.patterns.state1.events.filter((e) => e[1] === "cc" && e[2] === 11)).toEqual([])
+  })
+  it("50-mal hin und zurück häuft nichts an", () => {
+    const s = importiert(), einmal = moveSection(s, "a", 3 * T)
+    let n = s
+    for (let i = 0; i < 50; i++) {
+      n = moveSection(n, "a", 3 * T)
+      expect(n).toEqual(einmal)
+      n = moveSection(n, "a", 0)
+      expect(n).toEqual(s)
+    }
+  })
+  it("Verdoppeln und wieder Löschen räumt die Stand-Blöcke auf", () => {
+    let n = importiert()
+    for (let i = 0; i < 20; i++) n = deleteSection(duplicateSection(n, "a"), "s1")
+    expect(n).toEqual(importiert())
+  })
 })
