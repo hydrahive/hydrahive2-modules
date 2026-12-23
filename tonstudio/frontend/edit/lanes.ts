@@ -3,9 +3,9 @@
 // Regler halten ihren Wert, bis der nächste kommt. Daraus folgen die Regeln beim Zeichnen:
 // - Hinter dem gezeichneten Bereich steht der Wert, der vorher dort galt. Setzt dort schon ein Ereignis der Leiste
 //   einen Wert, genügt das.
-// - Reicht der Bereich bis ans Pattern-Ende, gibt es dahinter keinen Platz mehr. Der gezeichnete Wert bleibt dann
-//   stehen: Ein Ausblenden soll am Schluss nicht wieder laut werden. Zurückgestellt wird auf dem letzten Tick, wenn
-//   sonst die nächste Runde verstellt wäre (`repeats`), und immer bei Pedalen: Sonst klänge alles danach weiter.
+// - Reicht der Bereich bis ans Pattern-Ende, gibt es dahinter keinen Platz mehr. Zurückgestellt wird dann auf dem letzten
+//   Tick: Sonst machte ein Ausblenden die nächste Runde und den nächsten Block der Spur stumm. Soll der Wert stehen
+//   bleiben, etwa am Schluss des Songs, damit der Nachklang leise bleibt, gibt es `hold`. Pedale gehen immer zurück.
 // - Der erste Wert im Pattern wird immer gespeichert, auch der Standardwert: Davor kann ein anderer Block stehen.
 // - „Regler zurücksetzen“ (CC 121) mitten im Bereich bleibt, danach steht der gezeichnete Wert noch einmal.
 // Neue Werte stehen hinter allem, was auf demselben Tick liegt. Fremde Ereignisse behalten Objekt und Reihenfolge.
@@ -77,8 +77,8 @@ export interface LaneEdit {
 export interface LaneOptions {
   /** Stand der Leiste beim Eintritt ins Pattern, wenn vorher im Song schon etwas eingestellt wurde. Sonst der Standardwert. */
   before?: number
-  /** Der Block ist länger als sein Pattern */
-  repeats?: boolean
+  /** Reicht der Bereich bis ans Pattern-Ende, bleibt der letzte Wert darüber hinaus stehen. */
+  hold?: boolean
 }
 
 export const PEDAL = { type: "cc", controller: 64 } as const
@@ -180,7 +180,7 @@ function replaceRange(pattern: Pattern, lane: LaneKind, from: number, to: number
   const old = fit(lane, stated ?? options.before ?? standardValue(lane))
   if (end < length) {
     if (old !== known && !list.some((e) => e[0] === end && sets(e))) wanted.push({ tick: end, value: old, closing: true })
-  } else if (isSwitch(lane) || (options.repeats && start > 0 && start < length - 1 && !list.some((e) => e[0] === 0 && sets(e)))) {
+  } else if (isSwitch(lane) || !options.hold) {
     if (wanted[wanted.length - 1]?.tick === length - 1) {
       wanted.pop()
       known = previous

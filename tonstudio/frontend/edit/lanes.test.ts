@@ -100,14 +100,15 @@ describe("Zeichnen", () => {
     expect(malen([], { kind: "curve", from: p(0, 0), to: p(40, 100), bend: 1 }).map(eventValue)).toEqual([0, 6, 32, 100])
     expect(malen([], { kind: "curve", from: p(0, 0), to: p(40, 100), bend: -1 }).map(eventValue)).toEqual([0, 68, 94, 100])
   })
-  it("Pattern-Anfang und -Ende: außerhalb wird abgeschnitten, ein Ausblenden bleibt stehen", () => {
+  it("Pattern-Anfang und -Ende: außerhalb wird abgeschnitten, auf dem letzten Tick gilt der alte Wert", () => {
     expect(malen([], linie([-20, 0], [19, 30]))).toEqual([vol(0, 20), vol(10, 30), vol(20, 100)])
-    expect(malen([vol(0, 90)], linie([80, 40], [130, 90]))).toEqual([vol(0, 90), vol(80, 40), vol(90, 50)])
+    expect(malen([vol(0, 90)], linie([80, 40], [130, 90]))).toEqual([vol(0, 90), vol(80, 40), vol(90, 50), vol(99, 90)])
+    expect(malen([], linie([0, 40], [99, 40]))).toEqual([vol(0, 40), vol(99, 100)])
     expect(malen([], linie([200, 1], [300, 2]))).toEqual([])
   })
-  it("wiederholt sich der Block, steht am letzten Tick der alte Wert, außer die Runde beginnt mit einem eigenen", () => {
-    expect(malen([vol(5, 90)], linie([80, 40], [99, 0]), VOL, { repeats: true })).toEqual([vol(5, 90), vol(80, 40), vol(90, 0), vol(99, 90)])
-    expect(malen([vol(0, 90)], linie([80, 40], [99, 0]), VOL, { repeats: true })).toEqual([vol(0, 90), vol(80, 40), vol(90, 0)])
+  it("mit `hold` bleibt ein Ausblenden am Pattern-Ende stehen, mitten im Pattern ändert es nichts", () => {
+    expect(malen([vol(5, 90)], linie([80, 40], [99, 0]), VOL, { hold: true })).toEqual([vol(5, 90), vol(80, 40), vol(90, 0)])
+    expect(malen([], linie([10, 10], [10, 10]), VOL, { hold: true })).toEqual([vol(10, 10), vol(20, 100)])
   })
   it("fremde Ereignisse behalten Objekt und Reihenfolge, auch auf demselben Tick", () => {
     const fremd: MidiEvent[] = [[10, "cc", 0, 1], [10, "cc", 32, 2], [10, "program", 5], [20, "bend", 3], [20, "pressure", 9]]
@@ -233,7 +234,7 @@ describe("Zufall", () => {
       const form: Stroke = [
         { kind: "point", ...punkt() } as const, { kind: "free", points: [punkt(), punkt(), punkt()] } as const,
         { kind: "line", from: punkt(), to: punkt() } as const, { kind: "curve", from: punkt(), to: punkt(), bend: w() * 2 - 1 } as const][bis(4)]
-      const o = { step: [1, 4, 20 / 3, 15][bis(4)], origin: bis(30), repeats: bis(2) === 0 }
+      const o = { step: [1, 4, 20 / 3, 15][bis(4)], origin: bis(30), hold: bis(2) === 0 }
       const e = drawLane(m, l, form, o), n = pruefe(m, e.events, l)
       const zellen = cellsOf(form, o.step, o.origin)!, [alt, neu] = [stand(m, l), stand(n, l)]
       const am = `Fall ${i}: ${JSON.stringify({ l, form, o, events: m.events })}`
@@ -241,11 +242,9 @@ describe("Zufall", () => {
       neu.forEach((wert, t) => {
         const k = zellen.indexOf(t), drin = k >= 0 && k < zellen.values.length
         const soll = drin ? passt(l, zellen.values[k]) : alt[t]
-        // Am letzten Tick darf statt der Form wieder der alte Stand stehen.
-        const erlaubt = t === LEN - 1 && bisEnde ? [soll, alt[t]] : [soll]
-        expect(erlaubt.includes(wert), `Tick ${t}, ${wert} statt ${soll}, ${am}`).toBe(true)
+        const zuletzt = t === LEN - 1 && bisEnde && (isSwitch(l) || !o.hold)
+        expect(wert, `Tick ${t}, ${am}`).toBe(zuletzt ? alt[t] : soll)
       })
-      if (isSwitch(l) && bisEnde) expect(neu[LEN - 1], am).toBe(alt[LEN - 1])
       expect([...e.chosen].every((x) => e.events.includes(x)), am).toBe(true)
       expect(drawLane(n, l, form, o).events, am).toEqual(n.events)
     }
