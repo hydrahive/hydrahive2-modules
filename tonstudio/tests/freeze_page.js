@@ -104,9 +104,9 @@ window.run = {
         marken.push(a.ctx.currentTime - at); a.t.setSong(s); await wait(800)
       }
     } })
-    const pegel = (s) => ton.map((d) => rms(d, Math.round(s * SR), Math.round((s + 0.4) * SR)))
-    const vor = pegel(0.3)
-    return { bezug: db(vor[0]), stufen: marken.map((m) => pegel(m + 0.25).map((x) => db(x / vor[0] || 1e-9))) }
+    // Die Orgel schwebt: Bezug ist der Render an derselben Stelle
+    const soll = await renderSong(song, 0, 5.4), pegel = (t, s) => t.map((d) => rms(d, Math.round(s * SR), Math.round((s + 0.4) * SR)))
+    return { stufen: marken.map((m) => pegel(ton, m + 0.25).map((x, k) => db(x / pegel(soll, m + 0.25)[k] || 1e-9))) }
   },
 
   /** Im Lauf auftauen, einfrieren und das Tempo ändern: ohne Klang spielt der Synthesizer, nichts fällt aus. */

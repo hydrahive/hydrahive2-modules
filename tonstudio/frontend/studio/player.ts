@@ -5,6 +5,7 @@ import { create } from "zustand"
 import type { ClickSettings } from "../engine/click"
 import { createEngine } from "../engine/engine"
 import { loadSoundfont } from "../engine/soundfont"
+import type { FrozenSound } from "../engine/freeze"
 import type { Loop } from "../engine/timeline"
 import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
@@ -83,6 +84,25 @@ function jump(): void {
 export function setLoop(loop: Loop | null): void {
   set({ loop })
   session?.transport?.setLoop(loop)
+}
+
+let frozen: readonly FrozenSound[] = []
+/** Klänge eingefrorener Spuren, siehe frozen.ts */
+export function setFrozen(sounds: readonly FrozenSound[]): void {
+  frozen = sounds
+  session?.transport?.setFrozen(sounds)
+}
+
+let rate = 0
+/** Abtastrate der Ausgabe. 0, solange noch niemand auf die Seite geklickt hat: Vorher warnt der Browser nur. */
+export function sampleRate(): number {
+  if (session) rate = session.ctx.sampleRate
+  if (rate === 0 && navigator.userActivation?.hasBeenActive !== false) {
+    const probe = new AudioContext()
+    rate = probe.sampleRate
+    probe.close().catch(() => undefined)
+  }
+  return rate
 }
 
 export function setClick(settings: Partial<ClickSettings>): void {
@@ -170,6 +190,7 @@ function open(projectId: string): Session {
     })
     const { loop, click } = usePlayer.getState()
     transport.setSong(useStudio.getState().song!)
+    transport.setFrozen(frozen)
     transport.setLoop(loop)
     transport.setClick(click)
     transport.seek(rest)

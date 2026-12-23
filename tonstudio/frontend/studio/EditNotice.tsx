@@ -2,11 +2,12 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { clearNotice, useEditNotice } from "./blockActions"
 import { failureText } from "./failure"
+import { freezeOrThaw } from "./trackActions"
 
 /** Warum die letzte Änderung nicht ging. Schwebt, damit kein Block unter der Maus wegrutscht. Verschwindet mit der nächsten Änderung. */
 export function EditNotice() {
   const { t, i18n } = useTranslation("tonstudio")
-  const { error, hint } = useEditNotice()
+  const { error, hint, trackId } = useEditNotice()
   if (error === null && hint === null) return null
   const color = error === null ? "border-[#69d7ff]/60 text-[#c8f2ff]" : "border-rose-400/70 text-rose-200"
   return (
@@ -14,6 +15,7 @@ export function EditNotice() {
       <span className="min-w-0 flex-1 break-words">
         {error === null ? t(`edit_hint_${hint}`) : failureText(error, i18n.language, t("offline"))}
       </span>
+      {hint === "frozen" && trackId && <CockpitButton tone="primary" onClick={() => freezeOrThaw(trackId)}>{t("track_thaw")}</CockpitButton>}
       <CockpitButton onClick={clearNotice}>{t("close")}</CockpitButton>
     </div>
   )

@@ -37,8 +37,10 @@ interface Lane {
   events: FlatEvent[]
 }
 
+const PROGRESS_MS = 200
+
 /** Anders als live gibt es keinen Ersatzklang: Fehlt eine Klangbank, bricht das Rendern ab. */
-export async function renderOffline(song: Song, range: RenderRange, loadBank: LoadBank): Promise<AudioBuffer> {
+export async function renderOffline(song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void): Promise<AudioBuffer> {
   const events = new Map(flattenSong(song).map((t) => [t.trackId, eventsFrom(t, range.from)]))
   const tracks = songTracks(song)
   const slots = assignChannels(tracks)
@@ -48,6 +50,7 @@ export async function renderOffline(song: Song, range: RenderRange, loadBank: Lo
   const { lib, core } = await loadLibrary()
 
   const synths: Synth[] = []
+  const timer = progress && setInterval(() => progress(Math.min(1, (ctx.currentTime * range.sampleRate) / length)), PROGRESS_MS)
   try {
     for (const instance of new Set([...slots.values()].map((s) => s.instance))) {
       const group = tracks.filter((t) => slots.get(t.id)!.instance === instance)
@@ -64,6 +67,7 @@ export async function renderOffline(song: Song, range: RenderRange, loadBank: Lo
     }
     return await ctx.startRendering()
   } finally {
+    clearInterval(timer)
     for (const synth of synths) synth.destroy()
   }
 }

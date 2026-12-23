@@ -63,10 +63,10 @@ function renderSeconds(alone: Song): number {
 export const renderBytes = (song: Song, track: MidiTrack, sampleRate: number): number =>
   Math.ceil(renderSeconds(soloSong(song, track)) * sampleRate) * 2 * BYTES
 
-export async function freezeTrack(song: Song, track: MidiTrack, sampleRate: number, loadBank: LoadBank): Promise<FrozenSound> {
+export async function freezeTrack(song: Song, track: MidiTrack, sampleRate: number, loadBank: LoadBank, progress?: (share: number) => void): Promise<FrozenSound> {
   const alone = soloSong(song, track)
   const to = renderSeconds(alone)
-  const pieces = to > 0 ? cut(await renderOffline(alone, { from: 0, to, sampleRate }, loadBank)) : []
+  const pieces = to > 0 ? cut(await renderOffline(alone, { from: 0, to, sampleRate }, loadBank, progress)) : []
   const bytes = pieces.reduce((n, { buffer }) => n + buffer.length * buffer.numberOfChannels * BYTES, 0)
   return { trackId: track.id, inputs: frozenInputs(song, track), delay: track.delay_ms / 1000, pieces, bytes }
 }
