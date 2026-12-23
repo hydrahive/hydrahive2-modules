@@ -19,10 +19,20 @@ export interface Output {
   engine: StudioEngine
   /** Vor jedem Ereignis, mit seiner Uhrzeit */
   sending(time: number): void
-  /** Anschlag eines eigenen Samples, `pitch` wie im Pattern */
-  hit?(trackId: string, pitch: number, velocity: number, time: number): void
+  samples?: SampleOutput
+}
+
+/** Was der Spieler der eigenen Samples von einer Spur wissen muss */
+export interface SampleOutput {
+  /** `pitch` wie im Pattern */
+  hit(trackId: string, pitch: number, velocity: number, time: number): void
+  event(trackId: string, event: MidiEvent, time: number): void
+  /** Regler auf Grundstellung */
+  reset(trackId: string, time: number): void
   /** Die Spur ist am Loop-Punkt zurückgesprungen. */
-  wrapped?(trackId: string): void
+  wrapped(trackId: string, time: number): void
+  /** Die Spur spielt nicht mehr mit: gelöscht oder eingefroren. */
+  removed(trackId: string, time: number): void
 }
 
 export class Lane {
@@ -109,7 +119,7 @@ export class Lane {
   private wrap(second: number): void {
     const before = stateAt(this.events, this.events[this.next]?.time ?? Infinity)
     this.release(() => true)
-    this.out.wrapped?.(this.trackId)
+    this.out.samples?.wrapped(this.trackId, this.until + this.delay)
     this.next = firstAt(this.events, second)
     this.restateIfChanged(before, stateAt(this.events, second))
   }
@@ -137,6 +147,7 @@ export class Lane {
   private restate(state: MidiEvent[]): void {
     const time = this.stamp(this.until + this.delay)
     this.out.engine.resetTrack(this.trackId, time)
+    this.out.samples?.reset(this.trackId, time)
     for (const event of state) this.send({ time: 0, type: "event", event }, time)
   }
 
@@ -154,8 +165,11 @@ export class Lane {
     if (e.type === "on") {
       this.active.add(e.pitch)
       engine.noteOn(this.trackId, e.pitch, e.velocity, time)
-    } else if (e.type === "hit") this.out.hit?.(this.trackId, e.pitch, e.velocity, time)
+    } else if (e.type === "hit") this.out.samples?.hit(this.trackId, e.pitch, e.velocity, time)
     else if (e.type === "off") engine.noteOff(this.trackId, e.pitch, time)
-    else engine.event(this.trackId, e.event, time)
+    else {
+      engine.event(this.trackId, e.event, time)
+      this.out.samples?.event(this.trackId, e.event, time)
+    }
   }
 }

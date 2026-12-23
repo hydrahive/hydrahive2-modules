@@ -11,6 +11,7 @@ import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
+import { samplesFor } from "./samples"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
@@ -196,11 +197,14 @@ export async function audition(trackId: string, pitches: number | readonly numbe
   const track = useStudio.getState().song?.tracks.find((t) => t.id === trackId)
   if (mine !== heard || session !== s || !s.engine || track?.kind !== "midi") return
   const now = s.ctx.currentTime
-  for (const pitch of typeof pitches === "number" ? [pitches] : pitches) {
+  const loud = Math.min(127, Math.max(1, velocity + track.velocity_offset))
+  const all = typeof pitches === "number" ? [pitches] : pitches
+  // Töne mit eigenem Sample spielt der Transport, für die übrigen klingt die Klangbank.
+  for (const pitch of s.transport?.audition(trackId, all, loud) ?? all) {
     const key = pitch + track.transpose
     if (key < 0 || key > 127) continue
     s.engine.noteOff(trackId, key, now)
-    s.engine.noteOn(trackId, key, Math.min(127, Math.max(1, velocity + track.velocity_offset)), now + 0.005)
+    s.engine.noteOn(trackId, key, loud, now + 0.005)
     s.engine.noteOff(trackId, key, now + AUDITION_S)
   }
 }
@@ -243,7 +247,7 @@ function open(projectId: string): Session {
     // Während des Ladens geschlossen: `close` kannte den Motor noch nicht
     if (session !== s) return engine.dispose()
     s.engine = engine
-    const transport = s.transport = new Transport(ctx, engine)
+    const transport = s.transport = new Transport(ctx, engine, ctx.destination, samplesFor(projectId, ctx.sampleRate))
     transport.subscribe((e) => {
       if (session !== s) return
       if (e.type === "state") set({ state: e.state })

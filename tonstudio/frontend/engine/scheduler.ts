@@ -3,7 +3,7 @@
 import { stateAt } from "../core/chase"
 import type { TrackEvents } from "../core/flatten"
 import { tempoClock, type TempoClock } from "../core/time"
-import { Lane, type LaneInput, type Output } from "./lane"
+import { Lane, type LaneInput, type Output, type SampleOutput } from "./lane"
 import { workerTicker, type Ticker } from "./ticker"
 import { convert, secondIn, Timeline, type Loop } from "./timeline"
 import type { StudioEngine } from "./types"
@@ -27,9 +27,7 @@ export interface SchedulerHooks {
   /** Nach jedem Planen. `limit` ist die Uhrzeit, bis zu der geplant ist, höchstens das Songende. */
   planned?(line: Timeline, limit: number): void
   ended?(): void
-  /** Siehe `Output` in lane.ts */
-  hit?: Output["hit"]
-  wrapped?: Output["wrapped"]
+  samples?: SampleOutput
 }
 
 export class Scheduler {
@@ -55,7 +53,7 @@ export class Scheduler {
     this.engine = engine
     this.hooks = hooks
     this.ticker = ticker
-    this.out = { engine, sending: (time) => this.sending(time), hit: hooks.hit, wrapped: hooks.wrapped }
+    this.out = { engine, sending: (time) => this.sending(time), samples: hooks.samples }
   }
 
   /** Läuft gerade etwas, dann die Zeitachse dazu. */
@@ -107,7 +105,11 @@ export class Scheduler {
       return lane
     })
     // Gelöschte Spuren: Kommt dieselbe gleich zurück (Rückgängig), darf keine alte Note weiterklingen
-    for (const lane of old.values()) lane.finish(Math.max(this.horizon, this.startAt))
+    for (const lane of old.values()) {
+      const time = Math.max(this.horizon, this.startAt)
+      lane.finish(time)
+      this.hooks.samples?.removed(lane.trackId, time + lane.delay)
+    }
     this.plan()
   }
 

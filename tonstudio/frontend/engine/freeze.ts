@@ -3,6 +3,8 @@
 import { flattenSong } from "../core/flatten"
 import type { MidiTrack, Song } from "../types"
 import { renderOffline } from "./offline"
+import { padSeconds } from "./padPlayer"
+import type { SampleStore } from "./samples"
 import type { LoadBank } from "./types"
 
 /** So lange darf der letzte Ton ausklingen */
@@ -55,19 +57,34 @@ const soloSong = (song: Song, track: MidiTrack): Song =>
   ({ ...song, groups: undefined, tracks: [{ ...track, gain_db: 0, pan: 0, mute: false, solo: false }] })
 
 /** Sekunden bis zum Ende des Ausklangs, 0 für eine Spur ohne Noten */
-function renderSeconds(alone: Song): number {
+function renderSeconds(alone: Song, samples?: SampleStore): number {
   const [{ events }] = flattenSong(alone)
-  return events.some((e) => e.type === "on" || e.type === "hit") ? events[events.length - 1].time + TAIL_S : 0
+  const { pads } = alone.tracks[0] as MidiTrack
+  let end = 0
+  for (const e of events) {
+    if (e.type === "on") end = Math.max(end, events[events.length - 1].time + TAIL_S)
+    if (e.type !== "hit") continue
+    // Ein langes Sample klingt weit über die letzte Note hinaus.
+    const pad = pads?.[e.pitch]
+    const buffer = pad && samples?.get(pad.source_rel)
+    end = Math.max(end, events[events.length - 1].time + TAIL_S, buffer ? e.time + padSeconds(pad, buffer.duration) : 0)
+  }
+  return end
 }
 
-/** So viel Speicher braucht das Rechnen, bevor die Stille wegfällt */
-export const renderBytes = (song: Song, track: MidiTrack, sampleRate: number): number =>
-  Math.ceil(renderSeconds(soloSong(song, track)) * sampleRate) * 2 * BYTES
+/** So viel Speicher braucht das Rechnen, bevor die Stille wegfällt. Eigene Samples sollten schon geladen sein. */
+export const renderBytes = (song: Song, track: MidiTrack, sampleRate: number, samples?: SampleStore): number =>
+  Math.ceil(renderSeconds(soloSong(song, track), samples) * sampleRate) * 2 * BYTES
 
-export async function freezeTrack(song: Song, track: MidiTrack, sampleRate: number, loadBank: LoadBank, progress?: (share: number) => void): Promise<FrozenSound> {
+/** Fehlt ein eigenes Sample, scheitert es: Sonst bliebe der Ersatzklang eingefroren, auch wenn die Datei wieder da ist. */
+export async function freezeTrack(
+  song: Song, track: MidiTrack, sampleRate: number, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore,
+): Promise<FrozenSound> {
   const alone = soloSong(song, track)
-  const to = renderSeconds(alone)
-  const pieces = to > 0 ? cut(await renderOffline(alone, { from: 0, to, sampleRate }, loadBank, progress)) : []
+  const error = await samples?.load(alone)
+  if (error) throw error
+  const to = renderSeconds(alone, samples)
+  const pieces = to > 0 ? cut(await renderOffline(alone, { from: 0, to, sampleRate }, loadBank, progress, samples)) : []
   const bytes = pieces.reduce((n, { buffer }) => n + buffer.length * buffer.numberOfChannels * BYTES, 0)
   return { trackId: track.id, inputs: frozenInputs(song, track), delay: track.delay_ms / 1000, pieces, bytes }
 }

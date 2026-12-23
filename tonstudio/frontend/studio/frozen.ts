@@ -3,6 +3,7 @@
 import { create } from "zustand"
 import { freezeTrack, frozenInputs, isCurrent, renderBytes, sameInputs, type FrozenSound } from "../engine/freeze"
 import type { MidiTrack, Song } from "../types"
+import { samplesFor } from "./samples"
 import { bankLoader, sampleRate, setFrozen, usePlayer } from "./player"
 import { useStudio } from "./store"
 
@@ -50,9 +51,11 @@ async function work(): Promise<void> {
     set({ problems: { ...useFrozen.getState().problems, [track.id]: { inputs: frozenInputs(song, track), why } } })
   set({ working: { songId: song.id, id: track.id, share: 0 } })
   try {
-    if (renderBytes(song, track, rate) > MAX_FROZEN_BYTES) problem("memory")
+    const samples = samplesFor(projectId, rate)
+    await samples.load({ ...song, tracks: [track] })
+    if (renderBytes(song, track, rate, samples) > MAX_FROZEN_BYTES) problem("memory")
     else {
-      const sound = await freezeTrack(song, track, rate, bankLoader(projectId), (share) => set({ working: { songId: song.id, id: track.id, share } }))
+      const sound = await freezeTrack(song, track, rate, bankLoader(projectId), (share) => set({ working: { songId: song.id, id: track.id, share } }), samples)
       const now = useStudio.getState().song
       if (now?.id !== song.id || !isCurrent(sound, now)) { /* inzwischen geändert: verwerfen, `work` rechnet neu */ }
       else if (used + sound.bytes > MAX_FROZEN_BYTES) problem("memory")

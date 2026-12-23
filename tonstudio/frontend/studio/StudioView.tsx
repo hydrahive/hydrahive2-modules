@@ -7,6 +7,7 @@ import { songToMidi } from "../midi/fromSong"
 import type { SongSummary, Track } from "../types"
 import { Arrange } from "./Arrange"
 import { midiFileName } from "./facts"
+import { useEditNotice } from "./blockActions"
 import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
@@ -118,6 +119,7 @@ export function StudioView(props: StudioProps) {
     setError("")
     try {
       download(songToMidi(open, track && { trackIds: [track.id] }), midiFileName(open.title, track?.name))
+      if ((track ? [track] : open.tracks).some((x) => x.kind === "midi" && x.pads)) useEditNotice.setState({ error: null, hint: "midi_samples" })
     } catch (e) {
       setError(failureText(e, i18n.language, t("offline")))
     }
