@@ -169,7 +169,10 @@ it("kaputte Stände werden verworfen", async () => {
   const falscheNote = lied(1, "X")
   falscheNote.patterns.p1.notes = [[0, 480, 999, 100]]
   const ohnePattern = { ...lied(1, "X"), patterns: {} }
-  const alle = ["{", "null", "[]", JSON.stringify(ohne), JSON.stringify(falscheNote), JSON.stringify(ohnePattern), JSON.stringify(lied(1, "X", "s2"))]
+  const vieleSpuren = { ...lied(1, "X"), tracks: Array.from({ length: 65 }, (_, i) => ({ ...lied().tracks[0], id: `t${i}` })) }
+  const vieleAkkorde = { ...lied(1, "X"), chords: Array.from({ length: 20_001 }, (_, tick) => ({ tick, name: "C" })) }
+  const zuGross = [vieleSpuren, vieleAkkorde, lied(1, "X".repeat(5_000)), { ...lied(1, "X"), lyrics: { ref: "x".repeat(4_000_001) } }].map((x) => JSON.stringify(x))
+  const alle = [...zuGross, "{", "null", "[]", JSON.stringify(ohne), JSON.stringify(falscheNote), JSON.stringify(ohnePattern), JSON.stringify(lied(1, "X", "s2"))]
   alle.forEach((body, i) => verwaist(body, i, "a", `f${i}`))
   await s().open("p1", "s1")
   expect(offen()).toEqual([])

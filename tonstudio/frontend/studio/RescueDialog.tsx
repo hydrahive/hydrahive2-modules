@@ -40,6 +40,8 @@ export function RescueDialog({ found, changed, more, onLater, onChanged }: Props
     >
       <p className="text-sm text-[#e8eef8]">{t("rescue_text", { title: found.song.title, time })}</p>
       {changed && <p className="mt-2 text-sm text-amber-200">{t("rescue_changed")}</p>}
+      {/* Ohne HTTPS erkennt das Studio offene Fenster nicht. */}
+      {!navigator.locks && <p className="mt-2 text-sm text-amber-200">{t("rescue_window")}</p>}
       {more > 0 && <p className="mt-2 text-sm text-[#9aa7bc]">{t("rescue_more", { count: more })}</p>}
       <div className="mt-4 flex flex-col gap-2">
         <CockpitButton tone="primary" disabled={busy} onClick={take}>{t("rescue_take")}</CockpitButton>

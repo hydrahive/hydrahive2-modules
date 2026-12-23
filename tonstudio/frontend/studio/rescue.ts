@@ -2,6 +2,7 @@
 // und fehlende Verbindung. Jede Sitzung (ein geöffneter Song in einem Fenster) hat ihren eigenen Stand, sonst
 // überschrieben sich zwei Fenster mit demselben Song. Klappt etwas nicht, läuft das Studio ohne Notfall-Stand weiter.
 import type { Song } from "../types"
+import { withinLimits, withinLooseLimit } from "../edit/limits"
 import { keepSame } from "./history"
 import { readRows, removeOlder, removeRows, writeRow, type RescueKey, type RescueRow } from "./rescueDb"
 import { isSong } from "./songCheck"
@@ -100,6 +101,7 @@ function read(row: RescueRow, server: Song): Rescued | null {
   try {
     const song: unknown = JSON.parse(row.body)
     if (!Number.isFinite(row.at) || !isSong(song) || song.id !== server.id) return null
+    withinLimits(withinLooseLimit(song))          // wirft, was der Server ohnehin ablehnt
     const { version, created_at, updated_at } = server
     return keepSame(server, { ...song, version, created_at, updated_at }) === server ? null : { key: row.key, at: row.at, song }
   } catch {

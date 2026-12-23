@@ -24,7 +24,7 @@ const GRIP_KEYS = new Set(["delete", "backspace", "d"])
 function isTaken(e: KeyboardEvent): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
-    || (e.key === "Delete" && inside(e.target, "input"))
+    || ((e.key === "Delete" || e.key === "Backspace") && inside(e.target, "input"))
     || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
     || (e.key.toLowerCase() === "g" && inside(e.target, "ul [data-grip]"))          // gruppiert Spuren
 }

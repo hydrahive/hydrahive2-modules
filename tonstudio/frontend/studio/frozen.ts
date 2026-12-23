@@ -17,7 +17,7 @@ export type FreezeState = "ready" | "working" | "waiting" | "memory" | "failed"
 interface FrozenState {
   sounds: FrozenSound[]
   /** Spur, die gerade gerechnet wird, und wie weit es ist (0..1) */
-  working: { id: string; share: number } | null
+  working: { songId: string; id: string; share: number } | null
   /** Warum eine Spur beim Synthesizer bleibt. Gilt, bis sie sich ändert. */
   problems: Record<string, { inputs: readonly unknown[]; why: "memory" | "failed" }>
 }
@@ -34,7 +34,7 @@ const problemOf = ({ problems }: FrozenState, song: Song, track: MidiTrack) => {
 
 export function freezeState(state: FrozenState, song: Song, track: MidiTrack): FreezeState {
   if (state.sounds.some((s) => s.trackId === track.id && isCurrent(s, song))) return "ready"
-  return problemOf(state, song, track) ?? (state.working?.id === track.id ? "working" : "waiting")
+  return problemOf(state, song, track) ?? (state.working?.songId === song.id && state.working.id === track.id ? "working" : "waiting")
 }
 
 /** Nächste Spur ohne passenden Klang */
@@ -48,11 +48,11 @@ async function work(): Promise<void> {
   const used = useFrozen.getState().sounds.reduce((n, s) => n + s.bytes, 0)
   const problem = (why: "memory" | "failed") =>
     set({ problems: { ...useFrozen.getState().problems, [track.id]: { inputs: frozenInputs(song, track), why } } })
-  set({ working: { id: track.id, share: 0 } })
+  set({ working: { songId: song.id, id: track.id, share: 0 } })
   try {
     if (renderBytes(song, track, rate) > MAX_FROZEN_BYTES) problem("memory")
     else {
-      const sound = await freezeTrack(song, track, rate, bankLoader(projectId), (share) => set({ working: { id: track.id, share } }))
+      const sound = await freezeTrack(song, track, rate, bankLoader(projectId), (share) => set({ working: { songId: song.id, id: track.id, share } }))
       const now = useStudio.getState().song
       if (now?.id !== song.id || !isCurrent(sound, now)) { /* inzwischen geändert: verwerfen, `work` rechnet neu */ }
       else if (used + sound.bytes > MAX_FROZEN_BYTES) problem("memory")

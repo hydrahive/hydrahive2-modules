@@ -18,6 +18,8 @@ export interface Clipping {
   patterns: Record<string, Pattern>
 }
 
+export type HasBank = (soundfont: string) => boolean
+
 /** `null`, wenn nichts Kopierbares gewählt ist. Stand-Blöcke des Songablaufs bleiben immer draußen. */
 export function clipParts(song: Song, ids: PartIds): Clipping | null {
   const chosen = new Set(ids)
@@ -51,10 +53,11 @@ export function clipParts(song: Song, ids: PartIds): Clipping | null {
 /**
  * Fügt an der Stelle `tick` ein, immer mit eigenen Patterns. Im selben Song landet alles auf den alten Spuren. Sonst zählt
  * der Platz unter den MIDI-Spuren: Reicht er nicht, rückt die Gruppe nach oben, und was dann noch fehlt, wird angelegt.
+ * `hasBank`: Gibt es die Klangbank hier? Sonst bekommt die neue Spur die mitgelieferte, der Server lehnte den Song ab.
  */
-export function pasteParts(song: Song, clip: Clipping, tick: number): Song {
+export function pasteParts(song: Song, clip: Clipping, tick: number, hasBank: HasBank = () => true): Song {
   const start = clamp(whole(tick), 0, Math.max(0, MAX_TICK - clip.length))
-  const { song: base, targets } = targetsFor(song, clip)
+  const { song: base, targets } = targetsFor(song, clip, hasBank)
   const newId = freshPartIds(base)
   const newPattern = freshPatternIds(base)
   const ids = new Map(Object.keys(clip.patterns).map((key) => [key, newPattern()]))
@@ -70,7 +73,7 @@ export function pasteParts(song: Song, clip: Clipping, tick: number): Song {
 }
 
 /** IDs der Zielspuren, dazu der Song mit den Spuren, die dafür fehlten */
-function targetsFor(song: Song, clip: Clipping): { song: Song; targets: string[] } {
+function targetsFor(song: Song, clip: Clipping, hasBank: HasBank): { song: Song; targets: string[] } {
   const lanes = song.tracks.filter(isMidi).map((t) => t.id)
   const old = clip.tracks.map((t) => t.source.id)
   if (clip.songId === song.id && old.every((id) => lanes.includes(id))) return { song, targets: old }
@@ -78,7 +81,8 @@ function targetsFor(song: Song, clip: Clipping): { song: Song; targets: string[]
   const targets = lanes.slice(first, first + old.length)
   let next = song
   for (const { source } of clip.tracks.slice(targets.length)) {
-    const { instrument, name } = source
+    const { name } = source
+    const instrument = hasBank(source.instrument.soundfont) ? source.instrument : { ...source.instrument, soundfont: "builtin", bank: 0 }
     next = addTrack(next, { kind: instrument.drums ? "drums" : "midi", name })
     const track = next.tracks[next.tracks.length - 1]
     targets.push(track.id)

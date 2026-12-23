@@ -5,13 +5,14 @@ import { EditError } from "../edit/errors"
 import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts, splitParts } from "../edit/parts"
 import { EngineError } from "../engine/errors"
 import type { Part, Song } from "../types"
-import { getClip, putClip } from "./clipboard"
+import { getClip, isClipFromHere, putClip } from "./clipboard"
 import { seek, usePlayer } from "./player"
 import { select, selected } from "./selection"
+import { BUILTIN, isMissing, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen"
+export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank"
   | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_unclear" | "chords_same"
 interface Notice {
   error: unknown
@@ -127,8 +128,21 @@ function paste(tick: number): void {
   const clip = getClip()
   const before = useStudio.getState().song
   if (!clip) return
-  editParts("paste", (s) => pasteParts(s, clip, tick), true)
+  let replaced = false
+  editParts("paste", (s) => pasteParts(s, clip, tick, (soundfont) => {
+    const here = hasBank(soundfont)
+    if (!here) replaced = true
+    return here
+  }), true)
   if (useStudio.getState().song !== before && usePlayer.getState().state === "stopped") seek(tick + clip.length)
+  if (replaced && useStudio.getState().song !== before) useEditNotice.setState({ error: null, hint: "paste_bank" })
+}
+
+/** Solange die Klangbänke des Projekts nicht bekannt sind, zählt, ob das Kopierte von hier stammt. */
+function hasBank(soundfont: string): boolean {
+  const { banks, projectId } = useSounds.getState()
+  if (soundfont === BUILTIN) return true
+  return banks !== null && projectId === useStudio.getState().projectId ? !isMissing(banks, soundfont) : isClipFromHere()
 }
 
 /** Länge vom ersten Anfang bis zum letzten Ende: So weit rückt eine verdoppelte Auswahl nach hinten. */

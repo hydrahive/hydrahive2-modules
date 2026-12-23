@@ -78,4 +78,13 @@ describe("Zwischenablage", () => {
     expect(() => pasteParts(voll, clipParts(voll, ["b1"])!, 0)).toThrow("2.000 Blöcke")
     expect(clipParts(basis(), ["fehlt"])).toBeNull()
   })
+
+  it("eine Klangbank, die es hier nicht gibt, wird durch die mitgelieferte ersetzt, nur an der neuen Spur", () => {
+    const eigen = lied("s1", { p: pat(60) }, { ...spur("a", [block("b1", "p", 0)]), instrument: { soundfont: "eigen", bank: 3, program: 5, drums: false, drum_map: "gm" } } as Track)
+    const clip = clipParts(eigen, ["b1"])!
+    const klang = (hat: boolean) => (pasteParts(lied("s2", {}), clip, 0, () => hat).tracks[0] as MidiTrack).instrument
+    expect(klang(false)).toMatchObject({ soundfont: "builtin", bank: 0, program: 5 })
+    expect(klang(true)).toMatchObject({ soundfont: "eigen", bank: 3, program: 5 })
+    expect((pasteParts(eigen, clip, T, () => false).tracks[0] as MidiTrack).instrument.soundfont).toBe("eigen")
+  })
 })

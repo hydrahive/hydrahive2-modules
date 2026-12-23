@@ -12,6 +12,7 @@ import { runAction, useEditNotice } from "../blockActions"
 import { failureText } from "../failure"
 import { select, selectAll, selected } from "../selection"
 import { position, seek } from "../player"
+import { useSounds } from "../soundStore"
 import { useStudio } from "../store"
 import { TimelineController } from "./controller"
 import { ROW_PITCH } from "./layout"
@@ -319,6 +320,22 @@ describe("Ziehen", () => {
       runAction("paste", 4 * BAR)
       expect([teile(0)[2].tick_start, teile(2)[1].tick_start, s().past.length]).toEqual([4 * BAR, 4 * BAR, 1])
       expect([s().song!.patterns.p === vorher.p, ["p", "q"].includes(teile(0)[2].pattern_id)]).toEqual([true, false])
+    })
+    it("in ein anderes Projekt: Eigene Klangbank fehlt dort, der Song bleibt speicherbar und sagt es", async () => {
+      const mit = (id: string, tracks: Song["tracks"]) => ({ ...lied(id), tracks })
+      const eigen = { ...spur("a", block("b1", "p", 0)), instrument: { soundfont: "eigen", bank: 0, program: 5, drums: false, drum_map: "gm" } } as unknown as MidiTrack
+      const klaenge = () => s().song!.tracks.map((t) => (t as MidiTrack).instrument.soundfont)
+      useSounds.setState({ projectId: "", banks: null })
+      await s().adopt("p1", mit("s1", [eigen]))
+      select(["b1"])
+      runAction("copy", 0)
+      await s().adopt("p1", mit("s2", []))
+      runAction("paste", 0)
+      expect([klaenge(), useEditNotice.getState().hint]).toEqual([["eigen"], null])
+      useStudio.setState({ status: "saved" })
+      await s().adopt("p2", mit("s3", []))
+      runAction("paste", 0)
+      expect([klaenge(), useEditNotice.getState().hint]).toEqual([["builtin"], "paste_bank"])
     })
     it("kopieren ändert nichts am Song und steht nicht im Verlauf", () => {
       const vorher = s().song

@@ -6,7 +6,10 @@ import type { Song } from "../types"
 
 type Bag = Record<string, unknown>
 const bag = (v: unknown): v is Bag => typeof v === "object" && v !== null && !Array.isArray(v)
-const text = (v: unknown): v is string => typeof v === "string"
+/** Weit über allen Grenzen des Servers (höchstens 500): Hier geht es nur darum, dass nichts die Seite lahmlegt. */
+const MAX_TEXT = 4_000
+const longText = (v: unknown): v is string => typeof v === "string"
+const text = (v: unknown): v is string => longText(v) && v.length <= MAX_TEXT
 const textOrNull = (v: unknown) => v === null || text(v)
 const flag = (v: unknown) => typeof v === "boolean"
 const num = (v: unknown, min: number, max: number) => typeof v === "number" && v >= min && v <= max
@@ -79,5 +82,5 @@ export function isSong(v: unknown): v is Song {
     && bag(patterns) && Object.values(patterns).every(pattern)
     && bags(v.tracks, (t) => track(t, patterns)) && grouped(v.tracks as Bag[], v.groups)
     && bag(master) && num(master.gain_db, -60, 24) && num(master.loudness_lufs, -40, 0)
-    && bag(lyrics) && bag(score) && [score.copyright, score.file_name].every((x) => x === undefined || text(x))
+    && bag(lyrics) && bag(score) && [score.copyright, score.file_name].every((x) => x === undefined || longText(x))
 }
