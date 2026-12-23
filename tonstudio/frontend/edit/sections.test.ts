@@ -10,7 +10,7 @@ import { LIMITS, MAX_TICK } from "./limits"
 import { splitParts } from "./parts"
 import { addSection, deleteSection, duplicateSection, moveSection, removeSectionMarker, renameSection, resizeSection, setSectionKind } from "./sections"
 import { isStateId } from "./seamState"
-import { synthStates } from "./synthState"
+import { synthStates } from "./synthState.test.helper"
 
 const T = 1920
 const pat = (length: number, notes: Note[], events: MidiEvent[] = []): Pattern =>
