@@ -3,6 +3,7 @@
 - Jedes Speichern mit Änderung erhöht ``version`` und legt den alten Stand unter ``versions/<n>.json`` ab.
 - Speichern mit veralteter ``expected_version`` → ``VersionConflict`` (Route: 409). Nichts wird still überschrieben.
 - Unbekannte ``format_version`` → ``SongFormatError``. Kein Raten.
+- v1-Songs werden beim Lesen angehoben, geschrieben wird erst beim Speichern. Der v1-Stand bleibt als Version.
 - Schreiben atomar (tmp + replace), damit ein Absturz keine halbe Datei hinterlässt.
 """
 from __future__ import annotations
@@ -13,8 +14,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import storage
+from .song_migrate import upgrade
 from .song_model import FORMAT, FORMAT_VERSION, SongIn
 
+_READABLE = (1, FORMAT_VERSION)
 _SERVER_FIELDS = ("id", "format", "format_version", "version", "created_at", "updated_at")
 
 
@@ -46,14 +49,24 @@ def _write_json(path: Path, data: dict) -> None:
     tmp.replace(path)
 
 
-def _read(d: Path) -> dict | None:
+def _load(d: Path) -> dict | None:
+    """song.json, wie sie auf der Platte liegt (v1 oder v2)."""
     f = d / "song.json"
     if not f.is_file():
         return None
     data = json.loads(f.read_text("utf-8"))
-    if data.get("format") != FORMAT or data.get("format_version") != FORMAT_VERSION:
+    if data.get("format") != FORMAT or data.get("format_version") not in _READABLE:
         raise SongFormatError(f"Unbekanntes Song-Format: {data.get('format')} v{data.get('format_version')}")
     return data
+
+
+def _snapshot(d: Path, version: int) -> None:
+    """Aktuellen Stand unverändert als Version ablegen (Byte für Byte, damit auch v1 v1 bleibt)."""
+    target = d / "versions" / f"{version}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".tmp")
+    shutil.copyfile(d / "song.json", tmp)
+    tmp.replace(target)
 
 
 def _normalize(body: dict) -> dict:
@@ -85,20 +98,22 @@ def create(project_id: str, body: dict) -> dict:
 
 def get(project_id: str, song_id: str) -> dict | None:
     d = _dir(project_id, song_id)
-    return _read(d) if d else None
+    stored = _load(d) if d else None
+    return upgrade(stored) if stored else None
 
 
 def save(project_id: str, song_id: str, body: dict, *, expected_version: int) -> dict | None:
     d = _dir(project_id, song_id)
-    current = _read(d) if d else None
-    if current is None:
+    stored = _load(d) if d else None
+    if stored is None:
         return None
+    current = upgrade(stored)
     if int(expected_version) != int(current["version"]):
         raise VersionConflict(int(current["version"]))
     content = _normalize(_apply_display_values(body, current))
-    if all(current.get(k) == v for k, v in content.items()):
+    if current is stored and all(current.get(k) == v for k, v in content.items()):
         return current
-    _write_json(d / "versions" / f"{current['version']}.json", current)
+    _snapshot(d, int(current["version"]))
     song = {**current, **content, "version": int(current["version"]) + 1, "updated_at": _now()}
     _write_json(d / "song.json", song)
     return song
@@ -110,7 +125,7 @@ def _summaries(base: Path) -> list[dict]:
         if not (d.is_dir() and storage.is_valid_id(d.name)):
             continue
         try:
-            s = _read(d)
+            s = _load(d)
         except (SongFormatError, json.JSONDecodeError, OSError):
             continue
         if s:
