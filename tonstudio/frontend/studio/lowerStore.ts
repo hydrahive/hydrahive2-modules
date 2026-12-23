@@ -5,7 +5,7 @@ import { recall, remember } from "./memory"
 export const LOWER_TABS = ["piano", "beat", "list", "score", "mixer", "produce"] as const
 export type LowerTab = (typeof LOWER_TABS)[number]
 /** Diese gibt es schon, nur sie lassen sich groß zeigen. */
-export const EDITORS: readonly LowerTab[] = ["piano"]
+export const EDITORS: readonly LowerTab[] = ["piano", "beat"]
 
 /**
  * `focus`: Der Editor soll beim nächsten Zeichnen den Fokus nehmen. `big`: Er nimmt den Platz der Zeitachse mit, das merkt
