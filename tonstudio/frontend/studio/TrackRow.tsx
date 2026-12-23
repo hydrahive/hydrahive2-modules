@@ -83,7 +83,7 @@ export const TrackRow = memo(function TrackRow(props: Props) {
   return (
     <li
       aria-label={name} data-item={id} aria-current={chosen || undefined} style={{ "--row": `${ROW_HEIGHT}px`, boxShadow: drop ? DROP[drop] : undefined } as CSSProperties}
-      className={`flex gap-2 rounded-[4px] border ${chosen ? "border-[#69d7ff]/70" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} bg-[rgb(var(--hh-s-innen,17_24_39))] py-1 pl-1 pr-2 lg:h-[var(--row)] lg:overflow-hidden ${dragged ? "opacity-50" : ""}`}
+      className={`flex gap-2 rounded-[4px] border ${chosen ? "border-[#69d7ff]/70" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} bg-[rgb(var(--hh-s-innen,17_24_39))] py-1 pl-1 pr-2 min-[900px]:h-[var(--row)] min-[900px]:overflow-hidden ${dragged ? "opacity-50" : ""}`}
       // Knöpfe und Regler wirken, ohne die Wahl zu ändern. Griff, Name und freie Fläche wählen die Spur.
       onPointerDown={(e) => { if (!(e.target as Element).closest("input, button:not([data-grip])")) onChoose(id) }}
       onContextMenu={(e) => {

@@ -52,7 +52,7 @@ export function Inspector({ song }: { song: Song }) {
         {open && <Icon size={16} aria-hidden />}
       </button>
       {open && (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-10">
           {track
             ? <Group title={t("inspector_track", { name: track.name || t("track_unnamed") })}><TrackInspector key={track.id} track={track} index={song.tracks.indexOf(track)} /></Group>
             : <p className="px-3 py-3 text-xs text-[#9aa7bc]">{t("tracks_empty")}</p>}

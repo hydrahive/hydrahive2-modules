@@ -7,6 +7,7 @@ import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { BLOCK_ACTIONS } from "./studio/blockActions"
+import { LOWER_TABS } from "./studio/LowerPanel"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { SNAP_MODES } from "./studio/timeline/grid"
@@ -37,6 +38,9 @@ const VORLAGEN: Record<string, string[]> = {
   "edit_hint_${hint}": ["split", "glue", "release", "section"],
   "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
+  "lower_${id}": [...LOWER_TABS],
+  "lower_${tab}": [...LOWER_TABS],
+  "lower_about_${tab}": [...LOWER_TABS],
   "view_${v}": ["studio", "library"],
 }
 
