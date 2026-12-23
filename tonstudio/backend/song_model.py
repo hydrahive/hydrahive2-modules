@@ -16,6 +16,7 @@ from pydantic import (
 from .song_model_midi import (
     PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase,
     TrackGroup)
+from .song_model_pad import MAX_PADS
 
 FORMAT = "hydrahive.song"
 FORMAT_VERSION = 2
@@ -111,9 +112,9 @@ class Master(BaseModel):
 
 
 def _items(value: Any, key: str) -> int:
-    """Länge der Liste ``value[key]``; 0, wenn die Form nicht stimmt (das meldet danach die Feldprüfung)."""
+    """Einträge in ``value[key]``; 0, wenn die Form nicht stimmt (das meldet danach die Feldprüfung)."""
     found = value.get(key) if isinstance(value, dict) else None
-    return len(found) if isinstance(found, list) else 0
+    return len(found) if isinstance(found, (list, dict)) else 0
 
 
 def check_limits(data: dict) -> None:
@@ -128,6 +129,7 @@ def check_limits(data: dict) -> None:
         ("Blöcke", sum(_items(t, "parts") for t in tracks), MAX_PARTS),
         ("Patterns", len(patterns), MAX_PATTERNS),
         ("Clips", sum(_items(t, "clips") for t in tracks), MAX_CLIPS),
+        ("Pads", sum(_items(t, "pads") for t in tracks), MAX_TRACKS * MAX_PADS),
         ("Akkorde", _items(data, "chords"), MAX_POINTS),
         ("Tempowechsel", _items(data, "tempo_map"), MAX_POINTS),
         ("Taktwechsel", _items(data, "signature_map"), MAX_POINTS),

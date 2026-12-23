@@ -33,8 +33,9 @@ def _dicts(value: object) -> list[dict]:
 
 
 def _check_sources(project_id: str, body: dict) -> None:
-    """Jede Clip-Quelle muss im Projekt liegen (kein ``../``, kein absoluter Pfad). Vorher zählen, sonst kosten
-    Millionen erfundener Clips erst einmal Millionen Pfadprüfungen."""
+    """Jede Quelle eines Clips oder Pads muss im Projekt liegen (kein ``../``, kein absoluter Pfad), die eines Pads auch
+    eine Audio-Endung haben. Ob es die Datei gibt, zählt nicht: Sonst ließe sich ein Song nicht mehr speichern, sobald
+    ein Clip gelöscht ist. Vorher zählen, sonst kosten Millionen erfundener Clips erst einmal Millionen Pfadprüfungen."""
     try:
         check_limits(body)
     except ValueError as e:
@@ -44,6 +45,13 @@ def _check_sources(project_id: str, body: dict) -> None:
         for c in _dicts(t.get("clips")):
             if storage.safe_under(root, str(c.get("source_rel") or "")) is None:
                 raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
+        pads = t.get("pads")
+        for pad in _dicts(list(pads.values()) if isinstance(pads, dict) else None):
+            path = storage.safe_under(root, str(pad.get("source_rel") or ""))
+            if path is None:
+                raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
+            if not storage.audio_ext(path.name):
+                raise coded(status.HTTP_400_BAD_REQUEST, "source_not_audio")
 
 
 # ── Modelle ────────────────────────────────────────────────────────────────────

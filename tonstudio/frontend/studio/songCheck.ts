@@ -52,6 +52,12 @@ const part = (p: Bag, patterns: Bag) => text(p.id) && text(p.pattern_id) && Obje
 const slots = (v: unknown, patterns: Bag) => v === undefined || (bag(v) && Object.entries(v).every(([name, id]) => (
   (SLOTS as readonly string[]).includes(name) && text(id) && Object.hasOwn(patterns, id))))
 
+/** Eigene Samples je Tonhöhe. Ob die Quelle im Projekt liegt, weiß nur der Server. */
+const pad = (v: unknown) => bag(v) && text(v.source_rel) && v.source_rel !== "" && num(v.start_s, 0, Number.MAX_VALUE)
+  && (v.end_s === null || (num(v.end_s, 0, Number.MAX_VALUE) && (v.end_s as number) > (v.start_s as number)))
+  && num(v.tune, -24, 24) && num(v.gain_db, -60, 24) && num(v.pan, -1, 1) && int(v.choke, 0, 8)
+const pads = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => ROW_NAME.test(name) && pad(x)))
+
 const instrument = (v: unknown) => bag(v) && text(v.soundfont) && int(v.bank, 0, 16383) && midi(v.program)
   && flag(v.drums) && text(v.drum_map)
 
@@ -62,7 +68,7 @@ function track(t: Bag, patterns: Bag): boolean {
   if (t.kind === "audio") return bags(t.clips, clip)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
     && num(t.delay_ms, -1000, 1000) && (t.frozen === undefined || t.frozen === true) && bags(t.parts, (p) => part(p, patterns))
-    && slots(t.slots, patterns)
+    && slots(t.slots, patterns) && pads(t.pads)
 }
 
 /** Eine Karte (Tempo, Takt) beginnt bei Tick 0 und steigt an. */

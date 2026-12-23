@@ -37,14 +37,14 @@ export function toggleFrozen(song: Song, id: string): Song {
   return { ...song, tracks: song.tracks.map((t) => (t !== track ? t : frozen ? rest : { ...rest, frozen: true })) }
 }
 
-/** Eingefrorene Spur, deren Noten, Blöcke, Klang oder Versatz sich zwischen zwei Ständen ändern */
+/** Eingefrorene Spur, deren Noten, Blöcke, Klang, Samples oder Versatz sich zwischen zwei Ständen ändern */
 export function frozenTouched(before: Song, after: Song): string | undefined {
   if (before.tracks === after.tracks && before.patterns === after.patterns) return undefined
   return before.tracks.find((a) => {
     const b = after.tracks.find((t) => t.id === a.id)
     if (a.kind !== "midi" || b?.kind !== "midi" || !a.frozen || !b.frozen) return false
     return a.parts !== b.parts || a.instrument !== b.instrument || a.transpose !== b.transpose || a.velocity_offset !== b.velocity_offset
-      || a.delay_ms !== b.delay_ms || a.parts.some((p) => before.patterns[p.pattern_id] !== after.patterns[p.pattern_id])
+      || a.delay_ms !== b.delay_ms || a.pads !== b.pads || a.parts.some((p) => before.patterns[p.pattern_id] !== after.patterns[p.pattern_id])
   })?.id
 }
 
