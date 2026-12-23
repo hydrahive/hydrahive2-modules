@@ -44,7 +44,7 @@ describe("Gruppen bedienen", () => {
     colorGroup("g1", "#f472b6")
     intoGroup(["a"], "g1")
     outOfGroup(["a"])
-    runGroup("up", "g1")
+    runGroup("down", "g1")          // steht schon ganz oben
     expect(runGroup("double", "g1")).toBe("g2")
     expect(runGroup("ghost", "g1")).toBe("g3")
     runGroup("release", "g3")
