@@ -87,10 +87,30 @@ class Chord(BaseModel):
     name: str = Field(min_length=1, max_length=40)
 
 
+class GridRow(TypedDict, total=False):
+    """Zeile des Beatcomputers. ``swing`` ersetzt den des Rasters, auch mit 0. Was fehlt, sagt nichts."""
+    mute: StrictBool
+    solo: StrictBool
+    swing: Annotated[float, Field(ge=0, le=1)]
+
+
+# Tonhöhe als Text, ohne führende Null. Mehr als 128 Zeilen gibt es damit nicht.
+RowName = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]?|1[01][0-9]|12[0-7])$")]
+
+
 class Grid(BaseModel):
     model_config = ConfigDict(extra="ignore")
     steps: int = Field(default=16, ge=1, le=256)
     swing: float = Field(default=0.0, ge=0, le=1)
+    rows: FastDict[RowName, GridRow] = Field(default_factory=dict)
+
+    @model_serializer(mode="wrap")
+    def _only_real_rows(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Ohne Zeilen fehlt das Feld, siehe ``TempoPoint``. Auch hier gilt: nur ein solcher Haken je Klasse."""
+        out = handler(self)
+        if not self.rows:
+            out.pop("rows", None)
+        return out
 
 
 class Pattern(BaseModel):
