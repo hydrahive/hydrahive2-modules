@@ -60,7 +60,10 @@ export function placeChain(trackId: string, text: string): void {
   const chain = cleanChain(text)
   const before = useStudio.getState().song
   if (!before || !chain) return
-  editSong("slot_chain", (s) => dropUnusedPatterns(chainSlots(s, trackId, chain, chainStart(s))))
+  editSong("slot_chain", (s) => {
+    const next = chainSlots(s, trackId, chain, chainStart(s))
+    return next === s ? s : dropUnusedPatterns(next)          // liegt sie schon da, räumt sie auch nichts auf
+  })
   const { song } = useStudio.getState()
   if (!song || song === before) return
   // `chainSlots` hängt die Folge hinten an. Der Rest eines zerschnittenen Blocks ist auch neu, gehört aber nicht dazu.

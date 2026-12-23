@@ -80,8 +80,8 @@ export const BeatRow = memo(function BeatRow({ patternId, pitch, name, color, st
         const label = velocity > 0 ? t("beat_cell_on", { name, step: i + 1, velocity }) : t("beat_cell", { name, step: i + 1 })
         return (
           <div
-            key={i} role="gridcell" aria-selected={velocity > 0} aria-label={special ? `${label}. ${special}` : label} title={special || undefined} data-step={i} data-off={aside || undefined}
-            data-accent={velocity === ACCENT || undefined} className={`relative min-w-0 flex-1 cursor-pointer touch-pan-y border-l p-px hover:bg-[#69d7ff]/20 ${LINES[lines[i]?.kind ?? ""]} ${lines[i]?.even ? "bg-white/[0.07]" : ""}`}
+            key={i} role="gridcell" aria-selected={velocity > 0} aria-label={special ? `${label}. ${special}` : label} title={special || undefined} data-step={i} tabIndex={chosen && i === 0 ? 0 : -1} data-off={aside || undefined}
+            data-accent={velocity === ACCENT || undefined} className={`relative min-w-0 flex-1 cursor-pointer touch-pan-y border-l p-px outline-none hover:bg-[#69d7ff]/20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#69d7ff] ${LINES[lines[i]?.kind ?? ""]} ${lines[i]?.even ? "bg-white/[0.07]" : ""}`}
           >
             <div className={`relative h-full overflow-hidden rounded-[3px] bg-white/[0.06] ${quiet ? "opacity-35" : ""}`}>
               {velocity > 0 && <div className="h-full rounded-[3px]" style={{ backgroundColor: color, opacity: 0.25 + (0.75 * velocity) / 127 }} />}

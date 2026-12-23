@@ -10,6 +10,7 @@ import { buildRoll } from "../piano/roll"
 import { useStudio } from "../store"
 import { barStretches } from "../timeline/grid"
 import { BeatStroke, setRowMute, setRowSolo, setRowSwing, setSteps, setSwing, toggleAccent, useBeatRows } from "./beatActions"
+import { nextCell } from "./beatKeys"
 import { BASIC_ROWS, fittingSteps, moreRows, quietRows, readCells, rowCells, rowsOf, stepMarks, stepsFor, stepValue } from "./beatModel"
 import { FIRST_DRUM, LAST_DRUM, rowName } from "./drumNames"
 
@@ -123,6 +124,13 @@ it("Akzent: 127 und zurück auf normal, je ein Schritt; Vorschläge im Feld gehe
   expect(laut()).toEqual([100, 38])
   toggleAccent("p", { step: 7, pitch: 38 })
   expect([laut().length, s().past.map((x) => x.label)]).toEqual([2, ["beat_accent", "beat_accent"]])
+})
+
+it("Pfeiltasten: ein Feld weiter, am Rand Schluss, andere Tasten gehören anderen", () => {
+  const von = (key: string, step: number, pitch: number) => { const n = nextCell(key, { step, pitch }, [36, 38, 42], 16); return n && [n.step, n.pitch] }
+  expect(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].map((k) => von(k, 5, 38))).toEqual([[4, 38], [6, 38], [5, 36], [5, 42], [0, 38], [15, 38]])
+  expect([von("ArrowLeft", 0, 36), von("ArrowUp", 0, 36), von("ArrowRight", 15, 42), von("ArrowDown", 15, 42)]).toEqual([[0, 36], [0, 36], [15, 42], [15, 42]])
+  expect([von(" ", 5, 38), von("Enter", 5, 38), von("a", 5, 38)]).toEqual([null, null, null])
 })
 
 describe("Zeilen", () => {

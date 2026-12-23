@@ -84,10 +84,9 @@ export const attachLive = (hook: LiveHook): void => { live = hook }
 /** Gibt dem Transport den offenen Song neu, nachdem sich Live etwas geändert hat. */
 export function resend(): void {
   const { song } = useStudio.getState()
-  const heard = live ? live.song(song) : song
-  if (!heard) return
   try {
-    session?.transport?.setSong(heard)
+    const heard = live ? live.song(song) : song
+    if (heard) session?.transport?.setSong(heard)
   } catch (error) {
     fail(error)
   }

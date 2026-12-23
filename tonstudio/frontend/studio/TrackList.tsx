@@ -16,7 +16,8 @@ import { SoundDialog } from "./SoundDialog"
 import { useStudio } from "./store"
 import { ROW_GAP } from "./timeline/layout"
 import { dropTrack, nameTrack, runTrack, type TrackAction } from "./trackActions"
-import { chosenTrack, chooseTrack, useTrackChoice } from "./trackChoice"
+import { pickTrack } from "./slotView"
+import { chosenTrack, useTrackChoice } from "./trackChoice"
 import { TrackMenu } from "./TrackMenu"
 import { TrackRow } from "./TrackRow"
 
@@ -145,7 +146,7 @@ export function TrackList({ song, onSave }: { song: Song; onSave: (track: Track)
           patterns={song.patterns} naming={naming === r.track.id} chosen={chosenId === r.track.id} dragged={drag?.id === r.track.id} drop={dropAt(i)}
           quietBy={r.track.mute || audible.has(r.track.id) ? null : muted.has(r.track.group ?? "") ? "group" : "solo"}
           marked={marked.has(r.track.id)} onMark={mark} onSave={onSave} onSound={setChoosing}
-          onChoose={chooseTrack} onGrip={start} onMenu={openMenu} onAction={act} onNaming={setNaming} onName={rename}
+          onChoose={pickTrack} onGrip={start} onMenu={openMenu} onAction={act} onNaming={setNaming} onName={rename}
         />
       )))}
     </ul>

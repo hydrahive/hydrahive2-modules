@@ -5,6 +5,8 @@ import { SLOTS } from "../edit/limits"
 import { isStatePart } from "../edit/seamState"
 import type { MidiTrack, Part, SlotName, Song } from "../types"
 import { select, useSelection } from "./selection"
+import { useStudio } from "./store"
+import { chooseTrack } from "./trackChoice"
 
 export interface SlotSpot {
   songId: string
@@ -15,6 +17,7 @@ export const useSlotView = create<{ spot: SlotSpot | null }>()(() => ({ spot: nu
 
 export function showSlot(spot: SlotSpot): void {
   select([])
+  chooseTrack(spot.trackId)
   useSlotView.setState({ spot })
 }
 useSelection.subscribe(({ ids }) => {
@@ -26,6 +29,18 @@ export function firstSpot(song: Song | null, trackId: string | null): SlotSpot |
   const track = song?.tracks.find((t) => t.id === trackId)
   const slot = track?.kind === "midi" ? SLOTS.find((s) => track.slots?.[s] !== undefined) : undefined
   return song && track && slot ? { songId: song.id, trackId: track.id, slot } : null
+}
+
+/** Der erste Platz einer Spur, die nur noch Plätze und keinen Block zum Anklicken hat */
+export function bareSpot(song: Song | null, trackId: string | null): SlotSpot | null {
+  const track = song?.tracks.find((t) => t.id === trackId)
+  return song && track?.kind === "midi" && track.parts.every((p) => isStatePart(song.patterns, p)) ? firstSpot(song, trackId) : null
+}
+
+/** Wahl in der Spurliste. Hat die Spur nur Plätze, geht die Auswahl der Blöcke auf: Der Editor zeigt dann ihre Patterns. */
+export function pickTrack(id: string): void {
+  chooseTrack(id)
+  if (bareSpot(useStudio.getState().song, id)) select([])
 }
 
 /** Kein Block im Song hat so eine ID, die Prüfung des Servers lässt sie aber zu. Gespeichert wird sie nie. */

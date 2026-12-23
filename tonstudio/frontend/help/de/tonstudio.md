@@ -187,6 +187,7 @@ gehört zu einem Projekt.
 - **Auf Platz … merken** legt das gezeigte Pattern auf den nächsten freien Platz. **Kopie**, **Variante** und **Mit Füller**
   legen eine neue Fassung daneben, das Original bleibt. Varianten und Füller gibt es nur für Schlagzeug.
 - Ein Klick auf einen Buchstaben zeigt das Pattern, auf einem leeren Platz beginnt ein neues.
+- Hat eine Spur keinen Block mehr, klicke sie in der Spurliste an: Dann stehen ihre Patterns im Editor.
 - **Folge:** Tippe zum Beispiel AABA und klicke auf **In den Song legen**. Die Blöcke beginnen an dem Takt, in dem der
   Abspielstrich steht, und ersetzen dort die Blöcke der Spur. Auf der Zeitachse steht der Buchstabe vor dem Namen.
 - **Live:** Klicke beim Abspielen auf einen Buchstaben. Er wird gelb und übernimmt am Taktende, **Song** führt zurück zu den
@@ -249,6 +250,14 @@ In der Pianorolle gelten diese Tasten für die Noten:
 | D / G / S | Noten verdoppeln, zusammenkleben, am Abspielstrich teilen |
 | Entf | ausgewählte Noten löschen |
 | B | Stift ein und aus |
+
+Im Raster des Beatcomputers (Tabulator-Taste oder Klick auf ein Feld):
+
+| Taste | Wirkung |
+|---|---|
+| Pfeiltasten | zum nächsten Feld |
+| Pos1 / Ende | zum ersten oder letzten Schritt der Zeile |
+| Eingabe | Feld setzen oder leeren, mit Umschalt den Akzent ein und aus |
 
 Solange die **Schritt-Eingabe** offen ist:
 

@@ -27,11 +27,13 @@ export function pickLower(tab: LowerTab): void {
 
 export const setBig = (big: boolean): void => useLower.setState({ big })
 
-/** Öffnet die Pianorolle mit dem ausgewählten Block. Die Tasten gelten danach dort. */
-export function openPiano(): void {
-  pickLower("piano")
+/** Öffnet den Editor mit dem ausgewählten Block. Die Tasten gelten danach dort. */
+function openWith(tab: "piano" | "beat"): void {
+  pickLower(tab)
   useLower.setState({ focus: true })
 }
+export const openPiano = (): void => openWith("piano")
+export const openBeat = (): void => openWith("beat")
 /** Nur einmal je Öffnen: Wer später durch die Reiter wandert, behält dort seinen Fokus. */
 export function takeFocus(): boolean {
   const { focus } = useLower.getState()

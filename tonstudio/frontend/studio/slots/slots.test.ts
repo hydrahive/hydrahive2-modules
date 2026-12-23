@@ -9,10 +9,12 @@ import type { MidiTrack, Note, Part, Pattern, Song } from "../../types"
 import { useEditNotice } from "../blockActions"
 import { noteCount } from "../facts"
 import { buildRoll } from "../piano/roll"
+import { shownPart } from "../piano/useRoll"
 import { seek } from "../player"
 import { select, selected } from "../selection"
-import { firstSpot, slotPart, useSlotView } from "../slotView"
+import { firstSpot, pickTrack, slotPart, useSlotView } from "../slotView"
 import { useStudio } from "../store"
+import { useTrackChoice } from "../trackChoice"
 import { buildScene, sameScene } from "../timeline/scene"
 import { cleanChain, copySlotOf, emptySlot, fillSlotOf, keepOnSlot, openSlot, placeChain, varySlotOf } from "./slotActions"
 
@@ -105,6 +107,52 @@ describe("Pattern-Plätze", () => {
     expect(firstSpot(bare, "a")).toEqual({ songId: "s1", trackId: "a", slot: "A" })
     expect([slotPart(bare, firstSpot(bare, "a"))?.loose, noteCount(bare.patterns, bare.tracks[0] as MidiTrack), firstSpot(bare, "x")]).toEqual([true, 5, null])
   })
+})
+
+describe("Spur ohne Block", () => {
+  const zwei = () => {
+    const a = lied().tracks[0] as MidiTrack
+    const muster = lied().patterns.p
+    return { ...lied(), id: "s3", patterns: { p: muster, q: { ...muster, name: "Q" }, r: { ...muster, name: "R" } }, tracks: [a, { ...a, id: "b", name: "B", parts: [], slots: { B: "q", D: "r" } }] } as unknown as Song
+  }
+  const zeigt = (last: string | null = "b1") => {
+    const f = shownPart(song(), selected(), useSlotView.getState().spot, last, useTrackChoice.getState().id)
+    return f && [f.track.id, f.part.pattern_id]
+  }
+  beforeEach(async () => { await useStudio.getState().adopt("p1", zwei()) })
+  it("wer sie wählt, sieht ihre Patterns, auch wenn vorher ein Block oder Platz einer anderen Spur im Editor stand", () => {
+    select(["b1"])
+    expect(zeigt()).toEqual(["a", "p"])
+    pickTrack("b")
+    expect([zeigt(), [...selected()]]).toEqual([["b", "q"], []])
+    openSlot(song().tracks[1] as MidiTrack, "D")
+    expect(zeigt()).toEqual(["b", "r"])
+    openSlot(song().tracks[0] as MidiTrack, "A")
+    expect(zeigt()![0]).toBe("a")
+    pickTrack("b")
+    expect(zeigt()).toEqual(["b", "q"])
+  })
+  it("danach führt derselbe Block und auch die andere Spur zurück", () => {
+    select(["b1"]); pickTrack("b"); select(["b1"])
+    expect(zeigt()).toEqual(["a", "p"])
+    pickTrack("b"); pickTrack("a")
+    expect(zeigt()).toEqual(["a", "p"])
+  })
+  it("eine Spur mit Blöcken lässt die Auswahl stehen", () => {
+    select(["b1"]); pickTrack("a")
+    expect([...selected()]).toEqual(["b1"])
+  })
+})
+
+it("dieselbe Folge noch einmal ändert nichts, auch wenn unbenutzte Patterns im Song liegen", () => {
+  keepOnSlot(roll())
+  seek(0)
+  placeChain("a", "AA")
+  useStudio.setState({ song: { ...song(), patterns: { ...song().patterns, frei: { ...song().patterns.p } } } })
+  select([])
+  const vorher = [song(), steps()]
+  placeChain("a", "AA")
+  expect([song() === vorher[0], steps(), selected().size]).toEqual([true, vorher[1], 0])
 })
 
 describe("Zeitachse", () => {
