@@ -18,7 +18,8 @@ from hydrahive.api.middleware.errors import coded
 from . import generate, library, providers, routes_sound, routes_versions, songs, storage
 from .song_model import check_limits
 from ._http import (
-    Auth, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing, version_conflict)
+    Auth, SongBody, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing,
+    version_conflict)
 
 router = APIRouter()
 router.include_router(routes_versions.router)
@@ -60,7 +61,7 @@ def list_songs(project_id: str, auth: Auth) -> list[dict]:
 
 
 @router.post("/projects/{project_id}/songs")
-def create_song(project_id: str, body: dict, auth: Auth) -> dict:
+def create_song(project_id: str, body: SongBody, auth: Auth) -> dict:
     guard(auth[0], project_id)
     _check_sources(project_id, body)
     try:
@@ -78,7 +79,7 @@ def get_song(project_id: str, song_id: str, auth: Auth) -> dict:
 
 
 @router.put("/projects/{project_id}/songs/{song_id}")
-def save_song(project_id: str, song_id: str, body: dict, auth: Auth) -> dict:
+def save_song(project_id: str, song_id: str, body: SongBody, auth: Auth) -> dict:
     guard(auth[0], project_id)
     _check_sources(project_id, body)
     song_or_404(project_id, song_id)

@@ -292,6 +292,45 @@ def test_zu_viele_clips_werden_vor_der_pfadpruefung_abgelehnt(client, auth_heade
     assert r.status_code == 422 and r.json()["detail"]["params"]["message"].startswith("Zu viele Clips")
 
 
+def test_anfrage_genau_an_der_groessengrenze_ok_darueber_413(client, auth_headers):
+    from backend import _http
+    H = {**auth_headers, "Content-Type": "application/json"}
+    body = b'{"title":"a"}'
+    voll = body + b" " * (_http.MAX_SONG_BYTES - len(body))
+    assert client.post(f"{P}/songs", content=voll, headers=H).status_code == 200
+    s = client.post(f"{P}/songs", json={}, headers=auth_headers).json()
+    for r in (client.post(f"{P}/songs", content=voll + b" ", headers=H),
+              client.post(f"{P}/songs", content=iter([voll, b" "]), headers=H),          # ohne Content-Length
+              client.put(f"{P}/songs/{s['id']}", content=voll + b" ", headers=H)):
+        assert r.status_code == 413 and r.json()["detail"]["code"] == "invalid_song"
+        assert "höchstens 16 MB" in r.json()["detail"]["params"]["message"]
+
+
+def test_angekuendigte_uebergroesse_wird_gar_nicht_gelesen():
+    import asyncio
+
+    from starlette.requests import Request
+
+    from backend import _http
+
+    async def receive():
+        pytest.fail("Die Grenze gilt schon vor dem Lesen")
+    scope = {"type": "http", "method": "POST", "headers": [(b"content-length", b"99999999")]}
+    with pytest.raises(Exception) as e:
+        asyncio.run(_http.song_body(Request(scope, receive), ("u", "user")))
+    assert e.value.status_code == 413
+
+
+@pytest.mark.parametrize("roh", ["", "kein json", "[]", "5", '{"a":' * 100_000])
+def test_unlesbare_anfrage_ist_422(client, auth_headers, roh):
+    r = client.post(f"{P}/songs", content=roh, headers={**auth_headers, "Content-Type": "application/json"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "invalid_song"
+
+
+def test_ohne_anmeldung_401_vor_jeder_pruefung(client):
+    assert client.post(f"{P}/songs", content="kein json").status_code == 401
+
+
 def test_doppelte_spur_id_wird_abgelehnt():
     """Der Klangmotor führt Spuren nach ihrer ID, zwei gleiche fielen dort zusammen."""
     with pytest.raises(ValidationError, match="Zwei Spuren haben dieselbe ID"):
