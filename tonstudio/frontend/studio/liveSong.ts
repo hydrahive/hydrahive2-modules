@@ -26,7 +26,7 @@ export function liveSong(song: Song, plans: ReadonlyMap<string, LivePlan>, loop:
     if (!plan || track.kind !== "midi") return track
     const end = Math.max(songEnd(song), loop?.to ?? 0, barsAfter(song, plan.segments[plan.segments.length - 1].from))
     const used = [...track.parts.map((p) => p.pattern_id), ...Object.values(track.slots ?? {})].map((id) => song.patterns[id])
-    const inputs = [plan, loop?.from, end, track.parts, track.transpose, track.velocity_offset, JSON.stringify(track.slots), ...used]
+    const inputs = [plan, loop?.from, end, track.parts, track.transpose, track.velocity_offset, JSON.stringify(track.slots), Object.keys(track.pads ?? {}).join(), ...used]
     let entry = cache.get(track.id)
     if (!entry || entry.inputs.length !== inputs.length || entry.inputs.some((v, i) => v !== inputs[i])) {
       const id = `live:${track.id}`
@@ -53,13 +53,14 @@ function write(song: Song, track: MidiTrack, plan: LivePlan, loop: Loop | null, 
   if (cut !== undefined && loop) {
     const after = lay(song, track, own, [{ from: loop.from, slot: afterJump(plan) }], cut)
     // Was über die Schnittstelle hinweg klingt, beginnt einen Tick davor: So bricht der Tausch es nicht ab.
-    const rest = out.notes.filter((n) => n.end > cut).map((n) => (n.start < cut ? { ...n, start: cut - 1 } : n))
+    // Ein Sample klingt von selbst weiter, seine Note braucht es dafür nicht.
+    const rest = out.notes.filter((n) => n.end > cut && (n.start >= cut || !track.pads?.[n.written])).map((n) => (n.start < cut ? { ...n, start: cut - 1 } : n))
     const state = out.events.length + after.events.length > 0 ? standAt(out, cut, true).map((event) => ({ tick: cut - 1, event })) : []
     out = { notes: [...after.notes, ...rest], events: [...after.events, ...state, ...out.events.filter((e) => e.tick >= cut)] }
   }
   // Transponieren und Anschlag-Versatz rechnet der Motor noch einmal dazu, darum hier wieder heraus.
   const notes = out.notes.filter((n) => n.end > n.start)
-    .map(({ start, end: to, pitch, velocity }): Note => [start, to - start, pitch - track.transpose, velocity - track.velocity_offset])
+    .map(({ start, end: to, written, velocity }): Note => [start, to - start, written, velocity - track.velocity_offset])
   return { name: "", kind: "notes", length: end, grid: { steps: 16, swing: 0 }, notes, events: out.events.map(({ tick, event }) => retick(tick, event)) }
 }
 

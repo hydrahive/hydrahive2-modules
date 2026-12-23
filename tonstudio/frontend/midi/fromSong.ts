@@ -103,7 +103,7 @@ function voice(
     const start = at(n.start)
     const end = at(n.end)
     // Bei negativem Versatz: ganz vor dem Songanfang. Im Ausschnitt: vorher begonnene Noten fehlen wie bei der Wiedergabe.
-    if (end <= 0 || start < from || start >= to) return []
+    if (end <= 0 || start < from || start >= to || n.pitch < 0 || n.pitch > 127) return []
     return [{ ...n, start: start - from, end: Math.min(Math.max(end, start + 1), to) - from }]
   })
 

@@ -10,8 +10,11 @@ export const MAX_FLAT_EVENTS = 600_000
 export interface PlacedNote {
   start: number
   end: number
+  /** Mit `transpose`. Nur bei Noten mit Sample kann sie außerhalb von 0 bis 127 liegen. */
   pitch: number
   velocity: number
+  /** Tonhöhe, wie sie im Pattern steht. Danach richten sich Samples. */
+  written: number
 }
 
 export interface PlacedTrack {
@@ -49,7 +52,7 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
         const [tick, duration, pitch, velocity] = note
         if (tick < from || tick >= to || silent(pitch) || !(plain || falls(part.id, round, note))) continue
         const transposed = pitch + track.transpose
-        if (transposed < 0 || transposed > 127) continue
+        if ((transposed < 0 || transposed > 127) && (plain || !track.pads?.[pitch])) continue
         // Swing und Verschiebung schieben eine Note höchstens bis an den Rand ihres Blocks.
         const wanted = base + (plain ? tick : swung(pattern, tick, pitch) + (note[4]?.s ?? 0))
         const start = Math.max(part.tick_start, Math.min(wanted, partEnd - 1))
@@ -58,7 +61,7 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
         for (let k = 0; k < count; k++) {
           const at = start + Math.round((k * duration) / count)
           if (at >= partEnd) break
-          out.notes.push({ start: at, end: Math.min(start + Math.round(((k + 1) * duration) / count), partEnd), pitch: transposed, velocity: loud })
+          out.notes.push({ start: at, end: Math.min(start + Math.round(((k + 1) * duration) / count), partEnd), pitch: transposed, velocity: loud, written: pitch })
         }
       }
       for (const event of pattern.events) {
