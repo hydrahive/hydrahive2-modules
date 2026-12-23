@@ -9,6 +9,7 @@ import { focusItem, useReorder } from "./reorder"
 import { SoundDialog } from "./SoundDialog"
 import { ROW_GAP } from "./timeline/layout"
 import { dropTrack, nameTrack, runTrack, type TrackAction } from "./trackActions"
+import { chosenTrack, chooseTrack, useTrackChoice } from "./trackChoice"
 import { TrackMenu } from "./TrackMenu"
 import { TrackRow } from "./TrackRow"
 
@@ -22,6 +23,8 @@ export function TrackList({ song, onSave }: { song: Song; onSave: (track: Track)
   /** Spur, deren Klang gerade gewählt wird */
   const [choosing, setChoosing] = useState<string | null>(null)
   const chosen = song.tracks.find((x): x is MidiTrack => x.id === choosing && x.kind === "midi")
+
+  const chosenId = chosenTrack(song, useTrackChoice((s) => s.id))?.id
 
   const { drag, start } = useReorder(list, "y", dropTrack)
   const [menu, setMenu] = useState<{ id: string; place: Place } | null>(null)
@@ -59,10 +62,10 @@ export function TrackList({ song, onSave }: { song: Song; onSave: (track: Track)
     <><ul ref={list} aria-label={t("tracks")} className="flex flex-col" style={{ gap: ROW_GAP }}>
       {song.tracks.map((track, i) => (
         <TrackRow
-          key={track.id} track={track} index={i} patterns={song.patterns} naming={naming === track.id} dragged={drag?.id === track.id}
+          key={track.id} track={track} index={i} patterns={song.patterns} naming={naming === track.id} chosen={chosenId === track.id} dragged={drag?.id === track.id}
           drop={drag?.gap === i ? "before" : drag?.gap === i + 1 && i === song.tracks.length - 1 ? "after" : null}
           quietBySolo={!track.mute && !audible.has(track.id)} onSave={onSave} onSound={setChoosing}
-          onGrip={start} onMenu={openMenu} onAction={act} onNaming={setNaming} onName={rename}
+          onChoose={chooseTrack} onGrip={start} onMenu={openMenu} onAction={act} onNaming={setNaming} onName={rename}
         />
       ))}
     </ul>

@@ -10,6 +10,7 @@ import { StripLabels, StripToggle } from "./timeline/StripLabels"
 import { Timeline } from "./timeline/Timeline"
 import { TimelineTools } from "./timeline/TimelineTools"
 import { TrackList } from "./TrackList"
+import { useWide } from "./wide"
 
 interface Props {
   song: Song
@@ -19,21 +20,27 @@ interface Props {
   player?: TimelinePlayer | null
 }
 
-/** Spurliste und Zeitachse in einer gemeinsamen Rollfläche. Mit `key={song.id}` beginnt jeder Song im ganzen Überblick. */
+/**
+ * Spurliste und Zeitachse in einer gemeinsamen Rollfläche. Mit einem `key` je Song beginnt jeder im ganzen Überblick.
+ * Auf kleinen Bildschirmen steht statt der Zeitachse ein Hinweis, die Spuren mit ihren Reglern bleiben.
+ */
 export function Arrange({ song, onSave, player = null }: Props) {
   const { t } = useTranslation("tonstudio")
+  const wide = useWide()
   const [controller] = useState(() => new TimelineController())
   return (
     <><EditNotice /><CockpitPanel
-      eyebrow={t("tracks")} actions={<><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>} flush className="shrink-0 lg:min-h-0 lg:flex-1"
-      bodyClassName="overflow-x-hidden lg:grid lg:grid-cols-[480px_minmax(0,1fr)] lg:overflow-y-auto"
+      eyebrow={t("tracks")} actions={wide && <><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>} flush
+      className="min-w-0 flex-1 [&>header>div:last-child]:shrink [&>header>div:last-child]:flex-wrap"
+      bodyClassName={wide ? "grid grid-cols-[clamp(400px,36%,480px)_minmax(0,1fr)] overflow-y-auto overflow-x-hidden" : ""}
     >
-      <div className="min-w-0 px-1 max-lg:py-2">
-        <StripLabels controller={controller} />
+      {!wide && <p role="note" className="border-b border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-2.5 text-sm text-[#c8f2ff]">{t("small_timeline")}</p>}
+      <div className={wide ? "min-w-0 px-1" : "min-w-0 p-1"}>
+        {wide && <StripLabels controller={controller} />}
         <TrackList song={song} onSave={onSave} />
-        <div aria-hidden className="max-lg:hidden" style={{ height: BAR_HEIGHT }} />
+        {wide && <div aria-hidden style={{ height: BAR_HEIGHT }} />}
       </div>
-      <Timeline song={song} controller={controller} player={player} />
+      {wide && <Timeline song={song} controller={controller} player={player} />}
     </CockpitPanel></>
   )
 }

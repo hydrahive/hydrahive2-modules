@@ -10,6 +10,8 @@ import { midiFileName } from "./facts"
 import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
+import { Inspector } from "./Inspector"
+import { LowerPanel } from "./LowerPanel"
 import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
 import { SectionFlow } from "./SectionFlow"
@@ -18,6 +20,7 @@ import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { StudioHeader } from "./StudioHeader"
 import { TransportBar } from "./TransportBar"
+import { useWide } from "./wide"
 
 export interface StudioProps {
   projects: Project[]
@@ -50,6 +53,7 @@ export function StudioView(props: StudioProps) {
   const runImport = useImport((s) => s.run)
   const [error, setError] = useState("")
   const [over, setOver] = useState(false)
+  const wide = useWide()
   const failed = (e: unknown) => setError(failureText(e, i18n.language, t("offline")))
 
   async function openSong(id: string) {
@@ -138,7 +142,11 @@ export function StudioView(props: StudioProps) {
           <TransportBar song={song} />
           <SongFacts key={`facts-${song.id}`} song={song} />
           <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
-          <Arrange key={song.id} song={song} onSave={save} player={player} />
+          <div key={song.id} className={`flex gap-[10px] ${wide ? "min-h-[370px] flex-1" : "shrink-0"}`}>
+            <Arrange song={song} onSave={save} player={player} />
+            {wide && <Inspector song={song} />}
+          </div>
+          <LowerPanel />
         </>
       ) : (
         <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">

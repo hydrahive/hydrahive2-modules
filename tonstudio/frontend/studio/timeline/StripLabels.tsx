@@ -12,7 +12,7 @@ export function StripLabels({ controller }: { controller: TimelineController }) 
   const { t } = useTranslation("tonstudio")
   const open = useStrips((s) => s.open)
   return (
-    <div className="sticky top-0 z-[2] bg-[rgb(var(--hh-s-box,23_32_48))] max-lg:hidden">
+    <div className="sticky top-0 z-[2] bg-[rgb(var(--hh-s-box,23_32_48))]">
       {open && STRIPS.map((kind) => (
         <div key={kind} className="flex items-center justify-end gap-2 pr-2 text-xs text-[#9aa7bc]" style={{ height: STRIP_HEIGHT[kind] }}>
           {kind === "chords" && <button type="button" className={button} onClick={() => useStrips.setState({ detecting: true })}>{t("chords_detect")}</button>}
