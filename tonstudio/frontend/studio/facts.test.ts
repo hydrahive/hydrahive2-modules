@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MidiTrack, Song } from "../types"
-import { gmName, midiFileName, noteCount, songSeconds } from "./facts"
+import { midiFileName, noteCount, songSeconds } from "./facts"
 
 const spur = (instrument: Partial<MidiTrack["instrument"]>, parts: [string, number, number][] = []) => ({
   kind: "midi", instrument: { soundfont: "builtin", bank: 0, program: 0, drums: false, drum_map: "gm", ...instrument },
@@ -17,11 +17,6 @@ describe("Angaben zum Song", () => {
     expect(noteCount(song.patterns, t)).toBe(3)
     expect(songSeconds(song)).toBe(3)
     expect(songSeconds({ ...song, tracks: [] })).toBe(0)
-  })
-  it("nennt GM-Namen nur, wo sie stimmen", () => {
-    expect(gmName(spur({ program: 73 }))).toBe("Flute")
-    expect(gmName(spur({ drums: true }))).toBeNull()
-    expect(gmName(spur({ soundfont: "e".repeat(32) }))).toBeNull()
   })
   it.each([
     [["Mein Lied"], "Mein Lied.mid"],

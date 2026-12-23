@@ -2,8 +2,10 @@ import { memo } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Song, Track } from "../types"
-import { gmName, noteCount, trackColor } from "./facts"
+import { noteCount, trackColor } from "./facts"
 import { Slider } from "./Slider"
+import { builtinLabel, findSound, gmLabel } from "./soundNames"
+import { BUILTIN, isMissing, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { GAIN_MAX, GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "./trackEdits"
 
@@ -14,13 +16,15 @@ interface Props {
   /** Selbst nicht stumm, aber eine andere Spur steht auf Solo */
   quietBySolo: boolean
   onSave: (track: Track) => void
+  /** Klang-Auswahl für diese Spur öffnen */
+  onSound: (id: string) => void
 }
 
 const toggle = "h-6 w-6 shrink-0 rounded-[4px] border text-xs font-black"
 const off = "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#9aa7bc] hover:text-[#e8eef8]"
 
 /** Eine Spur: Name, Stumm, Solo, Instrument, Lautstärke und Panorama. Zeichnet nur neu, wenn sie sich selbst ändert. */
-export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBySolo, onSave }: Props) {
+export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBySolo, onSave, onSound }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const change = useStudio((s) => s.change)
   const name = track.name || t("track_unnamed")
@@ -31,10 +35,19 @@ export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBy
   const pan = side === 0 ? t("pan_center") : track.pan < 0 ? t("pan_left", { value: side }) : t("pan_right", { value: side })
   const quiet = track.mute || quietBySolo
 
+  const instrument = track.kind === "midi" ? track.instrument : null
+  const presets = useSounds((s) => (instrument ? s.presets[instrument.soundfont] : undefined))
+  const missing = useSounds((s) => instrument !== null && isMissing(s.banks, instrument.soundfont))
+  const bankName = useSounds((s) => s.banks?.find((b) => b.id === instrument?.soundfont)?.name)
+
   const sound = () => {
-    if (track.kind === "audio") return t("sound_audio")
-    if (track.instrument.drums) return t("sound_drums")
-    return gmName(track) ?? t("sound_own", { program: track.instrument.program + 1 })
+    if (!instrument) return t("sound_audio")
+    if (missing) return t("sound_missing")
+    const { soundfont, program, drums } = instrument
+    const found = findSound(presets, instrument)
+    if (soundfont !== BUILTIN) return `${found?.name || t("sound_program", { program: program + 1 })} · ${bankName ?? t("bank_own")}`
+    if (drums) return found ? `${t("sound_drums")}: ${builtinLabel(found, i18n.language)}` : t("sound_drums")
+    return found ? builtinLabel(found, i18n.language) : gmLabel(program, i18n.language)
   }
   const amount = () => {
     const count = track.kind === "audio" ? track.clips.length : noteCount(patterns, track)
@@ -63,7 +76,16 @@ export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBy
           )}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-x-2">
-          <span className="min-w-0 flex-1 truncate text-xs text-[#9aa7bc]">{sound()}</span>
+          {instrument ? (
+            <button
+              type="button" aria-label={t("sound_choose", { name, sound: sound() })} title={missing ? t("sound_missing_long") : sound()} onClick={() => onSound(id)}
+              className={`min-w-0 flex-1 truncate rounded-[4px] border px-2 py-0.5 text-left text-xs ${missing
+                ? "border-rose-400/50 bg-rose-500/10 text-rose-200"
+                : "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#e8eef8] hover:border-[#69d7ff]/40"}`}
+            >
+              {missing && "⚠ "}{sound()}
+            </button>
+          ) : <span className="min-w-0 flex-1 truncate text-xs text-[#9aa7bc]">{sound()}</span>}
           <Slider
             label={t("gain", { name })} value={track.gain_db} min={GAIN_MIN} max={GAIN_MAX} step={0.5} reset={0}
             spoken={track.gain_db <= GAIN_MIN ? t("quiet_gain") : gain} shown={gain} hint={t("gain_hint")} className="w-24"

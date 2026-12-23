@@ -11,6 +11,7 @@ import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
 import { recall, remember } from "./memory"
 import { SongFacts } from "./SongFacts"
+import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { StudioHeader } from "./StudioHeader"
 import { TrackList } from "./TrackList"
@@ -24,6 +25,8 @@ export interface StudioProps {
   onChanged: () => void
 }
 
+/** Ein offener Dialog liegt darüber: Was dort losgelassen wird, ist keine MIDI-Datei für das Studio. */
+const covered = () => document.querySelector("[aria-modal='true']") !== null
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files")
 
 function download(data: ArrayBuffer, name: string): void {
@@ -73,6 +76,17 @@ export function StudioView(props: StudioProps) {
     if (open) remember(`song-${owner}`, open.id)
   }, [song?.id])
 
+  // Namen der benutzten Klänge und ob ihre Klangbänke noch da sind. Ohne Antwort bleiben die Nummern stehen.
+  const used = [...new Set(song?.tracks.map((x) => (x.kind === "midi" ? x.instrument.soundfont : BUILTIN)))].sort().join(" ")
+  useEffect(() => {
+    const { load, need } = useSounds.getState()
+    load(projectId).then(() => {
+      const { banks } = useSounds.getState()
+      const known = used.split(" ").filter((id) => id && (id === BUILTIN || banks?.some((b) => b.id === id)))
+      return Promise.all(known.map(need))
+    }).catch(() => undefined)
+  }, [projectId, song?.id, used])
+
   async function openFile(file: File) {
     setError("")
     if (await runImport(projectId, file)) onChanged()
@@ -94,7 +108,7 @@ export function StudioView(props: StudioProps) {
     if (!hasFiles(e)) return
     e.preventDefault()
     setOver(false)
-    if (busy || !projectId) return
+    if (busy || !projectId || covered()) return
     if (e.dataTransfer.files.length > 1) return setError(t("midi_one"))
     const file = e.dataTransfer.files[0]
     if (file) void openFile(file)
@@ -103,7 +117,7 @@ export function StudioView(props: StudioProps) {
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col gap-[10px] overflow-y-auto p-[10px]"
-      onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setOver(true) } }}
+      onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setOver(!covered()) } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }}
       onDrop={drop}
     >
