@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { parseMidi } from "./messages"
+import { hears, parseMidi } from "./messages"
 
-const events = (bytes: number[], channel = 0, running = 0) => parseMidi(bytes, 1.5, channel, running).messages.map((m) => m.event)
+const events = (bytes: number[], channel = 0, running = 0) =>
+  parseMidi(bytes, 1.5, running).messages.filter((m) => hears(channel, m.channel)).map((m) => m.event)
 const on = (pitch: number, velocity: number) => ({ type: "on", pitch, velocity, time: 1.5 })
 const off = (pitch: number) => ({ type: "off", pitch, time: 1.5 })
 const cc = (controller: number, value: number) => ({ type: "cc", controller, value, time: 1.5 })
@@ -32,7 +33,7 @@ describe("Strom", () => {
     expect(events([0x90, 60, 100, 64, 90, 60, 0])).toEqual([on(60, 100), on(64, 90), off(60)])
     const { running } = parseMidi([0x92, 60, 100], 0)
     expect(running).toBe(0x92)
-    expect(parseMidi([64, 80], 1.5, 0, running).messages).toEqual([{ channel: 3, event: on(64, 80) }])
+    expect(parseMidi([64, 80], 1.5, running).messages).toEqual([{ channel: 3, event: on(64, 80) }])
   })
   it("Echtzeit-Nachrichten dürfen mitten in einer Note stehen", () => {
     expect(events([0xf8, 0x90, 0xfe, 60, 0xf8, 100, 0xff, 64, 90])).toEqual([on(60, 100), on(64, 90)])
@@ -66,7 +67,7 @@ describe("Kaputtes", () => {
     let seed = 7, running = 0
     const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 16 & 255
     for (let i = 0; i < 3000; i++) {
-      const parsed = parseMidi(Array.from({ length: next() % 9 }, next), 0, next() % 17, running)
+      const parsed = parseMidi(Array.from({ length: next() % 9 }, next), 0, running)
       running = parsed.running
       for (const { channel, event } of parsed.messages) {
         expect(channel).toBeGreaterThanOrEqual(1)

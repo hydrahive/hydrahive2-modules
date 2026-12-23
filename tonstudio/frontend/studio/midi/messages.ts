@@ -18,16 +18,19 @@ const MODE_COMMANDS = 120
 const RESET_CONTROLLERS = 121
 const LOCAL_CONTROL = 122
 
+/** Kanal-Filter: 0 lässt alle Kanäle durch, sonst nur diesen (1–16). */
+export const hears = (filter: number, channel: number): boolean => filter === 0 || filter === channel
+
 /** Datenbytes je Nachrichtenart 8–14 (obere vier Bit des Status) */
 const dataBytes = (kind: number): number => (kind === 12 || kind === 13 ? 1 : 2)
 
 /**
- * `channel`: nur dieser Kanal, 0 = alle. `running`: Status aus dem vorigen Paket.
+ * `running`: Status aus dem vorigen Paket.
  *
  * Jedes Paket enthält laut Web MIDI ganze Nachrichten. Fehlt am Ende ein Byte, verfällt die angefangene Nachricht, sonst
  * entstünde aus zwei Bruchstücken eine Note, die niemand gespielt hat.
  */
-export function parseMidi(bytes: ArrayLike<number>, time: number, channel = 0, running = 0): Parsed {
+export function parseMidi(bytes: ArrayLike<number>, time: number, running = 0): Parsed {
   const messages: MidiMessage[] = []
   let first = -1
   for (let i = 0; i < bytes.length; i++) {
@@ -44,9 +47,8 @@ export function parseMidi(bytes: ArrayLike<number>, time: number, channel = 0, r
       first = byte
       continue
     }
-    const from = (running & 15) + 1
-    const event = channel === 0 || channel === from ? translate(running >> 4, first, byte, time) : null
-    if (event) messages.push({ channel: from, event })
+    const event = translate(running >> 4, first, byte, time)
+    if (event) messages.push({ channel: (running & 15) + 1, event })
     first = -1
   }
   return { messages, running }
