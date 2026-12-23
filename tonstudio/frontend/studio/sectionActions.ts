@@ -3,7 +3,7 @@ import {
   addSection, deleteSection, duplicateSection, moveSection, removeSectionMarker, renameSection, resizeSection, setSectionKind, type Bounds,
 } from "../edit/sections"
 import type { Section, Song } from "../types"
-import { editSong } from "./blockActions"
+import { editSong, useEditNotice } from "./blockActions"
 import { songEnd } from "./facts"
 import { grab } from "./history"
 import { useStudio } from "./store"
@@ -34,11 +34,15 @@ export function newBounds(song: Song, tick: number, loop: { from: number; to: nu
   return { tick_start: start, tick_end: Math.round(Math.min(end, next, last > start ? last : Infinity)) }
 }
 
-/** Liefert die ID des neuen Abschnitts. */
+/** Liefert die ID des neuen Abschnitts. Ohne Loop-Bereich ersetzt er nie still einen, der im selben Takt beginnt. */
 export function newSection(tick: number, loop: { from: number; to: number } | null): string | undefined {
   const { song } = useStudio.getState()
   if (!song) return undefined
   const bounds = newBounds(song, tick, loop)
+  if (!loop && song.sections.some((s) => s.tick_start === bounds.tick_start)) {
+    useEditNotice.setState({ error: null, hint: "section" })
+    return undefined
+  }
   editSong("section_add", (s) => addSection(s, bounds))
   const next = useStudio.getState().song!
   return next === song ? undefined : next.sections.find((s) => s.tick_start === bounds.tick_start && s.tick_end === bounds.tick_end)?.id

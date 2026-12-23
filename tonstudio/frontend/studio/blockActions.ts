@@ -8,7 +8,7 @@ import { select, selected } from "./selection"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "split" | "glue" | "release"
+export type EditHint = "split" | "glue" | "release" | "section"
 interface Notice {
   error: unknown
   hint: EditHint | null

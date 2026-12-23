@@ -34,7 +34,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["split", "glue", "release"],
+  "edit_hint_${hint}": ["split", "glue", "release", "section"],
   "snap_${mode}": [...SNAP_MODES],
   "step_${label}": SCHRITTE,
   "view_${v}": ["studio", "library"],

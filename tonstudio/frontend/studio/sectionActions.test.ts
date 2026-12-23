@@ -5,6 +5,7 @@ vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
 
 import type { MidiTrack, Song } from "../types"
+import { useEditNotice } from "./blockActions"
 import { boundSection, dropSection, kindSection, nameSection, newBounds, newSection, runSection } from "./sectionActions"
 import { runsOf } from "./SectionFlow"
 import { useStudio } from "./store"
@@ -89,6 +90,16 @@ describe("Abschnitte anlegen und ändern", () => {
     expect(newBounds({ ...leer, tracks: [] }, 0, null)).toEqual({ tick_start: 0, tick_end: 8 * T })
     // Hinter dem letzten Block geht es trotzdem
     expect(newBounds(leer, 3 * T, null)).toEqual({ tick_start: 3 * T, tick_end: 11 * T })
+  })
+
+  it("beginnt an der Abspielstelle schon ein Abschnitt, kommt ein Hinweis statt einer Änderung; mitten darin teilt der neue ihn", () => {
+    expect(newSection(T + 100, null)).toBeUndefined()
+    expect([useEditNotice.getState().hint, schritte()]).toEqual(["section", []])
+    runSection("marker", "b")
+    boundSection("a", { tick_end: 2 * T })
+    newSection(T + 100, null)
+    expect(lies().sections.map((x) => [x.name, x.tick_start, x.tick_end])).toEqual([["A", 0, T], ["", T, 2 * T], ["C", 2 * T, 3 * T]])
+    expect(useEditNotice.getState().hint).toBeNull()
   })
 
   it("anlegen, umbenennen, Art und Grenze sind je ein Schritt", () => {
