@@ -6,7 +6,7 @@ import { paintPart, type Stroke } from "../../edit/paint"
 import { addedParts, copyParts, moveParts, resizeEnd, resizeStart } from "../../edit/parts"
 import { editParts } from "../blockActions"
 import { folded } from "../folds"
-import { openPiano } from "../lowerStore"
+import { openEditor } from "../openEditor"
 import { select, selected } from "../selection"
 import { useStudio } from "../store"
 import type { Song } from "../../types"
@@ -180,13 +180,13 @@ export class BlockTool {
     if (hit && !selected().has(hit.block.id)) select([hit.block.id])
   }
 
-  /** Doppelklick: Ein Block öffnet die Pianorolle, auf freier Fläche entsteht ein leerer über den ganzen Takt. */
+  /** Doppelklick: Ein Block öffnet seinen Editor, auf freier Fläche entsteht ein leerer über den ganzen Takt. */
   double(x: number, y: number): void {
     const { scene, view } = this.host
     const hit = scene && hitBlock(scene, view, x, y)
     if (hit) {
       select([hit.block.id])
-      return openPiano()
+      return openEditor()
     }
     const lane = this.freeLane(y)
     if (scene && lane !== null) this.paint(lane, this.wholeBar(xToTick(view, x)))

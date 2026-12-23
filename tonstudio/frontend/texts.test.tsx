@@ -62,6 +62,7 @@ const VORLAGEN: Record<string, string[]> = {
   "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
   "arp_mode_${mode}": [...ARPEGGIO_MODES],
   "startbeat_${id}": startBeats.map((b) => b.id),
+  "startbeat_${b.id}": startBeats.map((b) => b.id),
   "lane_name_${id}": [...NAMED_LANES],
   "lane_shape_${s}": [...LANE_SHAPES],
   "lane_shape_hint_${s}": [...LANE_SHAPES],

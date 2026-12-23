@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import { runAction, type BlockAction } from "../blockActions"
 import { selectVisible } from "../folds"
-import { openPiano } from "../lowerStore"
+import { openEditor } from "../openEditor"
 import { select, selected } from "../selection"
 import type { TimelineController } from "./controller"
 
@@ -73,7 +73,7 @@ export function useBlockKeys(controller: TimelineController): void {
         }
         if (selected().size === 0) return
         const action = actionFor(e)
-        if (e.key === "Enter" && inside(e.target, "[data-timeline] [role=application]")) openPiano()
+        if (e.key === "Enter" && inside(e.target, "[data-timeline] [role=application]")) openEditor()
         else if (e.key === "Escape") select([])
         else if (!action) return
         else if (!e.repeat) runAction(action, controller.splitTick())
