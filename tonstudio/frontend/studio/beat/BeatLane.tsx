@@ -68,7 +68,7 @@ export function BeatLane({ patternId, pattern, pitch, name, color, heads, open }
           {open && over !== null && shown !== null && <span className="shrink-0 text-[10px] tabular-nums text-[#9aa7bc]">{over + 1}: {shownValue(kind, shown)}</span>}
         </button>
         {open && (
-          <div role="group" aria-label={t("beat_lane_kind")} className="grid grid-cols-2 gap-0.5">
+          <div role="group" aria-label={t("beat_lane_kind")} className="grid grid-cols-[auto_auto] gap-0.5">
             {LANE_KINDS.map((k) => (
               <button
                 key={k} type="button" aria-pressed={k === kind} title={t(`beat_lane_hint_${k}`)} onClick={() => pickKind(k)}
