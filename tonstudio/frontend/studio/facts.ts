@@ -12,6 +12,11 @@ export function noteCount(patterns: Song["patterns"], track: MidiTrack): number 
   return [...new Set(track.parts.map((p) => p.pattern_id))].reduce((n, id) => n + (patterns[id]?.notes.length ?? 0), 0)
 }
 
+/** Ende des letzten Noten-Blocks in Ticks. So weit reicht die Wiedergabe. */
+export function songEnd(song: Song): number {
+  return song.tracks.reduce((end, t) => (t.kind === "midi" ? t.parts.reduce((e, p) => Math.max(e, p.tick_start + p.length), end) : end), 0)
+}
+
 /** Ende des letzten Blocks oder Clips in Sekunden */
 export function songSeconds(song: Song): number {
   const clock = tempoClock(song.tempo_map)
