@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { Note, Pattern } from "../types"
-import { cellNotes, clearStep, setStep, stepOf, stepTick, stepTicks } from "./beat"
+import { cellNotes, clearStep, setExtra, setGrid, setRow, setStep, stepOf, stepTick, stepTicks } from "./beat"
 import { EditError } from "./errors"
-import { LIMITS } from "./limits"
+import { LIMITS, MAX_TICK } from "./limits"
 
 const KICK = 36
 const SNARE = 38
@@ -102,5 +102,80 @@ describe("Felder", () => {
     const voll = muster(Array.from({ length: LIMITS.notes }, (): Note => [0, 10, KICK, 100]))
     expect(() => setStep(voll, 1, KICK, 100)).toThrow(EditError)
     expect(setStep(voll, 0, KICK, 90).notes).toHaveLength(LIMITS.notes)
+  })
+})
+
+describe("Zusätze", () => {
+  const p = muster([[0, 100, KICK, 100], [130, 50, HAT, 40, { p: 0.5, s: -3 }], [240, 50, HAT, 40, { r: 4 }]])
+  it("setzt nur, was angegeben ist, und nur an den genannten Noten", () => {
+    const { notes, chosen } = setExtra(p, new Set([p.notes[0], p.notes[1]]), { r: 3 })
+    expect(notes).toEqual([[0, 100, KICK, 100, { r: 3 }], [130, 50, HAT, 40, { p: 0.5, r: 3, s: -3 }], p.notes[2]])
+    expect(notes[2]).toBe(p.notes[2])
+    expect([...chosen]).toEqual([notes[0], notes[1]])
+  })
+  it("Standardwerte fallen weg, ein leerer Zusatz verschwindet ganz", () => {
+    expect(setExtra(p, new Set([p.notes[1]]), { p: 1 }).notes[1]).toEqual([130, 50, HAT, 40, { s: -3 }])
+    const leer = setExtra(p, new Set(p.notes), { p: 1, r: 1, s: 0 }).notes
+    expect(leer.map((n) => n.length)).toEqual([4, 4, 4])
+    expect(leer[0]).toBe(p.notes[0])
+  })
+  it("hält die Grenzen des Formats ein", () => {
+    const mit = (x: object) => setExtra(p, new Set([p.notes[0]]), x).notes[0][4]
+    expect(mit({ p: -1, r: 99, s: -2e9 })).toEqual({ p: 0, r: 8, s: -MAX_TICK })
+    expect(mit({ p: 2, r: 0, s: 1.4 })).toEqual({ s: 1 })
+  })
+  it("nichts geändert: dieselbe Liste", () => {
+    for (const x of [{}, { r: 4 }, { p: NaN, r: undefined, s: Infinity }]) {
+      expect(setExtra(p, new Set([p.notes[2]]), x).notes).toBe(p.notes)
+    }
+    expect(setExtra(p, new Set(), { r: 2 }).notes).toBe(p.notes)
+  })
+})
+
+describe("Zeilen", () => {
+  const p = muster([[0, 100, KICK, 100]])
+  it("legt eine Zeile an, ändert sie und räumt sie wieder weg", () => {
+    const stumm = setRow(p, KICK, { mute: true })
+    expect(stumm.grid).toEqual({ steps: 16, swing: 0, rows: { 36: { mute: true } } })
+    expect(stumm.notes).toBe(p.notes)
+    const beide = setRow(setRow(stumm, HAT, { solo: true, swing: 0.5 }), KICK, { swing: 0 })
+    expect(beide.grid.rows).toEqual({ 36: { mute: true, swing: 0 }, 42: { solo: true, swing: 0.5 } })
+    const ohne = setRow(setRow(beide, KICK, { mute: false, swing: null }), HAT, { solo: false, swing: null })
+    expect(ohne).toEqual(p)
+    expect("rows" in ohne.grid).toBe(false)
+  })
+  it("Swing 0 ist eine Angabe, Werte bleiben zwischen 0 und 1", () => {
+    expect(setRow(p, HAT, { swing: 0 }).grid.rows).toEqual({ 42: { swing: 0 } })
+    expect([-1, 3].map((swing) => setRow(p, HAT, { swing }).grid.rows![42].swing)).toEqual([0, 1])
+  })
+  it("nichts geändert oder unmögliche Tonhöhe: dasselbe Pattern", () => {
+    const q = setRow(p, KICK, { mute: true })
+    for (const x of [{}, { mute: true }, { solo: false }, { swing: null }, { swing: NaN }]) expect(setRow(q, KICK, x)).toBe(q)
+    for (const pitch of [-1, 128, 1.5, NaN]) expect(setRow(p, pitch, { mute: true })).toBe(p)
+  })
+})
+
+describe("Raster ändern", () => {
+  const p = setRow(muster([[0, 100, KICK, 100], [1800, 100, HAT, 90]]), HAT, { swing: 0.3 })
+  it("Noten bleiben liegen, auch hinter dem neuen Ende, Zeilen bleiben", () => {
+    const q = setGrid(p, { steps: 12, swing: 0.5, length: 960 })
+    expect(q).toMatchObject({ length: 960, grid: { steps: 12, swing: 0.5, rows: { 42: { swing: 0.3 } } } })
+    expect(q.notes).toBe(p.notes)
+    expect(cellNotes(q, 11, HAT)).toEqual([])
+    expect(cellNotes(setGrid(q, { steps: 16, length: 1920 }), 15, HAT)).toEqual([p.notes[1]])
+  })
+  it("8 bis 64 Schritte, Swing 0 bis 1, ein Schritt dauert mindestens einen Tick", () => {
+    expect([1, 100, 11.6].map((steps) => setGrid(p, { steps }).grid.steps)).toEqual([8, 64, 12])
+    expect([-1, 9].map((swing) => setGrid(p, { swing: swing }).grid.swing)).toEqual([0, 1])
+    expect([0, -5].map((length) => setGrid(p, { length }).length)).toEqual([16, 16])
+  })
+  it("ein eingelesenes Raster außerhalb davon bleibt, solange niemand die Schrittzahl ändert", () => {
+    expect(setGrid(muster([], 4), { swing: 0.5 }).grid).toEqual({ steps: 4, swing: 0.5 })
+  })
+  it("zu lang: Meldung", () => expect(() => setGrid(p, { length: MAX_TICK + 1 })).toThrow(EditError))
+  it("nichts geändert: dasselbe Pattern", () => {
+    for (const x of [{}, { steps: 16 }, { swing: 0, length: 1920 }, { steps: NaN, length: Infinity }]) expect(setGrid(p, x)).toBe(p)
+    const kurz = muster([], 16, 1)
+    expect(setGrid(kurz, {})).toBe(kurz)
   })
 })

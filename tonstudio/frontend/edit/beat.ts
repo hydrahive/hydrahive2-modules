@@ -3,12 +3,16 @@
 //
 // Jede Note im Pattern gehört zu genau einem Feld, auch wenn sie neben dem Raster liegt: zum nächstgelegenen Schritt.
 // Kein Befehl rückt eine Note ans Raster. Swing und Verschiebung zählen hier nicht, sie wirken erst beim Abspielen.
-import type { Note, Pattern } from "../types"
+import type { GridRow, Note, NoteExtra, Pattern } from "../types"
 import { EditError } from "./errors"
-import { LIMITS } from "./limits"
+import { LIMITS, MAX_TICK } from "./limits"
 import { addNote, eraseNotes, replaceNotes, TOP_PITCH } from "./noteEdits"
-import type { NoteEdit } from "./noteList"
+import type { NoteEdit, NoteSet } from "./noteList"
 import { clamp, whole } from "./parts"
+
+/** So viele Schritte bietet der Beatcomputer an. Das Format erlaubt mehr, solche Patterns bleiben, wie sie sind. */
+export const MIN_STEPS = 8
+export const MAX_STEPS = 64
 
 const nothing = (pattern: Pattern): NoteEdit => ({ notes: pattern.notes, chosen: new Set() })
 const isPitch = (pitch: number) => Number.isInteger(pitch) && pitch >= 0 && pitch <= TOP_PITCH
@@ -66,4 +70,64 @@ function withVelocity(note: Note, velocity: number): Note {
   const copy: Note = [...note]
   copy[3] = next
   return copy
+}
+
+/**
+ * Setzt Wahrscheinlichkeit `p`, Wirbel `r` und Verschiebung `s` der genannten Noten. Was nicht angegeben ist, bleibt.
+ * Standardwerte (1, 1, 0) fallen weg, ein leerer Zusatz verschwindet ganz.
+ */
+export function setExtra(pattern: Pattern, notes: NoteSet, extra: NoteExtra): NoteEdit {
+  return replaceNotes(pattern, notes, (note) => {
+    const old = note[4] ?? {}
+    const p = clamp(finite(extra.p) ?? old.p ?? 1, 0, 1)
+    const r = clamp(whole(finite(extra.r) ?? old.r ?? 1), 1, 8)
+    const s = clamp(whole(finite(extra.s) ?? old.s ?? 0), -MAX_TICK, MAX_TICK)
+    if (p === (old.p ?? 1) && r === (old.r ?? 1) && s === (old.s ?? 0)) return note
+    const next: NoteExtra = { ...(p !== 1 && { p }), ...(r !== 1 && { r }), ...(s !== 0 && { s }) }
+    const [tick, duration, pitch, velocity] = note
+    return Object.keys(next).length > 0 ? [tick, duration, pitch, velocity, next] : [tick, duration, pitch, velocity]
+  })
+}
+const finite = (value: number | null | undefined) => (Number.isFinite(value) ? value as number : undefined)
+
+export interface RowChange {
+  mute?: boolean
+  solo?: boolean
+  /** `null`: Es gilt wieder der Swing des Rasters. 0 heißt dagegen gerade, auch wenn das Raster swingt. */
+  swing?: number | null
+}
+
+/**
+ * Stellt eine Zeile ein. Was nicht angegeben ist, bleibt. Was nichts sagt, fällt weg, auch die leere Zeile und das leere
+ * `rows`: So bleibt ein Song nach Hin und Zurück derselbe.
+ */
+export function setRow(pattern: Pattern, pitch: number, change: RowChange): Pattern {
+  if (!isPitch(pitch)) return pattern
+  const { rows = {}, ...grid } = pattern.grid
+  const old: GridRow = rows[pitch] ?? {}
+  const mute = change.mute ?? old.mute ?? false
+  const solo = change.solo ?? old.solo ?? false
+  const own = change.swing === null ? undefined : finite(change.swing) ?? old.swing
+  const swing = own === undefined ? undefined : clamp(own, 0, 1)
+  if (mute === (old.mute ?? false) && solo === (old.solo ?? false) && swing === old.swing) return pattern
+  const { [String(pitch)]: _old, ...others } = rows
+  const row: GridRow = { ...(mute && { mute }), ...(solo && { solo }), ...(swing !== undefined && { swing }) }
+  const next = Object.keys(row).length > 0 ? { ...others, [pitch]: row } : others
+  return { ...pattern, grid: Object.keys(next).length > 0 ? { ...grid, rows: next } : grid }
+}
+
+/**
+ * Ändert Schrittzahl, Swing und Länge. Die Noten bleiben liegen, auch hinter einem kürzeren Ende: Dort klingen sie
+ * nicht, sind aber wieder da, sobald das Pattern länger wird. Ein Schritt dauert immer mindestens einen Tick.
+ */
+export function setGrid(pattern: Pattern, change: { steps?: number; swing?: number; length?: number }): Pattern {
+  const { grid } = pattern
+  const wanted = finite(change.steps)
+  const steps = wanted === undefined || wanted === grid.steps ? grid.steps : clamp(whole(wanted), MIN_STEPS, MAX_STEPS)
+  const swing = clamp(finite(change.swing) ?? grid.swing, 0, 1)
+  const long = whole(finite(change.length) ?? pattern.length)
+  if (long > MAX_TICK) throw new EditError("ticks", MAX_TICK)
+  const length = long === pattern.length && steps === grid.steps ? long : Math.max(long, steps)
+  if (steps === grid.steps && swing === grid.swing && length === pattern.length) return pattern
+  return { ...pattern, length, grid: { ...grid, steps, swing } }
 }
