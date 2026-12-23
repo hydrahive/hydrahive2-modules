@@ -184,8 +184,8 @@ def test_zu_grosser_strom_wird_beim_lesen_abgebrochen(client, auth_headers, ws, 
     async def receive():
         nonlocal geliefert
         geliefert += 1
-        kopf = b'--x\r\nContent-Disposition: form-data; name="file"; filename="a.sf2"\r\n\r\n' if geliefert == 1 else b""
-        return {"type": "http.request", "body": kopf + b"\0" * 50_000, "more_body": geliefert < 1000}
+        kopf = b'--x\r\nContent-Disposition: form-data; name="file"; filename="a.sf2"\r\n\r\n'
+        return {"type": "http.request", "body": (kopf if geliefert == 1 else b"") + b"\0" * 50_000, "more_body": geliefert < 1000}
 
     async def lesen():
         scope = {"type": "http", "method": "POST", "headers": [(b"content-type", b"multipart/form-data; boundary=x")]}

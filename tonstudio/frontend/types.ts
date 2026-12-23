@@ -150,6 +150,17 @@ export interface SongVersion {
   updated_at: string
 }
 
+/** Eigene Klangbank eines Projekts (backend/soundfonts.py) */
+export interface Soundfont {
+  id: string
+  /** Dateiname beim Hochladen, nur zur Anzeige */
+  name: string
+  size_bytes: number
+  sha256: string
+  created_at: string
+  created_by: string
+}
+
 export interface LibraryItem {
   source_rel: string
   origin: "generated" | "upload" | "project"

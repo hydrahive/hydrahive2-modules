@@ -26,6 +26,44 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals() })
 
+describe("eigene Klangbänke", () => {
+  const ID = "c".repeat(32)
+  const own = { projectId: "projekt/1", sha256: "ab".repeat(32) }
+
+  it("lädt aus dem Projekt und merkt sie sich unter ihrer SHA-256", async () => {
+    const c = fakeCaches()
+    vi.stubGlobal("caches", c.api)
+    expect((await loadSoundfont(ID, own)).byteLength).toBe(FILE.length)
+    expect((await loadSoundfont(ID, own)).byteLength).toBe(FILE.length)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe(`/api/modules/tonstudio/projects/projekt%2F1/soundfonts/${ID}?v=${own.sha256}`)
+    expect(init.headers.Authorization).toBe("Bearer tok")
+    expect([...c.store.keys()]).toEqual([`/tonstudio-soundfont/${ID}/${own.sha256}`])
+  })
+
+  it("holt mitgelieferte und eigene nebeneinander, ohne sie zu verwechseln", async () => {
+    const c = fakeCaches()
+    vi.stubGlobal("caches", c.api)
+    await Promise.all([loadSoundfont("builtin"), loadSoundfont(ID, own), loadSoundfont(ID, own)])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(c.store.size).toBe(2)
+  })
+
+  it("ohne Projekt und SHA-256 → Fehlercode statt falscher Klänge", async () => {
+    await expect(loadSoundfont(ID)).rejects.toMatchObject({ code: "soundfont_unavailable" })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("gelöschte Bank (404) → Fehlercode, nichts wird gemerkt", async () => {
+    const c = fakeCaches()
+    vi.stubGlobal("caches", c.api)
+    fetchMock.mockImplementationOnce(async () => new Response("{}", { status: 404 }))
+    await expect(loadSoundfont(ID, own)).rejects.toMatchObject({ code: "soundfont_unavailable" })
+    expect(c.store.size).toBe(0)
+  })
+})
+
 describe("loadSoundfont", () => {
   it("lädt einmal vom Server, danach aus dem Browser-Speicher, mit SHA-256 als Schlüssel", async () => {
     const c = fakeCaches()
