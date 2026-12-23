@@ -22,6 +22,7 @@ export class Scheduler {
   private timer: ReturnType<typeof setInterval> | undefined
   /** Uhrzeit des Kontexts beim Songanfang */
   private origin = 0
+  private start = 0
   /** Spätester Zeitpunkt, für den schon etwas geplant ist */
   private plannedUntil = 0
 
@@ -35,6 +36,7 @@ export class Scheduler {
     this.stop()
     const start = Math.max(this.ctx.currentTime + LEAD_S, this.plannedUntil + 0.01)
     this.origin = start - fromSecond
+    this.start = start
     this.plannedUntil = start
     this.lanes = tracks.map((t) => ({ trackId: t.trackId, events: eventsFrom(t, fromSecond), next: 0 }))
     for (const { trackId } of this.lanes) this.engine.resetTrack(trackId, start)
@@ -59,7 +61,8 @@ export class Scheduler {
     for (const lane of this.lanes) {
       while (lane.next < lane.events.length) {
         const e = lane.events[lane.next]
-        const time = this.origin + e.time
+        // Nie vor dem Start, auch nicht durch Rundung: Sonst käme die Grundstellung nach dem Reglerstand
+        const time = Math.max(this.origin + e.time, this.start)
         if (time > until) break
         this.send(lane.trackId, e, time)
         this.plannedUntil = Math.max(this.plannedUntil, time)
