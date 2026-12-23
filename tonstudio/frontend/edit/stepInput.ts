@@ -108,7 +108,7 @@ export function stepRest(pattern: Pattern, cursor: StepCursor, step: number): St
 export function stepTie(pattern: Pattern, cursor: StepCursor, step: number): StepEdit {
   const tick = nextTick(pattern, cursor, step)
   const { chosen: held } = result(pattern, pattern.notes, cursor)
-  if (tick === undefined || held.size === 0) return refused(pattern, cursor)
+  if (tick === undefined || held.size === 0 || [...held].some((n) => n[0] >= tick)) return refused(pattern, cursor)
   const changes = [...held].map((note): StepChange => {
     const after: Note = [...note]
     after[1] = tick - note[0]

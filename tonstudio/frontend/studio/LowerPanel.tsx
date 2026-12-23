@@ -98,7 +98,7 @@ export function LowerPanel() {
           onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
         />
       )}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 pb-1 pt-2">
+      <div data-editor-head={open && tab === "piano" && wide ? "" : undefined} className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 pb-1 pt-2">
         <div ref={tabs} role="tablist" aria-label={t("lower")} className={`flex min-w-0 gap-1 overflow-x-auto ${open && wide ? "" : "flex-1"}`} onKeyDown={tabKeys}>
           {LOWER_TABS.map((id) => (
             <button

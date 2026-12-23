@@ -141,7 +141,7 @@ export class PianoController implements RollHost {
   setRoll(roll: Roll): void {
     if (this.roll?.pattern !== roll.pattern) this.tool.cancel()          // der Song hat sich unter der Hand geändert
     // Noten eines Blocks, den man nicht mehr sieht, dürfen nicht ausgewählt bleiben: Entf träfe sie sonst.
-    if (chosenNotes().size > 0 && useNoteSelection.getState().patternId !== roll.part.pattern_id) clearNotes()
+    if (useNoteSelection.getState().patternId !== roll.part.pattern_id) clearNotes()
     const other = this.roll?.part.id !== roll.part.id
     this.roll = roll
     if (other) this.fit()
