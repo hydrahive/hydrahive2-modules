@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request, status
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from hydrahive.api.middleware.auth import require_auth
 from hydrahive.api.middleware.errors import coded
@@ -69,7 +70,8 @@ async def song_body(request: Request, auth: Auth) -> dict:
         if len(raw) > MAX_SONG_BYTES:
             raise rejected(413, too_large)
     try:
-        body = json.loads(raw)
+        # Neben dem Event-Loop. json.loads gibt den GIL nicht frei, ganz ohne Pause geht es daher auch so nicht.
+        body = await run_in_threadpool(json.loads, raw)
     except (ValueError, RecursionError) as e:
         raise rejected(422, "Die Anfrage ist kein gültiges JSON") from e
     if not isinstance(body, dict):
