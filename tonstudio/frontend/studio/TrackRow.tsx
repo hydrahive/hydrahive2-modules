@@ -1,4 +1,4 @@
-import { memo } from "react"
+import { memo, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Song, Track } from "../types"
@@ -7,6 +7,7 @@ import { Slider } from "./Slider"
 import { builtinLabel, findSound, gmLabel } from "./soundNames"
 import { BUILTIN, isMissing, useSounds } from "./soundStore"
 import { useStudio } from "./store"
+import { ROW_HEIGHT } from "./timeline/layout"
 import { GAIN_MAX, GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "./trackEdits"
 
 interface Props {
@@ -56,7 +57,7 @@ export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBy
   }
 
   return (
-    <li aria-label={name} className="flex gap-2 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-innen,17_24_39))] px-2 py-1">
+    <li aria-label={name} style={{ "--row": `${ROW_HEIGHT}px` } as CSSProperties} className="flex gap-2 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-innen,17_24_39))] px-2 py-1 lg:h-[var(--row)] lg:overflow-hidden">
       <span aria-hidden className={`w-1.5 shrink-0 rounded-full ${quiet ? "opacity-30" : ""}`} style={{ backgroundColor: trackColor(track, index) }} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-1.5">

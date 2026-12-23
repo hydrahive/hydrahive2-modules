@@ -5,6 +5,7 @@ import type { Project } from "@/features/projects/types"
 import leerBild from "../assets/leer.webp"
 import { songToMidi } from "../midi/fromSong"
 import type { SongSummary, Track } from "../types"
+import { Arrange } from "./Arrange"
 import { midiFileName } from "./facts"
 import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
@@ -14,7 +15,6 @@ import { SongFacts } from "./SongFacts"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { StudioHeader } from "./StudioHeader"
-import { TrackList } from "./TrackList"
 
 export interface StudioProps {
   projects: Project[]
@@ -35,7 +35,7 @@ function download(data: ArrayBuffer, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** Studio: ein Song mit seinen Spuren. Transportleiste und Zeitachse folgen, ihre Plätze stehen schon. */
+/** Studio: ein Song mit seinen Spuren. Die Transportleiste folgt, ihr Platz steht schon. */
 export function StudioView(props: StudioProps) {
   const { t, i18n } = useTranslation("tonstudio")
   const { projectId, songs, onChanged } = props
@@ -129,10 +129,8 @@ export function StudioView(props: StudioProps) {
           <section aria-label={t("transport")} className="shrink-0 rounded-[6px] border border-dashed border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-2 text-sm text-[#9aa7bc]">
             {t("transport_soon")}
           </section>
-          <div className="grid gap-[10px] lg:min-h-0 lg:flex-1 lg:grid-cols-[480px_minmax(0,1fr)]">
-            <CockpitPanel eyebrow={t("tracks")} bodyClassName="overflow-y-auto"><TrackList song={song} onSave={save} /></CockpitPanel>
-            <CockpitPanel eyebrow={t("overview")} bodyClassName="overflow-y-auto"><SongFacts song={song} /></CockpitPanel>
-          </div>
+          <SongFacts key={`facts-${song.id}`} song={song} />
+          <Arrange key={song.id} song={song} onSave={save} />
         </>
       ) : (
         <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">

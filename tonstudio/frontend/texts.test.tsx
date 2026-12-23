@@ -8,7 +8,7 @@ import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const QUELLEN = [...readdirSync(__dirname), ...readdirSync(join(__dirname, "studio")).map((n) => `studio/${n}`)]
+const QUELLEN = ["", "studio/", "studio/timeline/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
   .filter(({ text }) => text.includes('useTranslation("tonstudio")'))

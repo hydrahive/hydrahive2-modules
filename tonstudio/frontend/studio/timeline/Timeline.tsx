@@ -1,0 +1,135 @@
+import { memo, useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react"
+import { useTranslation } from "react-i18next"
+import type { Song } from "../../types"
+import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./controller"
+import { barBeat } from "./grid"
+import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
+import { buildScene, sameScene } from "./scene"
+
+interface Props {
+  song: Song
+  controller: TimelineController
+  /** Ohne Wiedergabe gibt es keinen Abspielstrich, das Lineal zeigt dann nur an. */
+  player: TimelinePlayer | null
+}
+
+const samePlayer = (a: TimelinePlayer | null, b: TimelinePlayer | null) => a === b || (a !== null && b !== null
+  && a.state === b.state && a.loop === b.loop && a.position === b.position && a.seek === b.seek && a.setLoop === b.setLoop)
+
+const line = "pointer-events-none absolute left-0 top-0 h-full"
+const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff]"
+
+/** Zeitachse: Taktlineal, Abschnitte und Blöcke. Regler, Titel und Klänge zeichnen hier nichts neu. */
+export const Timeline = memo(function Timeline({ song, controller, player }: Props) {
+  const { t } = useTranslation("tonstudio")
+  const scene = useMemo(() => buildScene(song), [song])
+  const root = useRef<HTMLDivElement>(null)
+  const head = useRef<HTMLCanvasElement>(null)
+  const ruler = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const lanes = useRef<HTMLCanvasElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const barContent = useRef<HTMLDivElement>(null)
+  const headCursor = useRef<HTMLDivElement>(null)
+  const laneCursor = useRef<HTMLDivElement>(null)
+  const touch = useRef<number | null>(null)
+
+  useEffect(() => controller.setScene(scene), [controller, scene])
+  useEffect(() => controller.setPlayer(player), [controller, player])
+  useEffect(() => controller.attach({
+    head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,
+    bar: bar.current!, barContent: barContent.current!, cursors: [headCursor.current!, laneCursor.current!],
+  }), [controller])
+  useEffect(() => controller.setSpeak((b, beat) => t("timeline_at", { bar: b, beat })), [controller, t])
+
+  // React meldet das Mausrad passiv an, dann ließe sich der Zoom der ganzen Seite nicht verhindern.
+  useEffect(() => {
+    const el = root.current!
+    const wheel = (e: WheelEvent) => {
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? controller.view.width : 1
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault()
+        const dy = Math.max(-60, Math.min(60, e.deltaY * unit))
+        controller.zoom(Math.exp(-dy * 0.005), e.clientX - el.getBoundingClientRect().left)
+        return
+      }
+      const sideways = e.shiftKey ? e.deltaX || e.deltaY : e.deltaX
+      if (!sideways || (!e.shiftKey && Math.abs(e.deltaY) >= Math.abs(sideways))) return
+      e.preventDefault()
+      controller.scrollBy(sideways * unit)
+    }
+    el.addEventListener("wheel", wheel, { passive: false })
+    return () => el.removeEventListener("wheel", wheel)
+  }, [controller])
+
+  const at = (e: PointerEvent) => e.clientX - e.currentTarget.getBoundingClientRect().left
+
+  function keys(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const onRuler = e.target === ruler.current
+    if (e.key === "+" || e.key === "=") controller.zoom(ZOOM_STEP)
+    else if (e.key === "-") controller.zoom(1 / ZOOM_STEP)
+    else if (e.key === "0") controller.fit()
+    else if (!onRuler) return
+    else if (e.key === "ArrowRight" || e.key === "ArrowUp") controller.step(1, e.shiftKey)
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") controller.step(-1, e.shiftKey)
+    else if (e.key === "PageUp") controller.step(1, true)
+    else if (e.key === "PageDown") controller.step(-1, true)
+    else if (e.key === "Home") controller.jump("start")
+    else if (e.key === "End") controller.jump("end")
+    else if (e.key === "Escape") controller.rulerCancel()
+    else if (e.key === "Delete") controller.clearLoop()
+    else return
+    e.preventDefault()
+  }
+
+  const bars = barBeat(scene.bars, scene.end - 1).bar
+  const names = scene.sections.slice(0, 50).map((s) => s.name || s.kind).join(", ")
+  const about = t("timeline_about", { tracks: scene.lanes.length, bars })
+  return (
+    <div ref={root} role="group" aria-label={t("overview")} data-timeline onKeyDown={keys} className="relative flex min-w-0 flex-col">
+      <div className="sticky top-0 z-[2] shrink-0 overflow-hidden" style={{ height: HEAD_HEIGHT }}>
+        <canvas ref={head} aria-hidden className="block" />
+        <div ref={headCursor} aria-hidden className={line} style={{ visibility: "hidden" }}>
+          <div className="absolute -left-[5px] h-0 w-0 border-x-[5px] border-t-[8px] border-x-transparent border-t-white" />
+          <div className="absolute -left-px h-full w-0.5 bg-white" />
+        </div>
+        <div
+          ref={ruler} role="slider" tabIndex={0} aria-label={t("timeline_ruler")} aria-valuemin={1} aria-valuemax={bars} aria-valuenow={1}
+          aria-disabled={!player} title={player ? t("timeline_ruler_hint") : undefined} style={{ height: RULER_HEIGHT }}
+          className={`absolute inset-x-0 top-0 touch-none ${focus} ${player ? "cursor-pointer" : ""}`}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            controller.rulerDown(at(e), e.altKey)
+          }}
+          onPointerMove={(e) => controller.rulerMove(at(e), e.altKey)}
+          onPointerUp={() => controller.rulerUp()}
+          onPointerCancel={() => controller.rulerCancel()}
+        />
+      </div>
+      <div
+        ref={box} className="relative min-w-0 flex-1 touch-pan-y overflow-hidden" style={{ minHeight: scene.lanes.length * ROW_PITCH - ROW_GAP }}
+        onPointerDown={(e) => { if (e.pointerType === "touch") touch.current = e.clientX }}
+        onPointerMove={(e) => {
+          if (touch.current === null) return
+          controller.scrollBy(touch.current - e.clientX)
+          touch.current = e.clientX
+        }}
+        onPointerUp={() => { touch.current = null }}
+        onPointerCancel={() => { touch.current = null }}
+      >
+        <canvas ref={lanes} role="img" aria-label={names ? `${about} ${t("timeline_sections", { names })}` : about} className="absolute left-0 top-0 block" />
+        <div ref={laneCursor} aria-hidden className={line} style={{ visibility: "hidden" }}>
+          <div className="absolute -left-px h-full w-0.5 bg-white/80" />
+        </div>
+      </div>
+      <div
+        ref={bar} tabIndex={0} role="group" aria-label={t("timeline_scroll")} style={{ height: BAR_HEIGHT }}
+        className={`sticky bottom-0 z-[2] shrink-0 overflow-x-scroll overflow-y-hidden bg-[rgb(var(--hh-s-tief,13_20_32))] ${focus}`}
+      >
+        <div ref={barContent} className="h-px" />
+      </div>
+    </div>
+  )
+}, (a, b) => a.controller === b.controller && samePlayer(a.player, b.player) && sameScene(a.song, b.song))
