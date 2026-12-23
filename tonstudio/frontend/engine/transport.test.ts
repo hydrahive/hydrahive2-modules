@@ -19,7 +19,7 @@ const track = (id: string, more: Partial<MidiTrack> = {}) => ({
   parts: [{ id: `b-${id}`, pattern_id: id, tick_start: 0, length: 9600, offset: 0, mute: false }], ...more }) as MidiTrack
 /** Jede Spur schlägt jede Viertel (0,5 s bei 120 BPM) ihren eigenen Ton an */
 const song = (tracks: Record<string, number>, bpm = 120, id = "s"): Song => ({
-  id, tempo_map: [{ tick: 0, bpm }], tracks: Object.keys(tracks).map((t) => track(t)),
+  id, tempo_map: [{ tick: 0, bpm }], signature_map: [{ tick: 0, num: 4, den: 4 }], tracks: Object.keys(tracks).map((t) => track(t)),
   patterns: Object.fromEntries(Object.entries(tracks).map(([t, pitch]) =>
     [t, { name: "", kind: "notes", length: 9600, notes: Array.from({ length: 20 }, (_, i) => [i * 480, 240, pitch, 100]), events: [] }])),
 }) as unknown as Song
