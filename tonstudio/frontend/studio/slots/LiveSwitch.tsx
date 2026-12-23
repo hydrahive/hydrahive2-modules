@@ -17,7 +17,7 @@ export function LiveSwitch({ track }: { track: MidiTrack }) {
     const name = waits ? `${label} (${t("live_waits")})` : label
     return (
       <CockpitButton
-        key={slot ?? "song"} data-live={slot ?? "song"} data-waits={waits || undefined} className={`min-w-8 px-2 py-1 ${waits ? "animate-pulse border-dashed border-[#fbbf24] text-[#fbbf24]" : ""}`}
+        key={slot ?? "song"} data-live={slot ?? "song"} data-waits={waits || undefined} className={`min-w-8 px-2 py-1 ${waits ? "border-dashed border-[#fbbf24] bg-[#fbbf24]/15 text-[#fbbf24]" : ""}`}
         tone={now === slot ? "primary" : "default"} aria-pressed={now === slot} aria-label={name} title={name} disabled={track.frozen} onClick={() => switchTo(track.id, slot)}
       >{slot ?? t("live_song")}</CockpitButton>
     )
