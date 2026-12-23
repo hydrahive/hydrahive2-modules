@@ -2,11 +2,13 @@
 // zeigt auf ein Pattern im Song. Blöcke mit demselben Pattern sind Geister-Kopien davon. Wer einen belegten Platz neu
 // belegt, ändert die Blöcke im Song nicht: Sie behalten das alte Pattern. Unbekannte Spuren, Plätze und Patterns ändern nichts.
 import { PPQ } from "../core/time"
-import type { MidiTrack, Pattern, SlotName, Song, Track } from "../types"
+import type { MidiTrack, Part, Pattern, SlotName, Song, Track } from "../types"
 import { fill, MAX_STEPS, MIN_STEPS, variation } from "./beat"
-import { SLOTS, withinLimits } from "./limits"
+import { EditError } from "./errors"
+import { LIMITS, MAX_TICK, SLOTS, withinLimits } from "./limits"
 import type { NoteEdit } from "./noteList"
-import { freshPatternIds, isMidi } from "./parts"
+import { endOf, freshPartIds, freshPatternIds, isMidi, whole, wrap } from "./parts"
+import { isStatePart } from "./seamState"
 
 const isSlot = (slot: string): slot is SlotName => (SLOTS as readonly string[]).includes(slot)
 const midiTrack = (song: Song, id: string): MidiTrack | undefined => song.tracks.filter(isMidi).find((t) => t.id === id)
@@ -85,3 +87,45 @@ function stepsFor(beats: number, beat: number): number {
   while (beats * each > MAX_STEPS && each > 1) each /= 2
   return beats * each
 }
+
+/**
+ * Legt eine Folge wie „AABA“ ab `startTick` lückenlos als Blöcke auf die Spur, jeden so lang wie sein Pattern. Was dort
+ * schon liegt, wird ersetzt. Ragt ein Block hinein, bleibt sein Teil außerhalb. Stand-Blöcke des Songablaufs bleiben.
+ * Liegt genau diese Folge schon dort, kommt derselbe Song zurück. Unbekannter oder leerer Platz, zu viele Blöcke oder ein
+ * zu langer Song: `EditError`.
+ */
+export function chainSlots(song: Song, trackId: string, chain: string, startTick: number): Song {
+  const track = midiTrack(song, trackId)
+  if (!track || chain === "" || !Number.isFinite(startTick)) return song
+  if (chain.length > LIMITS.parts) throw new EditError("parts", LIMITS.parts)
+  const from = Math.max(0, whole(startTick))
+  let to = from
+  const links = [...chain].map((slot): Omit<Part, "id"> => {
+    if (!isSlot(slot)) throw new EditError("slot_unknown", slot)
+    const pattern_id = track.slots?.[slot]
+    if (pattern_id === undefined) throw new EditError("slot_empty", slot)
+    const { length } = song.patterns[pattern_id]
+    to += length
+    return { pattern_id, tick_start: to - length, length, offset: 0, mute: false }
+  })
+  if (to > MAX_TICK) throw new EditError("ticks", MAX_TICK)
+
+  const inRange = (p: Part) => p.tick_start < to && endOf(p) > from && !isStatePart(song.patterns, p)
+  const there = track.parts.filter(inRange).sort((a, b) => a.tick_start - b.tick_start)
+  if (there.length === links.length && links.every((link, i) => sameBlock(link, there[i]))) return song
+
+  const newId = freshPartIds(song)
+  const kept = track.parts.flatMap((p) => {
+    if (!inRange(p)) return [p]
+    const left = p.tick_start < from ? [{ ...p, length: from - p.tick_start }] : []
+    if (endOf(p) <= to) return left
+    const cut = to - p.tick_start
+    const offset = wrap(p.offset + cut, song.patterns[p.pattern_id].length)
+    return [...left, { ...p, id: left.length > 0 ? newId() : p.id, tick_start: to, length: p.length - cut, offset }]
+  })
+  // Hinten anfügen: Stand-Blöcke des Songablaufs müssen vorn bleiben.
+  return withinLimits(swap(song, track, { ...track, parts: [...kept, ...links.map((link) => ({ id: newId(), ...link }))] }))
+}
+
+const sameBlock = (a: Omit<Part, "id">, b: Part) =>
+  a.pattern_id === b.pattern_id && a.tick_start === b.tick_start && a.length === b.length && a.offset === b.offset && a.mute === b.mute

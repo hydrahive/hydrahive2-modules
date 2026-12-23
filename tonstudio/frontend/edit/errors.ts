@@ -1,5 +1,7 @@
-// Grenzen des Song-Formats, geprüft vor der Änderung: Der Song bleibt dann, wie er war.
+// Grenzen des Song-Formats und Fehler in einer Pattern-Folge, geprüft vor der Änderung: Der Song bleibt dann, wie er war.
 const de = {
+  slot_unknown: "Den Platz „{limit}“ gibt es nicht. Eine Folge besteht aus den Buchstaben A bis H, zum Beispiel AABA.",
+  slot_empty: "Auf Platz {limit} liegt noch kein Pattern.",
   parts: "Mehr als {limit} Blöcke passen nicht in einen Song. Bitte vorher Blöcke löschen oder zusammenkleben.",
   patterns: "Mehr als {limit} Patterns passen nicht in einen Song. Geister-Kopien brauchen kein eigenes Pattern.",
   notes: "Mehr als {limit} Noten passen nicht in einen Song. Geister-Kopien und Wiederholungen zählen nur einmal.",
@@ -11,9 +13,13 @@ const de = {
   loose: "Liedtext, Effekte und Automation sind zusammen zu groß für einen Song (höchstens {limit} Byte).",
   ticks: "So lang darf ein Song nicht werden.",
 }
-export type EditLimit = keyof typeof de
+export type EditCode = keyof typeof de
+/** Alles, was eine Zahl als Grenze hat */
+export type EditLimit = Exclude<EditCode, "slot_unknown" | "slot_empty">
 
-const en: Record<EditLimit, string> = {
+const en: Record<EditCode, string> = {
+  slot_unknown: "There is no slot “{limit}”. A chain consists of the letters A to H, for example AABA.",
+  slot_empty: "There is no pattern in slot {limit} yet.",
   parts: "A song cannot hold more than {limit} blocks. Please delete or glue some blocks first.",
   patterns: "A song cannot hold more than {limit} patterns. Ghost copies do not need a pattern of their own.",
   notes: "A song cannot hold more than {limit} notes. Ghost copies and repeats count only once.",
@@ -26,11 +32,16 @@ const en: Record<EditLimit, string> = {
   ticks: "A song cannot be that long.",
 }
 
+/** Das Zeichen kann aus einer Eingabe stammen, deshalb eine Funktion: „$&“ hätte als Ersatztext eine Bedeutung. */
+const fillIn = (text: string, limit: number | string, language: string) =>
+  text.replace("{limit}", () => (typeof limit === "number" ? limit.toLocaleString(language) : limit))
+
 export class EditError extends Error {
-  readonly code: EditLimit
-  readonly limit: number
-  constructor(code: EditLimit, limit: number) {
-    super(de[code].replace("{limit}", limit.toLocaleString("de")))
+  readonly code: EditCode
+  /** Die Grenze, bei einer Pattern-Folge das Zeichen, um das es geht */
+  readonly limit: number | string
+  constructor(code: EditCode, limit: number | string) {
+    super(fillIn(de[code], limit, "de"))
     this.name = "EditError"
     this.code = code
     this.limit = limit
@@ -38,4 +49,4 @@ export class EditError extends Error {
 }
 
 export const editErrorText = (e: EditError, language: string): string =>
-  (language.startsWith("de") ? de : en)[e.code].replace("{limit}", e.limit.toLocaleString(language))
+  fillIn((language.startsWith("de") ? de : en)[e.code], e.limit, language)
