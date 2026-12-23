@@ -1,0 +1,153 @@
+// Eine Synth-Instanz der Bibliothek: 16 Kanäle, eigene Klangbänke. Der Summen-Ausgang bleibt unverbunden, jeder Kanal
+// geht einzeln in seinen Kanalzug.
+import type { MidiEvent } from "../types"
+import { freeOffset, patchOf, shiftBank } from "./banks"
+import { CHANNELS } from "./channelMap"
+import { EngineError } from "./errors"
+import type { SpessaLib } from "./library"
+import type { EngineTrack, LoadBank } from "./types"
+
+type Synth = InstanceType<SpessaLib["WorkletSynthesizer"]>
+type Controller = Parameters<Synth["controllerChange"]>[1]
+
+const CC_BANK = 0
+const CC_SOUND_OFF = 120
+const CC_RESET = 121
+/** Was CC 121 laut MIDI-Norm nicht zurücksetzt: Lautstärke, Panorama und die Klangregler 71–78. */
+const CHANNEL_DEFAULTS: [number, number][] = [
+  [7, 100], [10, 64], ...Array.from({ length: 8 }, (_, i): [number, number] => [71 + i, 64]),
+]
+
+export class SynthInstance {
+  private readonly synth: Synth
+  private readonly banks = new Map<string, number>()
+  /** Zuletzt gesetztes Instrument je Kanal. So stört ein Lautstärke-Zug keinen Instrumentwechsel im Song. */
+  private readonly applied = new Map<number, string>()
+  private readonly offsets = new Map<number, number>()
+  /** Vorausgeplante Noten. Die Bibliothek kann sie nicht zurücknehmen, siehe `silence`. */
+  private planned: { channel: number; time: number }[] = []
+
+  constructor(ctx: AudioContext, lib: SpessaLib) {
+    try {
+      this.synth = new lib.WorkletSynthesizer(ctx, { eventsEnabled: false })
+    } catch (e) {
+      throw new EngineError("library_unavailable", e)
+    }
+    // Hall und Chorus landen nur im unverbundenen Summen-Ausgang, kosten aber Rechenzeit.
+    this.synth.setSystemParameter("effectsEnabled", false)
+  }
+
+  /** Lädt fehlende Bänke. Gibt den ersten Fehler zurück, statt die übrigen Bänke liegen zu lassen. */
+  async loadBanks(ids: Iterable<string>, load: LoadBank): Promise<unknown> {
+    const wanted = new Set(ids)
+    let failed: unknown = null
+    await this.synth.isReady
+    for (const id of wanted) {
+      if (this.banks.has(id)) continue
+      try {
+        const file = await load(id)
+        const offset = freeOffset(id, this.banks.values()) ?? (await this.evict(wanted))
+        // Kopie, weil der Worklet den Puffer übernimmt und er danach leer ist
+        await this.synth.soundBankManager.addSoundBank(file.slice(0), id, offset)
+        this.banks.set(id, offset)
+      } catch (e) {
+        failed ??= e instanceof EngineError ? e : new EngineError("soundfont_unavailable", e)
+      }
+      // Eine neue Bank setzt alle Kanäle der Instanz zurück: Instrumente danach neu setzen.
+      this.applied.clear()
+    }
+    return failed
+  }
+
+  /** Alle Plätze belegt: eine Bank entfernen, die keine Spur mehr braucht. Bei 16 Kanälen gibt es immer eine. */
+  private async evict(wanted: ReadonlySet<string>): Promise<number> {
+    for (const [id, offset] of this.banks) {
+      if (offset === 0 || wanted.has(id)) continue
+      await this.synth.soundBankManager.deleteSoundBank(id)
+      this.banks.delete(id)
+      return offset
+    }
+    throw new EngineError("soundfont_unavailable")
+  }
+
+  connect(channel: number, target: AudioNode): void {
+    this.synth.connectChannel(target, channel)
+  }
+
+  /** Kanal freigeben und für die nächste Spur in Grundstellung bringen. */
+  release(channel: number, target: AudioNode): void {
+    this.silence(channel)
+    this.synth.disconnectChannel(target, channel)
+    for (const [cc, value] of CHANNEL_DEFAULTS) this.cc(channel, cc, value)
+    this.synth.pitchWheelRange(channel, 2)
+    this.applied.delete(channel)
+    this.offsets.delete(channel)
+  }
+
+  setInstrument(channel: number, track: EngineTrack): void {
+    const offset = this.banks.get(track.soundfont) ?? 0
+    const patch = patchOf(track, offset)
+    const key = JSON.stringify(patch)
+    this.offsets.set(channel, offset)
+    if (this.applied.get(channel) === key) return
+    this.applied.set(channel, key)
+    this.cc(channel, CC_BANK, patch.msb)
+    this.cc(channel, 32, patch.lsb)
+    this.synth.midiChannels[channel].setDrums(patch.drums)
+    this.synth.programChange(channel, patch.program)
+  }
+
+  noteOn(channel: number, pitch: number, velocity: number, time: number): void {
+    const now = this.synth.currentTime
+    if (time > now) {
+      if (this.planned.length >= 512) this.planned = this.planned.filter((p) => p.time > now)
+      this.planned.push({ channel, time })
+    }
+    this.synth.noteOn(channel, pitch, velocity, { time })
+  }
+
+  noteOff(channel: number, pitch: number, time: number): void {
+    this.synth.noteOff(channel, pitch, { time })
+  }
+
+  event(channel: number, ev: MidiEvent, time: number): void {
+    const at = { time }
+    switch (ev[1]) {
+      case "cc":
+        // Bankwechsel im Song meinen die Bank der Spur, nicht die verschobene Nummer
+        this.cc(channel, ev[2], ev[2] === CC_BANK ? shiftBank(ev[3], this.offsets.get(channel) ?? 0) : ev[3], time)
+        break
+      case "bend":
+        this.synth.pitchWheel(channel, ev[2], at)
+        break
+      case "program":
+        this.synth.programChange(channel, ev[2], at)
+        break
+      case "pressure":
+        this.synth.channelPressure(channel, ev[2], at)
+    }
+  }
+
+  /** Sofort still. Geplante Noten bekommen zum selben Zeitpunkt ein „Ton aus“ hinterher und bleiben unhörbar. */
+  silence(channel: number): void {
+    this.cc(channel, CC_SOUND_OFF, 0)
+    this.cc(channel, CC_RESET, 0)
+    const now = this.synth.currentTime
+    for (const p of this.planned) {
+      if (p.channel === channel && p.time > now) this.cc(channel, CC_SOUND_OFF, 0, p.time)
+    }
+    this.planned = this.planned.filter((p) => p.channel !== channel)
+  }
+
+  silenceAll(): void {
+    for (let channel = 0; channel < CHANNELS; channel++) this.silence(channel)
+  }
+
+  destroy(): void {
+    this.synth.destroy()
+  }
+
+  private cc(channel: number, controller: number, value: number, time = 0): void {
+    this.synth.controllerChange(channel, controller as Controller, value, { time })
+  }
+}
