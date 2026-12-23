@@ -1,7 +1,7 @@
 """Tonstudio — Ablage im Projekt-Workspace (SPEC.md §4).
 
     <workspace>/tonstudio/
-      songs/<song_id>/song.json, lyrics.md, versions/<n>.json, exports/
+      songs/<song_id>/song.json, lyrics.md, versions/<n>.json, versions/labels.json, exports/
       trash/<song_id>/           gelöschte Songs (wiederherstellbar)
       clips/<clip_id>.<ext>      erzeugte oder hochgeladene Quellen (unveränderlich)
       clips/<clip_id>.json       Sidecar (Herkunft, Dauer)
@@ -11,6 +11,7 @@ Zugriff nur für Projektmitglieder (``user_can_access``). Jeder Pfad wird gegen 
 """
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from pathlib import Path
@@ -65,6 +66,14 @@ def trash_dir(project_id: str) -> Path:
 
 def clips_dir(project_id: str) -> Path:
     return _sub(project_id, "clips")
+
+
+def write_json(path: Path, data: dict) -> None:
+    """Atomar (tmp + replace) und ohne Einrückung: bei 100.000 Noten 2,5 statt 9 MB."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    tmp.replace(path)
 
 
 def safe_under(root: Path, rel: str) -> Path | None:

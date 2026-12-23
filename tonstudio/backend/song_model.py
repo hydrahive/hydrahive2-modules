@@ -1,25 +1,37 @@
-"""Song-Format ``hydrahive.song`` v1 (SPEC.md §5.1).
+"""Song-Format ``hydrahive.song`` v2 (SPEC.md §5.1, SPEC-STUDIO.md §4). Noten und MIDI-Spuren: song_model_midi.py.
 
 Clip- und Spurfelder heißen GENAU wie im Video-Editor (videoeditor/backend/models.py: AudioClip, AudioTrack),
-damit das Media-Studio eine Spur durch Kopieren der Felder übernehmen kann (Entscheidung E3). Neu sind nur
-``pan`` und ``role``. Alle neuen Felder sind optional, damit alte Songs gültig bleiben.
+damit das Media-Studio eine Spur durch Kopieren der Felder übernehmen kann (Entscheidung E3). Alles darüber hinaus
+ist optional, damit alte Songs und Video-Editor-Spuren gültig bleiben.
 """
 from __future__ import annotations
 
-from typing import Literal
+import json
+import re
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_validator
+
+from .song_model_midi import PPQ, Chord, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase
 
 FORMAT = "hydrahive.song"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+DEFAULT_BPM = 120.0
 
-Role = Literal["full", "vocals", "drums", "bass", "other", "fx", "guide"]
+MAX_TRACKS = 64
+MAX_NOTES = 100_000
+MAX_PARTS = 2_000
+
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
 
 
+class SongFormatError(ValueError):
+    """Eine Song-Datei hat ein Format, das dieses Modul nicht kennt."""
+
+
 class Clip(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(min_length=1, max_length=64)
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
+    id: Id
     source_rel: str = Field(min_length=1, max_length=500)
     t_start: float = Field(default=0.0, ge=0)
     src_start: float = Field(default=0.0, ge=0)
@@ -35,26 +47,44 @@ class Clip(BaseModel):
         return self
 
 
-class Track(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(min_length=1, max_length=64)
-    name: str = Field(default="Spur", max_length=120)
-    role: Role = "full"
-    gain_db: float = Field(default=0.0, ge=-60, le=24)
-    pan: float = Field(default=0.0, ge=-1.0, le=1.0)
-    mute: bool = False
-    solo: bool = False
+class Track(TrackBase):
+    """Audiospur."""
+    kind: Literal["audio"] = "audio"
     clips: list[Clip] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_parts(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("parts"):
+            raise ValueError("Eine Audiospur kann keine Noten-Blöcke enthalten")
+        return data
+
+
+def _track_kind(value: Any) -> str | None:
+    """Fehlt ``kind``, ist es eine Audiospur (v1, Video-Editor)."""
+    if isinstance(value, dict):
+        return value.get("kind", "audio")
+    return getattr(value, "kind", None)
+
+
+AnyTrack = Annotated[
+    Annotated[Track, Tag("audio")] | Annotated[MidiTrack, Tag("midi")], Discriminator(_track_kind)]
 
 
 class Section(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    id: str = Field(min_length=1, max_length=64)
+    id: Id
     name: str = Field(default="", max_length=80)
     kind: SectionKind = "other"
-    t_start: float = Field(default=0.0, ge=0)
-    t_end: float = Field(gt=0)
+    tick_start: Tick = 0
+    tick_end: Tick
     lyrics_section: str | None = Field(default=None, max_length=80)
+
+    @model_validator(mode="after")
+    def _range(self) -> "Section":
+        if self.tick_end <= self.tick_start:
+            raise ValueError("tick_end muss nach tick_start liegen")
+        return self
 
 
 class Ref(BaseModel):
@@ -69,15 +99,80 @@ class Master(BaseModel):
     loudness_lufs: float = Field(default=-14.0, ge=-40, le=0)
 
 
+def _items(value: Any, key: str) -> int:
+    """Länge der Liste ``value[key]``; 0, wenn die Form nicht stimmt (das meldet danach die Feldprüfung)."""
+    found = value.get(key) if isinstance(value, dict) else None
+    return len(found) if isinstance(found, list) else 0
+
+
+def _check_limits(data: dict) -> None:
+    tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
+    patterns = data["patterns"].values() if isinstance(data.get("patterns"), dict) else []
+    for label, count, limit in (
+        ("Spuren", len(tracks), MAX_TRACKS),
+        ("Noten", sum(_items(p, "notes") for p in patterns), MAX_NOTES),
+        ("Blöcke", sum(_items(t, "parts") for t in tracks), MAX_PARTS),
+    ):
+        if count > limit:
+            raise ValueError(f"Zu viele {label}: {count:,} (höchstens {limit:,})".replace(",", "."))
+
+
+def _check_map(name: str, points: list) -> None:
+    if points[0].tick != 0:
+        raise ValueError(f"Die {name} muss bei Tick 0 beginnen")
+    if any(b.tick <= a.tick for a, b in zip(points, points[1:])):
+        raise ValueError(f"Die {name} muss aufsteigend sein, ohne doppelte Ticks")
+
+
 class SongIn(BaseModel):
     """Was ein Client schreiben darf. ``id``, ``format``, ``version`` setzt der Server."""
     model_config = ConfigDict(extra="ignore")
     title: str = Field(default="Neuer Song", min_length=1, max_length=200)
+    ppq: Literal[480] = PPQ
+    # Anzeige-Werte: folgen immer dem ersten Eintrag der Karten
     bpm: float | None = Field(default=None, gt=0, le=400)
-    key: str | None = Field(default=None, max_length=40)
     time_signature: str = Field(default="4/4", pattern=r"^\d{1,2}/\d{1,2}$")
+    tempo_map: list[TempoPoint]
+    signature_map: list[SignaturePoint]
+    key: str | None = Field(default=None, max_length=40)
+    chords: list[Chord] = Field(default_factory=list)
     sections: list[Section] = Field(default_factory=list, max_length=200)
-    tracks: list[Track] = Field(default_factory=list, max_length=64)
+    patterns: dict[Id, Pattern] = Field(default_factory=dict)
+    tracks: list[AnyTrack] = Field(default_factory=list)
     master: Master = Field(default_factory=Master)
     lyrics: Ref = Field(default_factory=Ref)
     score: Ref = Field(default_factory=Ref)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _prepare(cls, data: Any) -> Any:
+        """Grenzen zuerst (bevor 100.000 Noten einzeln geprüft werden), dann fehlende Karten aus den Anzeige-Werten."""
+        if not isinstance(data, dict):
+            return data
+        _check_limits(data)
+        data = dict(data)
+        if not data.get("tempo_map"):
+            bpm = data.get("bpm")
+            data["tempo_map"] = [{"tick": 0, "bpm": DEFAULT_BPM if bpm is None else bpm}]
+        if not data.get("signature_map"):
+            m = re.fullmatch(r"([0-9]{1,2})/([0-9]{1,2})", str(data.get("time_signature", "4/4")))
+            num, den = (int(m[1]), int(m[2])) if m else (4, 4)     # falsche Form meldet das Feld time_signature
+            data["signature_map"] = [{"tick": 0, "num": num, "den": den}]
+        return data
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "SongIn":
+        _check_map("Tempokarte", self.tempo_map)
+        _check_map("Taktkarte", self.signature_map)
+        self.bpm = self.tempo_map[0].bpm
+        self.time_signature = f"{self.signature_map[0].num}/{self.signature_map[0].den}"
+        for t in self.tracks:
+            for part in getattr(t, "parts", ()):
+                if part.pattern_id not in self.patterns:
+                    raise ValueError(f"Block {part.id} zeigt auf das Pattern {part.pattern_id}, das im Song fehlt")
+        loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.automation] for t in self.tracks]]
+        try:
+            json.dumps(loose, allow_nan=False, ensure_ascii=False).encode("utf-8")
+        except (TypeError, ValueError) as e:
+            raise ValueError("Der Song enthält Werte, die sich nicht speichern lassen (z. B. NaN)") from e
+        return self
