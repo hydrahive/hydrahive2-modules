@@ -36,7 +36,8 @@ export function TransportBar({ song }: { song: Song }) {
   const active = state !== "stopped" || loading
   const nothing = end === 0
   const map = song.signature_map
-  const looping = loop !== null && loop.from === 0 && loop.to === end
+  /** Auch ein Bereich, der im Lineal gezogen wurde */
+  const looping = loop !== null
 
   useEffect(() => {
     const onSpace = (e: KeyboardEvent) => {

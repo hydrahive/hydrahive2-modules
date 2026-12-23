@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useState, type DragEvent } from "react"
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitPanel } from "@/features/cockpit/CockpitPanel"
 import type { Project } from "@/features/projects/types"
 import leerBild from "../assets/leer.webp"
 import { songToMidi } from "../midi/fromSong"
 import type { SongSummary, Track } from "../types"
+import { Arrange } from "./Arrange"
 import { midiFileName } from "./facts"
 import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
 import { useImport } from "./importStore"
 import { recall, remember } from "./memory"
-import { close as closePlayer } from "./player"
+import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
 import { SongFacts } from "./SongFacts"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 import { StudioHeader } from "./StudioHeader"
-import { TrackList } from "./TrackList"
 import { TransportBar } from "./TransportBar"
 
 export interface StudioProps {
@@ -37,11 +37,14 @@ function download(data: ArrayBuffer, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-/** Studio: ein Song mit seinen Spuren. Die Zeitachse folgt, ihr Platz steht schon. */
+/** Studio: ein Song mit Transportleiste, Spuren und Zeitachse. */
 export function StudioView(props: StudioProps) {
   const { t, i18n } = useTranslation("tonstudio")
   const { projectId, songs, onChanged } = props
   const song = useStudio((s) => s.song)
+  const state = usePlayer((s) => s.state)
+  const loop = usePlayer((s) => s.loop)
+  const player = useMemo(() => ({ state, loop, position, seek, setLoop }), [state, loop])
   const busy = useImport((s) => s.step !== null)
   const runImport = useImport((s) => s.run)
   const [error, setError] = useState("")
@@ -132,10 +135,8 @@ export function StudioView(props: StudioProps) {
       {song ? (
         <>
           <TransportBar song={song} />
-          <div className="grid gap-[10px] lg:min-h-0 lg:flex-1 lg:grid-cols-[480px_minmax(0,1fr)]">
-            <CockpitPanel eyebrow={t("tracks")} bodyClassName="overflow-y-auto"><TrackList song={song} onSave={save} /></CockpitPanel>
-            <CockpitPanel eyebrow={t("overview")} bodyClassName="overflow-y-auto"><SongFacts song={song} /></CockpitPanel>
-          </div>
+          <SongFacts key={`facts-${song.id}`} song={song} />
+          <Arrange key={song.id} song={song} onSave={save} player={player} />
         </>
       ) : (
         <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">
