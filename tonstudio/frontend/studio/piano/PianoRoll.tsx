@@ -4,8 +4,6 @@ import { useTranslation } from "react-i18next"
 import { takeFocus, useLower } from "../lowerStore"
 import { audition, position, seek, usePlayer } from "../player"
 import type { Song } from "../../types"
-import { useSelection } from "../selection"
-import { useStudio } from "../store"
 import { xToTick } from "../timeline/view"
 import { KEYS_WIDTH, RULER } from "./drawRoll"
 import { ghostLayers } from "./harmony/ghosts"
@@ -17,7 +15,8 @@ import { PianoController } from "./pianoController"
 import { pianoKeys } from "./pianoKeys"
 import { PianoTools } from "./PianoTools"
 import { openWindow } from "./toolWindows"
-import { buildRoll, chosenPart, VELOCITY, type Roll } from "./roll"
+import { VELOCITY, type Roll } from "./roll"
+import { useRoll } from "./useRoll"
 
 const BAR = 12
 /** Ein Finger, der weniger weit wandert, tippt. */
@@ -28,16 +27,8 @@ const held = (e: PointerEvent) => ({ ctrl: e.ctrlKey || e.metaKey, shift: e.shif
 /** Pianorolle des ausgewählten Blocks. Ohne Auswahl bleibt der zuletzt gezeigte stehen. `tools`: Platz für die Werkzeuge */
 export function PianoRoll({ tools }: { tools: HTMLElement | null }) {
   const { t } = useTranslation("tonstudio")
-  const song = useStudio((s) => s.song)
-  const ids = useSelection((s) => s.ids)
-  const [last, setLast] = useState({ songId: "", partId: "" })
-  // Blöcke heißen in jedem Song gleich, deshalb gehört der Song dazu.
-  const found = chosenPart(song, ids) ?? (last.songId === song?.id ? chosenPart(song, new Set([last.partId])) : null)
-  if (song && found && (last.songId !== song.id || last.partId !== found.part.id)) setLast({ songId: song.id, partId: found.part.id })
-  const track = found?.track
-  const part = found?.part
-  const roll = useMemo(() => (song && track && part ? buildRoll(song, track, part) : null), [song, track, part])
-  if (!roll) {
+  const found = useRoll()
+  if (!found) {
     return (
       <div className="grid min-h-0 flex-1 place-items-center p-4 text-center">
         <div>
@@ -47,7 +38,7 @@ export function PianoRoll({ tools }: { tools: HTMLElement | null }) {
       </div>
     )
   }
-  return <RollView song={song!} roll={roll} tools={tools} />
+  return <RollView song={found.song} roll={found.roll} tools={tools} />
 }
 
 function RollView({ song, roll, tools }: { song: Song; roll: Roll; tools: HTMLElement | null }) {

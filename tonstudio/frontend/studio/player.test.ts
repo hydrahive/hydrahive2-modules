@@ -37,6 +37,7 @@ vi.mock("../engine/transport", () => ({
       fake.log.push(`song ${s.id} ${s.title}`)
     }
     async loaded() {}
+    audition(_: string, pitches: number[]) { return pitches }
     setLoop(l: unknown) { if (l) fake.log.push("loop") }
     setClick() {}
     setFrozen() {}

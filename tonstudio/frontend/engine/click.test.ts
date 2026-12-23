@@ -41,7 +41,7 @@ const LIED = {
     instrument: { soundfont: "builtin", bank: 0, program: 0, drums: false, drum_map: "gm" },
     parts: [{ id: "b", pattern_id: "p", tick_start: 0, length: 9600, offset: 0, mute: false }],
   }],
-  patterns: { p: { name: "", kind: "notes", length: 9600, events: [], notes: Array.from({ length: 20 }, (_, i) => [i * 480, 100, 60, 100]) } },
+  patterns: { p: { grid: { steps: 16, swing: 0 }, name: "", kind: "notes", length: 9600, events: [], notes: Array.from({ length: 20 }, (_, i) => [i * 480, 100, 60, 100]) } },
 } as unknown as Song
 
 function setup(settings = { on: true, gainDb: 0, countInBars: 0 as 0 | 1 | 2 }) {

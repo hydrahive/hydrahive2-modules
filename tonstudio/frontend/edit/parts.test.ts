@@ -1,6 +1,7 @@
 // Blöcke ändern. Verglichen wird, was klingt (`flattenSong`), nicht nur, was in den Feldern steht.
 import { describe, expect, it } from "vitest"
 import { flattenSong } from "../core/flatten"
+import { seededRandom } from "../core/random"
 import { failureText } from "../studio/failure"
 import type { MidiEvent, MidiTrack, Note, Part, Pattern, Song, Track } from "../types"
 import { EditError } from "./errors"
@@ -18,8 +19,11 @@ const audio = { id: "x", kind: "audio", clips: [] } as unknown as Track
 const lied = (patterns: Song["patterns"], ...tracks: Track[]) =>
   ({ title: "T", tempo_map: [{ tick: 0, bpm: 120 }, { tick: 3000, bpm: 90 }], signature_map: [], chords: [], sections: [], patterns, tracks }) as unknown as Song
 
-/** Vier Viertel, die letzte Note ragt über das Pattern hinaus, dazu Bank vor Programm am selben Tick */
-const P = pat(1920, [[0, 400, 60, 100], [480, 960, 62, 90], [960, 100, 64, 80, { p: 0.5 }], [1440, 900, 65, 70]],
+/**
+ * Vier Viertel, die letzte Note ragt über das Pattern hinaus, dazu Bank vor Programm am selben Tick.
+ * Der Zusatz muss mitkommen. Er würfelt nicht: Kopien und geklebte Blöcke fallen neu.
+ */
+const P = pat(1920, [[0, 400, 60, 100], [480, 960, 62, 90], [960, 100, 64, 80, { p: 1 }], [1440, 900, 65, 70]],
   [[0, "cc", 7, 90], [960, "cc", 0, 8], [960, "program", 5], [1700, "bend", 9000]])
 const Q = pat(960, [[0, 480, 40, 100], [500, 100, 41, 100]])
 const teile = (s: Song, spurId = "a") => (s.tracks.find((t) => t.id === spurId) as MidiTrack).parts
@@ -109,10 +113,48 @@ describe("Teilen und Kleben", () => {
     const n = glueParts(s, ["b1", "b2", "b3", "b4"])
     expect(kurz(n)).toEqual([["b1", "p1", 480, 6020, 0]])
     expect(klang(n)).toEqual(klang(s))
-    expect([n.patterns.p1.name, n.patterns.p1.notes.filter((x) => x[4])]).toEqual(["P1920", [[260, 100, 64, 80, { p: 0.5 }], [2180, 100, 64, 80, { p: 0.5 }]]])
+    expect([n.patterns.p1.name, n.patterns.p1.notes.filter((x) => x[4])]).toEqual(["P1920", [[260, 100, 64, 80, { p: 1 }], [2180, 100, 64, 80, { p: 1 }]]])
     expect([n.patterns.p, n.tracks[1]]).toEqual([P, s.tracks[1]])
     expect(n.tracks[1]).toBe(s.tracks[1])
     expect(P.notes[0]).toEqual([0, 400, 60, 100])
+  })
+  it("mit Swing klingt ein Ausschnitt nach dem Lösen, Kopieren und Kleben wie vorher, auch krumm geschnitten", () => {
+    const random = seededRandom(5)
+    const pick = (n: number) => Math.floor(random() * n)
+    let geklebt = 0
+    for (const [length, steps] of [[1920, 16], [1920, 12], [1680, 14], [3840, 32]]) {
+      const noten = Array.from({ length: steps }, (_, i): Note => [Math.round((i * length) / steps), 40, 36 + (i % 3), 100])
+      const beat = { ...pat(length, [...noten, [333, 50, 60, 80]]), grid: { steps, swing: 0.6, rows: { 37: { swing: 0 } } } }
+      for (let i = 0; i < 40; i++) {
+        const [von, bis] = [1 + pick(length - 2), 1 + pick(length - 2)].sort((x, y) => x - y)
+        if (von === bis) continue
+        const s = lied({ p: beat }, spur("a", block("b1", "p", 0, von), block("b2", "p", von, bis - von, von), block("b3", "p", bis, length - bis, bis)))
+        expect(toene(releaseParts(s, ["b1", "b2"]))).toEqual(toene(s))
+        const kopie = copyParts(deleteParts(s, ["b1", "b3"]), ["b2"], { ticks: 0 })
+        expect(toene(deleteParts(kopie, ["b2"]))).toEqual(toene(deleteParts(s, ["b1", "b3"])))
+        const luecke = deleteParts(s, ["b2"])
+        // Am Blockende hält das Ende eine swingende Note auf. Nach dem Kleben ist dort keins mehr, dann swingt sie ganz.
+        const spaet = (0.6 * length) / steps / 2
+        const gebremst = beat.notes.some(([tick]) => tick < von && tick + spaet > von - 1)
+        if (!gebremst) expect(toene(glueParts(luecke, ["b1", "b3"]))).toEqual(toene(luecke))
+        geklebt += gebremst ? 0 : 1
+      }
+    }
+    expect(geklebt).toBeGreaterThan(80)
+  })
+  it("die Schrittlänge des Rasters bleibt, auch bei Ausschnitten; höchstens 256 Schritte", () => {
+    const raster = { steps: 16, swing: 0.5, rows: { 40: { swing: 0 }, 41: { swing: 0 } } }
+    const beat = { ...P, grid: raster }
+    const s = lied({ p: beat, q: Q }, spur("a", block("b1", "p", 0, 1920), block("b2", "q", 1920, 960), block("b3", "p", 3840, 1920)))
+    const n = glueParts(s, ["b1", "b2"])
+    expect([n.patterns.p1.length, n.patterns.p1.grid]).toEqual([2880, { ...raster, steps: 24 }])
+    expect(klang(n)).toEqual(klang(s))
+    expect(releaseParts(splitParts(s, ["b1"], 480), ["b1"]).patterns.p1.grid.steps).toBe(4)
+    expect(releaseParts(splitParts(s, ["b1"], 10), ["b1"]).patterns.p1.grid.steps).toBe(2)          // mit Swing immer ganze Paare
+    expect(glueParts(moveParts(s, ["b3"], { ticks: 90_000 }), ["b1", "b3"]).patterns.p1.grid.steps).toBe(256)
+    // Gleiche Länge: dasselbe Raster
+    expect(releaseParts(s, ["b1"]).patterns.p1.grid).toBe(raster)
+    expect(beat.grid.steps).toBe(16)
   })
   it("stumme Blöcke werden nicht hörbar", () => {
     const s = lied({ p: P, q: Q }, spur("a", block("b1", "p", 0, 1920), block("b2", "q", 1920, 960, 0, true), block("b3", "q", 2880, 960)))
@@ -156,7 +198,7 @@ describe("Kopien", () => {
     const n = releaseParts(s, rechts)
     expect(klang(n)).toEqual(klang(s))
     expect(teile(n)[1]).toMatchObject({ offset: 0, length: 1440 })
-    expect(n.patterns.p1).toMatchObject({ length: 1440, notes: [[0, 960, 62, 90], [480, 100, 64, 80, { p: 0.5 }], [960, 480, 65, 70]] })
+    expect(n.patterns.p1).toMatchObject({ length: 1440, notes: [[0, 960, 62, 90], [480, 100, 64, 80, { p: 1 }], [960, 480, 65, 70]] })
     const lang = lied({ p: P }, spur("a", block("b1", "p", 0, 4000, 700), block("b2", "p", 4000, 1920)))
     const m = releaseParts(lang, ["b1"])
     expect([m.patterns.p1.notes, teile(m)[0].offset, klang(m)]).toEqual([P.notes, 700, klang(lang)])

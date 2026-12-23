@@ -12,7 +12,7 @@ import { Field } from "./Field"
 /** Werte der ausgewählten Blöcke. Verschiedene Werte stehen als „verschieden“ da, eine Eingabe gilt für alle. */
 export function BlockInspector({ info, map }: { info: PartsInfo; map: SignaturePoint[] }) {
   const { t } = useTranslation("tonstudio")
-  const { ids, count, first, ghosts, sharing } = info
+  const { ids, count, first, ghosts, sharing, slot } = info
   const { signature } = barAt(map, first)
   const beat = (PPQ * 4) / signature.den
   const by = (big: boolean) => (big ? beat * signature.num : beat)
@@ -52,7 +52,7 @@ export function BlockInspector({ info, map }: { info: PartsInfo; map: SignatureP
       <div className="flex items-start gap-2 text-xs text-[#9aa7bc]">
         <span className="w-24 shrink-0 pt-1">{t("step_ghost")}</span>
         <div data-ghosts className="flex min-w-0 flex-1 flex-col items-start gap-1.5 pt-1 text-[#e8eef8]">
-          <span>{ghosts === 0 ? t("no") : ghosts === count ? t("ghost_yes", { count: sharing }) : t("ghost_some", { some: ghosts, all: count })}</span>
+          <span>{ghosts === 0 ? t("no") : ghosts === count ? (sharing > count || !slot ? t("ghost_yes", { count: sharing }) : t("ghost_slot", { slot })) : t("ghost_some", { some: ghosts, all: count })}</span>
           {ghosts > 0 && <CockpitButton className="px-2 py-1" title={t("ghost_release_hint")} onClick={() => runAction("release", 0)}>{t("ghost_release")}</CockpitButton>}
         </div>
       </div>

@@ -39,11 +39,19 @@ export type MidiEvent =
   | [tick: number, type: "bend", value: number]
   | [tick: number, type: "program" | "pressure", value: number]
 
+/** Zeile des Beatcomputers. `swing` ersetzt den des Rasters, auch mit 0. */
+export interface GridRow {
+  mute?: boolean
+  solo?: boolean
+  swing?: number
+}
+
 export interface Pattern {
   name: string
   kind: "notes" | "drums"
   length: number
-  grid: { steps: number; swing: number }
+  /** `steps` Schritte im ganzen Pattern. `rows` je Tonhöhe („36“), fehlt es, gilt für keine etwas Eigenes. */
+  grid: { steps: number; swing: number; rows?: Record<string, GridRow> }
   notes: Note[]
   events: MidiEvent[]
 }
@@ -99,6 +107,23 @@ export interface AudioTrack extends TrackBase {
   clips: Clip[]
 }
 
+/** Pattern-Platz einer MIDI-Spur, alle stehen in `SLOTS` (edit/limits.ts). */
+export type SlotName = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H"
+
+/** Eigenes Sample aus der Bibliothek statt des Klangs einer Tonhöhe */
+export interface Pad {
+  source_rel: string
+  /** Ausschnitt der Datei in Sekunden, `null`: bis zum Schluss */
+  start_s: number
+  end_s: number | null
+  /** Halbtöne, auch Bruchteile */
+  tune: number
+  gain_db: number
+  pan: number
+  /** 0: keine, sonst Gruppe 1 bis 8, deren Pads sich gegenseitig abschneiden */
+  choke: number
+}
+
 export interface MidiTrack extends TrackBase {
   kind: "midi"
   instrument: Instrument
@@ -108,6 +133,10 @@ export interface MidiTrack extends TrackBase {
   parts: Part[]
   /** Eingefroren: spielt fertig gerechneten Klang, den der Browser selbst rechnet. Sonst fehlt das Feld. */
   frozen?: true
+  /** Platz → Pattern-ID. Ein Platz hält sein Pattern im Song, auch ohne Block. Ohne Plätze fehlt das Feld. */
+  slots?: Partial<Record<SlotName, string>>
+  /** Tonhöhe im Pattern als Text („36“, ohne `transpose`) → Sample. Ohne Pads fehlt das Feld. */
+  pads?: Partial<Record<string, Pad>>
 }
 
 export type Track = AudioTrack | MidiTrack

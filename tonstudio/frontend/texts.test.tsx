@@ -12,7 +12,9 @@ import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
+import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
+import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
 import { CHORD_SHAPES, SCALE_MODES } from "./studio/piano/harmony/harmonyStore"
@@ -22,7 +24,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -48,7 +50,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord"],
+  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],
@@ -60,6 +62,11 @@ const VORLAGEN: Record<string, string[]> = {
   "scale_mode_${m}": [...SCALE_MODES],
   "chord_shape_${id}": CHORD_SHAPES.map((s) => s || "major"),
   "arp_mode_${mode}": [...ARPEGGIO_MODES],
+  "beat_lane_${k}": [...LANE_KINDS],
+  "beat_lane_${kind}": [...LANE_KINDS],
+  "beat_lane_hint_${k}": [...LANE_KINDS],
+  "startbeat_${id}": startBeats.map((b) => b.id),
+  "startbeat_${b.id}": startBeats.map((b) => b.id),
   "lane_name_${id}": [...NAMED_LANES],
   "lane_shape_${s}": [...LANE_SHAPES],
   "lane_shape_hint_${s}": [...LANE_SHAPES],
@@ -95,6 +102,14 @@ describe("Texte (tonstudio)", () => {
     expect(SCHRITTE).toEqual(expect.arrayContaining(["gain", "move", "block_mute"]))
     expect(schluessel.length).toBeGreaterThan(40)
     expect(schluessel.filter((k) => !da.has(k) && !(da.has(`${k}_one`) && da.has(`${k}_other`)))).toEqual([])
+  })
+
+  it("jeder Start-Beat hat einen eigenen Namen, und kein Name ist übrig", () => {
+    const schluessel = VORLAGEN["startbeat_${id}"].map((id) => `startbeat_${id}`).sort()
+    for (const texte of [de, en] as Record<string, string>[]) {
+      expect(Object.keys(texte).filter((k) => k.startsWith("startbeat_")).sort()).toEqual(schluessel)
+      expect(new Set(schluessel.map((k) => texte[k])).size).toBe(schluessel.length)
+    }
   })
 
   it("im Start stehen nur die Menü-Texte", () => {

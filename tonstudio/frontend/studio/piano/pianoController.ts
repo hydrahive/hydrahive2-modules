@@ -244,6 +244,8 @@ export class PianoController implements RollHost {
     const { roll, player } = this
     if (!roll || !player) return
     const { part, pattern, origin } = roll
+    // Ein Pattern ohne Block hat im Song keine Stelle. Im Stillstand dient der Strich nur zum Einfügen und Teilen.
+    if (roll.loose && player.playing) return
     const now = player.position() - origin
     const inside = now + origin >= part.tick_start && now + origin < part.tick_start + part.length
     const round = inside ? Math.floor(now / pattern.length) : 0
@@ -343,6 +345,7 @@ export class PianoController implements RollHost {
     if (!roll || !player) return null
     const { part, pattern, origin } = roll
     const now = player.position()
+    if (roll.loose && player.playing) return null
     return now < part.tick_start || now >= part.tick_start + part.length ? null : (now - origin) % pattern.length
   }
 

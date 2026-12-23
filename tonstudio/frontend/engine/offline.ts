@@ -8,6 +8,9 @@ import { freeOffset, patchOf, shiftBank } from "./banks"
 import { assignChannels } from "./channelMap"
 import { EngineError } from "./errors"
 import { addWorklet, loadLibrary, type SpessaCore, type SpessaLib } from "./library"
+import { planPads } from "./offlinePads"
+import { PadPlayer } from "./padPlayer"
+import { keepPads, type SampleStore } from "./samples"
 import { inOwnFrame, ownCopy } from "./offlineFrame"
 import { songTracks } from "./songTracks"
 import { Strip } from "./strip"
@@ -40,13 +43,18 @@ interface Lane {
 
 const PROGRESS_MS = 200
 
-/** Anders als live gibt es keinen Ersatzklang: Fehlt eine Klangbank, bricht das Rendern ab. */
-export const renderOffline = (song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void): Promise<AudioBuffer> =>
-  inOwnFrame((realm) => render(realm, song, range, loadBank, progress))
+/**
+ * Anders als live gibt es keinen Ersatzklang: Fehlt eine Klangbank, bricht das Rendern ab. Fehlt ein eigenes Sample, klingt
+ * wie live die Klangbank. Wer das nicht will, fragt vorher `samples.load`.
+ */
+export const renderOffline = (song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore): Promise<AudioBuffer> =>
+  inOwnFrame((realm) => render(realm, song, range, loadBank, progress, samples))
 
 async function render(
-  realm: Window & typeof globalThis, song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void,
+  realm: Window & typeof globalThis, written: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore,
 ): Promise<AudioBuffer> {
+  await samples?.load(written)
+  const song = samples ? samples.playable(written) : keepPads(written, () => false)
   const events = new Map(flattenSong(song).map((t) => [t.trackId, eventsFrom(t, range.from)]))
   const tracks = songTracks(song)
   const slots = assignChannels(tracks)
@@ -56,6 +64,7 @@ async function render(
   const { lib, core } = await loadLibrary()
 
   const synths: Synth[] = []
+  const inputs = new Map<string, AudioNode>()
   const timer = progress && setInterval(() => progress(Math.min(1, (ctx.currentTime * range.sampleRate) / length)), PROGRESS_MS)
   try {
     for (const instance of new Set([...slots.values()].map((s) => s.instance))) {
@@ -69,10 +78,14 @@ async function render(
         const { channel } = slots.get(track.id)!
         const strip = new Strip(ctx, ctx.destination, { gainDb: track.gainDb, pan: track.pan, audible: !track.mute })
         synth.connectChannel(strip.input, channel)
+        inputs.set(track.id, strip.input)
         return { track, channel, offset: banks.get(track.soundfont)!.bankOffset, events: events.get(track.id) ?? [] }
       })
       await start(synth, sequence(core, lanes, range), [...banks.values()])
     }
+    const pads = new PadPlayer(ctx, (id) => inputs.get(id) ?? null, (source) => samples?.get(source))
+    pads.setSong(song)
+    planPads(ctx, pads, events, range.from, length / range.sampleRate)
     return ownCopy(await ctx.startRendering())
   } finally {
     clearInterval(timer)
@@ -132,7 +145,7 @@ function sequence(core: SpessaCore, lanes: readonly Lane[], { from, to }: Render
       const tick = Math.round((e.time - from) * TICKS_PER_S)
       if (e.type === "on") add(tick, NOTE_ON | channel, [e.pitch, e.velocity])
       else if (e.type === "off") add(tick, NOTE_OFF | channel, [e.pitch, 64])
-      else {
+      else if (e.type === "event") {
         const [status, data] = message(e.event, offset)
         add(tick, status | channel, data)
       }

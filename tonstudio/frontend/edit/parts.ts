@@ -3,7 +3,7 @@
 // Ergebnis nicht in die Grenzen des Song-Formats, wirft die Funktion einen `EditError`.
 import { Budget, eachRepeat } from "../core/place"
 import type { MidiEvent, MidiTrack, Note, Part, Pattern, Song } from "../types"
-import { MAX_TICK, withinLimits } from "./limits"
+import { MAX_TICK, patternUsers, withinLimits } from "./limits"
 
 export type PartIds = readonly string[]
 
@@ -131,8 +131,10 @@ export function glueParts(song: Song, ids: PartIds): Song {
     if (joined.length > 1) {
       const length = max(joined.map(endOf)) - glued.tick_start
       const pattern_id = newId()
-      added[pattern_id] = writeOut(song, joined, glued.tick_start, length)
-      glued = { ...glued, pattern_id, length, offset: 0 }
+      const first = song.patterns[glued.pattern_id]
+      const frame = frameFor(first, wrap(glued.offset, first.length), length)
+      added[pattern_id] = writeOut(song, joined, glued.tick_start - frame.lead, frame.length)
+      glued = { ...glued, pattern_id, length, offset: frame.lead }
     }
     return parts.flatMap((p) => (p === group[0] ? [glued] : group.includes(p) ? [] : [p]))
   }, all))
@@ -152,7 +154,33 @@ function joinNeighbours(song: Song, group: Part[]): Part[] {
   return out
 }
 
-/** Schreibt Blöcke in ein Pattern ab `from` aus. Noten enden wie beim Abspielen spätestens mit ihrem Block. */
+/** So viele Schritte hat ein Raster höchstens (backend/song_model_midi.py). */
+const MAX_STEPS = 256
+
+/** Raster für eine andere Länge: Die Schritte bleiben so lang, wie sie waren, also ändert sich ihre Zahl. */
+function gridFor({ grid, length: before }: Pattern, length: number): Pattern["grid"] {
+  const steps = clamp(Math.round((grid.steps * length) / before), 1, MAX_STEPS)
+  return steps === grid.steps ? grid : { ...grid, steps }
+}
+
+/**
+ * Rahmen für ein neues Pattern: `lead` Ticks vor dem Block, `length` insgesamt. Swing zählt ab Pattern-Anfang und trifft
+ * jeden zweiten Schritt. Mit Swing reicht der Rahmen deshalb über ganze Schrittpaare, sonst klänge ein Ausschnitt, der
+ * mitten in einem Paar beginnt, danach anders. Ohne Swing passt er genau auf den Block.
+ */
+function frameFor({ grid, length: cycle }: Pattern, offset: number, length: number): { lead: number; length: number } {
+  if (!grid.swing && !Object.values(grid.rows ?? {}).some((row) => row.swing)) return { lead: 0, length }
+  const pair = (2 * cycle) / grid.steps
+  const first = Math.floor(offset / pair + 1e-6)
+  const start = Math.round(first * pair)
+  const pairs = Math.ceil((offset + length) / pair - 1e-6) - first
+  return { lead: offset - start, length: Math.max(offset - start + length, Math.round(pairs * pair)) }
+}
+
+/**
+ * Schreibt Blöcke in ein Pattern ab `from` aus. Noten enden wie beim Abspielen spätestens mit ihrem Block. Swing und
+ * Zeilen kommen vom ersten Block.
+ */
 function writeOut(song: Song, parts: Part[], from: number, length: number): Pattern {
   const notes: Note[] = []
   const events: MidiEvent[] = []
@@ -177,7 +205,8 @@ function writeOut(song: Song, parts: Part[], from: number, length: number): Patt
     })
   }
   const byTick = (a: Note | MidiEvent, b: Note | MidiEvent) => a[0] - b[0]      // stabil: Bank bleibt vor Programm
-  return { ...song.patterns[parts[0].pattern_id], length, notes: notes.sort(byTick), events: events.sort(byTick) }
+  const first = song.patterns[parts[0].pattern_id]
+  return { ...first, length, grid: gridFor(first, length), notes: notes.sort(byTick), events: events.sort(byTick) }
 }
 
 /**
@@ -188,7 +217,8 @@ export function ownPattern(song: Song, part: Part): { pattern: Pattern; offset: 
   const pattern = song.patterns[part.pattern_id]
   const offset = wrap(part.offset, pattern.length)
   if (part.length === pattern.length || offset + part.length > pattern.length) return { pattern: { ...pattern }, offset }
-  return { pattern: writeOut(song, [part], part.tick_start, part.length), offset: 0 }
+  const { lead, length } = frameFor(pattern, offset, part.length)
+  return { pattern: writeOut(song, [part], part.tick_start - lead, length), offset: lead }
 }
 
 /**
@@ -220,10 +250,12 @@ export function copyParts(song: Song, ids: PartIds, by: Shift, ghost = false): S
   return withinLimits(ghost ? next : { ...next, patterns })
 }
 
-/** Löst Geister-Kopien: Jeder gewählte Block bekommt ein eigenes Pattern, sofern ein anderer Block seines mitbenutzt. */
+/**
+ * Löst Geister-Kopien: Jeder gewählte Block bekommt ein eigenes Pattern, sofern ein anderer Block oder ein Platz seines
+ * mitbenutzt. Das Pattern auf dem Platz bleibt dabei immer das Original.
+ */
 export function releaseParts(song: Song, ids: PartIds): Song {
-  const users = new Map<string, number>()
-  for (const t of song.tracks) if (isMidi(t)) for (const p of t.parts) users.set(p.pattern_id, (users.get(p.pattern_id) ?? 0) + 1)
+  const users = patternUsers(song)
   const newPattern = freshPatternIds(song)
   const patterns = { ...song.patterns }
   const next = replaceParts(song, ids, (part) => {

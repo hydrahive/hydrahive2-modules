@@ -5,7 +5,7 @@ import { recall, remember } from "./memory"
 export const LOWER_TABS = ["piano", "beat", "list", "score", "mixer", "produce"] as const
 export type LowerTab = (typeof LOWER_TABS)[number]
 /** Diese gibt es schon, nur sie lassen sich groß zeigen. */
-export const EDITORS: readonly LowerTab[] = ["piano"]
+export const EDITORS: readonly LowerTab[] = ["piano", "beat"]
 
 /**
  * `focus`: Der Editor soll beim nächsten Zeichnen den Fokus nehmen. `big`: Er nimmt den Platz der Zeitachse mit, das merkt
@@ -27,11 +27,13 @@ export function pickLower(tab: LowerTab): void {
 
 export const setBig = (big: boolean): void => useLower.setState({ big })
 
-/** Öffnet die Pianorolle mit dem ausgewählten Block. Die Tasten gelten danach dort. */
-export function openPiano(): void {
-  pickLower("piano")
+/** Öffnet den Editor mit dem ausgewählten Block. Die Tasten gelten danach dort. */
+function openWith(tab: "piano" | "beat"): void {
+  pickLower(tab)
   useLower.setState({ focus: true })
 }
+export const openPiano = (): void => openWith("piano")
+export const openBeat = (): void => openWith("beat")
 /** Nur einmal je Öffnen: Wer später durch die Reiter wandert, behält dort seinen Fokus. */
 export function takeFocus(): boolean {
   const { focus } = useLower.getState()

@@ -1,7 +1,7 @@
 // Prüft einen Song, der nicht vom Server kommt, sondern aus dem Browser: Er kann alt oder kaputt sein, und die Oberfläche
 // verlässt sich auf seine Form. Bereiche wie in backend/song_model.py und song_model_midi.py, das letzte Wort hat der
 // Server beim Speichern. Bekommt das Format neue Pflichtfelder, gehören sie auch hierher.
-import { MAX_TICK } from "../edit/limits"
+import { MAX_TICK, SLOTS } from "../edit/limits"
 import type { Song } from "../types"
 
 type Bag = Record<string, unknown>
@@ -32,14 +32,34 @@ function event(v: unknown): boolean {
   return (v[1] === "program" || v[1] === "pressure") && v.length === 3 && midi(v[2])
 }
 
-const pattern = (v: unknown) => bag(v) && text(v.name) && (v.kind === "notes" || v.kind === "drums") && length(v.length)
-  && bag(v.grid) && int(v.grid.steps, 1, 256) && num(v.grid.swing, 0, 1) && list(v.notes, note) && list(v.events, event)
+/** Zeilen des Beatcomputers: Tonhöhe als Text ohne führende Null, dadurch höchstens 128 */
+const ROW_NAME = /^(0|[1-9][0-9]?|1[01][0-9]|12[0-7])$/
+const row = (v: unknown) => bag(v) && (v.mute === undefined || flag(v.mute)) && (v.solo === undefined || flag(v.solo))
+  && (v.swing === undefined || num(v.swing, 0, 1))
+const rows = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => ROW_NAME.test(name) && row(x)))
 
-const clip = (c: Bag) => text(c.id) && text(c.source_rel) && num(c.gain_db, -60, 24)
+const pattern = (v: unknown) => bag(v) && text(v.name) && (v.kind === "notes" || v.kind === "drums") && length(v.length)
+  && bag(v.grid) && int(v.grid.steps, 1, 256) && num(v.grid.swing, 0, 1) && rows(v.grid.rows)
+  && list(v.notes, note) && list(v.events, event)
+
+/** Quelle im Projekt, nie darüber. Andere lehnte der Server beim Speichern ab, der Stand ließe sich dann nicht retten. */
+const source = (v: unknown) => text(v) && v !== "" && !v.startsWith("/") && !v.includes("\0") && !v.split("/").includes("..")
+const clip = (c: Bag) => text(c.id) && source(c.source_rel) && num(c.gain_db, -60, 24)
   && [c.t_start, c.src_start, c.src_end, c.fade_in, c.fade_out].every((n) => num(n, 0, Number.MAX_VALUE))
 
 const part = (p: Bag, patterns: Bag) => text(p.id) && text(p.pattern_id) && Object.hasOwn(patterns, p.pattern_id)
   && tick(p.tick_start) && length(p.length) && tick(p.offset) && flag(p.mute)
+
+/** Pattern-Plätze: nur A bis H, jeder zeigt auf ein Pattern im Song */
+const slots = (v: unknown, patterns: Bag) => v === undefined || (bag(v) && Object.entries(v).every(([name, id]) => (
+  (SLOTS as readonly string[]).includes(name) && text(id) && Object.hasOwn(patterns, id))))
+
+const MAX_SAMPLE_TIME = 86_400
+/** Eigene Samples je Tonhöhe. Verweise im Projekt nach draußen kennt nur der Server. */
+const pad = (v: unknown) => bag(v) && source(v.source_rel) && num(v.start_s, 0, MAX_SAMPLE_TIME)
+  && (v.end_s === null || (num(v.end_s, 0, MAX_SAMPLE_TIME) && (v.end_s as number) > (v.start_s as number)))
+  && num(v.tune, -24, 24) && num(v.gain_db, -60, 24) && num(v.pan, -1, 1) && int(v.choke, 0, 8)
+const pads = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => ROW_NAME.test(name) && pad(x)))
 
 const instrument = (v: unknown) => bag(v) && text(v.soundfont) && int(v.bank, 0, 16383) && midi(v.program)
   && flag(v.drums) && text(v.drum_map)
@@ -51,6 +71,7 @@ function track(t: Bag, patterns: Bag): boolean {
   if (t.kind === "audio") return bags(t.clips, clip)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
     && num(t.delay_ms, -1000, 1000) && (t.frozen === undefined || t.frozen === true) && bags(t.parts, (p) => part(p, patterns))
+    && slots(t.slots, patterns) && pads(t.pads)
 }
 
 /** Eine Karte (Tempo, Takt) beginnt bei Tick 0 und steigt an. */

@@ -9,6 +9,8 @@ export type FlatEvent =
   | { time: number; type: "on"; pitch: number; velocity: number }
   | { time: number; type: "off"; pitch: number }
   | { time: number; type: "event"; event: MidiEvent }
+  /** Note mit eigenem Sample, `pitch` wie im Pattern. Das Sample klingt aus, `end` ist nur das Ende der Note. */
+  | { time: number; type: "hit"; pitch: number; velocity: number; end: number }
 
 export interface TrackEvents {
   trackId: string
@@ -16,7 +18,7 @@ export interface TrackEvents {
   events: FlatEvent[]
 }
 
-const RANK = { off: 0, event: 1, on: 2 }
+const RANK = { off: 0, event: 1, on: 2, hit: 2 }
 
 export function flattenSong(song: Song, limit = MAX_FLAT_EVENTS): TrackEvents[] {
   const clock = tempoClock(song.tempo_map)
@@ -33,12 +35,15 @@ function flattenTrack(song: Song, track: MidiTrack, clock: TempoClock, budget: B
   const placed = placeTrack(song.patterns, track, budget)
   const out = placed.events.map(({ tick, event }): FlatEvent => ({ time: at(tick), type: "event", event }))
   const pitches = new Map<number, PlacedNote[]>()
+  const samples = new Map<number, PlacedNote[]>()
   for (const note of placed.notes) {
-    const list = pitches.get(note.pitch)
+    const [group, pitch] = track.pads?.[note.written] ? [samples, note.written] : [pitches, note.pitch]
+    const list = group.get(pitch)
     if (list) list.push(note)
-    else pitches.set(note.pitch, [note])
+    else group.set(pitch, [note])
   }
   for (const [pitch, notes] of pitches) addNotes(out, pitch, notes, at)
+  for (const [pitch, notes] of samples) addHits(out, pitch, notes, at)
   // Die Sortierung ist stabil: Gleichzeitige Regler bleiben in der Reihenfolge des Patterns (Bank vor Programm).
   return out.sort((a, b) => a.time - b.time || RANK[a.type] - RANK[b.type])
 }
@@ -64,5 +69,16 @@ function addNotes(out: FlatEvent[], pitch: number, notes: PlacedNote[], at: (tic
     const [on, off] = [at(start), at(end)]
     if (off <= on) continue
     out.push({ time: on, type: "on", pitch, velocity }, { time: off, type: "off", pitch })
+  }
+}
+
+/** Anschläge eines Samples. Sie dürfen sich überlappen. Beginnen zwei gleichzeitig, bleibt der lautere. */
+function addHits(out: FlatEvent[], pitch: number, notes: PlacedNote[], at: (tick: number) => number): void {
+  const loudest = new Map<number, PlacedNote>()
+  for (const note of notes) if ((loudest.get(note.start)?.velocity ?? 0) < note.velocity) loudest.set(note.start, note)
+  for (const { start, end, velocity } of loudest.values()) {
+    const time = at(start)
+    // Wie bei anderen Noten: Was durch den Versatz ganz vor dem Songanfang liegt, fehlt.
+    if (at(end) > time) out.push({ time, type: "hit", pitch, velocity, end: at(end) })
   }
 }

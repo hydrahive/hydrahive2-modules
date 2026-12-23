@@ -94,6 +94,15 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
   gespeichert, ohne Gruppen fehlen beide Felder. Stumm: Eine Spur klingt nicht, wenn sie oder ihre Gruppe stumm ist. Solo:
   Steht irgendwo eine Spur oder Gruppe auf Solo, klingen nur Spuren, die selbst oder deren Gruppe auf Solo stehen. Stumm
   gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
+- **Pattern-Plätze:** `slots` an einer MIDI-Spur nennt zu den Buchstaben `A` bis `H` je ein Pattern aus `patterns`. Ein Platz
+  hält sein Pattern im Song, auch wenn kein Block es benutzt. Verkettet wird mit gewöhnlichen Blöcken, eine zweite
+  Ablauf-Ebene gibt es nicht. Ohne Plätze fehlt das Feld.
+- **Eigene Samples:** `pads` an einer MIDI-Spur nennt zu einer Tonhöhe (`"0"` bis `"127"`, die der Note im Pattern, ohne
+  `transpose`) ein Sample aus der Bibliothek: `{ "source_rel": "tonstudio/clips/….wav", "start_s": 0, "end_s": null, "tune": 0,
+  "gain_db": 0, "pan": 0, "choke": 0 }`. `end_s` liegt nach `start_s`, `null` heißt bis zum Schluss. `tune` sind −24 bis 24 Halbtöne,
+  auch Bruchteile. `gain_db` und `pan` haben dieselben Grenzen wie an der Spur. `choke` 1 bis 8 ist eine Gruppe, deren Pads
+  sich gegenseitig abschneiden, 0 keine. Die Quelle muss im Projekt liegen und eine Audio-Endung haben, sonst lehnt der Server
+  den Song ab. Eine gelöschte Datei hält das Speichern nicht auf. Ohne Pads fehlt das Feld.
 - **Eingefrorene Spur:** `"frozen": true` an einer MIDI-Spur heißt, sie spielt fertig gerechneten Klang statt über den
   Synthesizer. Den Klang rechnet der Browser selbst und hält ihn im Speicher, er wird nie gespeichert oder hochgeladen.
   Fehlt er noch oder passt er nicht mehr (Neuladen, neues Tempo, umgebauter Songablauf), spielt solange der Synthesizer.

@@ -44,7 +44,8 @@ export function ToolWindow({ label, hint, icon, named, open, onOpen, title, widt
   )
 }
 
-function Frame({ label, title, width, anchor, onClose, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; onClose: () => void }) {
+/** Schwebendes Fenster über seinem Knopf (`anchor`) */
+export function Frame({ label, title, width, anchor, onClose, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; onClose: () => void }) {
   const { t } = useTranslation("tonstudio")
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: 0, top: 0 })

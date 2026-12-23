@@ -64,11 +64,19 @@ export const tonstudioApi = {
     api.post<GenerateResult>(`${P(pid)}/generate`, { model, request }),
 }
 
-/** URL für <audio>: eigene Modul-Route, Token als Query (der Kern erlaubt das für Modul-Router). */
+const filePath = (pid: string, rel: string) => `/api${P(pid)}/file?rel=${encodeURIComponent(rel)}`
+
+/** Lädt eine Audiodatei. Das Token steht im Kopf der Anfrage, in der Adresse landete es in Protokollen. */
+export function fetchAudio(pid: string, rel: string, init: RequestInit = {}): Promise<Response> {
+  const token = useAuthStore.getState().token
+  return fetch(filePath(pid, rel), { ...init, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+}
+
+/** URL für <audio>, das keinen Kopf mitschicken kann: Token als Query (der Kern erlaubt das für Modul-Router). */
 export function audioUrl(pid: string, rel: string): string {
   const token = useAuthStore.getState().token
   const t = token ? `&token=${encodeURIComponent(token)}` : ""
-  return `/api${P(pid)}/file?rel=${encodeURIComponent(rel)}${t}`
+  return `${filePath(pid, rel)}${t}`
 }
 
 export function fmtDuration(s: number | null | undefined): string {

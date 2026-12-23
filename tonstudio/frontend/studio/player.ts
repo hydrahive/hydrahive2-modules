@@ -11,6 +11,7 @@ import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
+import { samplesFor } from "./samples"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
@@ -70,6 +71,29 @@ export function seek(tick: number): void {
   set({ jumps: usePlayer.getState().jumps + 1 })
 }
 
+/** Live-Umschalten (live.ts) ändert nur, was der Transport bekommt, nie den Song in `useStudio`. */
+export interface LiveHook {
+  /** Der Song, wie er klingen soll */
+  song(song: Song | null): Song | null
+  /** Die Wiedergabe geht gleich an dieser Stelle weiter. `true`: Der Song klingt danach anders. */
+  moved(tick: number): boolean
+}
+let live: LiveHook | null = null
+export const attachLive = (hook: LiveHook): void => { live = hook }
+
+/** Gibt dem Transport den offenen Song neu, nachdem sich Live etwas geändert hat. */
+export function resend(): void {
+  const { song } = useStudio.getState()
+  try {
+    const heard = live ? live.song(song) : song
+    if (heard) session?.transport?.setSong(heard)
+  } catch (error) {
+    fail(error)
+  }
+}
+/** Stelle, die gerade klingt. Anders als `position` ohne einen Sprung, der noch wartet. */
+export const playedPosition = (): number => session?.transport?.position() ?? rest
+
 /** Führt den wartenden Sprung aus. Der nächste wartet danach, solange etwas läuft. */
 function jump(): void {
   clearTimeout(seekTimer)
@@ -77,6 +101,7 @@ function jump(): void {
   if (target === null) return
   rest = target
   target = null
+  if (live?.moved(rest)) resend()
   session?.transport?.seek(rest)
   if (usePlayer.getState().state !== "stopped") seekTimer = setTimeout(jump, SEEK_GAP_MS)
 }
@@ -123,6 +148,8 @@ export async function play(): Promise<void> {
     s.ctx.resume().catch(() => undefined)
     await s.opened
     if (mine !== turn) return
+    // Live reicht über das Songende hinaus. Der Song beginnt dort trotzdem von vorn, wie sonst auch.
+    if (live && usePlayer.getState().state === "stopped" && position() >= songEnd(useStudio.getState().song ?? song)) seek(0)
     await s.transport!.play()
     if (mine === turn) set({ ready: true, loading: false })
   } catch (error) {
@@ -151,9 +178,9 @@ let heard = 0
 
 /**
  * Lässt einen Ton oder Akkord mit Klang und Reglern der Spur hören, auch während der Wiedergabe. Wie `play` direkt aus einem Klick
- * oder Tastendruck aufrufen.
+ * oder Tastendruck aufrufen. `mix`: Eigene Samples auf anderen Tönen klingen weiter.
  */
-export async function audition(trackId: string, pitches: number | readonly number[], velocity: number): Promise<void> {
+export async function audition(trackId: string, pitches: number | readonly number[], velocity: number, mix = false): Promise<void> {
   const { song, projectId } = useStudio.getState()
   if (!song) return
   const mine = ++heard
@@ -169,11 +196,14 @@ export async function audition(trackId: string, pitches: number | readonly numbe
   const track = useStudio.getState().song?.tracks.find((t) => t.id === trackId)
   if (mine !== heard || session !== s || !s.engine || track?.kind !== "midi") return
   const now = s.ctx.currentTime
-  for (const pitch of typeof pitches === "number" ? [pitches] : pitches) {
+  const loud = Math.min(127, Math.max(1, velocity + track.velocity_offset))
+  const all = typeof pitches === "number" ? [pitches] : pitches
+  // Töne mit eigenem Sample spielt der Transport, für die übrigen klingt die Klangbank.
+  for (const pitch of s.transport?.audition(trackId, all, loud, mix) ?? all) {
     const key = pitch + track.transpose
     if (key < 0 || key > 127) continue
     s.engine.noteOff(trackId, key, now)
-    s.engine.noteOn(trackId, key, Math.min(127, Math.max(1, velocity + track.velocity_offset)), now + 0.005)
+    s.engine.noteOn(trackId, key, loud, now + 0.005)
     s.engine.noteOff(trackId, key, now + AUDITION_S)
   }
 }
@@ -216,14 +246,15 @@ function open(projectId: string): Session {
     // Während des Ladens geschlossen: `close` kannte den Motor noch nicht
     if (session !== s) return engine.dispose()
     s.engine = engine
-    const transport = s.transport = new Transport(ctx, engine)
+    const transport = s.transport = new Transport(ctx, engine, ctx.destination, samplesFor(projectId, ctx.sampleRate))
     transport.subscribe((e) => {
       if (session !== s) return
       if (e.type === "state") set({ state: e.state })
       if (e.type === "error") set({ error: e.error })
     })
     const { loop, click } = usePlayer.getState()
-    transport.setSong(useStudio.getState().song!)
+    const now = useStudio.getState().song!
+    transport.setSong(live?.song(now) ?? now)
     transport.setFrozen(frozen)
     transport.setLoop(loop)
     transport.setClick(click)
@@ -261,12 +292,7 @@ function follow(song: Song | null, before: Song | null, projectId: string): void
   } else if (song && before && fonts(song) !== fonts(before)) {
     set({ error: null })          // fehlt noch eine Klangbank, meldet der Motor sie gleich wieder
   }
-  if (!song) return
-  try {
-    session?.transport?.setSong(song)
-  } catch (error) {
-    fail(error)
-  }
+  resend()
 }
 
 useStudio.subscribe((now, before) => {

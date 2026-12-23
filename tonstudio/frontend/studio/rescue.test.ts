@@ -193,6 +193,59 @@ it.each(["kaputt", "haengt"] as const)("Browserspeicher %s: Öffnen, Ändern und
   expect(s()).toMatchObject({ status: "saved", song: { title: "Neu" } })
 })
 
+it("prüft die Zeilen des Beatcomputers wie der Server", () => {
+  const mit = (rows: unknown) => {
+    const song = lied()
+    return isSong({ ...song, patterns: { p1: { ...song.patterns.p1, grid: { steps: 16, swing: 0, rows } } } })
+  }
+  const alle = Object.fromEntries(Array.from({ length: 128 }, (_, i) => [String(i), { mute: true }]))
+  for (const rows of [undefined, {}, alle, { 36: {} }, { 42: { mute: false, solo: true, swing: 0 } }]) expect(mit(rows)).toBe(true)
+  for (const name of ["128", "-1", "007", "00", "36 ", "36\n", "٣", "1.5", "", "kick"]) expect(mit({ [name]: {} }), name).toBe(false)
+  for (const row of [{ mute: 1 }, { mute: null }, { solo: "true" }, { swing: -0.1 }, { swing: 1.1 }, { swing: null }, { swing: NaN }, [], null]) {
+    expect(mit({ 36: row }), JSON.stringify(row)).toBe(false)
+  }
+  for (const rows of [null, [], "36", true]) expect(mit(rows)).toBe(false)
+})
+
+it("prüft die Pattern-Plätze wie der Server", () => {
+  const mit = (slots: unknown) => {
+    const song = lied()
+    const spur = {
+      id: "t", name: "", role: "drums", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "midi",
+      instrument: { soundfont: "builtin", bank: 0, program: 0, drums: true, drum_map: "gm" }, transpose: 0, velocity_offset: 0, delay_ms: 0, parts: [], slots,
+    }
+    return isSong({ ...song, tracks: [spur] })
+  }
+  const alle = Object.fromEntries([..."ABCDEFGH"].map((x) => [x, "p1"]))
+  for (const slots of [undefined, {}, { C: "p1" }, alle]) expect(mit(slots), JSON.stringify(slots)).toBe(true)
+  for (const slots of [{ I: "p1" }, { a: "p1" }, { "A\n": "p1" }, { A: "fehlt" }, { A: "toString" }, { A: null }, { A: 1 }, null, [], "A", true]) {
+    expect(mit(slots), JSON.stringify(slots)).toBe(false)
+  }
+})
+
+it("prüft eigene Samples wie der Server", () => {
+  const mit = (pads: unknown) => {
+    const spur = {
+      id: "t", name: "", role: "drums", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "midi",
+      instrument: { soundfont: "builtin", bank: 0, program: 0, drums: true, drum_map: "gm" }, transpose: 0, velocity_offset: 0, delay_ms: 0, parts: [], pads,
+    }
+    return isSong({ ...lied(), tracks: [spur] })
+  }
+  const pad = { source_rel: "tonstudio/clips/a.wav", start_s: 0, end_s: null, tune: 0, gain_db: 0, pan: 0, choke: 0 }
+  const alle = Object.fromEntries(Array.from({ length: 128 }, (_, i) => [String(i), pad]))
+  for (const pads of [undefined, {}, alle]) expect(mit(pads)).toBe(true)
+  for (const x of [{ start_s: 1, end_s: 1.5 }, { tune: -24 }, { tune: 23.5 }, { gain_db: -60 }, { gain_db: 24 }, { pan: -1 }, { pan: 1 }, { choke: 8 }, { source_rel: "a..b/..x.wav" }, { end_s: 86_400 }]) {
+    expect(mit({ 36: { ...pad, ...x } }), JSON.stringify(x)).toBe(true)
+  }
+  for (const name of ["128", "-1", "036", "00", "36 ", "36\n", "1.5", "", "kick"]) expect(mit({ [name]: pad }), name).toBe(false)
+  const falsch = [
+    { source_rel: "" }, { source_rel: null }, { source_rel: "../x.wav" }, { source_rel: "a/../../x.wav" }, { source_rel: "/etc/x.wav" }, { source_rel: "a\0.wav" }, { end_s: 86_401 }, { start_s: -1 }, { start_s: null }, { end_s: 0 }, { start_s: 2, end_s: 1 }, { end_s: undefined }, { tune: 24.1 },
+    { gain_db: 25 }, { pan: 1.1 }, { choke: 9 }, { choke: 0.5 }, { choke: undefined }, ...["start_s", "end_s", "tune", "gain_db", "pan", "choke"].flatMap((k) => [{ [k]: NaN }, { [k]: Infinity }, { [k]: "1" }]),
+  ]
+  for (const x of falsch) expect(mit({ 36: { ...pad, ...x } }), Object.entries(x).join()).toBe(false)
+  for (const pads of [null, [], "36", true, { 36: null }, { 36: [pad] }]) expect(mit(pads), JSON.stringify(pads)).toBe(false)
+})
+
 it("prüft Gruppen: vorhanden, einmalig, Spuren beieinander", () => {
   const spur = (id: string, group?: string) => ({
     id, name: id, role: "full", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "audio", clips: [], ...(group && { group }),

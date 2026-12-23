@@ -14,6 +14,8 @@ from pydantic import (
     BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
     model_validator)
 
+from .song_model_pad import Pad
+
 PPQ = 480
 MAX_TICK = 1_000_000_000          # rund 290 Stunden bei 120 BPM; hält Rechnungen im Browser exakt
 
@@ -21,6 +23,8 @@ Tick = Annotated[int, Field(ge=0, le=MAX_TICK)]
 Length = Annotated[int, Field(ge=1, le=MAX_TICK)]
 Midi7 = Annotated[int, Field(ge=0, le=127)]
 Id = Annotated[str, Field(min_length=1, max_length=64)]
+# Pattern-Plätze einer MIDI-Spur, wie SLOTS in frontend/edit/limits.ts
+SlotName = Literal["A", "B", "C", "D", "E", "F", "G", "H"]
 Role = Literal["full", "vocals", "drums", "bass", "other", "fx", "guide"]
 
 
@@ -87,10 +91,30 @@ class Chord(BaseModel):
     name: str = Field(min_length=1, max_length=40)
 
 
+class GridRow(TypedDict, total=False):
+    """Zeile des Beatcomputers. ``swing`` ersetzt den des Rasters, auch mit 0. Was fehlt, sagt nichts."""
+    mute: StrictBool
+    solo: StrictBool
+    swing: Annotated[float, Field(ge=0, le=1)]
+
+
+# Tonhöhe als Text, ohne führende Null. Mehr als 128 Zeilen gibt es damit nicht.
+RowName = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]?|1[01][0-9]|12[0-7])$")]
+
+
 class Grid(BaseModel):
     model_config = ConfigDict(extra="ignore")
     steps: int = Field(default=16, ge=1, le=256)
     swing: float = Field(default=0.0, ge=0, le=1)
+    rows: FastDict[RowName, GridRow] = Field(default_factory=dict)
+
+    @model_serializer(mode="wrap")
+    def _only_real_rows(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Ohne Zeilen fehlt das Feld, siehe ``TempoPoint``. Auch hier gilt: nur ein solcher Haken je Klasse."""
+        out = handler(self)
+        if not self.rows:
+            out.pop("rows", None)
+        return out
 
 
 class Pattern(BaseModel):
@@ -153,10 +177,10 @@ class TrackBase(BaseModel):
 
     @model_serializer(mode="wrap")
     def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """``group`` und ``frozen`` fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen
-        solchen Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
+        """Diese Felder fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen solchen
+        Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
         out = handler(self)
-        for field in ("group", "frozen"):
+        for field in ("group", "frozen", "slots", "pads"):
             if not out.get(field):
                 out.pop(field, None)
         return out
@@ -172,6 +196,10 @@ class MidiTrack(TrackBase):
     parts: FastList[Part] = Field(default_factory=list)
     # Eingefroren: Den Klang rechnet der Browser selbst, hier steht nur, dass es so ist
     frozen: StrictBool = False
+    # Platz → Pattern-ID. Ein Platz hält sein Pattern im Song, auch wenn kein Block es benutzt
+    slots: FastDict[SlotName, Id] = Field(default_factory=dict)
+    # Tonhöhe im Pattern (ohne ``transpose``) → eigenes Sample
+    pads: FastDict[RowName, Pad] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod

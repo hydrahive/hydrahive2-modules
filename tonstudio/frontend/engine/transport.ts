@@ -4,6 +4,8 @@ import type { Song } from "../types"
 import { Click, type ClickSettings } from "./click"
 import { isCurrent, type FrozenSound } from "./freeze"
 import { FrozenPlayer } from "./frozenPlayer"
+import { PadPlayer } from "./padPlayer"
+import { keepPads, type SampleStore } from "./samples"
 import { LOOKAHEAD_S, Scheduler } from "./scheduler"
 import { SongEventCache, type SongEvents } from "./songEvents"
 import { songTracks } from "./songTracks"
@@ -24,6 +26,11 @@ export class Transport {
   private readonly scheduler: Scheduler
   private readonly click: Click
   private readonly frozen: FrozenPlayer
+  private readonly pads: PadPlayer
+  private readonly samples: SampleStore | null
+  /** Eigene Samples des zuletzt gesetzten Songs sind geladen oder gescheitert */
+  private sampled: Promise<void> = Promise.resolve()
+  private disposed = false
   /** Gerechnete Klänge eingefrorener Spuren. Es spielen nur die, die noch zum Song passen. */
   private sounds: readonly FrozenSound[] = []
   private song: Song | null = null
@@ -44,13 +51,16 @@ export class Transport {
   /** Zählt Start und Stopp, damit ein Stopp auch einen Start abbricht, der noch auf Klänge wartet */
   private run = 0
 
-  /** `clickTo`: wohin der Klick geht. Nie die Summe des Motors, sonst landet er im Mix. */
-  constructor(ctx: BaseAudioContext, engine: StudioEngine, clickTo: AudioNode = ctx.destination) {
+  /** `clickTo`: wohin der Klick geht. Nie die Summe des Motors, sonst landet er im Mix. Ohne `samples` klingt überall die Klangbank. */
+  constructor(ctx: BaseAudioContext, engine: StudioEngine, clickTo: AudioNode = ctx.destination, samples: SampleStore | null = null) {
     this.ctx = ctx
     this.engine = engine
     this.click = new Click(ctx, clickTo)
     this.frozen = new FrozenPlayer(ctx, engine)
+    this.samples = samples
+    this.pads = new PadPlayer(ctx, (id) => engine.input(id), (source) => samples?.get(source))
     this.scheduler = new Scheduler(ctx, engine, {
+      samples: this.pads,
       ended: () => this.ended(),
       planned: (line, limit) => {
         this.click.plan(line, limit)
@@ -72,9 +82,28 @@ export class Transport {
       this.live.clear()
     }
     this.songId = song.id
+    this.samples?.prune(song)
+    this.apply(song)
+    this.loadSamples()
+  }
+
+  /** Bis ein Sample da ist, klingt die Klangbank. Danach gilt derselbe Song noch einmal, mit Sample. */
+  private loadSamples(): void {
+    const { samples, song } = this
+    if (!samples || !song || samples.settled(song)) return
+    this.sampled = samples.load(song).then((error) => {
+      if (this.disposed || !this.song) return
+      this.apply(this.song)
+      if (error !== null && this.song.id === song.id) this.emit({ type: "error", error })
+    })
+  }
+
+  private apply(song: Song): void {
     this.song = song
     const before = this.events
-    const events = this.events = this.cache.read(song)
+    const heard = this.samples ? this.samples.playable(song) : keepPads(song, () => false)
+    const events = this.events = this.cache.read(heard)
+    this.pads.setSong(heard)
     this.click.map = song.signature_map
     this.frozen.set(this.sounds.filter((s) => isCurrent(s, song)), this.scheduler.horizon)
     const ids = new Set(events.tracks.map((t) => t.trackId))
@@ -110,15 +139,26 @@ export class Transport {
   }
 
   /** Wartet, bis die Klänge des zuletzt gesetzten Songs geladen sind. */
-  loaded(): Promise<void> {
-    return this.ready
+  async loaded(): Promise<void> {
+    // Kommt beim Warten ein neuer Stand, zählt der
+    for (let seen: Promise<void>[] = []; seen[0] !== this.sampled || seen[1] !== this.ready;) await Promise.all(seen = [this.sampled, this.ready])
+  }
+
+  /**
+   * Lässt Töne mit eigenem Sample hören und gibt die übrigen zurück. `pitches` wie im Pattern. `mix`: Andere Töne klingen
+   * dabei weiter, zum Trommeln auf den Pads.
+   */
+  audition(trackId: string, pitches: readonly number[], velocity: number, mix = false): number[] {
+    this.pads.endAudition(mix ? pitches : undefined)
+    return pitches.filter((pitch) => !this.pads.hit(trackId, pitch, velocity, this.ctx.currentTime + 0.005, true))
   }
 
   /** Ohne Angabe ab der letzten Position, am Songende wieder von vorn. Wartet, bis die Klänge geladen sind, zählt dann vor. */
   async play(fromTick?: number): Promise<void> {
     const run = ++this.run
-    // Kommt beim Warten ein neuer Stand, zählt der
-    for (let seen: Promise<void> | null = null; seen !== this.ready;) await (seen = this.ready)
+    this.samples?.retry()
+    this.loadSamples()
+    await this.loaded()
     if (run !== this.run || !this.events) return
     const from = fromTick ?? this.position()
     this.begin(fromTick === undefined && from >= this.events.endTick ? 0 : Math.max(0, from), this.click.settings.countInBars)
@@ -130,6 +170,7 @@ export class Transport {
     this.restTick = this.position()
     this.scheduler.stop()
     this.frozen.stop()
+    this.pads.stop()
     this.click.stop()
     this.notify()
   }
@@ -185,7 +226,9 @@ export class Transport {
 
   /** Stoppt und gibt den Zeitgeber frei. Der Motor gehört dem, der ihn angelegt hat. */
   dispose(): void {
+    this.disposed = true
     this.stop()
+    this.pads.dispose()
     this.scheduler.dispose()
     this.click.dispose()
     this.listeners.clear()
@@ -201,6 +244,7 @@ export class Transport {
     const rate = clock.toSeconds(here + 1) - clock.toSeconds(here)
     if (!counting) this.click.stop()
     this.frozen.stop()
+    this.pads.stop()
     this.restTick = tick
     const start = this.scheduler.play(song, clock.toSeconds(tick), length * rate, counting ? this.countUntil : 0)
     this.countUntil = bars > 0 || counting ? start : 0
@@ -218,6 +262,7 @@ export class Transport {
 
   private ended(): void {
     this.restTick = this.events?.endTick ?? 0
+    this.pads.finish()
     this.notify()
     this.emit({ type: "end" })
   }

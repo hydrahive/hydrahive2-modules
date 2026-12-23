@@ -2,6 +2,7 @@
 import { create } from "zustand"
 import { clipParts, pasteParts } from "../edit/clipboard"
 import { EditError } from "../edit/errors"
+import { patternUsers } from "../edit/limits"
 import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts, splitParts } from "../edit/parts"
 import { EngineError } from "../engine/errors"
 import type { Part, Song } from "../types"
@@ -12,9 +13,9 @@ import { BUILTIN, isMissing, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank"
+export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank" | "paste_pads" | "paste_bank_pads"
   | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_unclear" | "chords_same" | "notes_same" | "notes_place" | "notes_clip"
-  | "step_full" | "step_tie" | "step_back" | "step_chord"
+  | "step_full" | "step_tie" | "step_back" | "step_chord" | "midi_samples"
 interface Notice {
   error: unknown
   hint: EditHint | null
@@ -73,14 +74,13 @@ export interface Possible {
 }
 
 export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Possible {
-  const users = new Map<string, number>()
+  const users = patternUsers(song)
   const out: Possible = { any: ids.size > 0, paste: getClip() !== null, split: false, glue: false, release: false, allMuted: true }
   const all: Part[] = []
   for (const track of song.tracks) {
     if (track.kind !== "midi") continue
     const count = { true: 0, false: 0 }
     for (const part of track.parts) {
-      users.set(part.pattern_id, (users.get(part.pattern_id) ?? 0) + 1)
       if (!ids.has(part.id)) continue
       all.push(part)
       count[`${part.mute}`]++
@@ -134,9 +134,14 @@ function paste(tick: number): void {
     const here = hasBank(soundfont)
     if (!here) replaced = true
     return here
-  }), true)
+  }, isClipFromHere()), true)
   if (useStudio.getState().song !== before && usePlayer.getState().state === "stopped") seek(tick + clip.length)
-  if (replaced && useStudio.getState().song !== before) useEditNotice.setState({ error: null, hint: "paste_bank" })
+  const after = useStudio.getState().song
+  if (!before || !after || after === before) return
+  // Neu angelegte Spuren gehören zu den letzten des Kopierten. Eigene Samples kommen nicht in ein anderes Projekt mit.
+  const added = after.tracks.length - before.tracks.length
+  const dropped = !isClipFromHere() && added > 0 && clip.tracks.slice(-added).some(({ source }) => source.pads)
+  if (replaced || dropped) useEditNotice.setState({ error: null, hint: replaced && dropped ? "paste_bank_pads" : dropped ? "paste_pads" : "paste_bank" })
 }
 
 /** Solange die Klangbänke des Projekts nicht bekannt sind, zählt, ob das Kopierte von hier stammt. */
