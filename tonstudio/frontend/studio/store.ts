@@ -5,6 +5,7 @@ import { useAuthStore } from "@/features/auth/useAuthStore"
 import { tonstudioApi } from "../api"
 import type { Song } from "../types"
 import { gripKey, keepSame, record, travel, type Step } from "./history"
+import * as rescue from "./rescue"
 
 const SAVE_DELAY_MS = 2000
 const RETRY_MS = 10_000
@@ -26,6 +27,8 @@ interface StudioState {
   /** Schritte zum Rückgängigmachen und Wiederholen, der nächste steht jeweils am Ende */
   past: Step[]
   future: Step[]
+  /** Nicht gespeicherte Stände dieses Songs aus einem abgebrochenen Fenster, der neueste zuerst */
+  rescued: rescue.Rescued[]
   /**
    * Die einzige Tür für Änderungen am Song. `fn` liefert einen neuen Song und lässt den alten unverändert.
    * `label` benennt den Schritt (Text `step_…`). Mit demselben `merge` bleibt es im selben Handgriff ein Schritt.
@@ -47,6 +50,13 @@ interface StudioState {
   discard(): Promise<void>
   /** Legt den eigenen Stand als neuen Song an und öffnet ihn. */
   saveAsNew(title: string): Promise<void>
+  /**
+   * Übernimmt den ersten Stand aus `rescued` als Änderung und speichert. Gibt es auf dem Server inzwischen etwas Neueres,
+   * endet das im Konflikt. `false`: Am offenen Song ist noch etwas ungespeichert.
+   */
+  takeRescued(): Promise<boolean>
+  /** Löscht den ersten Stand aus `rescued`. */
+  dropRescued(): void
 }
 
 type Failure = Error & { status?: number }
@@ -76,19 +86,21 @@ function schedule(ms: number): void {
   timer = setTimeout(() => void useStudio.getState().flush(), ms)
 }
 
-function show(projectId: string, song: Song | null): void {
+function show(projectId: string, song: Song | null, rescued: rescue.Rescued[] = []): void {
   clearTimeout(timer)
   turn++
   owner = currentUser()
-  useStudio.setState({ ...EMPTY, ...NO_STEPS, projectId, song })
+  rescue.begin(owner, projectId, song)
+  useStudio.setState({ ...EMPTY, ...NO_STEPS, projectId, song, rescued })
 }
 
 /** Übernimmt einen geänderten Song und merkt ihn zum Speichern vor. */
-function put(next: Partial<StudioState>): void {
+function put(next: Partial<StudioState> & { song: Song }): void {
   const { status } = useStudio.getState()
   const halted = status === "conflict" || status === "gone"
   useStudio.setState({ ...next, ...(halted || status === "saving" ? {} : { status: "dirty", error: "" }) })
   if (!halted) schedule(SAVE_DELAY_MS)
+  rescue.keep(next.song)
 }
 
 async function save(): Promise<void> {
@@ -100,9 +112,15 @@ async function save(): Promise<void> {
     const saved = await tonstudioApi.saveSong(projectId, sent)
     if (mine !== turn) return
     const now = useStudio.getState().song
-    if (now === sent || !now) useStudio.setState({ song: keepSame(sent, saved), status: "saved" })
-    // Während des Speicherns ging die Arbeit weiter: nur die Version übernehmen
-    else useStudio.setState({ song: { ...now, version: saved.version, updated_at: saved.updated_at }, status: "dirty" })
+    if (now === sent || !now) {
+      useStudio.setState({ song: keepSame(sent, saved), status: "saved" })
+      rescue.drop()
+    } else {
+      // Während des Speicherns ging die Arbeit weiter: nur die Version übernehmen
+      const song = { ...now, version: saved.version, updated_at: saved.updated_at }
+      useStudio.setState({ song, status: "dirty" })
+      rescue.keep(song)
+    }
   } catch (e) {
     if (mine !== turn) return
     const { status, message } = e as Failure
@@ -120,6 +138,7 @@ async function save(): Promise<void> {
 export const useStudio = create<StudioState>()((set, get) => ({
   ...EMPTY,
   ...NO_STEPS,
+  rescued: [],
 
   change(label, fn, merge) {
     const { song, past } = get()
@@ -158,11 +177,13 @@ export const useStudio = create<StudioState>()((set, get) => ({
 
   async open(projectId, songId) {
     const mine = ++wish
+    const user = currentUser()
     if (!(await get().flush())) return false
     const song = await tonstudioApi.getSong(projectId, songId)
-    // Inzwischen etwas anderes geöffnet oder am alten Song weitergearbeitet
-    if (mine !== wish || !(await get().flush())) return false
-    show(projectId, song)
+    const rescued = await rescue.find(user, projectId, song)
+    // Inzwischen etwas anderes geöffnet, am alten Song weitergearbeitet oder jemand anderes angemeldet
+    if (mine !== wish || !(await get().flush()) || user !== currentUser()) return false
+    show(projectId, song, rescued)
     return true
   },
 
@@ -196,14 +217,37 @@ export const useStudio = create<StudioState>()((set, get) => ({
   async discard() {
     const { projectId, song, status } = get()
     if (!song) return
-    if (status === "gone") return show("", null)
-    show(projectId, await tonstudioApi.getSong(projectId, song.id))
+    const fresh = status === "gone" ? null : await tonstudioApi.getSong(projectId, song.id)
+    rescue.drop()
+    show(fresh ? projectId : "", fresh, fresh ? get().rescued : [])
   },
 
   async saveAsNew(title) {
     const { projectId, song } = get()
     if (!song) return
-    show(projectId, await tonstudioApi.importSong(projectId, { ...song, title }))
+    const copy = await tonstudioApi.importSong(projectId, { ...song, title })
+    rescue.drop()
+    show(projectId, copy)
+  },
+
+  async takeRescued() {
+    const [found] = get().rescued
+    if (!found) return true
+    // Erst den offenen Song sichern: Der Stand ersetzt ihn ganz
+    if (!(await get().flush()) || get().rescued[0] !== found) return false
+    set({ rescued: get().rescued.slice(1) })
+    rescue.replace(found.key)
+    // Mit der Version, auf der er beruht: Hat sich der Song seitdem geändert, lehnt der Server ab (409).
+    get().change("rescue", () => found.song)
+    await get().flush()
+    return true
+  },
+
+  dropRescued() {
+    const [found, ...rest] = get().rescued
+    if (!found) return
+    rescue.forget(found.key)
+    set({ rescued: rest })
   },
 }))
 
@@ -211,10 +255,14 @@ export const useStudio = create<StudioState>()((set, get) => ({
 // Hintergrund ohne Nachfrage, deshalb wird beim Verstecken gleich gespeichert.
 if (typeof window !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") void useStudio.getState().flush()
+    if (document.visibilityState !== "hidden") return
+    rescue.writeNow()
+    void useStudio.getState().flush()
   })
+  window.addEventListener("pagehide", rescue.writeNow)
   window.addEventListener("beforeunload", (e) => {
     if (!hasUnsaved()) return
+    rescue.writeNow()
     void useStudio.getState().flush()
     e.preventDefault()
   })

@@ -1,0 +1,189 @@
+// Notfall-Stand: entsteht mit jeder Änderung, verschwindet nach dem Speichern, gehört einem Nutzer, überschreibt nie still.
+import { beforeEach, expect, it, vi } from "vitest"
+
+const { get, put, post, auth, lager } = vi.hoisted(() => ({
+  get: vi.fn(), put: vi.fn(), post: vi.fn(), auth: { username: "a" as string | null, token: "" },
+  lager: { rows: new Map<string, { key: string[]; at: number; body: string }>(), kaputt: false, haengt: false },
+}))
+vi.mock("@/shared/api-client", () => ({ api: { get, put, post } }))
+vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => auth } }))
+vi.mock("./rescueDb", () => {
+  const id = (k: string[]) => JSON.stringify(k)
+  const geht = async () => {
+    if (lager.haengt) await new Promise(() => undefined)
+    if (lager.kaputt) throw new DOMException("voll", "QuotaExceededError")
+  }
+  return {
+    writeRow: async (row: { key: string[]; at: number; body: string }, alt: string[][]) => {
+      await geht()
+      lager.rows.set(id(row.key), row)
+      for (const k of alt) lager.rows.delete(id(k))
+    },
+    removeRows: async (keys: string[][]) => { await geht(); for (const k of keys) lager.rows.delete(id(k)) },
+    readRows: async (...wo: string[]) => { await geht(); return [...lager.rows.values()].filter((r) => wo.every((x, i) => r.key[i] === x)) },
+    removeOlder: async () => { await geht() },
+  }
+})
+
+import type { Song } from "../types"
+import { isSong } from "./songCheck"
+import { dropForeignSong, useStudio } from "./store"
+
+const lied = (version = 1, title = "Alt", id = "s1"): Song => ({
+  format: "hydrahive.song", format_version: 2, id, version, title, ppq: 480, bpm: 120, time_signature: "4/4",
+  tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], key: null, chords: [], sections: [],
+  patterns: { p1: { name: "", kind: "notes", length: 1920, grid: { steps: 16, swing: 0 }, notes: [[0, 480, 60, 100]], events: [[0, "cc", 7, 100]] } },
+  tracks: [{
+    id: "t1", kind: "midi", name: "Bass", role: "bass", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {},
+    automation: [], instrument: { soundfont: "builtin", bank: 0, program: 0, drums: false, drum_map: "gm" }, transpose: 0,
+    velocity_offset: 0, delay_ms: 0, parts: [{ id: "b1", pattern_id: "p1", tick_start: 0, length: 1920, offset: 0, mute: false }],
+  }],
+  master: { gain_db: 0, loudness_lufs: -14 }, lyrics: { ref: null }, score: { ref: null }, created_at: "", updated_at: "",
+})
+const s = () => useStudio.getState()
+const titel = (title: string) => s().change("title", (x) => ({ ...x, title }))
+const fehler = (status: number) => Object.assign(new Error("Fehler"), { status })
+const liegt = () => [...lager.rows.values()].map((r) => (JSON.parse(r.body) as Song).title)
+/** Stand eines abgestürzten Fensters */
+function verwaist(body: string, at = 1000, user = "a", fenster = "tot") {
+  const key = [user, "p1", "s1", `${fenster}.1`]
+  lager.rows.set(JSON.stringify(key), { key, at, body })
+}
+const offen = () => s().rescued.map((r) => r.song.title)
+
+beforeEach(async () => {
+  vi.useFakeTimers()
+  vi.resetAllMocks()
+  auth.username = "a"
+  Object.assign(lager, { kaputt: false, haengt: false })
+  get.mockImplementation(async () => lied())
+  put.mockImplementation(async (_: string, { expected_version: _v, ...body }: Song & { expected_version: number }) => ({ ...body, version: body.version + 1 }))
+  useStudio.setState({ status: "saved", song: null })
+  await s().adopt("p1", lied())
+  lager.rows.clear()
+  await vi.advanceTimersByTimeAsync(60_000)
+})
+
+it("liegt kurz nach der Änderung im Browser und verschwindet nach dem Speichern", async () => {
+  titel("Neu")
+  await vi.advanceTimersByTimeAsync(10)
+  expect(liegt()).toEqual(["Neu"])
+  expect(put).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(s().status).toBe("saved")
+  expect(liegt()).toEqual([])
+})
+
+it("viele Änderungen hintereinander: wenige Schreibvorgänge, der letzte Stand zählt", async () => {
+  const setzen = vi.spyOn(lager.rows, "set")
+  for (let i = 0; i < 60; i++) {
+    titel(`Zug ${i}`)
+    await vi.advanceTimersByTimeAsync(16)
+  }
+  expect(setzen.mock.calls.length).toBeLessThanOrEqual(5)
+  await vi.advanceTimersByTimeAsync(400)
+  expect(liegt()).toEqual(["Zug 59"])
+  setzen.mockRestore()
+})
+
+it("bleibt ohne Verbindung und bei einem Konflikt liegen, auch mit späteren Änderungen", async () => {
+  put.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockRejectedValue(fehler(409))
+  titel("Eins")
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(s().status).toBe("error")
+  expect(liegt()).toEqual(["Eins"])
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(s().status).toBe("conflict")
+  titel("Zwei")
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(liegt()).toEqual(["Zwei"])
+  await s().discard()
+  expect(liegt()).toEqual([])
+})
+
+it("Übernehmen speichert den Stand und räumt ihn weg, Rückgängig führt zurück", async () => {
+  verwaist(JSON.stringify(lied(1, "Gerettet")))
+  await s().open("p1", "s1")
+  expect(s()).toMatchObject({ status: "saved", song: { title: "Alt" }, rescued: [{ at: 1000 }] })
+  expect(await s().takeRescued()).toBe(true)
+  expect(put.mock.calls[0][1]).toMatchObject({ title: "Gerettet", expected_version: 1 })
+  expect(s()).toMatchObject({ status: "saved", song: { title: "Gerettet", version: 2 }, rescued: [] })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(liegt()).toEqual([])
+  s().undo()
+  expect(s().song).toMatchObject({ title: "Alt", version: 2 })
+})
+
+it("Verwerfen löscht nur den gezeigten Stand, der neueste kommt zuerst", async () => {
+  verwaist(JSON.stringify(lied(1, "Älter")), 1000, "a", "x")
+  verwaist(JSON.stringify(lied(1, "Neuer")), 2000, "a", "y")
+  await s().open("p1", "s1")
+  expect(offen()).toEqual(["Neuer", "Älter"])
+  s().dropRescued()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(offen()).toEqual(["Älter"])
+  expect(liegt()).toEqual(["Älter"])
+  expect(put).not.toHaveBeenCalled()
+})
+
+it("Song inzwischen woanders geändert: Übernehmen schickt die alte Version und endet im Konflikt", async () => {
+  verwaist(JSON.stringify(lied(1, "Gerettet")))
+  get.mockImplementation(async () => lied(4, "Fremd"))
+  put.mockRejectedValue(fehler(409))
+  await s().open("p1", "s1")
+  await s().takeRescued()
+  expect(put.mock.calls[0][1]).toMatchObject({ expected_version: 1 })
+  expect(s()).toMatchObject({ status: "conflict", song: { title: "Gerettet" } })
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(liegt()).toEqual(["Gerettet"])          // auch ein Absturz jetzt verliert nichts
+})
+
+it("hat der Server den Inhalt schon, fragt niemand", async () => {
+  verwaist(JSON.stringify(lied(1, "Alt")))
+  get.mockImplementation(async () => lied(2, "Alt"))
+  await s().open("p1", "s1")
+  expect(offen()).toEqual([])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(liegt()).toEqual([])
+})
+
+it("anderer Nutzer sieht ihn nicht, der Besitzer findet ihn wieder", async () => {
+  titel("Geheim")
+  auth.username = "b"
+  dropForeignSong()
+  await s().open("p1", "s1")
+  expect(offen()).toEqual([])
+  titel("Von B")
+  await s().flush()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(liegt()).toEqual(["Geheim"])
+  expect(put.mock.calls.map(([, body]) => (body as Song).title)).toEqual(["Von B"])
+  auth.username = "a"
+  dropForeignSong()
+  await s().open("p1", "s1")
+  expect(offen()).toEqual(["Geheim"])
+})
+
+it("kaputte Stände werden verworfen", async () => {
+  const ohne = { ...lied(1, "X"), tracks: undefined }
+  const falscheNote = lied(1, "X")
+  falscheNote.patterns.p1.notes = [[0, 480, 999, 100]]
+  const ohnePattern = { ...lied(1, "X"), patterns: {} }
+  const alle = ["{", "null", "[]", JSON.stringify(ohne), JSON.stringify(falscheNote), JSON.stringify(ohnePattern), JSON.stringify(lied(1, "X", "s2"))]
+  alle.forEach((body, i) => verwaist(body, i, "a", `f${i}`))
+  await s().open("p1", "s1")
+  expect(offen()).toEqual([])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lager.rows.size).toBe(0)
+  expect(isSong(lied())).toBe(true)
+})
+
+it.each(["kaputt", "haengt"] as const)("Browserspeicher %s: Öffnen, Ändern und Speichern gehen weiter", async (wie) => {
+  lager[wie] = true
+  const auf = s().open("p1", "s1")
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(await auf).toBe(true)
+  titel("Neu")
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(s()).toMatchObject({ status: "saved", song: { title: "Neu" } })
+})
