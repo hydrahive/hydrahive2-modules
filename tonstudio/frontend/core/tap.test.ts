@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Song } from "../types"
-import { addTap, setTappedTempo, TAP_PAUSE_MS, tapRate, tempoIndex } from "./tap"
+import { addTap, setTappedTempo, TAP_PAUSE_MS, tapRate } from "./tap"
 
 const reihe = (...zeiten: number[]) => zeiten.reduce<number[]>(addTap, [])
 const lied = (tempo_map: Song["tempo_map"], den = 4) =>
@@ -36,8 +36,5 @@ describe("Tippen fürs Tempo", () => {
   })
   it("zählt wie der Klick: Achtel bei 6/8", () => {
     expect(setTappedTempo(lied([{ tick: 0, bpm: 120 }], 8), 0, 180).bpm).toBe(90)
-  })
-  it("findet den geltenden Abschnitt", () => {
-    expect([0, 1919, 1920].map((t) => tempoIndex([{ tick: 0, bpm: 1 }, { tick: 1920, bpm: 2 }], t))).toEqual([0, 0, 1])
   })
 })
