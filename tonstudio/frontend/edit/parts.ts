@@ -13,14 +13,14 @@ export interface Shift {
   tracks?: number
 }
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value)) || 0      // nie −0
-const whole = (value: number) => (Number.isFinite(value) ? Math.round(value) : 0)
-const wrap = (tick: number, length: number) => ((tick % length) + length) % length
-const endOf = (part: Part) => part.tick_start + part.length
-const isMidi = (t: Song["tracks"][number]): t is MidiTrack => t.kind === "midi"
+export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value)) || 0      // nie −0
+export const whole = (value: number) => (Number.isFinite(value) ? Math.round(value) : 0)
+export const wrap = (tick: number, length: number) => ((tick % length) + length) % length
+export const endOf = (part: Part) => part.tick_start + part.length
+export const isMidi = (t: Song["tracks"][number]): t is MidiTrack => t.kind === "midi"
 
 /** Neue IDs „b7“, „b8“ … hinter der höchsten vorhandenen */
-function freshIds(prefix: "b" | "p", taken: string[]): () => string {
+export function freshIds(prefix: string, taken: string[]): () => string {
   const form = new RegExp(`^${prefix}(\\d{1,12})$`)
   let last = taken.reduce((max, id) => Math.max(max, Number(form.exec(id)?.[1] ?? 0)), 0)
   return () => `${prefix}${++last}`
