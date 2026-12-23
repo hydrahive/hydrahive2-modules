@@ -61,7 +61,7 @@ export function isSong(v: unknown): v is Song {
   const { patterns, master, lyrics, score } = v
   return text(v.id) && int(v.version, 1, Number.MAX_SAFE_INTEGER) && text(v.title) && v.title !== ""
     && text(v.created_at) && text(v.updated_at) && num(v.bpm, 0, 400) && text(v.time_signature) && textOrNull(v.key)
-    && map(v.tempo_map, (x) => num(x.bpm, Number.MIN_VALUE, 400))
+    && map(v.tempo_map, (x) => num(x.bpm, Number.MIN_VALUE, 400) && (x.ramp === undefined || x.ramp === true))
     && map(v.signature_map, (x) => int(x.num, 1, 99) && [1, 2, 4, 8, 16, 32, 64].includes(x.den as number))
     && bags(v.chords, (x) => tick(x.tick) && text(x.name))
     && bags(v.sections, section)

@@ -21,7 +21,7 @@ const DENOMINATORS = [1, 2, 4, 8, 16, 32, 64]
 /** Sekunden: Weniger ist Rechenungenauigkeit, der Clip bleibt dann dasselbe Objekt. */
 const SAME_TIME = 1e-9
 /** Sekunden: So nah liegen geschnittene Clips aneinander, wie in arrange.ts */
-const SEAM = 1e-6
+const SEAM = 1e-4
 
 function withTempo(song: Song, tempo_map: TempoPoint[]): Song {
   if (tempo_map === song.tempo_map) return song
