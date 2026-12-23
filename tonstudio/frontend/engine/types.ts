@@ -1,3 +1,4 @@
+import type { TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
 
 export interface EngineTrack {
@@ -23,9 +24,10 @@ export interface StudioEngine {
    * Lautstärke, Panorama, Stumm und Solo wirken sofort, auch wenn noch eine Klangbank lädt. Bei mehreren Aufrufen
    * hintereinander gilt der letzte, überholte werden übersprungen. Fehlt eine Klangbank, werden trotzdem alle Spuren
    * gesetzt (mit Ersatzklang) und danach der Fehler gemeldet.
+   * Mit `events` sind danach auch alle Klänge entpackt, die diese Noten brauchen. Ohne gelten die zuletzt genannten.
    * `true`: Klänge wurden neu gesetzt. Wer gerade spielt, muss den Reglerstand der Spuren neu senden.
    */
-  setTracks(tracks: EngineTrack[]): Promise<boolean>
+  setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[]): Promise<boolean>
   noteOn(trackId: string, pitch: number, velocity: number, time?: number): void
   noteOff(trackId: string, pitch: number, time?: number): void
   /** Der Tick im Ereignis wird nicht beachtet, es zählt `time`. */

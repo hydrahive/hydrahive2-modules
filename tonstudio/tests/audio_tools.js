@@ -11,14 +11,38 @@ export const loadBank = async (id) => {
   throw new Error("gibt es nicht")
 }
 
+const PROBE_HZ = 997
+function lost(blocks, rate) {
+  const c = 2 * Math.cos((2 * Math.PI * PROBE_HZ) / rate), [first, last] = [blocks[0], blocks.at(-1)]
+  const count = Math.abs((last.frame - first.frame) / first.left.length + 1 - blocks.length)
+  let breaks = 0
+  // Die ersten Blöcke auslassen: Dort setzt der Prüfton erst ein
+  for (let i = 60; i < blocks.length; i++) {
+    const a = blocks[i - 1].probe, b = blocks[i].probe, k = a?.length
+    if (!a || !b || Math.abs(b[0] - (c * a[k - 1] - a[k - 2])) > 1e-3 || Math.abs(b[1] - (c * b[0] - a[k - 1])) > 1e-3) breaks++
+  }
+  return Math.max(count, breaks)
+}
+
 /** Zeichnet alles auf, was der Motor ausgibt. */
 export async function recorder(ctx, source) {
   await ctx.audioWorklet.addModule("/recorder.js")
-  const node = new AudioWorkletNode(ctx, "recorder", { numberOfOutputs: 1, channelCount: 2, channelCountMode: "explicit" })
+  const node = new AudioWorkletNode(ctx, "recorder", { numberOfInputs: 2, numberOfOutputs: 1, channelCount: 2, channelCountMode: "explicit" })
   const blocks = []
   node.port.onmessage = (e) => blocks.push(e.data)
   source.connect(node).connect(ctx.destination)
+  // Prüfton auf eigenem Eingang, nicht hörbar: Fehlt ein Block, passt der Sinus an der Nahtstelle nicht mehr
+  const tone = new OscillatorNode(ctx, { frequency: PROBE_HZ })
+  tone.connect(node, 0, 1)
+  tone.start()
   return {
+    /**
+     * Fehlende Stücke der Aufnahme. Der Zeitstempel allein genügt nicht: Chromium stempelt selten einen Block um eine
+     * Blocklänge zu früh, obwohl Blockzahl und Prüfton lückenlos sind.
+     */
+    missing: () => lost(blocks, ctx.sampleRate),
+    /** Gegenprobe: dieselbe Zählung, nachdem mitten in der Aufnahme `n` Blöcke entfernt wurden */
+    missingWithout: (n) => lost(blocks.toSpliced(blocks.length >> 1, n), ctx.sampleRate),
     /** Ausschnitt ab einer Uhrzeit des Kontexts */
     cut(from, seconds) {
       const first = Math.round(from * ctx.sampleRate), length = Math.round(seconds * ctx.sampleRate)

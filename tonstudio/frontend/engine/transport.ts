@@ -55,7 +55,7 @@ export class Transport {
     const events = this.events = this.cache.read(song)
     const ids = new Set(events.tracks.map((t) => t.trackId))
     for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
-    const ready: Promise<void> = this.engine.setTracks(songTracks(song)).then(
+    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks).then(
       (switched) => this.settled(ready, ids, switched),
       (error: unknown) => {
         this.settled(ready, ids, true)

@@ -5,7 +5,7 @@ import type { EngineTrack, StudioEngine } from "./types"
 
 const clockwork = vi.hoisted(() => ({ tick: () => undefined as void }))
 vi.mock("./ticker", () => ({
-  intervalTicker: () => ({
+  workerTicker: () => ({
     start: (t: () => void) => { clockwork.tick = t },
     stop: () => { clockwork.tick = () => undefined },
     dispose: () => undefined,

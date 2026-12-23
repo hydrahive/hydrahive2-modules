@@ -4,7 +4,7 @@ import { stateAt } from "../core/chase"
 import type { TrackEvents } from "../core/flatten"
 import { tempoClock, type TempoClock } from "../core/time"
 import { Lane, type LaneInput, type Output } from "./lane"
-import { intervalTicker, type Ticker } from "./ticker"
+import { workerTicker, type Ticker } from "./ticker"
 import { convert, secondIn, Timeline, type Loop } from "./timeline"
 import type { StudioEngine } from "./types"
 
@@ -47,7 +47,7 @@ export class Scheduler {
   /** Spätester Zeitpunkt, für den schon etwas gesendet ist */
   private plannedUntil = 0
 
-  constructor(ctx: BaseAudioContext, engine: StudioEngine, hooks: SchedulerHooks = {}, ticker: Ticker = intervalTicker()) {
+  constructor(ctx: BaseAudioContext, engine: StudioEngine, hooks: SchedulerHooks = {}, ticker: Ticker = workerTicker()) {
     this.ctx = ctx
     this.engine = engine
     this.hooks = hooks
