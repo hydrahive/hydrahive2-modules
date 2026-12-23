@@ -14,6 +14,8 @@ from pydantic import (
     BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
     model_validator)
 
+from .song_model_pad import Pad
+
 PPQ = 480
 MAX_TICK = 1_000_000_000          # rund 290 Stunden bei 120 BPM; hält Rechnungen im Browser exakt
 
@@ -175,10 +177,10 @@ class TrackBase(BaseModel):
 
     @model_serializer(mode="wrap")
     def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """``group``, ``frozen`` und ``slots`` fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen
-        solchen Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
+        """Diese Felder fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen solchen
+        Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
         out = handler(self)
-        for field in ("group", "frozen", "slots"):
+        for field in ("group", "frozen", "slots", "pads"):
             if not out.get(field):
                 out.pop(field, None)
         return out
@@ -196,6 +198,8 @@ class MidiTrack(TrackBase):
     frozen: StrictBool = False
     # Platz → Pattern-ID. Ein Platz hält sein Pattern im Song, auch wenn kein Block es benutzt
     slots: FastDict[SlotName, Id] = Field(default_factory=dict)
+    # Tonhöhe im Pattern (ohne ``transpose``) → eigenes Sample
+    pads: FastDict[RowName, Pad] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod

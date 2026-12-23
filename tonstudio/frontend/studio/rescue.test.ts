@@ -223,6 +223,29 @@ it("prüft die Pattern-Plätze wie der Server", () => {
   }
 })
 
+it("prüft eigene Samples wie der Server", () => {
+  const mit = (pads: unknown) => {
+    const spur = {
+      id: "t", name: "", role: "drums", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "midi",
+      instrument: { soundfont: "builtin", bank: 0, program: 0, drums: true, drum_map: "gm" }, transpose: 0, velocity_offset: 0, delay_ms: 0, parts: [], pads,
+    }
+    return isSong({ ...lied(), tracks: [spur] })
+  }
+  const pad = { source_rel: "tonstudio/clips/a.wav", start_s: 0, end_s: null, tune: 0, gain_db: 0, pan: 0, choke: 0 }
+  const alle = Object.fromEntries(Array.from({ length: 128 }, (_, i) => [String(i), pad]))
+  for (const pads of [undefined, {}, alle]) expect(mit(pads)).toBe(true)
+  for (const x of [{ start_s: 1, end_s: 1.5 }, { tune: -24 }, { tune: 23.5 }, { gain_db: -60 }, { gain_db: 24 }, { pan: -1 }, { pan: 1 }, { choke: 8 }]) {
+    expect(mit({ 36: { ...pad, ...x } }), JSON.stringify(x)).toBe(true)
+  }
+  for (const name of ["128", "-1", "036", "00", "36 ", "36\n", "1.5", "", "kick"]) expect(mit({ [name]: pad }), name).toBe(false)
+  const falsch = [
+    { source_rel: "" }, { source_rel: null }, { start_s: -1 }, { start_s: null }, { end_s: 0 }, { start_s: 2, end_s: 1 }, { end_s: undefined }, { tune: 24.1 },
+    { gain_db: 25 }, { pan: 1.1 }, { choke: 9 }, { choke: 0.5 }, { choke: undefined }, ...["start_s", "end_s", "tune", "gain_db", "pan", "choke"].flatMap((k) => [{ [k]: NaN }, { [k]: Infinity }, { [k]: "1" }]),
+  ]
+  for (const x of falsch) expect(mit({ 36: { ...pad, ...x } }), Object.entries(x).join()).toBe(false)
+  for (const pads of [null, [], "36", true, { 36: null }, { 36: [pad] }]) expect(mit(pads), JSON.stringify(pads)).toBe(false)
+})
+
 it("prüft Gruppen: vorhanden, einmalig, Spuren beieinander", () => {
   const spur = (id: string, group?: string) => ({
     id, name: id, role: "full", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], kind: "audio", clips: [], ...(group && { group }),

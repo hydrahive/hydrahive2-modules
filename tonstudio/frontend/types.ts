@@ -110,6 +110,20 @@ export interface AudioTrack extends TrackBase {
 /** Pattern-Platz einer MIDI-Spur, alle stehen in `SLOTS` (edit/limits.ts). */
 export type SlotName = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H"
 
+/** Eigenes Sample aus der Bibliothek statt des Klangs einer Tonhöhe */
+export interface Pad {
+  source_rel: string
+  /** Ausschnitt der Datei in Sekunden, `null`: bis zum Schluss */
+  start_s: number
+  end_s: number | null
+  /** Halbtöne, auch Bruchteile */
+  tune: number
+  gain_db: number
+  pan: number
+  /** 0: keine, sonst Gruppe 1 bis 8, deren Pads sich gegenseitig abschneiden */
+  choke: number
+}
+
 export interface MidiTrack extends TrackBase {
   kind: "midi"
   instrument: Instrument
@@ -121,6 +135,8 @@ export interface MidiTrack extends TrackBase {
   frozen?: true
   /** Platz → Pattern-ID. Ein Platz hält sein Pattern im Song, auch ohne Block. Ohne Plätze fehlt das Feld. */
   slots?: Partial<Record<SlotName, string>>
+  /** Tonhöhe im Pattern als Text („36“, ohne `transpose`) → Sample. Ohne Pads fehlt das Feld. */
+  pads?: Partial<Record<string, Pad>>
 }
 
 export type Track = AudioTrack | MidiTrack
