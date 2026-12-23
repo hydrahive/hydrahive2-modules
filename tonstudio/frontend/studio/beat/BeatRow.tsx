@@ -21,6 +21,8 @@ interface RowProps {
   swing: number | undefined
   /** Schweigt: stumm, oder eine andere Zeile steht auf Solo */
   quiet: boolean
+  /** Ihre Werte stehen in der Leiste darunter. */
+  chosen: boolean
   onSound: (pitch: number) => void
   onSwing: (spot: SwingSpot) => void
 }
@@ -29,18 +31,18 @@ const toggle = `h-5 shrink-0 rounded-[4px] border text-[10px] font-black ${focus
 const off = "border-[rgb(var(--hh-s-rand,42_54_75))] text-[#9aa7bc] hover:text-[#e8eef8]"
 
 /** Nur Texte, Zahlen und Schalter als Eigenschaften: So zeichnet React beim Malen allein die Zeile, die sich ändert. */
-export const BeatRow = memo(function BeatRow({ patternId, pitch, name, color, steps, cells, marks, mute, solo, swing, quiet, onSound, onSwing }: RowProps) {
+export const BeatRow = memo(function BeatRow({ patternId, pitch, name, color, steps, cells, marks, mute, solo, swing, quiet, chosen, onSound, onSwing }: RowProps) {
   const { t } = useTranslation("tonstudio")
   const lines = useMemo(() => JSON.parse(marks) as Mark[], [marks])
   const percent = swing === undefined ? null : Math.round(swing * 100)
   const swingName = percent === null ? t("beat_row_swing_grid", { name }) : t("beat_row_swing_own", { name, percent })
   return (
-    <div role="row" data-pitch={pitch} data-quiet={quiet || undefined} className="flex border-b border-[rgb(var(--hh-s-box,23_32_48))]" style={{ height: ROW_PX }}>
-      <div className="sticky left-0 z-[2] flex shrink-0 items-center bg-[rgb(var(--hh-s-box,23_32_48))]" style={{ width: NAME_PX }}>
+    <div role="row" aria-current={chosen || undefined} data-pitch={pitch} data-quiet={quiet || undefined} className="flex border-b border-[rgb(var(--hh-s-box,23_32_48))]" style={{ height: ROW_PX }}>
+      <div className={`sticky left-0 z-[2] flex shrink-0 items-center bg-[rgb(var(--hh-s-box,23_32_48))] ${chosen ? "shadow-[inset_3px_0_0_#69d7ff]" : ""}`} style={{ width: NAME_PX }}>
         <div role="rowheader" className="h-full min-w-0 flex-1">
           <button
             type="button" title={quiet && !mute ? `${t("beat_listen", { name })} (${t("quiet_solo")})` : t("beat_listen", { name })} onClick={() => onSound(pitch)}
-            className={`block h-full w-full truncate px-2 text-left text-xs font-bold hover:bg-[#69d7ff]/15 ${quiet ? "text-[#9aa7bc] opacity-60" : "text-[#e8eef8]"} ${focus}`}
+            className={`block h-full w-full truncate px-2 text-left text-xs font-bold hover:bg-[#69d7ff]/15 ${quiet ? "text-[#9aa7bc] opacity-60" : chosen ? "text-[#c8f2ff]" : "text-[#e8eef8]"} ${focus}`}
           >{name}</button>
         </div>
         <div role="gridcell" className="flex shrink-0 gap-0.5 pr-1">

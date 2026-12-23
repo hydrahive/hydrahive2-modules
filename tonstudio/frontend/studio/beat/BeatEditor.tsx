@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { stepTicks } from "../../edit/beat"
@@ -6,16 +6,17 @@ import { VELOCITY, type Roll } from "../piano/roll"
 import { useRoll } from "../piano/useRoll"
 import { audition, position, usePlayer } from "../player"
 import { BeatStroke, keepRow, rowsId, useBeatRows, type CellAt } from "./beatActions"
+import { BeatLane } from "./BeatLane"
 import { BeatRow } from "./BeatRow"
-import { focus, LINES, NAME_PX, ROW_PX } from "./beatLook"
+import { CELL_MIN_PX, focus, HEAD_PX, LANE_PX, LINES, NAME_PX, ROW_PX } from "./beatLook"
 import { moreRows, quietRows, readCells, rowCells, rowsOf, stepMarks, type Mark } from "./beatModel"
 import { BeatTools } from "./BeatTools"
 import { rowName } from "./drumNames"
+import { pickRow, useBeatLane } from "./laneStore"
 import { RowSwing, type SwingSpot } from "./RowSwing"
 
-const HEAD_PX = 18
-/** Schmaler wird kein Feld, dann rollt das Raster waagerecht. */
-const CELL_MIN_PX = 14
+/** Kopf, vier Zeilen und die Leiste: Ab dieser Höhe steht sie von selbst offen. */
+const ROOM_PX = HEAD_PX + 4 * ROW_PX + LANE_PX
 const NO_ROWS: readonly number[] = []
 
 /** Beatcomputer des ausgewählten Blocks. `tools`: Platz für die Kopfzeile neben den Reitern */
@@ -63,6 +64,11 @@ function BeatGrid({ roll }: { roll: Roll }) {
   const trackId = track.id
   useLamp(lamp, roll)
   const sound = useCallback((pitch: number) => void audition(trackId, pitch, VELOCITY), [trackId])
+  const pickName = useCallback((pitch: number) => { pickRow(pitch); sound(pitch) }, [sound])
+  const wanted = useBeatLane((s) => s.pitch)
+  const chosen = wanted !== null && rows.includes(wanted) ? wanted : rows[0]
+  const roomy = useRoomy(root)
+  const laneOpen = useBeatLane((s) => s.open) ?? roomy
 
   /** Feld unter dem Zeiger, außerhalb das nächste */
   function cellAt(e: { clientX: number; clientY: number }): CellAt {
@@ -75,6 +81,7 @@ function BeatGrid({ roll }: { roll: Roll }) {
   }
   function begin(next: BeatStroke, at: CellAt) {
     stroke.current = next
+    pickRow(at.pitch)
     next.to(at, rows)
     // Bei laufender Wiedergabe hört man die Note ohnehin an ihrer Stelle.
     if (next.fills && usePlayer.getState().state !== "playing") sound(at.pitch)
@@ -100,7 +107,7 @@ function BeatGrid({ roll }: { roll: Roll }) {
   const width = { minWidth: NAME_PX + steps * CELL_MIN_PX }
   return (
     // Ein Klick auf ein Feld gibt dem Raster den Fokus: Entf löscht dann nicht den Block auf der Zeitachse.
-    <div ref={root} data-beat tabIndex={-1} className="min-h-0 flex-1 select-none overflow-auto bg-[rgb(var(--hh-s-tief,13_20_32))] outline-none" style={{ scrollbarWidth: "thin" }}>
+    <div ref={root} data-beat tabIndex={-1} className="min-h-0 flex-1 select-none overflow-auto bg-[rgb(var(--hh-s-tief,13_20_32))] outline-none" style={{ scrollbarWidth: "thin", scrollPaddingBottom: laneOpen ? LANE_PX : ROW_PX }}>
       <div role="grid" aria-label={t("beat_grid", { name: pattern.name || t("piano_unnamed"), count: steps })} className="relative" style={width}>
         <div role="row" className="sticky top-0 z-[3] flex bg-[rgb(var(--hh-s-kopf,31_42_61))] text-[10px] text-[#9aa7bc]" style={{ height: HEAD_PX }}>
           <div role="columnheader" aria-label={t("beat_rows")} className="sticky left-0 z-[1] shrink-0 bg-[rgb(var(--hh-s-kopf,31_42_61))]" style={{ width: NAME_PX }} />
@@ -119,7 +126,7 @@ function BeatGrid({ roll }: { roll: Roll }) {
             return (
               <BeatRow
                 key={pitch} patternId={patternId} pitch={pitch} name={rowName(pitch, drums, i18n.language)} color={color} steps={steps} cells={cells.get(pitch) ?? ""} marks={marks}
-                mute={own?.mute ?? false} solo={own?.solo ?? false} swing={own?.swing} quiet={quiet(pitch)} onSound={sound} onSwing={setSwingAt}
+                mute={own?.mute ?? false} solo={own?.solo ?? false} swing={own?.swing} quiet={quiet(pitch)} chosen={pitch === chosen} onSound={pickName} onSwing={setSwingAt}
               />
             )
           })}
@@ -131,6 +138,7 @@ function BeatGrid({ roll }: { roll: Roll }) {
         onChange={(e) => {
           const pitch = Number(e.target.value)
           keepRow(patternId, pitch)
+          pickRow(pitch)
           sound(pitch)
           requestAnimationFrame(() => root.current?.querySelector(`[data-pitch="${pitch}"]`)?.scrollIntoView({ block: "nearest", inline: "start" }))
         }}
@@ -139,11 +147,26 @@ function BeatGrid({ roll }: { roll: Roll }) {
         <option value="" disabled>{`+ ${t("beat_row_add")}`}</option>
         {moreRows(rows, drums).map((pitch) => <option key={pitch} value={pitch}>{rowName(pitch, drums, i18n.language)}</option>)}
       </select>
+      <BeatLane patternId={patternId} pattern={pattern} pitch={chosen} name={rowName(chosen, drums, i18n.language)} color={color} heads={heads} open={laneOpen} />
       {swingAt?.patternId === patternId && (
         <RowSwing key={swingAt.pitch} spot={swingAt} name={rowName(swingAt.pitch, drums, i18n.language)} own={pattern.grid.rows?.[swingAt.pitch]?.swing} grid={pattern.grid.swing} onClose={() => setSwingAt(null)} />
       )}
     </div>
   )
+}
+
+/** Ist im Editor Platz für vier Zeilen und die offene Leiste? */
+function useRoomy(root: { current: HTMLDivElement | null }): boolean {
+  const [roomy, setRoomy] = useState(false)
+  useLayoutEffect(() => {
+    const el = root.current!
+    const measure = () => setRoomy(el.clientHeight >= ROOM_PX)
+    measure()
+    const size = new ResizeObserver(measure)
+    size.observe(el)
+    return () => size.disconnect()
+  }, [root])
+  return roomy
 }
 
 /** Lässt den laufenden Schritt leuchten. Bewegt wird nur ein Element, React zeichnet dabei nichts. */

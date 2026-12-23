@@ -6,6 +6,7 @@ import { editSong } from "../blockActions"
 import { change } from "../piano/noteActions"
 import { VELOCITY } from "../piano/roll"
 import { useStudio } from "../store"
+import { LANE_DEFAULT, withLane, type LaneKind } from "./laneModel"
 
 export interface CellAt {
   step: number
@@ -66,6 +67,65 @@ function paint(pattern: Pattern, cells: readonly CellAt[], fills: boolean) {
     next = { ...next, notes: notes as Pattern["notes"] }
   }
   return { notes: next.notes, chosen: new Set<Pattern["notes"][number]>() }
+}
+
+/**
+ * Ein Strich in der Leiste. Gerechnet wird immer vom Stand vor dem Strich aus: So behalten mehrere Noten in einem Feld ihr
+ * Verhältnis, auch wenn die Maus zwischendurch ganz unten war.
+ */
+export class LaneStroke {
+  private readonly patternId: string
+  private readonly base: Pattern
+  private readonly pitch: number
+  private readonly kind: LaneKind
+  private readonly values = new Map<number, number>()
+  private last: { step: number; value: number } | null = null
+
+  constructor(patternId: string, base: Pattern, pitch: number, kind: LaneKind) {
+    this.patternId = patternId
+    this.base = base
+    this.pitch = pitch
+    this.kind = kind
+  }
+
+  fits(patternId: string, pitch: number, kind: LaneKind): boolean {
+    return patternId === this.patternId && pitch === this.pitch && kind === this.kind
+  }
+
+  press(step: number, value: number): void {
+    this.last = null
+    this.to(step, value)
+  }
+
+  /** Zeichnet eine Linie von der letzten Säule bis zu dieser. */
+  to(step: number, value: number): void {
+    const from = this.last ?? { step, value }
+    if (this.last?.step === step && this.last.value === value) return
+    this.last = { step, value }
+    const count = Math.abs(step - from.step)
+    for (let i = count === 0 ? 0 : 1; i <= count; i++) {
+      const way = count === 0 ? 1 : i / count
+      const between = from.value + (value - from.value) * way
+      this.values.set(from.step + Math.sign(step - from.step) * i, this.kind === "chance" ? Math.round(between * 100) / 100 : Math.round(between))
+    }
+    this.write()
+  }
+
+  /** Doppelklick: diese Säule auf den Standard */
+  reset(step: number): void {
+    this.values.set(step, LANE_DEFAULT[this.kind])
+    this.write()
+  }
+
+  private write(): void {
+    const { patternId, base, pitch, kind, values } = this
+    const tool = () => ({ notes: withLane(base, pitch, kind, values), chosen: new Set<Pattern["notes"][number]>() })
+    const merge = `beat-lane-${kind}-${pitch}`
+    if (kind === "velocity") change("beat_velocity", patternId, tool, merge)
+    else if (kind === "chance") change("beat_chance", patternId, tool, merge)
+    else if (kind === "roll") change("beat_roll", patternId, tool, merge)
+    else change("beat_shift", patternId, tool, merge)
+  }
 }
 
 type SongEdit = Parameters<typeof editSong>[1]
