@@ -8,6 +8,7 @@ import { freeOffset, patchOf, shiftBank } from "./banks"
 import { assignChannels } from "./channelMap"
 import { EngineError } from "./errors"
 import { addWorklet, loadLibrary, type SpessaCore, type SpessaLib } from "./library"
+import { inOwnFrame, ownCopy } from "./offlineFrame"
 import { songTracks } from "./songTracks"
 import { Strip } from "./strip"
 import type { EngineTrack, LoadBank } from "./types"
@@ -40,12 +41,17 @@ interface Lane {
 const PROGRESS_MS = 200
 
 /** Anders als live gibt es keinen Ersatzklang: Fehlt eine Klangbank, bricht das Rendern ab. */
-export async function renderOffline(song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void): Promise<AudioBuffer> {
+export const renderOffline = (song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void): Promise<AudioBuffer> =>
+  inOwnFrame((realm) => render(realm, song, range, loadBank, progress))
+
+async function render(
+  realm: Window & typeof globalThis, song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void,
+): Promise<AudioBuffer> {
   const events = new Map(flattenSong(song).map((t) => [t.trackId, eventsFrom(t, range.from)]))
   const tracks = songTracks(song)
   const slots = assignChannels(tracks)
   const length = Math.max(1, Math.round((range.to - range.from) * range.sampleRate))
-  const ctx = new OfflineAudioContext({ numberOfChannels: 2, sampleRate: range.sampleRate, length })
+  const ctx = new realm.OfflineAudioContext({ numberOfChannels: 2, sampleRate: range.sampleRate, length })
   await addWorklet(ctx)
   const { lib, core } = await loadLibrary()
 
@@ -55,7 +61,9 @@ export async function renderOffline(song: Song, range: RenderRange, loadBank: Lo
     for (const instance of new Set([...slots.values()].map((s) => s.instance))) {
       const group = tracks.filter((t) => slots.get(t.id)!.instance === instance)
       const banks = await loadBanks(group, loadBank)
-      const synth = new lib.WorkletSynthesizer(ctx, { eventsEnabled: false })
+      const synth = new lib.WorkletSynthesizer(ctx, {
+        eventsEnabled: false, audioNodeCreators: { worklet: (context, name, options) => new realm.AudioWorkletNode(context, name, options) },
+      })
       synths.push(synth)
       const lanes = group.map((track): Lane => {
         const { channel } = slots.get(track.id)!
@@ -65,7 +73,7 @@ export async function renderOffline(song: Song, range: RenderRange, loadBank: Lo
       })
       await start(synth, sequence(core, lanes, range), [...banks.values()])
     }
-    return await ctx.startRendering()
+    return ownCopy(await ctx.startRendering())
   } finally {
     clearInterval(timer)
     for (const synth of synths) synth.destroy()
