@@ -1,7 +1,8 @@
 // Tippen fürs Tempo am offenen Song. Eine Reihe gehört zu einem Song und einem Tempo-Abschnitt: Läuft die Wiedergabe
 // über einen Tempowechsel, beginnt sie neu, sonst bekäme der neue Abschnitt das Tempo des alten.
-import { addTap, setTappedTempo, tapRate } from "../core/tap"
+import { addTap, tapRate } from "../core/tap"
 import { tempoIndex } from "../core/time"
+import { setTappedTempo } from "../edit/tempo"
 import { grab } from "./history"
 import { position } from "./player"
 import { useStudio } from "./store"

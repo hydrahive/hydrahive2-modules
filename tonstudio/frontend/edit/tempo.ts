@@ -1,13 +1,13 @@
 // Tempo- und Taktwechsel als reine Funktionen für `useStudio.change`. Ein Eintrag gilt bis zum nächsten, seine Stelle ist
 // der Schlüssel. Der erste bei 0 bleibt immer, ihm folgen `bpm` und `time_signature` des Songs. Ändert sich nichts, kommt
-// derselbe Song zurück. Das Tempo springt, Rampen folgen.
+// derselbe Song zurück. Am nächsten Eintrag springt das Tempo, oder es läuft als Rampe gleichmäßig dorthin.
 //
 // Audio-Clips stehen in Sekunden. Ändert sich das Tempo, behalten sie ihre Songstelle (Takt und Schlag) und rücken in
 // Sekunden mit. Länge und Klang bleiben, denn Dehnen kommt erst in Paket K. Ein Clip über einen Tempowechsel hinweg
 // läuft also nur an seinem Anfang im Takt. Nahtlos fortgesetzte Clips (geschnittene Aufnahmen) rücken gemeinsam mit dem
 // ersten, sonst entstünde an der Schnittstelle eine Lücke.
 import { barAt } from "../core/bars"
-import { tempoClock } from "../core/time"
+import { tempoClock, tempoIndex } from "../core/time"
 import type { Clip, SignaturePoint, Song, TempoPoint } from "../types"
 import { withinLimits } from "./limits"
 import { clamp } from "./parts"
@@ -53,11 +53,36 @@ function moveClips(clips: Clip[], toNew: (seconds: number) => number): Clip[] {
   })
 }
 
-/** Setzt oder ändert das Tempo ab `tick` bis zum nächsten Wechsel. BPM zählt Viertel. Gleiches Tempo wie davor ist erlaubt. */
+/**
+ * Setzt oder ändert das Tempo ab `tick` bis zum nächsten Wechsel. BPM zählt Viertel. Gleiches Tempo wie davor ist erlaubt.
+ * Eine Rampe an dieser Stelle bleibt. Ein neuer Wechsel mitten in einer Rampe wird ihr neues Ziel, danach gilt er fest.
+ */
 export function setTempo(song: Song, tick: number, bpm: number): Song {
   const at = songTick(tick)
   if (at === null || !Number.isFinite(bpm)) return song
   return withTempo(song, putPoint(song.tempo_map, { tick: at, bpm: clamp(bpm, MIN_BPM, MAX_BPM) }))
+}
+
+/**
+ * Rampe vom Wechsel bei `tick` zum nächsten ein- oder ausschalten. Ausgeschaltet springt das Tempo dort wieder. Am letzten
+ * Wechsel wirkt sie erst, wenn einer folgt. Ohne Wechsel an dieser Stelle passiert nichts.
+ */
+export function setTempoRamp(song: Song, tick: number, on: boolean): Song {
+  const point = song.tempo_map.find((p) => p.tick === tick)
+  if (!point || !!point.ramp === on) return song
+  const { ramp: _, ...jump } = point
+  return withTempo(song, song.tempo_map.map((p) => (p !== point ? p : on ? { ...jump, ramp: true } : jump)))
+}
+
+/**
+ * Getipptes Tempo: gilt für den Abschnitt, in dem `tick` liegt, bis zum nächsten Wechsel. Ein Schlag ist eine Zählzeit wie
+ * beim Klick: ein Viertel bei 4/4, ein Achtel bei 6/8. Auf einer Rampe ändert sich ihr Anfangstempo, Rampe und Ziel
+ * bleiben. So ergibt jeder Schlag dasselbe, egal wie weit die Wiedergabe schon ist, und hinter der Rampe bleibt alles.
+ */
+export function setTappedTempo(song: Song, tick: number, rate: number): Song {
+  const { den } = barAt(song.signature_map, tick).signature
+  const bpm = clamp(Math.round((rate * 4) / den), MIN_BPM, MAX_BPM)
+  return setTempo(song, song.tempo_map[tempoIndex(song.tempo_map, tick)]?.tick ?? 0, bpm)
 }
 
 /** Der erste Wechsel lässt sich nicht verschieben, und auf Tick 0 verschiebt sich keiner. Am Ziel wird ersetzt. */

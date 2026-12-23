@@ -2,9 +2,9 @@
 import { describe, expect, it } from "vitest"
 import { barAt } from "../core/bars"
 import { tempoClock } from "../core/time"
-import type { AudioTrack, Clip, Song } from "../types"
+import type { AudioTrack, Clip, Song, TempoPoint } from "../types"
 import { LIMITS } from "./limits"
-import { deleteSignature, deleteTempo, moveSignature, moveTempo, setSignature, setTempo } from "./tempo"
+import { deleteSignature, deleteTempo, moveSignature, moveTempo, setSignature, setTappedTempo, setTempo, setTempoRamp } from "./tempo"
 
 const T = 1920
 const clip = (id: string, t_start: number, dauer = 1, src_start = 0, source_rel = "a.wav"): Clip => ({ id, source_rel, t_start, src_start, src_end: src_start + dauer, gain_db: 0, fade_in: 0, fade_out: 0 })
@@ -54,6 +54,77 @@ describe("Tempowechsel", () => {
     const s = lied({ tempo_map: Array.from({ length: LIMITS.points }, (_, tick) => ({ tick, bpm: 100 })) })
     expect(setTempo(s, 5, 90).tempo_map).toHaveLength(LIMITS.points)
     expect(() => setTempo(s, LIMITS.points, 90)).toThrow("20.000")
+  })
+})
+
+describe("Tempo-Rampe", () => {
+  const punkte: TempoPoint[] = [{ tick: 0, bpm: 60 }, { tick: T, bpm: 120 }, { tick: 3 * T, bpm: 90 }]
+  it("ein- und ausschalten, Clips bleiben an ihrer Songstelle", () => {
+    const s = lied({ tempo_map: punkte, bpm: 60 }, clip("c1", 0), clip("c2", 3), clip("c3", 5), clip("c4", 9))
+    const n = setTempoRamp(s, 0, true)
+    expect(n.tempo_map).toEqual([{ tick: 0, bpm: 60, ramp: true }, punkte[1], punkte[2]])
+    expect(n.tempo_map[1]).toBe(punkte[1])
+    // Vorher Tick 1440 bei 3 s, auf der Rampe 4·ln(1 + 1440/1920) s
+    expect(clips(n)[1].t_start).toBeCloseTo(4 * Math.log(1.75), 9)
+    expect(stellen(n)).toEqual(stellen(s))
+    expect(clips(n).map((c) => c.src_end - c.src_start)).toEqual([1, 1, 1, 1])
+    const zurueck = setTempoRamp(n, 0, false)
+    expect(zurueck.tempo_map).toEqual(punkte)
+    expect(zurueck.tempo_map[0]).not.toHaveProperty("ramp")
+    clips(zurueck).forEach((c, i) => expect(c.t_start).toBeCloseTo(clips(s)[i].t_start, 9))
+  })
+  it("ohne Wirkung derselbe Song, am letzten Wechsel rückt kein Clip", () => {
+    const s = lied({ tempo_map: punkte, bpm: 60 }, clip("c1", 20))
+    for (const n of [setTempoRamp(s, 0, false), setTempoRamp(s, 7, true), setTempoRamp(s, NaN, true)]) expect(n).toBe(s)
+    const n = setTempoRamp(s, 3 * T, true)
+    expect([n.tempo_map[2], n.tracks === s.tracks, setTempoRamp(n, 3 * T, true) === n]).toEqual([{ ...punkte[2], ramp: true }, true, true])
+  })
+  it("Tempo ändern, Wechsel einfügen, verschieben und löschen: Rampe bleibt, Clips bleiben an ihrer Stelle", () => {
+    const s = setTempoRamp(lied({ tempo_map: punkte, bpm: 60 }, clip("c1", 1.3), clip("c2", 4.4), clip("c3", 11)), 0, true)
+    const soll = stellen(s)
+    const faelle: [Song, TempoPoint[]][] = [
+      [setTempo(s, 0, 80), [{ tick: 0, bpm: 80, ramp: true }, punkte[1], punkte[2]]],
+      [setTempo(s, 960, 100), [s.tempo_map[0], { tick: 960, bpm: 100 }, punkte[1], punkte[2]]],
+      [moveTempo(s, T, 2 * T), [s.tempo_map[0], { tick: 2 * T, bpm: 120 }, punkte[2]]],
+      [deleteTempo(s, T), [s.tempo_map[0], punkte[2]]],
+    ]
+    for (const [n, map] of faelle) expect([n.tempo_map, stellen(n)]).toEqual([map, soll])
+  })
+  it("geschnittene Aufnahmen bleiben auf der Rampe lückenlos", () => {
+    const n = setTempoRamp(lied({ tempo_map: punkte, bpm: 60 }, clip("a", 1, 1, 2), clip("b", 2, 1, 3)), 0, true)
+    expect(clips(n)[1].t_start - clips(n)[0].t_start).toBeCloseTo(1, 12)
+  })
+})
+
+describe("Getipptes Tempo", () => {
+  const mit = (tempo_map: TempoPoint[], ...c: Clip[]) => lied({ tempo_map, bpm: tempo_map[0].bpm }, ...c)
+  it("ändert nur den Tempo-Abschnitt an der Songstelle", () => {
+    const s = mit(map([0, 120], [T, 90], [2 * T, 60]))
+    expect(tempi(setTappedTempo(s, T - 1e-7, 100.4))).toEqual([[0, 120], [T, 100], [2 * T, 60]])
+    const n = setTappedTempo(s, T - 1, 100)
+    expect([tempi(n), n.bpm]).toEqual([[[0, 100], [T, 90], [2 * T, 60]], 100])
+    expect(tempi(setTappedTempo(s, 99_999, 70))).toEqual([[0, 120], [T, 90], [2 * T, 70]])
+  })
+  it("lässt den Song gleich, wenn sich nichts ändert, hält die Grenze und zählt Achtel bei 6/8", () => {
+    const s = mit(map([0, 120]))
+    expect(setTappedTempo(s, 0, 120.3)).toBe(s)
+    expect(setTappedTempo(s, 0, 5000).bpm).toBe(400)
+    expect(setTappedTempo({ ...s, signature_map: sig([0, 6, 8]) }, 0, 180).bpm).toBe(90)
+  })
+  it("Audio-Clips rücken mit wie bei setTempo", () => {
+    const s = mit(map([0, 120], [T, 90]), clip("c1", 1.5), clip("c2", 5))
+    const n = setTappedTempo(s, 5, 60)
+    expect(n).toEqual(setTempo(s, 0, 60))
+    expect(stellen(n)).toEqual(stellen(s))
+    expect(clips(n)[0].t_start).toBe(3)
+  })
+  it("auf einer Rampe ändert sich ihr Anfang, überall gleich. Rampe und Ziel bleiben", () => {
+    const s = mit([{ tick: 0, bpm: 100, ramp: true }, { tick: T, bpm: 140 }], clip("c1", 1.5), clip("c2", 5))
+    for (const tick of [0, 900, T - 1]) {
+      const n = setTappedTempo(s, tick, 80)
+      expect([n.tempo_map, stellen(n)]).toEqual([[{ tick: 0, bpm: 80, ramp: true }, { tick: T, bpm: 140 }], stellen(s)])
+    }
+    expect(tempi(setTappedTempo(s, T, 80))).toEqual([[0, 100], [T, 80]])
   })
 })
 
