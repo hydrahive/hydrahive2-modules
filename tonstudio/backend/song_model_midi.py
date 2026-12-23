@@ -1,0 +1,127 @@
+"""Song-Format v2, Teil Noten: Karten, Patterns, Blöcke, Instrument, MIDI-Spur (SPEC-STUDIO.md §4).
+
+Alle Zeiten in Ticks (480 je Viertel). Noten und Ereignisse sind kurze Listen statt Objekte, damit 100.000 Noten
+in Datei und Übertragung klein bleiben:
+
+    Note      [Tick, Dauer, Tonhöhe, Anschlag] und optional {"p": Wahrscheinlichkeit, "r": Wirbel, "s": Verschiebung}
+    Ereignis  [Tick, "cc", Nr, Wert] · [Tick, "bend", 0–16383] · [Tick, "program", 0–127] · [Tick, "pressure", 0–127]
+"""
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal, TypedDict
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+PPQ = 480
+MAX_TICK = 1_000_000_000          # rund 290 Stunden bei 120 BPM; hält Rechnungen im Browser exakt
+
+Tick = Annotated[int, Field(ge=0, le=MAX_TICK)]
+Length = Annotated[int, Field(ge=1, le=MAX_TICK)]
+Midi7 = Annotated[int, Field(ge=0, le=127)]
+Id = Annotated[str, Field(min_length=1, max_length=64)]
+Role = Literal["full", "vocals", "drums", "bass", "other", "fx", "guide"]
+
+
+class NoteExtra(TypedDict, total=False):
+    p: Annotated[float, Field(ge=0, le=1)]
+    r: Annotated[int, Field(ge=1, le=8)]
+    s: Annotated[int, Field(ge=-MAX_TICK, le=MAX_TICK)]
+
+
+Velocity = Annotated[int, Field(ge=1, le=127)]
+Note = tuple[Tick, Length, Midi7, Velocity] | tuple[Tick, Length, Midi7, Velocity, NoteExtra]
+Event = (
+    tuple[Tick, Literal["cc"], Midi7, Midi7]
+    | tuple[Tick, Literal["bend"], Annotated[int, Field(ge=0, le=16383)]]
+    | tuple[Tick, Literal["program", "pressure"], Midi7]
+)
+
+
+class TempoPoint(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    tick: Tick = 0
+    bpm: float = Field(gt=0, le=400)
+
+
+class SignaturePoint(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    tick: Tick = 0
+    num: int = Field(ge=1, le=99)
+    den: Literal[1, 2, 4, 8, 16, 32, 64]
+
+
+class Chord(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    tick: Tick = 0
+    name: str = Field(min_length=1, max_length=40)
+
+
+class Grid(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    steps: int = Field(default=16, ge=1, le=256)
+    swing: float = Field(default=0.0, ge=0, le=1)
+
+
+class Pattern(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    name: str = Field(default="", max_length=120)
+    kind: Literal["notes", "drums"] = "notes"
+    length: Length
+    grid: Grid = Field(default_factory=Grid)
+    notes: list[Note] = Field(default_factory=list)
+    events: list[Event] = Field(default_factory=list)
+
+
+class Part(BaseModel):
+    """Block auf der Zeitachse. Ist er länger als sein Pattern, wiederholt es sich."""
+    model_config = ConfigDict(extra="ignore")
+    id: Id
+    pattern_id: Id
+    tick_start: Tick = 0
+    length: Length
+    offset: Tick = 0
+    mute: bool = False
+
+
+class Instrument(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    # „builtin“ oder die ID einer eigenen Klangbank (storage.new_id), nie ein Pfad
+    soundfont: str = Field(default="builtin", pattern=r"^(builtin|[a-f0-9]{32})$")
+    bank: int = Field(default=0, ge=0, le=16383)
+    program: Midi7 = 0
+    drums: bool = False
+    drum_map: str = Field(default="gm", min_length=1, max_length=64)
+
+
+class TrackBase(BaseModel):
+    """Kanalzug-Felder, die Audio- und MIDI-Spuren gemeinsam haben. Effekte (``inserts``, ``automation``) bekommen
+    ihre genaue Form mit dem Mischpult (Paket J) und werden bis dahin unverändert durchgereicht."""
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
+    id: Id
+    name: str = Field(default="Spur", max_length=120)
+    role: Role = "full"
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    gain_db: float = Field(default=0.0, ge=-60, le=24)
+    pan: float = Field(default=0.0, ge=-1.0, le=1.0)
+    mute: bool = False
+    solo: bool = False
+    inserts: list[dict[str, Any]] = Field(default_factory=list, max_length=64)
+    sends: dict[str, float] = Field(default_factory=dict)
+    automation: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class MidiTrack(TrackBase):
+    kind: Literal["midi"] = "midi"
+    role: Role = "other"
+    instrument: Instrument = Field(default_factory=Instrument)
+    transpose: int = Field(default=0, ge=-127, le=127)
+    velocity_offset: int = Field(default=0, ge=-127, le=127)
+    delay_ms: float = Field(default=0.0, ge=-1000, le=1000)
+    parts: list[Part] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_clips(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("clips"):
+            raise ValueError("Eine MIDI-Spur kann keine Audio-Clips enthalten")
+        return data

@@ -59,7 +59,19 @@ def _read(d: Path) -> dict | None:
 def _normalize(body: dict) -> dict:
     """Client-Daten prüfen und auf das Modell bringen (unbekannte Felder fallen weg)."""
     clean = {k: v for k, v in (body or {}).items() if k not in _SERVER_FIELDS}
-    return SongIn.model_validate(clean).model_dump()
+    # mode="json": Tupel (Noten) werden Listen wie in der Datei, sonst wäre jeder unveränderte Song „geändert“
+    return SongIn.model_validate(clean).model_dump(mode="json")
+
+
+def _apply_display_values(body: dict, current: dict) -> dict:
+    """Ändert ein Client nur ``bpm`` oder ``time_signature`` und schickt die Karte unverändert mit, gilt die Änderung
+    für den ersten Karteneintrag. Sonst würde die alte Karte sie still zurücknehmen."""
+    out = dict(body or {})
+    for key, map_key in (("bpm", "tempo_map"), ("time_signature", "signature_map")):
+        if out.get(key) not in (None, current[key]) and out.get(map_key) == current[map_key]:
+            first = _normalize({key: out[key]})[map_key][0]
+            out[map_key] = [first, *current[map_key][1:]]
+    return out
 
 
 def create(project_id: str, body: dict) -> dict:
@@ -83,7 +95,7 @@ def save(project_id: str, song_id: str, body: dict, *, expected_version: int) ->
         return None
     if int(expected_version) != int(current["version"]):
         raise VersionConflict(int(current["version"]))
-    content = _normalize(body)
+    content = _normalize(_apply_display_values(body, current))
     if all(current.get(k) == v for k, v in content.items()):
         return current
     _write_json(d / "versions" / f"{current['version']}.json", current)

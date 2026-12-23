@@ -26,12 +26,27 @@ def _guard(user: str, project_id: str) -> None:
         raise coded(status.HTTP_404_NOT_FOUND, "project_not_found")
 
 
+def _dicts(value: object) -> list[dict]:
+    """Nur die Objekte einer Liste. Falsche Formen meldet danach die Song-Prüfung (422)."""
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _invalid_song(e: ValidationError):
+    """Eine Ursache als lesbare Meldung: eigene Texte pur, sonst mit der Stelle davor. Genommen wird die am tiefsten
+    liegende, denn bei Noten meldet pydantic zuerst „falsche Länge“ für die Form, die gar nicht gemeint war."""
+    first = max(e.errors(include_url=False, include_input=False), key=lambda x: len(x["loc"]))
+    own = (first.get("ctx") or {}).get("error")
+    where = ".".join(str(p) for p in first["loc"] if "[" not in str(p))
+    message = str(own) if own else f"{where}: {first['msg']}"
+    return coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song", message=message[:400])
+
+
 def _check_sources(project_id: str, body: dict) -> None:
     """Jede Clip-Quelle muss im Projekt liegen (kein ``../``, kein absoluter Pfad)."""
     root = storage.workspace_root(project_id)
-    for t in body.get("tracks") or []:
-        for c in (t or {}).get("clips") or []:
-            if storage.safe_under(root, str((c or {}).get("source_rel") or "")) is None:
+    for t in _dicts(body.get("tracks")):
+        for c in _dicts(t.get("clips")):
+            if storage.safe_under(root, str(c.get("source_rel") or "")) is None:
                 raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
 
 
@@ -67,7 +82,7 @@ def create_song(project_id: str, body: dict, auth: Auth) -> dict:
     try:
         return songs.create(project_id, body)
     except ValidationError as e:
-        raise coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song", message=str(e)[:400]) from e
+        raise _invalid_song(e) from e
 
 
 @router.get("/projects/{project_id}/songs/{song_id}")
@@ -86,7 +101,7 @@ def save_song(project_id: str, song_id: str, body: dict, auth: Auth) -> dict:
     except songs.VersionConflict as e:
         raise coded(status.HTTP_409_CONFLICT, "version_conflict", current=e.current) from e
     except ValidationError as e:
-        raise coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song", message=str(e)[:400]) from e
+        raise _invalid_song(e) from e
     if saved is None:
         raise coded(status.HTTP_404_NOT_FOUND, "song_not_found")
     return saved
