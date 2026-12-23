@@ -31,6 +31,10 @@ def version_conflict(e: songs.VersionConflict):
     return coded(status.HTTP_409_CONFLICT, "version_conflict", current=e.current)
 
 
+def soundfont_missing(e: songs.SoundfontMissing):
+    return coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "soundfont_missing", tracks=e.tracks)
+
+
 def invalid_song(e: ValidationError):
     """Eine Ursache als lesbare Meldung: eigene Texte pur, sonst mit der Stelle davor. Genommen wird die am tiefsten
     liegende, denn bei Noten meldet pydantic zuerst „falsche Länge“ für die Form, die gar nicht gemeint war."""

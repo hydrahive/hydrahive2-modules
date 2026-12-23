@@ -5,6 +5,7 @@
       trash/<song_id>/           gelöschte Songs (wiederherstellbar)
       clips/<clip_id>.<ext>      erzeugte oder hochgeladene Quellen (unveränderlich)
       clips/<clip_id>.json       Sidecar (Herkunft, Dauer)
+      soundfonts/<id>.<sf2|sf3>  eigene Klangbänke, Begleitdatei <id>.json (soundfonts.py)
 
 Zugriff nur für Projektmitglieder (``user_can_access``). Jeder Pfad wird gegen den Workspace geprüft
 (``safe_under``: resolve + relative_to), damit nichts aus dem Projekt herausführt. Muster wie atelier/storage.py.
@@ -66,6 +67,10 @@ def trash_dir(project_id: str) -> Path:
 
 def clips_dir(project_id: str) -> Path:
     return _sub(project_id, "clips")
+
+
+def soundfonts_dir(project_id: str) -> Path:
+    return _sub(project_id, "soundfonts")
 
 
 def write_json(path: Path, data: dict) -> None:
