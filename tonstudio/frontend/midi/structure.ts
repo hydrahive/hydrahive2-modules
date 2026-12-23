@@ -4,6 +4,13 @@ import { MidiImportError } from "./errors"
 
 const MTHD = 0x4d546864
 const MTRK = 0x4d54726b
+/**
+ * Mehr passt sicher nicht in einen Song (100.000 Noten mit Anfang und Ende, 200.000 Regler, dazu Texte). Die genauen
+ * Grenzen prüft toSong.ts, aber erst nach der Bibliothek: Die braucht für 10 MB über 1 GB Speicher und für 65.535
+ * Spuren eine halbe Minute.
+ */
+const MAX_FILE_TRACKS = 256
+const MAX_FILE_EVENTS = 600_000
 
 export function checkStructure(data: ArrayBuffer): void {
   if (data.byteLength === 0) throw new MidiImportError("empty")
@@ -16,18 +23,23 @@ export function checkStructure(data: ArrayBuffer): void {
   const division = v.getUint16(12)
   if (division & 0x8000) throw new MidiImportError("smpte")
   if (division === 0) throw new MidiImportError("damaged")
+  if (v.getUint16(10) > MAX_FILE_TRACKS) throw new MidiImportError("too_complex")
   let pos = 14
+  let events = 0
   for (let i = v.getUint16(10); i > 0; i--) {
     if (pos + 8 > data.byteLength || v.getUint32(pos) !== MTRK) throw new MidiImportError("damaged")
     const end = pos + 8 + v.getUint32(pos + 4)
     if (end > data.byteLength) throw new MidiImportError("damaged")
-    checkTrack(new Uint8Array(data, pos + 8, end - pos - 8))
+    events += checkTrack(new Uint8Array(data, pos + 8, end - pos - 8))
+    if (events > MAX_FILE_EVENTS) throw new MidiImportError("too_complex")
     pos = end
   }
 }
 
-function checkTrack(d: Uint8Array): void {
+/** Gibt die Zahl der Ereignisse zurück. */
+function checkTrack(d: Uint8Array): number {
   let pos = 0
+  let count = 0
   let running = 0
   /** Zahl mit variabler Länge, laut Norm höchstens 4 Byte */
   const length = (): number => {
@@ -40,6 +52,7 @@ function checkTrack(d: Uint8Array): void {
     throw new MidiImportError("damaged")
   }
   while (pos < d.length) {
+    count++
     length()
     let status = d[pos]
     if (status >= 128) pos++
@@ -60,4 +73,5 @@ function checkTrack(d: Uint8Array): void {
     pos += size
     if (pos > d.length) throw new MidiImportError("damaged")
   }
+  return count
 }

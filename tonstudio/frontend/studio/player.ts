@@ -57,6 +57,9 @@ let seekTimer: ReturnType<typeof setTimeout> | undefined
 /** Tick mit Nachkommastellen */
 export const position = (): number => target ?? session?.transport?.position() ?? rest
 
+/** Spitzenpegel einer Spur, 0 solange es keinen Motor gibt */
+export const level = (trackId: string): number => session?.engine?.level(trackId) ?? 0
+
 /** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
 export function seek(tick: number): void {
   const { song } = useStudio.getState()
@@ -134,9 +137,14 @@ export function close(): void {
   clearTimeout(seekTimer)
   seekTimer = undefined
   turn++
+  release()
+  set({ state: "stopped", ready: false, loading: false })
+}
+
+/** Gibt Motor und AudioContext frei. Lässt `turn` stehen, damit ein wartendes Play seinen Fehler noch melden kann. */
+function release(): void {
   const s = session
   session = null
-  set({ state: "stopped", ready: false, loading: false })
   if (!s) return
   s.transport?.dispose()
   void (s.engine?.dispose() ?? Promise.resolve()).catch(() => undefined).then(() => s.ctx.close()).catch(() => undefined)
@@ -166,11 +174,17 @@ function open(projectId: string): Session {
     transport.setClick(click)
     transport.seek(rest)
   })
+  // Auch wenn nach einem Stopp niemand mehr wartet: Sonst träfe das nächste Play auf den gescheiterten Motor
+  s.opened.catch(() => {
+    if (session !== s) return
+    rest = position()
+    release()
+  })
   return s
 }
 
 /** Eigene Klangbänke brauchen ihre Prüfsumme aus der Liste des Projekts. Fehlt die Bank dort, meldet es das Laden. */
-function bankLoader(projectId: string): LoadBank {
+export function bankLoader(projectId: string): LoadBank {
   return async (id) => {
     if (id === BUILTIN) return loadSoundfont(id)
     const known = useSounds.getState()

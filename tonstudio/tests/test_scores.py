@@ -114,3 +114,18 @@ def test_song_merkt_sich_herkunft_und_texte(client, auth_headers):
              "copyright": "© Test", "texts": [[0, "lyric", "La"]]}
     song = client.post(f"{P}/songs", json={"title": "x", "score": score}, headers=auth_headers).json()
     assert client.get(f"{P}/songs/{song['id']}", headers=auth_headers).json()["score"] == score
+
+
+@pytest.mark.parametrize("grenze", [{"max_files": 2}, {"max_total": 2 * len(GUT)}], ids=["anzahl", "groesse"])
+def test_ablage_ist_begrenzt(client, auth_headers, ws, monkeypatch, grenze):
+    """Originale lassen sich nicht löschen. Ohne Grenze füllt eine Schleife die Platte."""
+    from dataclasses import replace
+
+    from backend import scores
+    monkeypatch.setattr(scores, "_store", replace(scores._store, **grenze))
+    assert [_upload(client, auth_headers).status_code for _ in range(2)] == [200, 200]
+    vorher = _dateien(ws)
+    r = _upload(client, auth_headers)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "score_rejected"
+    assert "voll" in r.json()["detail"]["params"]["message"]
+    assert _dateien(ws) == vorher

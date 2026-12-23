@@ -4,6 +4,7 @@ import type { MidiTrack } from "../types"
 import { MidiImportError, midiErrorText } from "./errors"
 import { readMidi } from "./read"
 import { reportLines } from "./report"
+import { checkStructure } from "./structure"
 import { cc, meta, note, off, on, program, smf, takt, tempo, text, textLatin1, track } from "./testfile"
 import { midiToSong } from "./toSong"
 
@@ -222,5 +223,23 @@ describe("kaputte Dateien", () => {
     expect(midiErrorText(await lesen(smf(1, 480, [noten])).catch((x: unknown) => x), "de")).toContain("100.001 Noten")
     const regler = track([...note(0, 9, 0, 60), ...Array.from({ length: 200_001 }, (_, i) => cc(i, 0, 1, 1))])
     expect(midiErrorText(await lesen(smf(1, 480, [regler])).catch((x: unknown) => x), "de")).toContain("200.001 Ereignisse")
+  })
+})
+
+describe("sehr große Dateien: abgelehnt, bevor die Bibliothek sie liest", () => {
+  const code = (data: ArrayBuffer) => {
+    try { checkStructure(data) } catch (e) { return (e as MidiImportError).code }
+    return "ok"
+  }
+  it("256 Spuren gehen, 257 nicht", () => {
+    const empty = track([])
+    expect(code(smf(1, 480, Array.from({ length: 256 }, () => empty)))).toBe("ok")
+    expect(code(smf(1, 480, Array.from({ length: 257 }, () => empty)))).toBe("too_complex")
+  })
+  it("zählt die Ereignisse aller Spuren zusammen", () => {
+    // Laufender Status: je Ereignis 3 Byte. Mit dem Spurende sind es je Spur 300.000.
+    const half = [0, 0xb0, 7, 1, ...Array.from({ length: 299_998 }, () => [0, 7, 1]).flat(), 0, 0xff, 0x2f, 0]
+    expect(code(smf(1, 480, [half, half]))).toBe("ok")
+    expect(code(smf(1, 480, [half, half, track([])]))).toBe("too_complex")
   })
 })

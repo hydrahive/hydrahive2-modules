@@ -24,6 +24,9 @@ interface Props {
 const toggle = "h-6 w-6 shrink-0 rounded-[4px] border text-xs font-black"
 const off = "border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#9aa7bc] hover:text-[#e8eef8]"
 
+/** Gleiches Objekt bei jedem Zeichnen: Die Höhe schreibt `runMeters`, React darf sie nicht zurücksetzen. */
+const METER: CSSProperties = { transform: "scaleY(0)" }
+
 /** Eine Spur: Name, Stumm, Solo, Instrument, Lautstärke und Panorama. Zeichnet nur neu, wenn sie sich selbst ändert. */
 export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBySolo, onSave, onSound }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
@@ -59,6 +62,9 @@ export const TrackRow = memo(function TrackRow({ track, index, patterns, quietBy
   return (
     <li aria-label={name} style={{ "--row": `${ROW_HEIGHT}px` } as CSSProperties} className="flex gap-2 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-innen,17_24_39))] px-2 py-1 lg:h-[var(--row)] lg:overflow-hidden">
       <span aria-hidden className={`w-1.5 shrink-0 rounded-full ${quiet ? "opacity-30" : ""}`} style={{ backgroundColor: trackColor(track, index) }} />
+      <span aria-hidden className="w-1 shrink-0 overflow-hidden rounded-full bg-[rgb(var(--hh-s-tief,13_20_32))]">
+        <span data-meter={id} className="block h-full origin-bottom bg-emerald-300" style={METER} />
+      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-1.5">
           <button type="button" aria-pressed={track.mute} aria-label={t("mute", { name })} title={t("mute", { name })}
