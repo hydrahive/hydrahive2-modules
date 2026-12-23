@@ -1,0 +1,108 @@
+// Befehle für die ausgewählten Blöcke, gleich für Tasten, Menü und Maus. Gerechnet wird in edit/parts.ts.
+import { create } from "zustand"
+import { EditError } from "../edit/errors"
+import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts, splitParts } from "../edit/parts"
+import { EngineError } from "../engine/errors"
+import type { Part, Song } from "../types"
+import { select, selected } from "./selection"
+import { useStudio } from "./store"
+
+/** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
+export type EditHint = "split" | "glue" | "release"
+interface Notice {
+  error: unknown
+  hint: EditHint | null
+}
+const QUIET: Notice = { error: null, hint: null }
+
+/** Meldung zur letzten Änderung an Blöcken */
+export const useEditNotice = create<Notice>()(() => QUIET)
+export const clearNotice = (): void => useEditNotice.setState(QUIET)
+
+useStudio.subscribe(({ song }, { song: before }) => {
+  if (song?.id !== before?.id || song?.tracks !== before?.tracks) clearNotice()
+})
+
+/** Ändert Blöcke als einen Schritt. Passt es nicht in die Grenzen, bleibt der Song und die Meldung erscheint. */
+export function editParts(label: string, fn: (song: Song) => Song, pickNew = false): void {
+  const { song, change } = useStudio.getState()
+  if (!song) return
+  clearNotice()
+  try {
+    change(label, fn)
+  } catch (error) {
+    if (!(error instanceof EditError || error instanceof EngineError)) throw error
+    useEditNotice.setState({ error })
+    return
+  }
+  const next = useStudio.getState().song
+  if (pickNew && next && next !== song) select(addedParts(song, next))
+}
+
+/** Was mit der Auswahl gerade geht */
+export interface Possible {
+  split: boolean
+  glue: boolean
+  release: boolean
+  /** Alle sind stumm: Der nächste Druck macht sie wieder hörbar. */
+  allMuted: boolean
+}
+
+export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Possible {
+  const users = new Map<string, number>()
+  const out: Possible = { split: false, glue: false, release: false, allMuted: true }
+  const all: Part[] = []
+  for (const track of song.tracks) {
+    if (track.kind !== "midi") continue
+    const count = { true: 0, false: 0 }
+    for (const part of track.parts) {
+      users.set(part.pattern_id, (users.get(part.pattern_id) ?? 0) + 1)
+      if (!ids.has(part.id)) continue
+      all.push(part)
+      count[`${part.mute}`]++
+      if (!part.mute) out.allMuted = false
+      if (tick > part.tick_start && tick < part.tick_start + part.length) out.split = true
+    }
+    if (count.true > 1 || count.false > 1) out.glue = true
+  }
+  out.release = all.some((p) => users.get(p.pattern_id)! > 1)
+  return out
+}
+
+export const BLOCK_ACTIONS = ["split", "glue", "double", "ghost", "release", "mute", "delete"] as const
+export type BlockAction = (typeof BLOCK_ACTIONS)[number]
+
+/** `tick`: Stelle zum Teilen */
+export function runAction(action: BlockAction, tick: number): void {
+  const { song } = useStudio.getState()
+  const set = selected()
+  if (!song || set.size === 0) return
+  const ids = [...set]
+  const can = possible(song, set, tick)
+  if ((action === "split" || action === "glue" || action === "release") && !can[action]) {
+    useEditNotice.setState({ error: null, hint: action })
+    return
+  }
+  if (action === "split") editParts("split", (s) => splitParts(s, ids, tick))
+  else if (action === "glue") editParts("glue", (s) => glueParts(s, ids))
+  else if (action === "double") editParts("double", (s) => copyParts(s, ids, { ticks: span(s, set) }), true)
+  else if (action === "ghost") editParts("ghost", (s) => copyParts(s, ids, { ticks: span(s, set) }, true), true)
+  else if (action === "release") editParts("release", (s) => releaseParts(s, ids))
+  else if (action === "mute") editParts("block_mute", (s) => muteParts(s, ids, !can.allMuted))
+  else editParts("delete", (s) => deleteParts(s, ids))
+}
+
+/** Länge vom ersten Anfang bis zum letzten Ende: So weit rückt eine verdoppelte Auswahl nach hinten. */
+function span(song: Song, ids: ReadonlySet<string>): number {
+  let from = Infinity
+  let to = 0
+  for (const track of song.tracks) {
+    if (track.kind !== "midi") continue
+    for (const p of track.parts) {
+      if (!ids.has(p.id)) continue
+      from = Math.min(from, p.tick_start)
+      to = Math.max(to, p.tick_start + p.length)
+    }
+  }
+  return to - from
+}
