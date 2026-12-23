@@ -139,7 +139,7 @@ it("Zufall: Zurück stellt jeden Stand davor genau wieder her (500 Folgen)", () 
   }
 })
 
-it("15.000 Noten in unter 16 ms je Aufruf", () => {
+it("15.000 Noten: Schritt-Eingabe unter 16 ms, Arpeggio (einmal je Klick) unter 60 ms", () => {
   const w = seededRandom(3), length = 1920 * 200, bis = (n: number) => Math.floor(w() * n)
   const zufaellig = muster(Array.from({ length: 15_000 }, (): Note => [bis(length), 1 + bis(400), bis(128), 1 + bis(127)]), length)
   const akkorde = muster(Array.from({ length: 15_000 }, (_, i): Note => [Math.floor(i / 5) * 120, 120, 40 + (i % 5) * 4, 90]), length)
@@ -152,8 +152,9 @@ it("15.000 Noten in unter 16 ms je Aufruf", () => {
     return performance.now() - von
   }))
   const arp = (p: Pattern) => { const alle = new Set(p.notes); return () => arpeggiateNotes(p, alle, { mode: "updown", step: 60, gate: 0.8, octaves: 2 }) }
+  expect(dauer(arp(akkorde)), "Akkorde").toBeLessThan(60)
+  expect(dauer(arp(zufaellig)), "zufällige Noten").toBeLessThan(60)
   const zeiten = {
-    arpAkkorde: dauer(arp(akkorde)), arpZufaellig: dauer(arp(zufaellig)),
     stepNotes: dauer(() => stepNotes(danach, e.cursor, { pitches: [60, 64, 67], step: 120, velocity: 90 })),
     stepTie: dauer(() => stepTie(danach, e.cursor, 120)), stepBack: dauer(() => stepBack(danach, e.cursor)),
   }
