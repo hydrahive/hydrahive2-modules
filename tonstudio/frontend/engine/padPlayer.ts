@@ -25,6 +25,7 @@ interface Bus {
 }
 interface Voice {
   trackId: string
+  pitch: number
   choke: number
   source: AudioBufferSourceNode
   envelope: GainNode
@@ -94,7 +95,7 @@ export class PadPlayer implements SampleOutput {
       gain.linearRampToValueAtTime(0, end)
     }
     source.start(start, pad.start_s, seconds * rate)
-    const voice: Voice = { trackId, choke: pad.choke, source, envelope, level, start, end, audition }
+    const voice: Voice = { trackId, pitch, choke: pad.choke, source, envelope, level, start, end, audition }
     this.voices.add(voice)
     source.onended = () => {
       pan.disconnect()
@@ -128,9 +129,9 @@ export class PadPlayer implements SampleOutput {
     for (const v of this.voices) this.end(v, this.ctx.currentTime + TAIL_S, LOOP_FADE_S)
   }
 
-  /** Beendet, was nur vorgehört wird: Lange Samples stapeln sich sonst. */
-  endAudition(): void {
-    for (const v of this.voices) if (v.audition) this.end(v, this.ctx.currentTime, CUT_S)
+  /** Beendet, was nur vorgehört wird: Lange Samples stapeln sich sonst. `only`: nur diese Töne */
+  endAudition(only?: readonly number[]): void {
+    for (const v of this.voices) if (v.audition && (only?.includes(v.pitch) ?? true)) this.end(v, this.ctx.currentTime, CUT_S)
   }
 
   /** Sofort still, auch was erst geplant ist. Die Regler stehen wieder in Grundstellung. */

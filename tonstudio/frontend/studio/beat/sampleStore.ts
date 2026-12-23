@@ -1,12 +1,13 @@
 // Bibliothek des Projekts für die Samples im Beatcomputer: Liste, Hochladen und die Meldung, wenn es schiefgeht.
 import { create } from "zustand"
 import { tonstudioApi } from "../../api"
+import { MAX_SAMPLE_BYTES } from "../../engine/samples"
 import type { LibraryItem } from "../../types"
 import { useStudio } from "../store"
 import { putSample } from "./sampleActions"
 
-/** Größere Dateien bricht schon der Webserver ab, ohne verständliche Meldung (siehe `MAX_BANK_MB`). */
-export const MAX_SAMPLE_MB = 60
+/** Größere spielt der Klangmotor nicht, und ab 64 MB bricht der Webserver ohne verständliche Meldung ab. */
+export const MAX_SAMPLE_MB = MAX_SAMPLE_BYTES / 1024 / 1024
 
 export interface UploadFailure {
   /** Name der Datei */

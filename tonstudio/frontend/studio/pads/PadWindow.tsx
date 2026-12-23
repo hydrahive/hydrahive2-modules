@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { rowName } from "../beat/drumNames"
 import { pickRow } from "../beat/laneStore"
+import { useRowSamples } from "../beat/rowSamples"
 import { VELOCITY, type Roll } from "../piano/roll"
 import { openWindow, useToolWindow } from "../piano/toolWindows"
 import { ToolWindow, useKept } from "../piano/ToolWindow"
@@ -42,7 +43,7 @@ function Pads({ roll }: { roll: Roll }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   const hit = useCallback((pitch: number, velocity: number) => {
-    void audition(id, pitch, velocity)
+    void audition(id, pitch, velocity, true)
     pickRow(pitch)
     setLit((now) => new Set(now).add(pitch))
     clearTimeout(timers.current.get(pitch))
@@ -67,7 +68,9 @@ function Pads({ roll }: { roll: Roll }) {
     const { top, height } = e.currentTarget.getBoundingClientRect()
     hit(pitch, e.shiftKey ? ACCENT : touchVelocity(1 - (e.clientY - top) / height))
   }
-  const name = (pitch: number) => rowName(pitch, drums, i18n.language)
+  const samples = useRowSamples(roll.track)
+  /** Liegt ein eigenes Sample auf dem Pad, heißt es wie dieses. */
+  const name = (pitch: number) => samples(pitch).sample ?? rowName(pitch, drums, i18n.language)
   const move = (by: 1 | -1) => {
     const next = movePads(first, drums, by)
     const label = by < 0 ? t("pads_lower") : t("pads_higher")
