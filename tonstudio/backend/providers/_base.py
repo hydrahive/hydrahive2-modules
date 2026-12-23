@@ -12,7 +12,12 @@ from ..prompt import MusicRequest
 
 
 class ProviderError(RuntimeError):
-    """Erzeugen fehlgeschlagen (kein Schlüssel, Anbieter-Fehler, leere Antwort). Text ist für Menschen."""
+    """Erzeugen fehlgeschlagen (kein Schlüssel, Anbieter-Fehler, leere Antwort). Text ist für Menschen, ``code`` für
+    die Oberfläche: recitation, prohibited, credit, timeout, no_key, empty oder failed."""
+
+    def __init__(self, message: str, code: str = "failed") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -27,6 +32,7 @@ class MusicModel:
     max_seconds: int | None = None       # None = unbekannt
     local: bool = False
     price_note: str = "Kosten unbekannt"
+    price_usd: float | None = None       # je Anfrage, None = unbekannt
     license_note: str = ""
     notes: list[str] = field(default_factory=list)
 

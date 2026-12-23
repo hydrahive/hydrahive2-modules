@@ -67,7 +67,8 @@ export function sameScene(a: Song, b: Song): boolean {
     && a.tracks.every((x, i) => {
       const y = b.tracks[i]
       return x === y || (x.id === y.id && x.color === y.color && x.mute === y.mute && x.solo === y.solo && x.group === y.group
-        && content(x) === content(y) && transposeOf(x) === transposeOf(y) && slotsOf(x) === slotsOf(y))
+        && content(x) === content(y) && transposeOf(x) === transposeOf(y) && slotsOf(x) === slotsOf(y)
+        && (x.kind === "midi" || x.name === y.name))
     })
 }
 
@@ -88,7 +89,7 @@ export function buildScene(song: Song, folded: ReadonlySet<string> = OPEN): Scen
     if (track.kind === "audio") {
       lane.blocks = track.clips.map((c) => ({
         id: c.id, start: clock.toTicks(c.t_start), end: clock.toTicks(c.t_start + c.src_end - c.src_start),
-        name: c.source_rel.split("/").pop() ?? "", mute: false, shared: false,
+        name: track.name || (c.source_rel.split("/").pop() ?? ""), mute: false, shared: false,
       }))
       return lane
     }

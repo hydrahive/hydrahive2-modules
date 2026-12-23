@@ -159,7 +159,7 @@ describe("Bild des Songs", () => {
     const { lanes, end } = buildScene(s)
     expect(lanes.map((l) => [l.quiet, l.blocks.length])).toEqual([[false, 2], [true, 0], [true, 1]])
     expect(lanes[0].blocks[1].mute).toBe(true)
-    expect(lanes[2].blocks[0]).toMatchObject({ start: 1920, end: 5760, name: "lied.mp3" })
+    expect(lanes[2].blocks[0]).toMatchObject({ start: 1920, end: 5760, name: "t" })
     expect(end).toBe(6 * BAR)
     expect(visibleBlocks(lanes[0], BAR, 4 * BAR)).toEqual([])
     expect(visibleBlocks(lanes[0], BAR - 1, 4 * BAR + 1)).toHaveLength(2)

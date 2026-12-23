@@ -3,7 +3,8 @@ import type { MidiTrack, Song } from "../types"
 import { EngineError } from "./errors"
 
 export const MAX_SAMPLE_BYTES = 50 * 1024 * 1024
-export const MAX_SAMPLE_S = 300
+/** Eine Fassung aus „Produzieren“ darf etwas länger sein als ihre Vorlage. */
+export const MAX_SAMPLE_S = 330
 /** Alle zusammen, entpackt. Fünf Minuten in Stereo bei 48 kHz brauchen 115 MB. */
 export const MAX_DECODED_BYTES = 256 * 1024 * 1024
 /** So viele Dateien laden zugleich */
@@ -12,7 +13,8 @@ const PARALLEL = 4
 type Entry = { job: Promise<void>; buffer?: AudioBuffer; error?: unknown }
 
 const padsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "midi" ? Object.values(t.pads ?? {}) : []))
-const sources = (song: Song): string[] => [...new Set(padsOf(song).flatMap((pad) => (pad ? [pad.source_rel] : [])))]
+const clipsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "audio" ? t.clips : []))
+const sources = (song: Song): string[] => [...new Set([...padsOf(song), ...clipsOf(song)].flatMap((x) => (x ? [x.source_rel] : [])))]
 
 /** Der Song nur mit den Pads, deren Sample es gibt. Für die übrigen klingt die Klangbank. Fehlt nichts, bleibt er derselbe. */
 export function keepPads(song: Song, has: (source: string) => boolean): Song {

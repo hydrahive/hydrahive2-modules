@@ -17,7 +17,7 @@ const ton = (hz) => (t) => 0.4 * Math.cos(2 * Math.PI * hz * t)
 /** Drei Töne nacheinander, je 0,25 s: 440, 880, 1320 Hz */
 const stufen = (t) => ton(440 * (1 + Math.min(2, Math.floor(t * 4))))(t)
 const DATEIEN = { "stufen.wav": () => wav(0.75, stufen), "ton.wav": () => wav(0.8, ton(440)), "kurz.wav": () => wav(0.1, ton(990)), "lang.wav": () => wav(6, ton(440)),
-  "kaputt.wav": () => new ArrayBuffer(500), "stunden.wav": () => wav(301, () => 0, 8000) }
+  "kaputt.wav": () => new ArrayBuffer(500), "stunden.wav": () => wav(331, () => 0, 8000) }
 const lager = () => {
   const gelesen = []
   const store = new SampleStore(async (q) => { gelesen.push(q); if (!DATEIEN[q]) throw new Error("404"); return DATEIEN[q]() }, decoder(SR))

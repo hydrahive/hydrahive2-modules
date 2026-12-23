@@ -17,7 +17,7 @@ interface Entry {
 export interface SongEvents {
   tracks: LaneInput[]
   clock: TempoClock
-  /** Songende in Ticks: das Ende des letzten Blocks */
+  /** Songende in Ticks: das Ende des letzten Blocks oder Clips */
   endTick: number
 }
 
@@ -49,6 +49,7 @@ export class SongEventCache {
       for (const p of t.parts) endTick = Math.max(endTick, p.tick_start + p.length)
       return { trackId: t.id, events: entry.events, delay: t.delay_ms / 1000 }
     })
+    for (const t of song.tracks) if (t.kind === "audio") for (const c of t.clips) endTick = Math.max(endTick, Math.ceil(this.clock.toTicks(c.t_start + c.src_end - c.src_start)))
     this.entries = fresh
     return { tracks, clock: this.clock, endTick }
   }

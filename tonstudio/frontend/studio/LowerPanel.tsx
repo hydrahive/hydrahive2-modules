@@ -6,6 +6,7 @@ import { fitLower, LOWER_DEFAULT, LOWER_MIN, lowerMax, parseLower } from "./lowe
 import { EDITORS, LOWER_TABS, pickLower, setBig, showLower, useLower, type LowerTab } from "./lowerStore"
 import { recall, remember } from "./memory"
 import { PianoRoll } from "./piano/PianoRoll"
+import { ProducePanel } from "./produce/ProducePanel"
 import { useWide } from "./wide"
 
 /** Diese brauchen Platz. Mischen und Produzieren soll später auch auf kleinen Bildschirmen gehen. */
@@ -15,7 +16,7 @@ const KEY_STEP = 20
 const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff]"
 
 /**
- * Unteres Feld mit den Reitern der Editoren. Fertig sind Pianorolle und Beatcomputer, die übrigen Reiter sagen, was dort hinkommt.
+ * Unteres Feld mit den Reitern der Editoren. Fertig sind Pianorolle, Beatcomputer und Produzieren, die übrigen Reiter sagen, was dort hinkommt.
  * Das Feld beginnt eingeklappt, ein Doppelklick auf einen Block öffnet es.
  */
 export function LowerPanel() {
@@ -127,7 +128,8 @@ export function LowerPanel() {
           {tab === "beat" ? <BeatEditor tools={tools} /> : <PianoRoll tools={tools} />}
         </div>
       )}
-      {open && !(ready && wide) && (
+      {open && tab === "produce" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-produce" className="flex min-h-0 flex-1 flex-col"><ProducePanel /></div>}
+      {open && !(ready && wide) && tab !== "produce" && (
         <div id="lower-content" role="tabpanel" aria-labelledby={`lower-tab-${tab}`} className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">
           <div className="max-w-xl">
             <p className="text-sm font-black text-[#e8eef8]">{ready ? t(`lower_${tab}`) : t("lower_later", { name: t(`lower_${tab}`) })}</p>
