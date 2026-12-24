@@ -15,7 +15,7 @@ vi.mock("../engine/ticker", () => ({
     return { start: (t: () => void) => { stop(); mine = t; h.ticks.add(t) }, stop, dispose: stop }
   },
 }))
-vi.mock("../engine/click", () => ({ Click: class { map = []; settings = { on: false, gainDb: 0, countInBars: 0 }; plan() {} set() {} stop() {} begin() {} countIn() {} dispose() {} } }))
+vi.mock("../engine/click", () => ({ Click: class { map = []; settings = { on: false, gainDb: 0, countInBars: 0 }; set(s: never) { this.settings = s } plan() {} stop() {} begin() {} countIn() {} dispose() {} } }))
 vi.mock("../engine/clipTracks", () => ({ ClipTracks: class { read(s: { tracks: { id: string; kind: string; mute: boolean }[] }) { for (const t of s.tracks) if (t.kind === "audio") h.mute[t.id] = t.mute; return [] } input() { return null } level() {} dispose() {} } }))
 vi.mock("../engine/engine", () => ({
   createEngine: async () => {
@@ -42,7 +42,7 @@ import { setOnlyPads, startPad, startScene, stopAllPads, stopPad } from "./launc
 import { lockLive, useLive } from "./live"
 import { cancelPadRecording, recordPad, stopPadRecording, usePadRecorder } from "./launchRecord"
 import { useEditNotice } from "./blockActions"
-import { close, heardAt, seek, setLoop, stop, usePlayer } from "./player"
+import { close, heardAt, seek, setClick, setLoop, stop, usePlayer } from "./player"
 import { playIn } from "./record/playIn"
 import { startRecording, stopRecording } from "./record/recorder"
 import { setRecordOptions, useRecorder } from "./record/recorderState"
@@ -60,9 +60,10 @@ const lied = (tracks = [spur("t"), spur("x", { slots: { A: "a" } })], more: Part
 const st = () => useStudio.getState()
 const warten = async () => { for (let i = 0; i < 30; i++) await Promise.resolve() }
 /** Lässt die Uhr laufen, wie im Browser mit Pausen für alles Aufgeschobene */
+let schritt = () => 0.025
 async function lauf(s: number) {
   const ziel = h.ctx.currentTime + s
-  while (h.ctx.currentTime < ziel - 1e-9) { h.ctx.currentTime = Math.min(ziel, h.ctx.currentTime + 0.025); for (const t of [...h.ticks]) t(); await warten() }
+  while (h.ctx.currentTime < ziel - 1e-9) { h.ctx.currentTime = Math.min(ziel, h.ctx.currentTime + schritt()); for (const t of [...h.ticks]) t(); await warten() }
 }
 let start = 0
 /** „Viertel:Ton“ je Anschlag, ein Viertel dauert 0,5 s */
@@ -76,7 +77,7 @@ const schritte = () => st().past.map((x) => x.label)
 
 beforeEach(async () => {
   vi.stubGlobal("AudioContext", class { baseLatency = 0; get currentTime() { return h.ctx.currentTime } destination = {}; async resume() { h.resumed++ } async close() {} })
-  cancelPadRecording(); stopRecording(); stop(); stopCapture(); setRecordOptions({ delayMs: 0, quantize: undefined }); lockLive(null); setOnlyPads(true)
+  cancelPadRecording(); stopRecording(); stop(); stopCapture(); setRecordOptions({ delayMs: 0, quantize: undefined }); setClick({ on: false, gainDb: 0, countInBars: 0 }); lockLive(null); setOnlyPads(true)
   await st().close()
   useStudio.setState({ song: null, status: "saved", past: [], future: [] })
   close(); setLoop(null)
@@ -121,6 +122,22 @@ describe("Aufnahme in einen leeren Platz (T12)", () => {
     await ton(80, -0.05, 0.5); expect(pad().state).toBe("recording")
     await bis(1); stopPadRecording(); await bis(4.5)
     expect([muster_(), schlaege(80), toene("x")]).toEqual([[1, [[0, 480, 80]]], [-0.05, 2, 4], []])
+  })
+  it("mit Vorzähler: Die Aufnahme beginnt nach ihm; Stopp währenddessen lässt nichts zurück", async () => {
+    await oeffne(lied()); setClick({ on: true, gainDb: 0, countInBars: 1 }); recordPad("t", "C"); await warten(); start = h.ctx.currentTime + 2.1
+    await ton(90, -1, -0.8); expect([usePlayer.getState().state, pad().state]).toEqual(["counting", "waiting"])
+    await ton(80, -0.05, 0.5); await bis(1); recordPad("t", "C"); await bis(4.3)
+    expect([muster_(), schlaege(80)]).toEqual([[1, [[0, 480, 80]]], [-0.05, 2, 4]])
+    stop(); recordPad("t", "B"); recordPad("x", "C"); await warten(); await lauf(0.5); stop()
+    expect([pad().state, usePlayer.getState().state, schritte()]).toEqual(["off", "stopped", ["launch_record"]])
+  })
+  it.each([1, 2, 3, 4, 5])("ungleichmäßiger Zeitgeber (%s): Beginn, Ende und Wiederholung bleiben auf dem Taktstrich", async (nr) => {
+    const zufall = seededRandom(nr); schritt = () => 0.011 + zufall() * 0.05
+    try {
+      await oeffne(lied()); recordPad("t", "C"); await warten(); start = h.ctx.currentTime + 0.1
+      await ton(80, 0.5, 1); recordPad("t", "C"); await bis(6.2)
+      expect([muster_(), schlaege(80)]).toEqual([[1, [[480, 480, 80]]], [0.5, 2.5, 4.5]])
+    } finally { schritt = () => 0.025 }
   })
   it("Eins kurz vor dem Anfang und kurz vor dem Ende: beide auf Schritt 1, der neue Ton nicht doppelt", async () => {
     await laufend(); await ton(80, 1.95, 2.25); await bis(3); recordPad("t", "C")
@@ -223,8 +240,12 @@ describe("Aufnahme in einen leeren Platz (T12)", () => {
       await lauf(takt * (lang * 2 + 1))
       for (const [i, zeit] of gespielt.entries()) {
         // Kurz vor dem Ende angeschlagen: Schritt 1 des nächsten Durchlaufs
-        const stelle = lang * takt - zeit <= 0.1 && noten.some((n) => n[2] === 80 + i && n[0] === 0) ? 0 : zeit
-        expect(Math.abs(noten.find((n) => n[2] === 80 + i)![0] - (stelle * bpm * 480) / 60), `Aufnahme ${nr}, Ton ${i}`).toBeLessThan(1)
+        const note = noten.find((n) => n[2] === 80 + i)![0], loop = usePlayer.getState().loop
+        let stelle = lang * takt - zeit <= 0.1 && note === 0 ? 0 : zeit
+        // Kurz vor dem Loop-Sprung angeschlagen und darüber gehalten: die Eins danach, wie bei der Aufnahme im Song
+        const sprung = loop ? ((loop.to * 60) / bpm / 480) : 0, rest = loop ? sprung - ((beginn + zeit) % sprung) : Infinity
+        if (rest <= 0.05 && stelle > 0) stelle += rest
+        expect(Math.abs(note - (stelle * bpm * 480) / 60), `Aufnahme ${nr}, Ton ${i}`).toBeLessThan(1)
         if (usePlayer.getState().loop) continue
         const wieder = schlaege(80 + i).slice(1)
         expect(wieder.length).toBeGreaterThanOrEqual(2)

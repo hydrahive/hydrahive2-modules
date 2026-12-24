@@ -175,12 +175,13 @@ function follow(line: Timeline, now: number): void {
   mine.line = line
   const { state } = usePadRecorder.getState()
   if (state === "waiting") {
+    // Zuerst: Der Zeitgeber trifft den Anfang nie genau, neu gerechnet läge er dann einen Takt später.
+    if (!moved && now >= mine.start) return mark("recording")
     const basis = basisOf(song)
     const stale = moved || basis.some((x, i) => x !== mine.basis[i])
     mine.basis = basis
     if (stale) mine.unsettled = now + 2 * LOOKAHEAD_S
     if (mine.fresh || now < mine.unsettled) mine.start = startTime(song, line, now)
-    if (now >= mine.start) mark("recording")
     return
   }
   // Jemand ist im Song gesprungen: Aufgenommen ist, was davor lag.
