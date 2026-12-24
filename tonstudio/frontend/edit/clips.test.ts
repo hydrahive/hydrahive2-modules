@@ -105,3 +105,11 @@ describe("Wiedergabe und Songablauf", () => {
     expect(zurueck.length).toBe(alt.length); zurueck.forEach((c, i) => { expect(c.source_rel).toBe(alt[i].source_rel); for (const k of ["t_start", "src_start", "src_end", "fade_in", "fade_out"] as const) expect(c[k]).toBeCloseTo(alt[i][k], 6); expect(clipEnd(c)).toBeCloseTo(clipEnd(alt[i]), 6) })
   })
 })
+
+it("überblenden mit drei ineinander liegenden Clips: Eine Blende wird nie gekürzt, sonst spränge der Pegel", () => {
+  const drei = lied(spur("a", clip("c1", 0), clip("c2", 3, { source_rel: "b.wav" }), clip("c3", 3.5, { source_rel: "c.wav", src_end: 5.5 })))
+  const n = crossfadeClips(drei, ["c1", "c2", "c3"]); passt(n)
+  expect(clips(n).map((c) => [c.fade_in, c.fade_out])).toEqual([[0, 1], [1, 0], [0, 0]])
+  const platz = lied(spur("a", clip("c1", 0), clip("c2", 3, { source_rel: "b.wav" }), clip("c3", 6, { source_rel: "c.wav" })))
+  expect(clips(crossfadeClips(platz, ["c1", "c2", "c3"])).map((c) => [c.fade_in, c.fade_out])).toEqual([[0, 1], [1, 1], [1, 0]])
+})
