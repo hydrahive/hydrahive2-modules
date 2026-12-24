@@ -57,6 +57,8 @@ function sprung(d, hz, a, b) {
 }
 const lager = () => new SampleStore(async () => wav(6, (t) => 0.3 * Math.sin(2 * Math.PI * 220 * t) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 1.5 * t)) + 0.05 * Math.sin(2 * Math.PI * 3000 * t)), decoder(SR))
 const PAD = { source_rel: "ton.wav", start_s: 0, end_s: null, tune: 0, gain_db: 0, pan: 0, choke: 0 }
+/** Nach einer Sekunde halbes Tempo, das Echo klingt nur einmal. */
+const TEMPO = { tempo_map: [{ tick: 0, bpm: 120 }, { tick: 960, bpm: 60 }], returns: { echo: { ...RETURN_DEFAULTS.echo, note: "1/8", feedback: 0 } } }
 const NOTEN = { m: muster([[0, 5700, 69, 110]], [], 5760) }
 const teile = [{ id: "b", pattern_id: "m", tick_start: 0, length: 5760, offset: 0, mute: false }]
 /** Ohne Chorus: Der schwingt frei und steht live bei jedem Start woanders. */
@@ -111,14 +113,22 @@ window.run = {
   async wege(fall) {
     const faelle = {
       alle: { effects: ALLE }, ...Object.fromEntries(["filter", "eq", "compressor", "distortion", "chorus"].map((n) => [n, { effects: an(n, PRESETS[n][Object.keys(PRESETS[n])[0]]) }])), hall: { sends: { reverb: 0.7 } }, echo: { sends: { echo: 0.7 } }, stumm: { effects: ALLE, sends: { reverb: 1, echo: 1 }, mute: true },
-      gruppe: { group: "g" },
+      gruppe: { group: "g" }, tempo: { sends: { echo: 1 } },
     }
-    const store = lager(), s = lied([spur("a", "m", {}, { parts: teile, pads: { 69: PAD }, ...faelle[fall] })], NOTEN, fall === "gruppe" ? { groups: [{ id: "g", name: "", color: null, mute: false, solo: false, effects: ALLE, sends: { reverb: 0.5 } }] } : {})
+    const store = lager(), s = lied([spur("a", "m", {}, { parts: teile, pads: { 69: PAD }, ...faelle[fall] })], NOTEN, fall === "gruppe" ? { groups: [{ id: "g", name: "", color: null, mute: false, solo: false, effects: ALLE, sends: { reverb: 0.5 } }] } : fall === "tempo" ? TEMPO : {})
     const a = await aufbau(s, undefined, store); await a.t.loaded(); const at = await start(a, 0); await a.bis(at + 2.3); a.t.stop(); await wait(100)
     const live = a.rec.cut(at, 2.1), fehlt = a.rec.missing(); await a.ende()
     const r = await renderOffline(s, { from: 0, to: 2.1, sampleRate: SR }, loadBank, undefined, store), fenster = [[0.3, 0.7], [0.9, 1.3], [1.5, 2]]
     const werte = (k) => fenster.flatMap(([x, y]) => k.map((d) => pegel(d, x, y)))
     return { live: werte(live), render: werte([r.getChannelData(0), r.getChannelData(1)]), fehlt }
+  },
+  /** Kurze Töne, einer genau auf dem Tempowechsel bei 1 s: Einsätze in der Wiedergabe und im Render */
+  async wechsel() {
+    const kurz = new SampleStore(async () => wav(0.05, (t) => 0.5 * Math.sin(2 * Math.PI * 1000 * t)), decoder(SR)), noten = { m: muster([[0, 60, 69, 110], [960, 60, 69, 110]], [], 5760) }
+    const s = lied([spur("a", "m", {}, { parts: teile, pads: { 69: PAD }, sends: { echo: 1 } })], noten, TEMPO)
+    const a = await aufbau(s, undefined, kurz); await a.t.loaded(); const at = await start(a, 0); await a.bis(at + 2.2); a.t.stop(); await wait(100)
+    const live = schlaege(a.rec.cut(at, 2)[0], 0.01), fehlt = a.rec.missing(); await a.ende()
+    return { live, render: schlaege((await renderOffline(s, { from: 0, to: 2, sampleRate: SR }, loadBank, undefined, kurz)).getChannelData(0), 0.01), fehlt }
   },
   /** Eingefroren mit Effekten klingt wie nicht eingefroren: Sie wirken genau einmal. */
   async eis() {

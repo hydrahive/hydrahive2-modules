@@ -1,5 +1,6 @@
 // Transport: Start, Stopp, Springen und Loop für die Oberfläche. Rechnet in Ticks, die Position kommt aus der Audio-Uhr.
 import { countInBeats } from "../core/meter"
+import { tempoIndex } from "../core/time"
 import type { MidiEvent, Song } from "../types"
 import { mixOf } from "./buses"
 import { Click, type ClickSettings } from "./click"
@@ -23,6 +24,9 @@ export type TransportEvent =
   | { type: "end" }
   /** Zum Beispiel eine fehlende Klangbank (`EngineError`). Die Wiedergabe geht mit Ersatzklang weiter. */
   | { type: "error"; error: unknown }
+
+/** Länger als der Abstand zwischen zwei Durchgängen des Ablaufplaners, kürzer als seine Vorausschau */
+const PACE_S = 0.08
 
 export class Transport {
   private readonly ctx: BaseAudioContext
@@ -141,9 +145,18 @@ export class Transport {
     this.pace()
   }
 
-  /** Das Echo folgt dem Tempo der Stelle, die gerade klingt. */
+  /** Das Echo folgt dem Tempo. Ein Wechsel kommt etwas voraus beim Motor an und gilt dann genau an seiner Stelle. */
   private pace(): void {
-    if (this.song) this.engine.tempo(quarterAt(this.song.tempo_map, Math.floor(this.position() + 1e-3)))
+    if (!this.song) return
+    const map = this.song.tempo_map
+    const line = this.scheduler.timeline
+    if (!line) return this.engine.tempo(quarterAt(map, Math.floor(this.restTick + 1e-3)))
+    const now = this.ctx.currentTime
+    const ahead = now + PACE_S
+    const tick = Math.floor(line.tickAt(ahead) + 1e-3)
+    const span = line.spanAt(ahead)
+    const changed = span.at + span.clock.toSeconds(map[tempoIndex(map, tick)]?.tick ?? 0) - span.second
+    this.engine.tempo(quarterAt(map, tick), Math.min(ahead, Math.max(now, span.at, changed)))
   }
 
   /**
