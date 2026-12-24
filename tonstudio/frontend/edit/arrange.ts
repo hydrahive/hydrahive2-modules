@@ -1,9 +1,10 @@
 // Baut die Zeitachse aus Stücken der alten neu zusammen: Grundlage für Verschieben, Verdoppeln und Löschen von
 // Abschnitten (sections.ts). Alles, was eine Zeit hat, wandert mit. Am Anfang jedes Stücks gelten Tempo, Takt und Akkord,
-// die dort schon galten, und derselbe Stand der Regler (seamState.ts). Nur `automation` wandert nicht mit, ihre Form legt
-// erst Paket J fest.
+// die dort schon galten, und derselbe Stand der Regler (seamState.ts) und derselbe Wert jeder Automations-Kurve
+// (automationMove.ts).
 import { cutTempo, PPQ, tempoClock, type TempoClock } from "../core/time"
 import type { Clip, Part, ScoreText, Section, SignaturePoint, Song, TempoPoint } from "../types"
+import { lastCurveTick, moveAutomation } from "./automationMove"
 import { EditError } from "./errors"
 import { MAX_TICK, patternsOf, withinLimits, withinLooseLimit } from "./limits"
 import { endOf, freshIds, isMidi, wrap } from "./parts"
@@ -40,7 +41,7 @@ export function rearrange(song: Song, pieces: Piece[]): Song {
   const signature_map = keep(song.signature_map, moveSignatures(song.signature_map, placed))
   const texts = song.score.texts && keep(song.score.texts, moveTexts(song.score.texts, placed))
   const { tracks, patterns } = moveTracks(song, placed, tempoClock(tempo_map))
-  const next = withinLimits({
+  const next = withinLimits(moveAutomation({
     ...song, patterns, tempo_map, signature_map,
     bpm: tempo_map[0].bpm,
     time_signature: `${signature_map[0].num}/${signature_map[0].den}`,
@@ -48,7 +49,7 @@ export function rearrange(song: Song, pieces: Piece[]): Song {
     sections: keep(song.sections, moveSections(song.sections, placed)),
     tracks: keep(song.tracks, tracks),
     score: texts === song.score.texts ? song.score : { ...song.score, texts },
-  })
+  }, placed))
   return (texts?.length ?? 0) > (song.score.texts?.length ?? 0) ? withinLooseLimit(next) : next
 }
 
@@ -65,7 +66,7 @@ function place(pieces: Piece[]): Placed[] {
 }
 
 function lastTick(song: Song): number {
-  let last = 0
+  let last = lastCurveTick(song)
   const see = (tick: number) => { last = Math.max(last, tick) }
   for (const t of song.tracks) if (isMidi(t)) for (const p of t.parts) see(endOf(p))
   for (const s of song.sections) see(s.tick_end)
