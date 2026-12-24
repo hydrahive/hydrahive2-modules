@@ -16,6 +16,7 @@ export function fitsBeat(): boolean {
 }
 /** Öffnet den ausgewählten Block. Ist der Beatcomputer schon offen, bleibt er es. */
 export function openEditor(): void {
+  if (!chosen() && selected().size > 0) return          // nur Audio-Clips
   const { open, tab } = useLower.getState()
   if ((open && tab === "beat") || fitsBeat()) openBeat()
   else openPiano()

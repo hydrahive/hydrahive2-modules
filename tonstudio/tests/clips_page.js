@@ -2,6 +2,7 @@
 import { freezeTrack } from "/frontend/engine/freeze"
 import { renderOffline } from "/frontend/engine/offline"
 import { decoder, SampleStore } from "/frontend/engine/samples"
+import { crossfadeClips, moveClips, setFade, splitClips } from "/frontend/edit/clips"
 import { templateOf } from "/frontend/studio/produce/range"
 import { loadBank, muster, rms, spur, SR, wait } from "/audio_tools.js"
 import { audio, wav } from "/mix_page.js"
@@ -69,6 +70,31 @@ window.run = {
     const s = FAELLE[fall](); if (fall === "kette") s.tracks[1].mute = true
     const [d] = await rechne(s, 0, 2.6), p = (t) => db(rms(d, Math.round(t * SR), Math.round((t + 0.005) * SR)))
     return zeiten.map((t) => +(p(t) - p(zeiten[0])).toFixed(2))
+  },
+  /** Ein geteilter Clip gegen den ungeteilten, Wert für Wert: im Render und als Wiedergabe über die Naht hinweg */
+  async geteilt() {
+    const ganz = lied([sp("a", { clips: [clip("steigt.wav", { ...BLENDE, gain_db: 0 })] })], {}), id = ganz.tracks[0].clips[0].id
+    const zwei = splitClips(ganz, [id], 1.234), drei = splitClips(zwei, zwei.tracks[0].clips.map((c) => c.id), 1.5), store = lager()
+    const [a, b] = [(await rechne(ganz, 0, 2.6, store))[0], (await rechne(drei, 0, 2.6, store))[0]]
+    return { teile: drei.tracks[0].clips.length, fehler: a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i])), 0), pegel: a.reduce((m, v) => Math.max(m, Math.abs(v)), 0) }
+  },
+  /** Überblendung zweier verschiedener Klänge: Pegel in 50-ms-Fenstern. `gleich`: derselbe Klang an derselben Stelle, dort zählt die Summe */
+  async ueberblendung(gleich) {
+    const store = lager(SR, { "links.wav": [6, (t) => 0.4 * Math.sin(2 * Math.PI * 1000 * t)], "rechts.wav": [6, (t) => 0.4 * Math.sin(2 * Math.PI * 1370 * t)] })
+    const s = lied([sp("a", { clips: [clip("links.wav", { src_end: 2 }), clip(gleich ? "links.wav" : "rechts.wav", { t_start: 1, src_start: gleich ? 1 : 0, src_end: gleich ? 3 : 2 })] })], {})
+    const [d] = await rechne(crossfadeClips(s, s.tracks[0].clips.map((c) => c.id)), 0, 3, store), werte = []
+    for (let t = 0.5; t < 2.5; t += 0.05) werte.push(db(rms(d, Math.round(t * SR), Math.round((t + 0.05) * SR))))
+    return { tiefste: Math.min(...werte) - werte[0], hoechste: Math.max(...werte) - werte[0] }
+  },
+  /** Im Lauf bearbeiten: Der Dauerton der Nachbarspur und der Rest des Clips dürfen nichts merken. `tat` ändert nur, was noch kommt. */
+  async im_lauf(tat) {
+    const c = clip("ton.wav", { src_end: 4 }), nachbar = clip("tief.wav", { src_end: 4 }), store = lager(SR, { ...KLAENGE, "tief.wav": [6, (t) => 0.3 * Math.sin(2 * Math.PI * 250 * t)] })
+    const s = lied([sp("a", { clips: [c], pan: -1 }), sp("b", { clips: [nachbar], pan: 1 })], {}), a = await aufbau(s, undefined, store); await a.t.loaded(); a.t.setOpenEnd(true)
+    const TATEN = { teilen: (x) => splitClips(x, [c.id], 1.6), blende: (x) => setFade(x, [c.id], "fade_out", 1), weg: (x) => moveClips(x, [c.id], { seconds: 6 }) }
+    await start(a, 0); const at = a.t.timeline.start; await a.bis(at + 0.8); a.t.setSong(TATEN[tat](s)); const wann = a.ctx.currentTime - at; await a.bis(at + 2.6); a.t.stop(); await wait(100)
+    const [l, r] = a.rec.cut(at, 2.4), fehlt = a.rec.missing(); await a.ende()
+    const reihe = (d) => { const w = []; for (let t = 0.1; t < 2.35; t += 0.01) w.push(db(rms(d, Math.round(t * SR), Math.round((t + 0.02) * SR)))); return w }, spanne = (w) => +(Math.max(...w) - Math.min(...w)).toFixed(2)
+    const links = reihe(l); return { fehlt, wann, nachbar: spanne(reihe(r)), vorher: spanne(links.slice(0, 60)), danach: spanne(links), ende: links.at(-1) }
   },
   /** Leere und fast leere Songs */
   async leer() {

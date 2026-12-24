@@ -63,3 +63,31 @@ def test_vorlage_und_einfrieren_ohne_audiospuren(miss):
     o = miss("vorlage")
     assert o["ids"] == ["o"] and o["laut"] > -40 and o["abstand"] < -90 and o["eis"] < -90
     assert o["kette"] == ["o", "b"] and o["weicht"] > -40 and o["nurAusloeser"] < -100
+
+
+# ── K1: Clips bearbeiten ───────────────────────────────────────────────────────
+
+def test_geteilter_clip_klingt_wie_der_ungeteilte(miss):
+    o = miss("geteilt")
+    assert o["teile"] == 3 and o["pegel"] > 0.2 and o["fehler"] < 1e-5
+
+
+@pytest.mark.parametrize("gleich", [False, True])
+def test_ueberblendung_ohne_loch(miss, gleich):
+    o = miss("ueberblendung", gleich)
+    assert o["tiefste"] > -0.3 and o["hoechste"] < 0.3
+
+
+@pytest.mark.parametrize("tat", ["teilen", "blende", "weg"])
+def test_aenderung_im_lauf_stoert_nichts(miss, tat):
+    for _ in range(4):
+        o = miss("im_lauf", tat)
+        if not o["fehlt"]:
+            break
+    assert not o["fehlt"], "vier Aufnahmen hintereinander hatten Lücken"
+    assert o["wann"] < 1.2 and o["nachbar"] <= 0.1, "die Nachbarspur läuft durch"
+    assert o["vorher"] <= 0.1
+    if tat == "teilen":
+        assert o["danach"] <= 0.1, "auch über den Schnitt hinweg"
+    if tat == "weg":
+        assert o["ende"] < -80

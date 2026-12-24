@@ -37,8 +37,8 @@ function hidden(): Map<string, string[]> {
   const found = new Map<string, string[]>()
   if (closed.size === 0 || chosen.size === 0) return found
   for (const t of useStudio.getState().song?.tracks ?? []) {
-    if (t.kind !== "midi" || t.group === undefined || !closed.has(t.group)) continue
-    const ids = t.parts.filter((p) => chosen.has(p.id)).map((p) => p.id)
+    if (t.group === undefined || !closed.has(t.group)) continue
+    const ids = (t.kind === "midi" ? t.parts : t.clips).filter((x) => chosen.has(x.id)).map((x) => x.id)
     if (ids.length > 0) found.set(t.group, [...(found.get(t.group) ?? []), ...ids])
   }
   return found

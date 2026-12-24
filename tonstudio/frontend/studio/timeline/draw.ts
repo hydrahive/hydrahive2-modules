@@ -3,6 +3,7 @@
 import type { Loop } from "../../engine/timeline"
 import type { Section } from "../../types"
 import { gridLines } from "./grid"
+import { drawClip, type ClipLook } from "./drawClip"
 import type { Area } from "./hit"
 import { HEAD_HEIGHT, ROW_HEIGHT, ROW_PITCH, RULER_HEIGHT, SECTION_HEIGHT } from "./layout"
 import { noteIndex, repeatTicks, visibleNotes } from "./notes"
@@ -23,6 +24,8 @@ export interface Picture {
   area: Area | null
   /** Beschriftung für Abschnitte ohne Namen */
   kindName: (kind: Section["kind"]) => string
+  /** Wellenformen der Audio-Clips */
+  look: ClipLook
 }
 
 export const FONT = "11px system-ui, sans-serif"
@@ -136,7 +139,7 @@ function drawNotes(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
   })
 }
 
-function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, from: number, to: number, marked: boolean): void {
+function drawBlock(ctx: Ctx, { view, scene, look }: Pick<Picture, "view" | "scene" | "look">, lane: Lane, block: Block, y: number, from: number, to: number, marked: boolean): void {
   const left = Math.max(-4, tickToX(view, block.start))
   const right = Math.min(view.width + 4, tickToX(view, block.end))
   const wide = Math.max(1, right - left - 1)
@@ -155,6 +158,7 @@ function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
   }
   ctx.globalAlpha = strength
   drawNotes(ctx, view, lane, block, y, from, to)
+  if (block.clip) drawClip(ctx, view, scene.clock, block, look, { top: y + NAME_HEIGHT + 1, height: ROW_HEIGHT - NAME_HEIGHT - 3, row: y }, lane.color, TEXT)
   const sign = block.shared && right - Math.max(0, left) > 2 * SHARED_PX ? SHARED_PX : 0
   if (sign > 0) {
     const x = Math.max(left, 0) + 5.5
@@ -165,7 +169,7 @@ function drawBlock(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, fr
   }
   if (block.name) {
     ctx.fillStyle = TEXT
-    label(ctx, block.name, Math.max(left, 0) + sign, right, y + NAME_HEIGHT / 2 + 0.5)
+    label(ctx, block.name, Math.max(left, 0) + (block.clip ? 6 : sign), right - (block.clip ? 6 : 0), y + NAME_HEIGHT / 2 + 0.5)
   }
   if (marked) {
     ctx.globalAlpha = 0.14
@@ -195,8 +199,9 @@ function drawOverview(ctx: Ctx, view: View, members: readonly Lane[], y: number,
 
 /** Zeichnet Blöcke auf das, was schon da ist. `only`: nur diese */
 export function drawBlocks(
-  ctx: Ctx, { scene, view, selected }: Pick<Picture, "scene" | "view" | "selected">, top: number, height: number, only?: ReadonlySet<string>,
+  ctx: Ctx, picture: Pick<Picture, "scene" | "view" | "selected" | "look">, top: number, height: number, only?: ReadonlySet<string>,
 ): void {
+  const { scene, view, selected } = picture
   const from = xToTick(view, 0)
   const to = xToTick(view, view.width)
   const first = Math.max(0, Math.floor(top / ROW_PITCH))
@@ -205,14 +210,14 @@ export function drawBlocks(
   scene.lanes.slice(first, Math.ceil((top + height) / ROW_PITCH)).forEach((lane, i) => {
     if (lane.members && !only) drawOverview(ctx, view, lane.members, (first + i) * ROW_PITCH - top, from, to, selected)
     for (const block of visibleBlocks(lane, from, to)) {
-      if (!only || only.has(block.id)) drawBlock(ctx, view, lane, block, (first + i) * ROW_PITCH - top, from, to, selected.has(block.id))
+      if (!only || only.has(block.id)) drawBlock(ctx, picture, lane, block, (first + i) * ROW_PITCH - top, from, to, selected.has(block.id))
     }
   })
   ctx.globalAlpha = 1
 }
 
 /** Zeichnet die Zeilen von `top` bis `top + height`. Das Canvas selbst liegt an der Stelle `top`. */
-export function drawLanes(ctx: Ctx, { scene, view, loop, colors, selected, area }: Picture, top: number, height: number): void {
+export function drawLanes(ctx: Ctx, { scene, view, loop, colors, selected, area, look }: Picture, top: number, height: number): void {
   const { width } = view
   const from = xToTick(view, 0)
   const to = xToTick(view, width)
@@ -230,7 +235,7 @@ export function drawLanes(ctx: Ctx, { scene, view, loop, colors, selected, area 
     ctx.globalAlpha = kind === "bar" ? 0.7 : kind === "beat" ? 0.8 : 0.4
     ctx.fillRect(Math.round(tickToX(view, tick)), 0, 1, height)
   }
-  drawBlocks(ctx, { scene, view, selected }, top, height)
+  drawBlocks(ctx, { scene, view, selected, look }, top, height)
   if (loop) {
     const left = Math.max(0, tickToX(view, loop.from))
     ctx.fillStyle = LOOP

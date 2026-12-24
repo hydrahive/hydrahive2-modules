@@ -1,11 +1,13 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { Song } from "../../types"
-import { getClip } from "../clipboard"
+import { getAudio, getClip } from "../clipboard"
 import { useFolds } from "../folds"
 import { byMenuKey } from "../menuKey"
 import { selected, useSelection } from "../selection"
+import { useStudio } from "../store"
 import { BlockMenu, type MenuPlace } from "./BlockMenu"
+import { clipSources, clipWave, loadWaves, watchWaves } from "./clipWaves"
 import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./controller"
 import { barBeat } from "./grid"
 import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
@@ -56,6 +58,16 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   useEffect(() => controller.setScene(scene), [controller, scene])
   useEffect(() => useSelection.subscribe(() => controller.invalidate()), [controller])
   useBlockKeys(controller)
+  const projectId = useStudio((s) => s.projectId)
+  const sources = useMemo(() => clipSources(song), [song])
+  // Nach dem Start der Wiedergabe noch einmal: Sie versucht fehlende Dateien neu.
+  const playing = player?.state
+  useEffect(() => loadWaves(projectId, sources), [projectId, sources, playing])
+  useEffect(() => {
+    const show = () => controller.setLook({ wave: clipWave, text: (state) => t(`clip_wave_${state}`) })
+    show()
+    return watchWaves(show)
+  }, [controller, t])
   useEffect(() => controller.setPlayer(player), [controller, player])
   useEffect(() => controller.attach({
     head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,
@@ -90,7 +102,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
     // Menü-Taste oder Umschalt+F10: Es gibt keine Stelle, es gilt die Auswahl
     const byKey = byMenuKey(e)
     if (!byKey) blocks.pick(e.clientX - r.left, e.clientY - r.top)
-    if (selected().size === 0 && !getClip()) return
+    if (selected().size === 0 && !getClip() && getAudio().length === 0) return
     e.preventDefault()
     setMenu({ x: byKey ? r.left + 20 : e.clientX, y: byKey ? Math.max(0, r.top) + 20 : e.clientY, tick: controller.splitTick() })
   }
