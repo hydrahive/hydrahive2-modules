@@ -12,12 +12,12 @@ from pathlib import Path
 TIMEOUT_S = 60.0
 
 
-async def run(*args: str) -> tuple[int, bytes]:
+async def run(*args: str, timeout: float | None = None) -> tuple[int, bytes]:
     """Startet ein Programm und liefert Rückgabewert und Ausgabe. Dauert es zu lange oder bricht der Aufrufer ab, wird
-    es beendet (``TimeoutError``)."""
+    es beendet (``TimeoutError``). ``timeout`` in Sekunden, sonst ``TIMEOUT_S``."""
     proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
     try:
-        out, _ = await asyncio.wait_for(proc.communicate(), TIMEOUT_S)
+        out, _ = await asyncio.wait_for(proc.communicate(), TIMEOUT_S if timeout is None else timeout)
     finally:
         if proc.returncode is None:
             proc.kill()
