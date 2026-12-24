@@ -287,10 +287,10 @@ Der Reiter **Mischpult** zeigt je Spur einen Kanalzug, dahinter die Gruppen und 
 - **Effekte:** **FX** am Kanalzug öffnet Filter, EQ, Kompressor, Verzerrung und Chorus, für Spuren und Gruppen. Schalte sie einzeln
   ein, wähle eine **Voreinstellung** oder drehe selbst: Ein ausgeschalteter Effekt geht dabei an. Der Pfeil im Kreis setzt ihn zurück
   und schaltet ihn aus. **Fertige Ketten** stellen alles auf einmal ein, zum Beispiel für Gesang oder Schlagzeug, und ersetzen
-  die bisherigen Effekte dieses Kanalzugs.
+  die bisherigen Effekte dieses Kanalzugs samt seinen Anteilen für Hall und Echo.
 - **Hall und Echo** gibt es einmal für den ganzen Song. Im Effektfeld stellst du unter **Anteile für Hall und Echo** ein, wie viel
-  hineingeht. Neben der Summe regelst du, wie laut beide zurückkommen, der Knopf darüber öffnet Länge, Abstand und weitere
-  Werte. Das Echo läuft im Takt und folgt dem Tempo.
+  hineingeht. Neben der Summe (auf schmalen Fenstern am Ende der Züge) regelst du, wie laut beide zurückkommen. Der Knopf
+  darüber öffnet Länge, Abstand und weitere Werte. Das Echo läuft im Takt und folgt dem Tempo.
 - Die Anteile einer Spur folgen dem Fader ihrer Gruppe, aber nicht den Effekten der Gruppe.
 - Viele Spuren schiebst du seitlich durch. Ist das Feld zu niedrig, gibt dir **Editor groß** rechts oben mehr Platz.
 - Beim Produzieren zählen die Regler von Spuren und Gruppen mit, der Regler der Summe nicht.

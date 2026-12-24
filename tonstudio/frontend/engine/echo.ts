@@ -94,7 +94,8 @@ export class Echo {
       voice.seconds = seconds
       return
     }
-    if (this.crowded(at)) this.quit([...this.leaving.keys()][0])
+    // Das älteste, das noch klingt. Was schon endet, bekäme sonst nur immer neue Frist.
+    if (this.crowded(at)) this.quit([...this.leaving].find(([, { until }]) => until > at)![0])
     // Die Überblendung endet auf dem Wechsel, sonst ginge der Anschlag eines Tons genau darauf ins alte Echo.
     const start = Math.max(this.ctx.currentTime, at - RAMP_S)
     this.voice = (offline && this.reuse(start, seconds)) || this.build(0)
