@@ -1,6 +1,7 @@
 // Notfall-Stand: Solange am Song etwas ungespeichert ist, liegt er zusätzlich im Browser. Er übersteht Absturz, Neuladen
 // und fehlende Verbindung. Jede Sitzung (ein geöffneter Song in einem Fenster) hat ihren eigenen Stand, sonst
 // überschrieben sich zwei Fenster mit demselben Song. Klappt etwas nicht, läuft das Studio ohne Notfall-Stand weiter.
+import { withoutForeign } from "../edit/automationModel"
 import type { Song } from "../types"
 import { withinLimits, withinLooseLimit } from "../edit/limits"
 import { keepSame } from "./history"
@@ -99,7 +100,7 @@ async function openPages(): Promise<Set<string>> {
 /** Prüft einen Stand. `null`: kaputt, oder der Server hat das alles schon. */
 function read(row: RescueRow, server: Song): Rescued | null {
   try {
-    const song: unknown = JSON.parse(row.body)
+    const song: unknown = withoutForeign(JSON.parse(row.body))
     if (!Number.isFinite(row.at) || !isSong(song) || song.id !== server.id) return null
     withinLimits(withinLooseLimit(song))          // wirft, was der Server ohnehin ablehnt
     const { version, created_at, updated_at } = server
