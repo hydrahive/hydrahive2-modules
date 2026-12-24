@@ -4,7 +4,7 @@
 // (automationMove.ts).
 import { cutTempo, PPQ, tempoClock, type TempoClock } from "../core/time"
 import type { Clip, Part, ScoreText, Section, SignaturePoint, Song, TempoPoint } from "../types"
-import { lastCurveTick, moveAutomation } from "./automationMove"
+import { lastStoredTick, moveAutomation } from "./automationMove"
 import { EditError } from "./errors"
 import { MAX_TICK, patternsOf, withinLimits, withinLooseLimit } from "./limits"
 import { endOf, freshIds, isMidi, wrap } from "./parts"
@@ -66,7 +66,7 @@ function place(pieces: Piece[]): Placed[] {
 }
 
 function lastTick(song: Song): number {
-  let last = lastCurveTick(song)
+  let last = lastStoredTick(song)
   const see = (tick: number) => { last = Math.max(last, tick) }
   for (const t of song.tracks) if (isMidi(t)) for (const p of t.parts) see(endOf(p))
   for (const s of song.sections) see(s.tick_end)

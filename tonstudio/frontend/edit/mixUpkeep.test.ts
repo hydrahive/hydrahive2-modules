@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import type { Section, Song } from "../types"
 import type { AutomationPoint } from "./automationModel"
-import { lastCurveTick } from "./automationMove"
+import { lastCurveTick, lastStoredTick } from "./automationMove"
 import { deleteGroup, duplicateGroup, groupTracks, leaveGroup, releaseGroup } from "./groups"
 import { MAX_TICK } from "./limits"
 import { applyMix, matchingMix, saveMix } from "./mixes"
@@ -47,7 +47,8 @@ describe("Songablauf", () => {
     expect(moveSection(s, "c", 0).mixes).toBe(s.mixes)
   })
   it("Auch der letzte Punkt eines Standes zählt für die Länge", () => {
-    expect(lastCurveTick(nurImStand())).toBe(3 * T - 100)
+    // Die Zeitachse richtet sich nur nach dem, was gerade gilt.
+    expect([lastStoredTick(nurImStand()), lastCurveTick(nurImStand()), lastCurveTick(mit)]).toEqual([3 * T - 100, 0, 3 * T - 100])
     const weit = { ...nurImStand(), mixes: [{ ...mit.mixes![0], master: { gain_db: 0, loudness_lufs: -14, automation: auto({ tick: MAX_TICK, value: 0 }) as Song["master"]["automation"] } }] }
     expect(() => duplicateSection(weit, "b")).toThrow("So lang darf ein Song nicht werden.")
   })

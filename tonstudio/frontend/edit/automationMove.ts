@@ -61,6 +61,9 @@ export function moveAutomation(before: Song, placed: readonly Placed[]): Song {
   return { ...song, master, tracks: same(tracks, song.tracks) ? song.tracks : tracks, ...(groups && { groups: same(groups, song.groups) ? song.groups : groups }) }
 }
 
-/** Letzter Punkt aller Kurven, auch in den Mix-Ständen */
-export const lastCurveTick = (song: Song): number =>
-  [...song.tracks, ...(song.groups ?? []), song.master, ...mixedChannels(song)].reduce((last, x) => (x?.automation ?? []).reduce((n, c) => Math.max(n, c.points[c.points.length - 1].tick), last), 0)
+type Curved = { automation?: AutomationCurve[] } | undefined
+const lastOf = (items: readonly Curved[]): number => items.reduce((last, x) => (x?.automation ?? []).reduce((n, c) => Math.max(n, c.points[c.points.length - 1].tick), last), 0)
+/** Letzter Punkt der Kurven, die gerade gelten: Bis dorthin reicht die Zeitachse. */
+export const lastCurveTick = (song: Song): number => lastOf([...song.tracks, ...(song.groups ?? []), song.master])
+/** Letzter Punkt aller Kurven, auch in den Mix-Ständen: Beim Umbau darf keiner über das Ende geraten. */
+export const lastStoredTick = (song: Song): number => Math.max(lastCurveTick(song), lastOf(mixedChannels(song)))
