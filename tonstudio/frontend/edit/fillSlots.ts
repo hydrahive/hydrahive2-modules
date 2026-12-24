@@ -3,15 +3,14 @@
 // Bereich. Welche Noten zu einem Bereich gehören, entscheidet wie beim Teilen eines Blocks die geschriebene Stelle. Was
 // vorher angefangen hat, fehlt, was über das Ende hinaus klingt, hört dort auf.
 import { barAt, barStart } from "../core/bars"
-import { CC_RESET, firstAt, stateAt } from "../core/chase"
-import type { FlatEvent } from "../core/flatten"
 import { Budget, eachRepeat, silentRows, strokes, swung, unswung } from "../core/place"
 import { EngineError } from "../engine/errors"
 import type { GridRow, MidiEvent, MidiTrack, Note, NoteExtra, Part, Pattern, SlotName, Song } from "../types"
 import { EditError } from "./errors"
 import { LIMITS, SLOTS, withinLimits } from "./limits"
 import { clamp, endOf, freshPatternIds, isMidi, wrap } from "./parts"
-import { controlsOf, eventsOf, isStatePart, type Moment, transition } from "./seamState"
+import { isStatePart } from "./seamState"
+import { type Control, controlsIn } from "./slotControls"
 import { assignSlot } from "./slots"
 
 const BARS = 8
@@ -60,13 +59,13 @@ export function fillFromSong(song: Song): SlotFill {
 function fill(song: Song): SlotFill {
   const tracks = song.tracks.filter(isMidi).filter((t) => !t.frozen)
   const { rows, dropped } = distinctRows(song, tracks)
-  const events = new Map(tracks.map((t) => [t, eventsOf(song.patterns, t, t.parts)]))
+  const controls = tracks.map((t) => controlsIn(song, t))
   const newId = freshPatternIds(song)
   const added: Record<string, Pattern> = {}
   const puts: [track: string, slot: SlotName, pattern: string][] = []
   rows.forEach(({ range, heard }, i) => tracks.forEach((track, lane) => {
     if (track.slots?.[SLOTS[i]] !== undefined || !heard[lane].some((h) => sounds(track, h))) return
-    const control = controlIn(song, track, range, events.get(track)!)
+    const control = controls[lane](range.from, range.to)
     let id = wholePattern(song, track, range, control)
     if (id === undefined) added[id = newId()] = writePattern(track, range, heard[lane], control)
     puts.push([track.id, SLOTS[i], id])
@@ -144,48 +143,6 @@ function wholePattern(song: Song, track: MidiTrack, { from, to }: Range, control
   const { length, events } = song.patterns[part.pattern_id]
   const fits = !other && part.tick_start === from && endOf(part) === to && length === to - from && part.offset % length === 0
   return fits && control.complete && control.inside.length === events.length ? part.pattern_id : undefined
-}
-
-/** Regler eines Bereichs: `start` stellt den Stand vom Anfang her, `inside` sind die eigenen. */
-interface Control {
-  start: MidiEvent[]
-  inside: FlatEvent[]
-  /** Die eigenen genügen: nach dem Umschalten, das Pedal und Tonhöhenrad selbst löst, und im nächsten Durchlauf. */
-  complete: boolean
-}
-
-/**
- * Vor einem Platz kann jeder andere geklungen haben, auch er selbst bis zu seinem Ende. `start` nennt deshalb jeden Regler,
- * den die Spur irgendwo benutzt, auch wenn er in Grundstellung steht. Was der Bereich gleich selbst einstellt, bleibt weg.
- */
-function controlIn(song: Song, track: MidiTrack, { from, to }: Range, events: FlatEvent[]): Control {
-  // Stand-Blöcke stehen vor allen anderen Reglern derselben Stelle und gehören zum Stand davor.
-  const state = track.parts.filter((p) => p.tick_start === from && !p.mute && isStatePart(song.patterns, p))
-    .reduce((n, p) => n + song.patterns[p.pattern_id].events.length, 0)
-  const at = firstAt(events, from) + state
-  const inside = events.slice(at, firstAt(events, to))
-  const own = inside.filter((e) => e.time === from)
-  const moment = (before: FlatEvent[]): Moment => {
-    const stand = (all: FlatEvent[]) => controlsOf(track, stateAt(all, Infinity))
-    return { before: stand(before), after: stand([...before, ...own]) }
-  }
-  const before = events.slice(0, at)
-  const want = moment(before)
-  const [any, reset] = [unknown(events), { time: 0, type: "event", event: [0, "cc", CC_RESET, 0] } satisfies FlatEvent]
-  const complete = [[...any, reset], [...before, ...inside]].every((state) => transition(moment(state), want).length === 0)
-  return { start: transition(moment(any), want), inside, complete }
-}
-
-/** Alle Regler der Spur auf einem Wert, den es nicht gibt. Programme zuerst, sie setzen Einstellungen von Trommeln zurück. */
-function unknown(events: FlatEvent[]): FlatEvent[] {
-  const all = events.flatMap((e) => (e.type === "event" ? [e.event] : []))
-  const sound = (e: MidiEvent) => e[1] === "program" || (e[1] === "cc" && (e[2] === 0 || e[2] === 32))
-  const selects = (e: MidiEvent) => e[1] === "cc" && e[2] >= 98 && e[2] <= 101
-  const lost = (e: MidiEvent): MidiEvent => (e[1] === "cc" ? [0, "cc", e[2], -1] : [0, e[1], -1])
-  return [
-    ...all.filter(sound).map(lost), ...all.filter((e) => !sound(e) && !(e[1] === "cc" && e[2] === CC_RESET)).map((e) => (selects(e) ? e : lost(e))),
-    ...all.filter(selects).map(lost),
-  ].map((event): FlatEvent => ({ time: 0, type: "event", event }))
 }
 
 function writePattern(track: MidiTrack, { from, to, name }: Range, heard: Heard[], { start, inside }: Control): Pattern {
