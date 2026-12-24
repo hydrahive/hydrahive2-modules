@@ -6,7 +6,7 @@ import { workerTicker, type Ticker } from "../engine/ticker"
 import type { Loop } from "../engine/timeline"
 import type { SlotName, Song, Track } from "../types"
 import {
-  activeLoop, choose, goalOf, heardTick, isOver, isPlace, jumped, loopChanged, nextOf, nowOf, planAt, prepareJump, STOP, upcoming,
+  activeLoop, choose, goalOf, heardTick, isOver, isPlace, jumped, loopChanged, nextOf, nowOf, planAt, prepareJump, START, STOP, upcoming,
   type LivePlace, type LivePlan, type LiveSlot,
 } from "./livePlan"
 import { liveSong, type LiveCache } from "./liveSong"
@@ -44,10 +44,35 @@ let ticking = false
 
 export const trackOf = (song: Song | null, id: string): Track | undefined => song?.tracks.find((t) => t.id === id)
 const sounding = () => usePlayer.getState().state === "playing"
-const placeNow = (song: Song): LivePlace => (sounding() ? { song, tick: playedPosition(), loop: usePlayer.getState().loop } : { song, tick: position(), loop: null })
-const place = (song: Song, track: Track): LivePlace => {
-  const at = placeNow(song)
-  return sounding() && track.kind === "midi" ? { ...at, tick: heardTick(at, track.delay_ms) } : at
+const placeNow = (song: Song, on = sounding()): LivePlace => (on ? { song, tick: playedPosition(), loop: usePlayer.getState().loop } : { song, tick: position(), loop: null })
+const place = (song: Song, track: Track, on = sounding()): LivePlace => {
+  const at = placeNow(song, on)
+  return on && track.kind === "midi" ? { ...at, tick: heardTick(at, track.delay_ms) } : at
+}
+
+/** Was eine MIDI-Spur spielt und wo sie gerade steht */
+export interface LiveSpot {
+  id: string
+  plan: LivePlan
+  at: LivePlace
+}
+/** Mitschnitt (launchCapture.ts): erfährt jeden Stand, bevor sich ein Plan ändert oder verschwindet. */
+export interface CaptureHook {
+  heard(at: LivePlace, tracks: readonly LiveSpot[]): void
+  /** Die Wiedergabe springt gleich, aber nicht wegen des Loops. */
+  jumping(): void
+  /** Die Wiedergabe steht. Das Ergebnis läuft, sobald Live aufgeräumt ist. */
+  finish(): () => void
+}
+let capture: CaptureHook | null = null
+export function attachCapture(hook: CaptureHook | null): void {
+  capture = hook
+  show()
+}
+export function tellCapture(on = sounding()): void {
+  const { song } = useStudio.getState()
+  if (!capture || !song || !on) return
+  capture.heard(placeNow(song, on), song.tracks.flatMap((t) => (t.kind === "midi" && !t.frozen ? [{ id: t.id, plan: plans.get(t.id) ?? START, at: place(song, t, on) }] : [])))
 }
 
 let locked: string | null = null
@@ -79,6 +104,7 @@ export const refuseLocked = (): void => useEditNotice.setState({ error: null, hi
 
 /** Schaltet mehrere Spuren im selben Takt um und gibt dem Transport einmal den neuen Stand. Prüft nichts mehr. */
 export function switchTracks(song: Song, wishes: ReadonlyMap<string, LiveSlot>): void {
+  tellCapture()
   const all = [...wishes].flatMap(([id, slot]) => { const track = trackOf(song, id); return track ? [{ id, slot, at: place(song, track) }] : [] })
   // Spuren mit Zeitversatz stehen an verschiedenen Stellen. Es gilt das Taktende, das die vorderste noch schafft.
   const front = all.reduce<LivePlace | null>((most, { at }) => (most && most.tick >= at.tick ? most : at), null)
@@ -139,6 +165,7 @@ function put(id: string, plan: LivePlan, tick: number): void {
 
 /** Anderer Song, gelöschte oder eingefrorene Spur, geleerter Platz: Live ist dort vorbei, beim Launchpad schweigt die Spur. */
 function tidy(song: Song | null): void {
+  tellCapture()
   if (song?.id !== songId) clearLive()
   songId = song?.id
   for (const [id, plan] of plans) {
@@ -166,6 +193,7 @@ function renew(at: LivePlace): void {
 function step(): void {
   const { song } = useStudio.getState()
   if (!song || !sounding()) return
+  tellCapture()
   let changed = false
   for (const [id, plan] of plans) {
     const at = place(song, trackOf(song, id)!)
@@ -198,7 +226,7 @@ function show(): void {
   const ids = Object.keys(tracks)
   if (ids.length !== Object.keys(old).length || ids.some((id) => old[id]?.now !== tracks[id].now || old[id]?.next !== tracks[id].next)) useLive.setState({ tracks })
 
-  const wanted = plans.size > 0 && sounding()
+  const wanted = (plans.size > 0 || capture !== null) && sounding()
   if (wanted === ticking) return
   ticking = wanted
   last.clear()
@@ -218,6 +246,8 @@ attachLive({
   },
   moved(tick) {
     const { song } = useStudio.getState()
+    tellCapture()
+    capture?.jumping()
     last.clear()
     if (!song || plans.size === 0) return false
     const at = { song, tick, loop: usePlayer.getState().loop }
@@ -233,9 +263,12 @@ attachLive({
 
 usePlayer.subscribe((now, before) => {
   const { song } = useStudio.getState()
+  const stopped = now.state === "stopped" && before.state !== "stopped"
+  if (stopped) tellCapture(before.state === "playing")
+  const takeOver = stopped ? capture?.finish() : undefined
   // Scheitert der Start oder stoppt jemand beim Laden, hat sich `state` nie geändert.
   const failed = window !== null && now.state === "stopped" && before.loading && !now.loading
-  if (failed || (now.state === "stopped" && before.state !== "stopped" && (plans.size > 0 || window))) {
+  if (failed || (stopped && (plans.size > 0 || window))) {
     clearLive()
     resend()
   } else if (now.loop !== before.loop && song && plans.size > 0) {
@@ -243,4 +276,5 @@ usePlayer.subscribe((now, before) => {
     if (window) renew(placeNow(song))
     resend()
   } else if (now.state !== before.state) show()
+  takeOver?.()
 })

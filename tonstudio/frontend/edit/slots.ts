@@ -113,15 +113,18 @@ export function chainSlots(song: Song, trackId: string, chain: string, startTick
   })
   if (to > MAX_TICK) throw new EditError("ticks", MAX_TICK)
 
+  const next = layBlocks(song, track, links, from, to)
+  return next === song ? song : withinLimits(next)
+}
+
+/**
+ * Legt Blöcke in den Bereich und nimmt weg, was dort liegt. Angeschnittene Blöcke behalten ihren Teil außerhalb. Liegen
+ * genau diese Blöcke schon dort, kommt derselbe Song zurück.
+ */
+export function layBlocks(song: Song, track: MidiTrack, links: readonly Omit<Part, "id">[], from: number, to: number): Song {
   const inRange = (p: Part) => p.tick_start < to && endOf(p) > from && !isStatePart(song.patterns, p)
   const there = track.parts.filter(inRange).sort((a, b) => a.tick_start - b.tick_start)
   if (there.length === links.length && links.every((link, i) => sameBlock(link, there[i]))) return song
-
-  return withinLimits(layBlocks(song, track, links, from, to))
-}
-
-/** Legt Blöcke in den Bereich und nimmt weg, was dort liegt. Angeschnittene Blöcke behalten ihren Teil außerhalb. */
-export function layBlocks(song: Song, track: MidiTrack, links: readonly Omit<Part, "id">[], from: number, to: number): Song {
   const newId = freshPartIds(song)
   const kept = track.parts.flatMap((p) => {
     if (p.tick_start >= to || endOf(p) <= from || isStatePart(song.patterns, p)) return [p]
