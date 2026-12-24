@@ -6,7 +6,9 @@ vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () =>
 
 import type { AudioTrack, Song } from "../../types"
 import { peakBetween, waveLevels } from "../beat/waveData"
+import { runChosen } from "../chosenActions"
 import { canClip, runClipAction } from "../clipActions"
+import { position } from "../player"
 import { select, selected } from "../selection"
 import { useStudio } from "../store"
 import { TimelineController } from "./controller"
@@ -87,6 +89,31 @@ describe("Befehle für das Menü und später die Tasten", () => {
     select(["k2", "b1"]); runClipAction("cut", 0); expect(clips(2)).toEqual([]); expect([...selected()]).toEqual(["b1"])
     runClipAction("paste", tick); expect(clips(2)).toMatchObject([{ t_start: 3, src_end: 4 }]); expect([...selected()]).toEqual([clips(2)[0].id])
     runClipAction("delete", 0); expect(clips(2)).toEqual([]); expect((s().song!.tracks[1] as unknown as { parts: object[] }).parts.length).toBe(1)
+  })
+})
+
+describe("Tasten für die ganze Auswahl", () => {
+  const teile = () => (s().song!.tracks[1] as unknown as { parts: { id: string; tick_start: number }[] }).parts
+  it("nur Clips: dieselben Tasten, Unmögliches ändert nichts", () => {
+    select(["k1"]); runChosen("split", 3 * 960); expect(clips(0).length).toBe(2); expect(schritt()).toEqual([1, "clip_split"])
+    runChosen("mute", 0); runChosen("release", 0); expect(schritt()[0]).toBe(1)
+    select(["k1"]); runChosen("delete", 0); expect(clips(0).length).toBe(1); expect(schritt()).toEqual([2, "clip_delete"])
+  })
+  it("Block und Clip zusammen: ein Schritt, die Kopien sind ausgewählt", () => {
+    select(["k1", "b1"]); runChosen("double", 0); expect([clips(0).length, teile().length, schritt()[0]]).toEqual([2, 2, 1])
+    expect(selected().size).toBe(2); expect(selected().has("k1") || selected().has("b1")).toBe(false)
+    runChosen("delete", 0); expect([clips(0).length, teile().length, schritt()[0]]).toEqual([1, 1, 2]); s().undo(); expect([clips(0).length, teile().length]).toEqual([2, 2])
+  })
+  it("beides ausschneiden und einfügen: der Abstand bleibt, auch beim zweiten Mal", () => {
+    const abstand = clips(0)[0].t_start - teile()[0].tick_start / 960
+    select(["k1", "b1"]); runChosen("cut", 0); expect([clips(0).length, teile().length, schritt()[0]]).toEqual([0, 0, 1])
+    runChosen("paste", 8 * 960); expect(schritt()[0]).toBe(2); expect(selected().size).toBe(2)
+    expect(Math.min(clips(0)[0].t_start, teile()[0].tick_start / 960)).toBeCloseTo(8); expect(clips(0)[0].t_start - teile()[0].tick_start / 960).toBeCloseTo(abstand)
+    runChosen("paste", position()); expect([clips(0).length, teile().length]).toEqual([2, 2]); expect(Math.min(clips(0)[1].t_start, teile()[1].tick_start / 960)).toBeCloseTo(clips(0)[0].t_start + 4, 1)
+  })
+  it("Clips nur kopiert: Blöcke von vorher sind nicht mehr in der Zwischenablage", () => {
+    select(["b1"]); runChosen("copy", 0); select(["k2"]); runChosen("copy", 0); runChosen("paste", 0); expect([clips(2).length, teile().length]).toEqual([2, 1])
+    select(["b1"]); runChosen("copy", 0); runChosen("paste", 9600); expect([clips(2).length, teile().length]).toEqual([2, 2])
   })
 })
 

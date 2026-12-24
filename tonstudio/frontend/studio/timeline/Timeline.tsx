@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { Song } from "../../types"
-import { getClip } from "../clipboard"
+import { getAudio, getClip } from "../clipboard"
 import { useFolds } from "../folds"
 import { byMenuKey } from "../menuKey"
 import { selected, useSelection } from "../selection"
@@ -102,7 +102,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
     // Menü-Taste oder Umschalt+F10: Es gibt keine Stelle, es gilt die Auswahl
     const byKey = byMenuKey(e)
     if (!byKey) blocks.pick(e.clientX - r.left, e.clientY - r.top)
-    if (selected().size === 0 && !getClip()) return
+    if (selected().size === 0 && !getClip() && getAudio().length === 0) return
     e.preventDefault()
     setMenu({ x: byKey ? r.left + 20 : e.clientX, y: byKey ? Math.max(0, r.top) + 20 : e.clientY, tick: controller.splitTick() })
   }

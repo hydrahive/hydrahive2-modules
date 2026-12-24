@@ -1,5 +1,6 @@
 import { useEffect } from "react"
-import { runAction, type BlockAction } from "../blockActions"
+import type { BlockAction } from "../blockActions"
+import { runChosen } from "../chosenActions"
 import { selectVisible } from "../folds"
 import { openEditor } from "../openEditor"
 import { select, selected } from "../selection"
@@ -31,7 +32,7 @@ function isTaken(e: KeyboardEvent): boolean {
     || (e.key.toLowerCase() === "g" && inside(e.target, "ul [data-grip]"))          // gruppiert Spuren
 }
 
-/** Tasten für Blöcke. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */
+/** Tasten für Blöcke und Audio-Clips. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */
 export function useBlockKeys(controller: TimelineController): void {
   useEffect(() => {
     const { blocks, sections, strips } = controller
@@ -61,7 +62,7 @@ export function useBlockKeys(controller: TimelineController): void {
         if (!action) selectVisible()
         // Ohne ausgewählte Blöcke oder mit markiertem Text gilt die normale Zwischenablage des Browsers.
         else if (action !== "paste" && (selected().size === 0 || !window.getSelection()?.isCollapsed)) return
-        else if (!e.repeat) runAction(action, controller.splitTick())
+        else if (!e.repeat) runChosen(action, controller.splitTick())
       } else {
         if (e.key.toLowerCase() === "b" && !e.shiftKey) {
           if (!e.repeat) controller.setPen(!controller.pen)
@@ -76,7 +77,7 @@ export function useBlockKeys(controller: TimelineController): void {
         if (e.key === "Enter" && inside(e.target, "[data-timeline] [role=application]")) openEditor()
         else if (e.key === "Escape") select([])
         else if (!action) return
-        else if (!e.repeat) runAction(action, controller.splitTick())
+        else if (!e.repeat) runChosen(action, controller.splitTick())
       }
       e.preventDefault()
     }

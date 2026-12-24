@@ -4,6 +4,8 @@ import { chosenClips, clipEnd, crossfadeClips, deleteClips, doubleClips, glueCli
 import { EditError } from "../edit/errors"
 import type { Song } from "../types"
 import { editParts } from "./blockActions"
+import { getAudio, putClip } from "./clipboard"
+import { seek, usePlayer } from "./player"
 import { selected } from "./selection"
 import { useStudio } from "./store"
 
@@ -11,10 +13,7 @@ export const CLIP_ACTIONS = ["cut", "copy", "paste", "split", "glue", "double", 
 export type ClipAction = (typeof CLIP_ACTIONS)[number]
 const STEP_DB = 1
 
-/** Kopierte Clips. Sie zeigen auf Dateien des Projekts und lassen sich nur dort einfügen. */
-let board: { projectId: string; items: PastedClip[] } | null = null
 export const selectedClips = (song: Song): string[] => chosenClips(song, selected()).map((c) => c.id)
-const here = () => (board?.projectId === useStudio.getState().projectId ? board.items : [])
 
 /** Was der Befehl an der Songstelle `second` aus dem Song macht */
 function changed(song: Song, ids: string[], action: ClipAction, second: number): Song {
@@ -23,7 +22,7 @@ function changed(song: Song, ids: string[], action: ClipAction, second: number):
   switch (action) {
     case "cut": case "delete": return deleteClips(song, ids)
     case "copy": return song
-    case "paste": return pasteClips(song, here(), second)
+    case "paste": return pasteClips(song, getAudio(), second)
     case "split": return splitClips(song, ids, second)
     case "glue": return glueClips(song, ids)
     case "double": return doubleClips(song, ids)
@@ -49,9 +48,19 @@ export function canClip(song: Song, action: ClipAction, tick: number): boolean {
   }
 }
 
-function keep(song: Song, ids: string[]): void {
+/** Clips für die Zwischenablage */
+export function heldClips(song: Song, ids: readonly string[]): PastedClip[] {
   const chosen = new Set(ids)
-  board = { projectId: useStudio.getState().projectId, items: song.tracks.filter(isAudio).flatMap((t) => t.clips.filter((c) => chosen.has(c.id)).map((clip) => ({ clip, trackId: t.id }))) }
+  return song.tracks.filter(isAudio).flatMap((t) => t.clips.filter((c) => chosen.has(c.id)).map((clip) => ({ clip, trackId: t.id })))
+}
+
+/** Danach steht der Abspielstrich hinter dem Eingefügten, wie bei Blöcken. */
+function paste(edit: (song: Song) => Song): void {
+  const before = useStudio.getState().song
+  editParts("clip_paste", edit, true)
+  const { song } = useStudio.getState()
+  if (!song || song === before || usePlayer.getState().state !== "stopped") return
+  seek(Math.round(tempoClock(song.tempo_map).toTicks(Math.max(...chosenClips(song, selected()).map(clipEnd)))))
 }
 
 /** `tick`: Stelle zum Teilen, Einfügen, Kürzen und Blenden. Wirkt nur auf Clips, Blöcke in der Auswahl bleiben, wie sie sind. */
@@ -60,10 +69,10 @@ export function runClipAction(action: ClipAction, tick: number): void {
   if (!song) return
   const ids = selectedClips(song), second = secondAt(song, tick)
   if (ids.length === 0 && action !== "paste") return
-  if (action === "copy" || action === "cut") keep(song, ids)
+  if (action === "copy" || action === "cut") putClip(null, heldClips(song, ids))
   const edit = (s: Song) => changed(s, ids, action, second)
   if (action === "cut") editParts("clip_cut", edit)
-  else if (action === "paste") editParts("clip_paste", edit, true)
+  else if (action === "paste") paste(edit)
   else if (action === "split") editParts("clip_split", edit)
   else if (action === "glue") editParts("clip_glue", edit)
   else if (action === "double") editParts("clip_double", edit, true)

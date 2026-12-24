@@ -39,6 +39,14 @@ useStudio.subscribe(({ song }, { song: before }) => {
   if (song?.id !== before?.id || song?.tracks !== before?.tracks || song?.sections !== before?.sections) clearNotice()
 })
 
+let shared: string | undefined
+let shares = 0
+/** Alles, was `fn` am Song ändert, ist im Verlauf ein Schritt. */
+export function oneStep(fn: () => void): void {
+  shared = `together ${++shares}`
+  try { fn() } finally { shared = undefined }
+}
+
 /**
  * Ändert den Song als einen Schritt. Passt es nicht in die Grenzen, bleibt er und die Meldung erscheint.
  * `merge` wie bei `useStudio.change`
@@ -46,7 +54,7 @@ useStudio.subscribe(({ song }, { song: before }) => {
 export function editSong(label: string, fn: (song: Song) => Song, merge?: string): void {
   clearNotice()
   try {
-    useStudio.getState().change(label, fn, merge)
+    useStudio.getState().change(label, fn, merge ?? shared)
   } catch (error) {
     if (!(error instanceof EditError || error instanceof EngineError)) throw error
     useEditNotice.setState({ error })
