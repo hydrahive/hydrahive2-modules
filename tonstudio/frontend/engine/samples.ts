@@ -5,11 +5,26 @@ import { EngineError } from "./errors"
 export const MAX_SAMPLE_BYTES = 50 * 1024 * 1024
 /** Eine Fassung aus „Produzieren“ darf etwas länger sein als ihre Vorlage. */
 export const MAX_SAMPLE_S = 330
-/** Alle zusammen, entpackt. Fünf Minuten in Stereo bei 48 kHz brauchen 115 MB. */
-export const MAX_DECODED_BYTES = 256 * 1024 * 1024
-/** So viele Dateien laden zugleich */
+const MB = 1024 * 1024
+/** Alle zusammen, entpackt, auf jedem Gerät. Fünf Minuten in Stereo bei 48 kHz brauchen 110 MB. */
+export const MIN_DECODED_BYTES = 256 * MB
+export const MAX_DECODED_BYTES = 1024 * MB
+
+type Device = { deviceMemory?: number; maxTouchPoints?: number }
+/**
+ * Wie viel entpackter Klang auf dieses Gerät passt: ein Achtel seines Speichers. Ein Export mit anderer Abtastrate braucht
+ * kurz einen zweiten Vorrat, dann ist es ein Viertel. Firefox und Safari nennen ihren Speicher nicht: Dort gilt am Rechner
+ * die Mitte, auf Handy und Tablet die alte Grenze, denn sie schließen eine zu große Seite ohne Warnung.
+ */
+export function decodedLimit({ deviceMemory, maxTouchPoints }: Device = navigator as Device): number {
+  const bytes = deviceMemory ? deviceMemory * 128 * MB : maxTouchPoints ? MIN_DECODED_BYTES : 512 * MB
+  return Math.min(MAX_DECODED_BYTES, Math.max(MIN_DECODED_BYTES, bytes))
+}
+/** So viele Dateien laden zugleich. Entpackt wird eine nach der anderen, sonst stünden vier ungeprüft im Speicher. */
 const PARALLEL = 4
 
+/** Entpackt eine Datei. `room`: So viele Bytes sind noch frei, was sicher nicht passt, wird gar nicht erst entpackt. */
+type Decode = (data: ArrayBuffer, room: number) => Promise<AudioBuffer>
 type Entry = { job: Promise<void>; buffer?: AudioBuffer; error?: unknown }
 
 const padsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "midi" ? Object.values(t.pads ?? {}) : []))
@@ -39,14 +54,27 @@ export function keepPads(song: Song, has: (source: string) => boolean): Song {
 export class SampleStore {
   private readonly entries = new Map<string, Entry>()
   private readonly read: (source: string) => Promise<ArrayBuffer>
-  private readonly decode: (data: ArrayBuffer) => Promise<AudioBuffer>
+  private readonly decode: Decode
+  private readonly limit: number
   private running = 0
+  private decoding: Promise<unknown> = Promise.resolve()
   private readonly waiting: (() => void)[] = []
 
   /** `read` holt die Datei, `decode` siehe `decoder` */
-  constructor(read: (source: string) => Promise<ArrayBuffer>, decode: (data: ArrayBuffer) => Promise<AudioBuffer>) {
+  constructor(read: (source: string) => Promise<ArrayBuffer>, decode: Decode, limit = decodedLimit()) {
     this.read = read
     this.decode = decode
+    this.limit = limit
+  }
+
+  /**
+   * Eigener Vorrat für einen langen Lauf. Er übernimmt, was der Song braucht und schon entpackt ist, ohne es zu verdoppeln.
+   * Löscht hier jemand eine Datei (`prune`), behält er sie. Mit `decode` (andere Abtastrate) fängt er leer an.
+   */
+  fork(song: Song, decode?: Decode): SampleStore {
+    const own = new SampleStore(this.read, decode ?? this.decode, this.limit)
+    if (!decode) for (const s of sources(song)) if (this.get(s)) own.entries.set(s, this.entries.get(s)!)
+    return own
   }
 
   readonly get = (source: string): AudioBuffer | undefined => this.entries.get(source)?.buffer
@@ -100,27 +128,31 @@ export class SampleStore {
   private begin(source: string): Entry {
     const entry: Entry = { job: Promise.resolve() }
     this.entries.set(source, entry)
-    entry.job = this.open(source).then(
-      (buffer) => {
-        if (this.entries.get(source) !== entry) return
-        if (this.bytes() + bytesOf(buffer) > MAX_DECODED_BYTES) entry.error = new EngineError("sample_too_large")
-        else entry.buffer = buffer
-      },
-      (e: unknown) => { entry.error = e instanceof EngineError ? e : new EngineError("sample_unavailable", e) })
+    entry.job = this.open(source, entry).catch((e: unknown) => { entry.error = e instanceof EngineError ? e : new EngineError("sample_unavailable", e) })
     return entry
   }
 
-  private async open(source: string): Promise<AudioBuffer> {
+  private async open(source: string, entry: Entry): Promise<void> {
     if (this.running >= PARALLEL) await new Promise<void>((go) => this.waiting.push(go))
     this.running++
     try {
       const data = await this.read(source)
       if (data.byteLength > MAX_SAMPLE_BYTES) throw new EngineError("sample_too_large")
-      return await this.decode(data)
+      const job = this.decoding.then(() => this.unpack(source, entry, data))
+      this.decoding = job.catch(() => undefined)
+      await job
     } finally {
       this.running--
       this.waiting.shift()?.()
     }
+  }
+
+  private async unpack(source: string, entry: Entry, data: ArrayBuffer): Promise<void> {
+    if (this.entries.get(source) !== entry) return          // inzwischen vergessen
+    const buffer = await this.decode(data, this.limit - this.bytes())
+    if (this.entries.get(source) !== entry) return
+    if (this.bytes() + bytesOf(buffer) > this.limit) throw new EngineError("sample_too_large")
+    entry.buffer = buffer
   }
 
   private bytes(): number {
@@ -131,8 +163,10 @@ export class SampleStore {
 const bytesOf = (b: AudioBuffer) => b.length * b.numberOfChannels * 4
 
 /** Dekodiert für eine Abtastrate. Die Dauer wird vorher gelesen: Eine kleine Datei kann Stunden enthalten. */
-export const decoder = (sampleRate: number) => async (data: ArrayBuffer): Promise<AudioBuffer> => {
-  if (await seconds(data) > MAX_SAMPLE_S) throw new EngineError("sample_too_large")
+export const decoder = (sampleRate: number) => async (data: ArrayBuffer, room = Infinity): Promise<AudioBuffer> => {
+  const length = await seconds(data)
+  // Mindestens ein Kanal. Wie viele es sind, zeigt sich erst beim Entpacken.
+  if (length > MAX_SAMPLE_S || length * sampleRate * 4 > room) throw new EngineError("sample_too_large")
   return new OfflineAudioContext({ numberOfChannels: 1, length: 1, sampleRate }).decodeAudioData(data)
 }
 

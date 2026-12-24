@@ -1,0 +1,166 @@
+// Mixdown: prüfen, rendern, anpassen, hochladen, umwandeln. Die Oberfläche braucht nur diese Datei. Anders als beim
+// Produzieren rechnet der Browser: Geht die Seite zu, ist ein laufender Export weg.
+import { create } from "zustand"
+import { exportUrl, tonstudioApi } from "../../api"
+import { DYNAMICS } from "../../edit/dynamicsModel"
+import { EngineError } from "../../engine/errors"
+import { asMixed, toTarget, type Levels, type Mastered } from "../../engine/master"
+import { renderOffline } from "../../engine/offline"
+import { decodedLimit, decoder, type MissingSource } from "../../engine/samples"
+import type { ExportFile, ExportOrder, Song } from "../../types"
+import { bankLoader, sampleRate, usePlayer } from "../player"
+import { samplesFor } from "../samples"
+import { useStudio } from "../store"
+import { exportRange, framesOf, leanSong, type ExportRange } from "./range"
+import { upload } from "./upload"
+
+export interface ExportOptions extends Pick<ExportOrder, "name" | "format" | "bits" | "bitrate" | "sample_rate"> {
+  /** Ganzer Song mit Ausklang oder genau der Loop-Bereich */
+  range: "song" | "loop"
+  /** „wie im Mischpult“ oder „auf Zielwert bringen“ (`master.loudness_lufs`) */
+  loudness: "mixer" | "target"
+  /** Trotz fehlender Dateien, nach der Rückfrage. Zu große gehen nie, sonst fehlte etwas, das es gibt. */
+  despiteMissing?: boolean
+}
+
+/** Was in der Datei steht, bekannt ab dem Hochladen */
+export interface ExportReport extends Levels {
+  /** Sekunden */
+  duration: number
+  gainDb: number
+  limited: boolean
+  /** Zielwert in LUFS, `null` bei „wie im Mischpult“ */
+  target: number | null
+  /** Abstand zum Ziel in LU, negativ ist leiser. `null` ohne Ziel oder ohne messbare Lautheit */
+  offBy: number | null
+  /** `clipped`: Werte über 0 dB, die Datei schneidet sie ab. `between`: nur zwischen den Werten, das kann bei MP3 und am Lautsprecher verzerren. */
+  over: "clipped" | "between" | null
+}
+
+export type ExportStep = "check" | "render" | "adjust" | "upload" | "convert" | "done"
+/** `missing`: Dateien fehlen, siehe `missing`. `too_long`: so viel Klang passt auf diesem Gerät nicht in den Speicher. */
+export type ExportProblem = "no_song" | "empty" | "no_loop" | "missing" | "too_long" | "silent"
+export class ExportError extends Error {
+  readonly code: ExportProblem
+  constructor(code: ExportProblem) {
+    super(code)
+    this.code = code
+  }
+}
+
+interface ExportState {
+  projectId: string
+  step: ExportStep | null
+  /** Fortschritt von `render` und `upload`, 0 bis 1 */
+  share: number
+  /** `ExportError`, `EngineError` oder ein Fehler des Servers. Der Schritt ist dann `null`. */
+  error: unknown
+  missing: MissingSource[]
+  report: ExportReport | null
+  /** Ergebnis bei `done` */
+  file: ExportFile | null
+  /** Alle Dateien des Projekts, neueste zuerst */
+  files: ExportFile[]
+}
+const IDLE = { step: null, share: 0, error: null, missing: [] as MissingSource[], report: null, file: null }
+export const useExport = create<ExportState>()(() => ({ ...IDLE, projectId: "", files: [] }))
+const set = useExport.setState
+const here = (projectId: string) => useExport.getState().projectId === projectId
+
+/** Leiser ist nur Stille: Alles stumm, oder im Loop steht nichts. */
+const SILENT_DB = -80
+
+let running: AbortController | null = null
+
+/** Holt die Dateien des Projekts. Ein Export des vorigen Projekts bricht dabei ab. */
+export async function openExport(projectId: string): Promise<void> {
+  enter(projectId)
+  const files = await tonstudioApi.exports(projectId)
+  if (here(projectId)) set({ files })
+}
+
+function enter(projectId: string): void {
+  if (here(projectId)) return
+  cancelExport()
+  set({ ...IDLE, projectId, files: [] })
+}
+
+/** Bricht ab, auch auf dem Server. Danach ist sofort ein neuer Export möglich. */
+export function cancelExport(): void {
+  running?.abort()
+  running = null
+  set(IDLE)
+}
+
+export async function removeExport(id: string): Promise<void> {
+  const { projectId } = useExport.getState()
+  await tonstudioApi.deleteExport(projectId, id)
+  if (here(projectId)) set((s) => ({ files: s.files.filter((f) => f.export_id !== id) }))
+}
+
+export const downloadUrl = (id: string): string => exportUrl(useExport.getState().projectId, id)
+
+/** Es zählt der Song, wie er jetzt in `useStudio` steht: ohne Klick, ohne den Mix, der beim Vergleichen nur zu hören ist. */
+export async function startExport(options: ExportOptions): Promise<void> {
+  const { song, projectId } = useStudio.getState()
+  if (running) return
+  enter(projectId)
+  const job = running = new AbortController()
+  // Nach einem Abbruch darf dieser Lauf nichts mehr melden.
+  const tell = (state: Partial<ExportState>) => { if (running === job) set(state) }
+  set({ ...IDLE, step: "check" })
+  try {
+    if (!song) throw new ExportError("no_song")
+    const file = await run(song, projectId, options, job.signal, tell)
+    tell({ step: "done", share: 1, file, files: [file, ...useExport.getState().files.filter((f) => f.export_id !== file.export_id)] })
+  } catch (error) {
+    tell({ step: null, error })
+  } finally {
+    if (running === job) running = null
+  }
+}
+
+async function run(song: Song, projectId: string, options: ExportOptions, signal: AbortSignal, tell: (state: Partial<ExportState>) => void): Promise<ExportFile> {
+  const { name, format, bits, bitrate, sample_rate: rate } = options
+  const { loop } = usePlayer.getState()
+  if (options.range === "loop" && !loop) throw new ExportError("no_loop")
+  const range = exportRange(song, options.range === "loop" ? loop : null)
+  if (!range) throw new ExportError("empty")
+  const target = options.loudness === "target" ? song.master.loudness_lufs : null
+  if (tooLong(range, rate, target !== null)) throw new ExportError("too_long")
+
+  const lean = leanSong(song, range)
+  const live = sampleRate() || 48_000
+  const samples = samplesFor(projectId, live).fork(lean, rate === live ? undefined : decoder(rate))
+  const missing = await samples.missing(lean)
+  signal.throwIfAborted()
+  tell({ missing })
+  const large = missing.find((m) => m.error instanceof EngineError && m.error.code === "sample_too_large")
+  if (large) throw large.error
+  if (missing.length > 0 && !options.despiteMissing) throw new ExportError("missing")
+
+  tell({ step: "render", share: 0 })
+  const sound = await renderOffline(lean, { from: range.from, to: range.to, sampleRate: rate }, bankLoader(projectId), (share) => tell({ share }), samples, signal)
+  const all = [sound.getChannelData(0), sound.getChannelData(1)]
+  const frames = framesOf(all, range, rate)
+  const sides = all.map((side) => side.subarray(0, frames))
+
+  tell({ step: "adjust", share: 0 })
+  const master = target === null ? await asMixed(sides, rate, signal)
+    : await toTarget(sides, rate, target, song.master.limiter?.release_ms ?? DYNAMICS.limiter.release_ms[2], signal)
+  if (master.levels.peakDb < SILENT_DB) throw new ExportError("silent")
+
+  tell({ step: "upload", share: 0, report: reportOf(master, target, frames / rate) })
+  return upload({
+    projectId, order: { song_id: song.id, name, format, bits, bitrate, sample_rate: rate, frames }, sides: master.sides, factor: master.factor, signal,
+    onShare: (share) => tell({ share }), onConvert: () => tell({ step: "convert" }),
+  })
+}
+
+/** Rendern hält den Klang (8 Byte je Wert in Stereo) kurz doppelt, der Limiter vierfach. Mehr als zweimal die Grenze für Dateien soll das nie sein. */
+export const tooLong = ({ from, to }: ExportRange, rate: number, target: boolean, limit = decodedLimit()): boolean => (to - from) * rate * 8 * (target ? 4 : 2) > 2 * limit
+
+export function reportOf({ levels, gainDb, limited }: Mastered, target: number | null, duration: number): ExportReport {
+  const offBy = target !== null && Number.isFinite(levels.loudness) ? levels.loudness - target : null
+  return { ...levels, duration, gainDb, limited, target, offBy, over: levels.peakDb > 0 ? "clipped" : levels.truePeakDb > 0 ? "between" : null }
+}

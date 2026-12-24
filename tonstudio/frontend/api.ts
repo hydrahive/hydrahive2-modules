@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { GenerateResult, LibraryItem, MusicModel, MusicRequest, ProduceJob, ProduceOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
+import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, MusicModel, MusicRequest, ProduceJob, ProduceOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -70,6 +70,13 @@ export const tonstudioApi = {
   },
   produce: (pid: string, order: ProduceOrder): Promise<ProduceJob> => api.post<ProduceJob>(`${P(pid)}/produce`, order),
   produceJobs: (pid: string): Promise<ProduceJob[]> => api.get<ProduceJob[]>(`${P(pid)}/produce`),
+
+  /** Mixdown: anlegen, Stücke der Reihe nach mit `putExportPart`, dann `finishExport` */
+  createExport: (pid: string, order: ExportOrder): Promise<{ export_id: string; part_bytes: number }> =>
+    api.post<{ export_id: string; part_bytes: number }>(`${P(pid)}/exports`, order),
+  finishExport: (pid: string, id: string): Promise<ExportFile> => api.post<ExportFile>(`${P(pid)}/exports/${id}/finish`, {}),
+  exports: (pid: string): Promise<ExportFile[]> => api.get<ExportFile[]>(`${P(pid)}/exports`),
+  deleteExport: (pid: string, id: string): Promise<unknown> => api.delete<unknown>(`${P(pid)}/exports/${id}`),
 }
 
 const filePath = (pid: string, rel: string) => `/api${P(pid)}/file?rel=${encodeURIComponent(rel)}`
@@ -78,6 +85,20 @@ const filePath = (pid: string, rel: string) => `/api${P(pid)}/file?rel=${encodeU
 export function fetchAudio(pid: string, rel: string, init: RequestInit = {}): Promise<Response> {
   const token = useAuthStore.getState().token
   return fetch(filePath(pid, rel), { ...init, headers: token ? { Authorization: `Bearer ${token}` } : {} })
+}
+
+/** Ein Stück Klang (PCM, 24 Bit, stereo, ohne Kopf). Der Zugang des Kerns kennt nur JSON und Formulare. */
+export function putExportPart(pid: string, id: string, n: number, data: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<Response> {
+  const token = useAuthStore.getState().token
+  return fetch(`/api${P(pid)}/exports/${id}/parts/${n}`, {
+    method: "PUT", body: data, signal, headers: { "Content-Type": "application/octet-stream", ...(token && { Authorization: `Bearer ${token}` }) },
+  })
+}
+
+/** Adresse zum Herunterladen, wie `audioUrl` mit Token */
+export function exportUrl(pid: string, id: string): string {
+  const token = useAuthStore.getState().token
+  return `/api${P(pid)}/exports/${id}/file${token ? `?token=${encodeURIComponent(token)}` : ""}`
 }
 
 /** URL für <audio>, das keinen Kopf mitschicken kann: Token als Query (der Kern erlaubt das für Modul-Router). */

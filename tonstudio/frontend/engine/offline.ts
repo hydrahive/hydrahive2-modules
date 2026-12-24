@@ -17,7 +17,7 @@ import { planDucks } from "./offlineDucks"
 import { planPads } from "./offlinePads"
 import { PadPlayer } from "./padPlayer"
 import { keepPads, type SampleStore } from "./samples"
-import { inOwnFrame, ownCopy } from "./offlineFrame"
+import { inOwnFrame, ownCopy, unlessAborted } from "./offlineFrame"
 import { planTempo, quarterAt } from "./returns"
 import { songTracks } from "./songTracks"
 import { Strip } from "./strip"
@@ -53,12 +53,13 @@ const PROGRESS_MS = 200
 /**
  * Anders als live gibt es keinen Ersatzklang: Fehlt eine Klangbank, bricht das Rendern ab. Fehlt ein eigenes Sample, klingt
  * wie live die Klangbank, und ein Audio-Clip ohne Datei bleibt still. Wer das nicht will, fragt vorher `samples.missing`.
+ * `signal` bricht ab: Das Versprechen scheitert sofort, das Rechnen endet mit dem eigenen Fenster.
  */
-export const renderOffline = (song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore): Promise<AudioBuffer> =>
-  inOwnFrame((realm) => render(realm, song, range, loadBank, progress, samples))
+export const renderOffline = (song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore, signal?: AbortSignal): Promise<AudioBuffer> =>
+  inOwnFrame((realm) => render(realm, song, range, loadBank, progress, samples, signal))
 
 async function render(
-  realm: Window & typeof globalThis, written: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore,
+  realm: Window & typeof globalThis, written: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore, signal?: AbortSignal,
 ): Promise<AudioBuffer> {
   await samples?.load(written)
   const song = samples ? samples.playable(written) : keepPads(written, () => false)
@@ -66,6 +67,7 @@ async function render(
   const tracks = songTracks(song)
   const slots = assignChannels(tracks)
   const length = Math.max(1, Math.round((range.to - range.from) * range.sampleRate))
+  signal?.throwIfAborted()
   const ctx = new realm.OfflineAudioContext({ numberOfChannels: 2, sampleRate: range.sampleRate, length })
   await addWorklet(ctx)
   const { lib, core } = await loadLibrary()
@@ -101,7 +103,7 @@ async function render(
     const pads = new PadPlayer(ctx, (id) => strips.get(id)?.input ?? null, (source) => samples?.get(source))
     pads.setSong(song)
     planPads(ctx, pads, events, range.from, length / range.sampleRate)
-    return ownCopy(await ctx.startRendering())
+    return ownCopy(await unlessAborted(ctx.startRendering(), signal))
   } finally {
     clearInterval(timer)
     for (const synth of synths) synth.destroy()

@@ -10,7 +10,7 @@ const de = {
   too_many_tracks: "Mehr als 64 Spuren kann der Klangmotor nicht gleichzeitig spielen.",
   too_many_events: "Der Song ergibt zu viele Noten zum Abspielen. Bitte sehr lange Wiederholungen kurzer Patterns kürzen.",
   sample_unavailable: "Ein eigenes Sample oder eine Audiodatei fehlt oder lässt sich nicht lesen. Bei Samples klingt dafür das Instrument, Audiospuren bleiben still.",
-  sample_too_large: "Ein eigenes Sample oder eine Audiodatei ist zu groß. Erlaubt sind 50 MB und 5:30 Minuten je Datei, alle zusammen 256 MB im Speicher. Bei Samples klingt dafür das Instrument, Audiospuren bleiben still.",
+  sample_too_large: "Ein eigenes Sample oder eine Audiodatei ist zu groß. Erlaubt sind 50 MB und 5:30 Minuten je Datei, alle zusammen je nach Gerät 256 MB bis 1 GB im Speicher. Bei Samples klingt dafür das Instrument, Audiospuren bleiben still.",
 }
 export type EngineErrorCode = keyof typeof de
 
@@ -23,7 +23,7 @@ const en: Record<EngineErrorCode, string> = {
   too_many_tracks: "The sound engine cannot play more than 64 tracks at once.",
   too_many_events: "The song results in too many notes to play. Please shorten very long repeats of short patterns.",
   sample_unavailable: "A sample or audio file is missing or cannot be read. For samples the instrument plays instead, audio tracks stay silent.",
-  sample_too_large: "A sample or audio file is too large. The limits are 50 MB and 5:30 minutes per file, and 256 MB in memory for all of them. For samples the instrument plays instead, audio tracks stay silent.",
+  sample_too_large: "A sample or audio file is too large. The limits are 50 MB and 5:30 minutes per file, and 256 MB to 1 GB in memory for all of them, depending on the device. For samples the instrument plays instead, audio tracks stay silent.",
 }
 
 export class EngineError extends Error {

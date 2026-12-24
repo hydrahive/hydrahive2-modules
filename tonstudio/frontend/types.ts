@@ -350,3 +350,26 @@ export interface GenerateResult extends LibraryItem {
   returned_text: string
   price_note: string
 }
+
+export type ExportFormat = "wav" | "flac" | "mp3"
+
+/** Bestellung eines Mixdowns. `bits` zählt bei WAV und FLAC, `bitrate` in kbit/s bei MP3. */
+export interface ExportOrder {
+  song_id: string
+  name: string
+  format: ExportFormat
+  bits: 16 | 24
+  bitrate: 192 | 256 | 320
+  sample_rate: 44100 | 48000
+  /** Werte je Kanal */
+  frames: number
+}
+
+/** Fertige Datei auf dem Server */
+export interface ExportFile extends Omit<ExportOrder, "frames"> {
+  export_id: string
+  duration: number
+  bytes: number
+  created_at: string
+  created_by: string
+}
