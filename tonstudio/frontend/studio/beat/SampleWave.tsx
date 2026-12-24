@@ -6,14 +6,15 @@ import { Field } from "../Field"
 import { grab } from "../history"
 import { useStudio } from "../store"
 import { parseSigned } from "../TrackInspector"
-import { trimPad, wholeFile } from "./sampleActions"
 import { closeUp, type Edge } from "./sampleModel"
 import { loadWave, MAX_WAVE_S, peaks, type Wave } from "./waveData"
 
+type Range = Pick<Pad, "source_rel" | "start_s" | "end_s">
 interface Props {
-  trackId: string
-  pitch: number
-  pad: Pad
+  range: Range
+  /** Anfang oder Ende verschoben, `total`: Länge der Datei */
+  onTrim: (edge: Edge, seconds: number, total: number | null) => void
+  onWhole: () => void
   /** Länge laut Bibliothek */
   duration: number | null
   /** Eingefroren: nur ansehen */
@@ -28,10 +29,10 @@ const ALWAYS = -1
 const isSeconds = (text: string) => parseSigned(text) >= 0
 
 /** Wellenform mit Anfang und Ende zum Ziehen, dazu beide als Zahl. Mit `key` je Zeile und Datei benutzen. */
-export function SampleWave({ trackId, pitch, pad, duration, locked }: Props) {
+export function SampleWave({ range, onTrim, onWhole, duration, locked }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const projectId = useStudio((s) => s.projectId)
-  const { source_rel, start_s, end_s } = pad
+  const { source_rel, start_s, end_s } = range
   const long = (duration ?? 0) > MAX_WAVE_S
   const [wave, setWave] = useState<Wave | null | "failed">(null)
   const [zoom, setZoom] = useState<{ from: number; to: number } | null>(null)
@@ -62,7 +63,7 @@ export function SampleWave({ trackId, pitch, pad, duration, locked }: Props) {
     const way = (e.clientX - held.current.offset - r.left) / r.width
     // Am Rand der Ansicht geht es nicht weiter. Der rechte Rand ist ohne Vergrößerung der Schluss der Datei.
     const seconds = way >= 1 ? to : from + Math.max(0, way) * (to - from)
-    trimPad(trackId, pitch, held.current.edge, seconds, total)
+    onTrim(held.current.edge, seconds, total)
   }
   function press(e: PointerEvent) {
     if (e.button !== 0 || locked || total === null) return
@@ -82,8 +83,8 @@ export function SampleWave({ trackId, pitch, pad, duration, locked }: Props) {
   const field = (edge: Edge, label: string, value: number | null) => (
     <Field
       label={label} hint={t("sample_seconds_hint")} value={value === null || !Number.isFinite(value) ? t("sample_end_file") : number(value)} valid={isSeconds}
-      onCommit={(text) => { grab(ALWAYS); trimPad(trackId, pitch, edge, parseSigned(text), total) }}
-      onStep={value === null || !Number.isFinite(value) ? undefined : (d, big) => trimPad(trackId, pitch, edge, value + d * (big ? 0.1 : 0.01), total)}
+      onCommit={(text) => { grab(ALWAYS); onTrim(edge, parseSigned(text), total) }}
+      onStep={value === null || !Number.isFinite(value) ? undefined : (d, big) => onTrim(edge, value + d * (big ? 0.1 : 0.01), total)}
     />
   )
   return (
@@ -108,8 +109,8 @@ export function SampleWave({ trackId, pitch, pad, duration, locked }: Props) {
       {field("start", t("sample_start"), start_s)}
       {field("end", t("sample_end"), end_s ?? total)}
       <div className="flex gap-1">
-        <CockpitButton className="px-2 py-1" aria-pressed={zoom !== null} tone={zoom ? "primary" : "default"} disabled={!data} title={t("sample_zoom_hint")} onClick={() => setZoom(zoom || !data ? null : closeUp(pad, data.duration))}>{t("sample_zoom")}</CockpitButton>
-        <CockpitButton className="px-2 py-1" title={t("sample_whole_hint")} onClick={() => { setZoom(null); wholeFile(trackId, pitch) }}>{t("sample_whole")}</CockpitButton>
+        <CockpitButton className="px-2 py-1" aria-pressed={zoom !== null} tone={zoom ? "primary" : "default"} disabled={!data} title={t("sample_zoom_hint")} onClick={() => setZoom(zoom || !data ? null : closeUp(range, data.duration))}>{t("sample_zoom")}</CockpitButton>
+        <CockpitButton className="px-2 py-1" title={t("sample_whole_hint")} onClick={() => { setZoom(null); onWhole() }}>{t("sample_whole")}</CockpitButton>
       </div>
     </div>
   )

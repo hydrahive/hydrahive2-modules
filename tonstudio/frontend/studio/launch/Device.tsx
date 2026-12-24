@@ -100,7 +100,7 @@ export function Device({ song, lanes, armed, layout, scale, children }: Props) {
           return <Edge key={what} id={what} name={later ? t("launch_mix_later") : t(`launch_mix_${what}`)} on={mix === what} color="#ffffff" off={later} onPress={() => useDevice.setState({ mix: mix === what ? null : what })}>{t(`launch_mix_${what}`)}</Edge>
         })
         : SLOTS.map((slot) => (
-          <Edge key={slot} id={`scene-${slot}`} name={t("launch_scene", { slot })} on={playsRow(slot)} off={!song.tracks.some((x) => x.kind === "midi" && x.slots?.[slot] !== undefined)} onPress={() => startScene(slot)}>
+          <Edge key={slot} id={`scene-${slot}`} name={t("launch_scene", { slot })} on={playsRow(slot)} off={!song.tracks.some((x) => x.slots?.[slot] !== undefined)} onPress={() => startScene(slot)}>
             <span><span className="text-[1.3em]">❯</span> {slot}</span>
           </Edge>
         ))}

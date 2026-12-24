@@ -25,7 +25,7 @@ function added(edit: () => void): string | undefined {
   return id
 }
 
-export const newTrack = (kind: "midi" | "drums", name: string): string | undefined =>
+export const newTrack = (kind: "midi" | "drums" | "audio", name: string): string | undefined =>
   added(() => editSong("track_add", (s) => addTrack(s, { kind, name })))
 
 export const nameTrack = (id: string, name: string): void => editSong("track_rename", (s) => renameTrack(s, id, name))

@@ -1,17 +1,20 @@
 import { useTranslation } from "react-i18next"
 import { SLOTS } from "../../edit/limits"
+import { displayName } from "../../libraryView"
 import type { Song } from "../../types"
 import { trackColor } from "../facts"
 import { startPad, stopPad } from "../launchpad"
 import { recordPad, usePadRecorder } from "../launchRecord"
 import { useLive } from "../live"
 import { openBeat, openPiano } from "../lowerStore"
+import { findSample, useSamples } from "../beat/sampleStore"
 import { openSlot } from "../slots/slotActions"
 import { useStudio } from "../store"
 import { chooseTrack } from "../trackChoice"
 import { GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "../trackEdits"
 import { GREEN, litLevels, litPan, LEVELS, PADS, padState, PANS, RED, SIDE, spotOf, type Lane } from "./deviceModel"
 import { useDevice, type MixFunction } from "./deviceStore"
+import { showLoop, useLoopSpot } from "./loopActions"
 import { PadGrid, type PadLook } from "./PadGrid"
 
 const nothing = () => undefined
@@ -26,6 +29,8 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
   const change = useStudio((s) => s.change)
   const arm = useDevice((s) => s.arm)
   const taping = usePadRecorder()
+  const items = useSamples((s) => s.items)
+  const spot = useLoopSpot((s) => s.spot)
   const nameOf = ({ track }: Lane) => track.name || t("track_unnamed")
   const bottom = mix && !FULL.includes(mix) ? mix : null
 
@@ -40,8 +45,13 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
       return { color: RED, records: true, glow: taping.state === "recording" ? "plays" : "waits", name, text: nameOf(lane) }
     }
     if (state === "empty" && arm === track.id) return { color: RED, dim: true, name: t("launch_record_here", place) }
+    if (state === "empty" && track.kind === "audio") {
+      const on = spot?.trackId === track.id && spot.slot === slot
+      return { color: on ? trackColor(track, index) : null, dim: true, name: t("launch_loop_here", place) }
+    }
     if (state === "empty") return { color: null, name: t("launch_empty", place) }
-    const text = song.patterns[track.slots![slot]!]?.name || nameOf(lane)
+    const file = track.kind === "audio" ? findSample(items, track.slots![slot]!.source_rel) : undefined
+    const text = (track.kind === "midi" ? song.patterns[track.slots![slot]!]?.name : file && displayName(file, (date) => t("song_from", { date }))) || nameOf(lane)
     const name = state === "plays" ? t("launch_plays", place) : state === "waits" ? t("launch_waits", place) : state === "frozen" ? t("launch_frozen", place) : t("launch_start", place)
     return { color: trackColor(track, index), name, text, dim: state === "frozen", glow: state === "plays" || state === "waits" ? state : undefined }
   }
@@ -79,11 +89,13 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
     const { row, column } = spotOf(pad)
     const lane = lanes[mix === "pan" ? row : column]
     if (!lane) return
-    const { track: { id, slots } } = lane
+    const { track } = lane
+    const { id, slots } = track
     if (mix === "volume") return change("gain", (s) => setGain(s, id, LEVELS[SIDE - 1 - row]), `gain ${id}`)
     if (mix === "pan") return change("pan", (s) => setPan(s, id, PANS[column]), `pan ${id}`)
     if (bottom && row === SIDE - 1) {
       if (bottom === "stop") return stopPad(id)
+      if (bottom === "arm" && track.kind === "audio") return
       if (bottom === "arm") {
         chooseTrack(id)
         return useDevice.setState({ arm: arm === id ? null : id })
@@ -96,13 +108,18 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
       recordPad(id, SLOTS[row])
       // Zum Einspielen braucht es Töne: Die Pads zeigen sie gleich.
       if (before === "off" && usePadRecorder.getState().trackId === id) { chooseTrack(id); useDevice.setState({ view: "note" }) }
-    } else if (slots?.[SLOTS[row]] === undefined) stopPad(id)
+    } else if (slots?.[SLOTS[row]] === undefined) {
+      // Auf einer Audiospur gibt es nichts aufzunehmen: Das leere Pad stoppt und steht zum Belegen bereit.
+      if (track.kind === "audio") showLoop({ trackId: id, slot: SLOTS[row] })
+      stopPad(id)
+    }
     else startPad(id, SLOTS[row])
   }
   function edit(pad: number) {
     const { row, column } = spotOf(pad)
     const lane = lanes[column]
     if (!lane || (mix && FULL.includes(mix)) || (bottom && row === SIDE - 1)) return
+    if (lane.track.kind === "audio") return showLoop({ trackId: lane.track.id, slot: SLOTS[row] })
     openSlot(lane.track, SLOTS[row])
     if (lane.track.instrument.drums) openBeat()
     else openPiano()

@@ -1,7 +1,7 @@
 // Launchpad: 8 × 8 Pads und was sie in jeder Ansicht bedeuten. Aufbau und Verhalten wie beim Launchpad X. Reine Funktionen.
 // Pads zählen in Lesereihenfolge: 0 oben links, 63 unten rechts.
 import { scalePitches, type Scale } from "../../edit/scales"
-import type { MidiTrack, SlotName, Song } from "../../types"
+import type { SlotName, Song, Track } from "../../types"
 import type { LiveTrack } from "../live"
 
 export const SIDE = 8
@@ -19,18 +19,18 @@ export const DARK = "#2a2b30"
 
 /** Spur mit ihrer Stelle im Song, danach richtet sich ihre Farbe */
 export interface Lane {
-  track: MidiTrack
+  track: Track
   index: number
 }
-export const lanesOf = (song: Song): Lane[] => song.tracks.flatMap((track, index) => (track.kind === "midi" ? [{ track, index }] : []))
+export const lanesOf = (song: Song): Lane[] => song.tracks.map((track, index) => ({ track, index }))
 /** Erste gezeigte Spur. Das Gerät zeigt acht, mehr Spuren schiebt man durch. */
 export const clampFrom = (from: number, count: number): number => Math.max(0, Math.min(from, count - SIDE))
 
 /** `frozen`: gefüllt, spielt aber nicht, weil die Spur eingefroren ist */
 export type PadState = "empty" | "frozen" | "filled" | "waits" | "plays"
-export function padState(track: MidiTrack, slot: SlotName, live: LiveTrack | undefined): PadState {
+export function padState(track: Track, slot: SlotName, live: LiveTrack | undefined): PadState {
   if (track.slots?.[slot] === undefined) return "empty"
-  if (track.frozen) return "frozen"
+  if (track.kind === "midi" && track.frozen) return "frozen"
   if (live?.next === slot) return "waits"
   return live?.now === slot ? "plays" : "filled"
 }

@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { fillFromSong } from "../../edit/fillSlots"
+import { SLOTS } from "../../edit/limits"
 import { SCALE_KINDS, type ScaleKind } from "../../edit/scales"
 import type { MidiTrack, Song } from "../../types"
 import { editSong } from "../blockActions"
@@ -13,11 +14,14 @@ import { useHarmony } from "../piano/harmony/harmonyStore"
 import { useKeys } from "../record/keysModel"
 import { useInputTrack } from "../record/RecordGroup"
 import { useRecorder } from "../record/recorderState"
+import { useSamples } from "../beat/sampleStore"
 import { useStudio } from "../store"
 import { chooseTrack } from "../trackChoice"
 import { Device } from "./Device"
 import { clampFrom, lanesOf, SIDE, type Lane } from "./deviceModel"
 import { playScale, useDevice } from "./deviceStore"
+import { addLoopTrack, loopAt, showLoop, useLoopSpot } from "./loopActions"
+import { LoopPanel } from "./LoopPanel"
 import { NotePads } from "./NotePads"
 import { SessionPads } from "./SessionPads"
 
@@ -37,7 +41,11 @@ function Launch({ song }: { song: Song }) {
   const all = useMemo(() => lanesOf(song), [song])
   const from = clampFrom(wanted, all.length)
   const lanes = all.slice(from, from + SIDE)
-  const armed = input ?? all[0]?.track ?? null
+  const armed = input ?? song.tracks.find((x): x is MidiTrack => x.kind === "midi") ?? null
+  // Namen der Loops stehen in der Bibliothek.
+  const projectId = useStudio((s) => s.projectId)
+  const loops = song.tracks.some((x) => x.kind === "audio" && x.slots)
+  useEffect(() => { if (loops) void useSamples.getState().load(projectId) }, [loops, projectId])
   const layout = armed?.instrument.drums ? "drums" : chosen
   const { root, kind } = playScale(song)
   const written = useMemo(() => ({ kind, root: (((root - (armed?.transpose ?? 0)) % 12) + 12) % 12 }), [kind, root, armed?.transpose])
@@ -69,7 +77,7 @@ function Names({ lanes }: { lanes: readonly Lane[] }) {
   )
 }
 
-/** Alle Noten-Spuren. Die gewählte spielt man in „Note“, die anderen acht gezeigten stehen auf den Pads. */
+/** Alle Spuren. Die gewählte spielt man in „Note“, die anderen acht gezeigten stehen auf den Pads. */
 function Tracks({ all, shown, armed }: { all: readonly Lane[]; shown: readonly Lane[]; armed: string | undefined }) {
   const { t } = useTranslation("tonstudio")
   const taping = usePadRecorder((s) => s.state !== "off")
@@ -81,7 +89,7 @@ function Tracks({ all, shown, armed }: { all: readonly Lane[]; shown: readonly L
         {all.map(({ track, index }) => (
           <button
             key={track.id} type="button" data-lane={track.id} aria-pressed={track.id === armed} disabled={locked} onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { chooseTrack(track.id); if (!shown.some((l) => l.track === track)) useDevice.setState({ from: clampFrom(all.findIndex((l) => l.track === track), all.length) }) }}
+            onClick={() => { chooseTrack(track.id); showLoop(track.kind === "audio" ? { trackId: track.id, slot: SLOTS.find((s) => track.slots?.[s]) ?? SLOTS[0] } : null); if (!shown.some((l) => l.track === track)) useDevice.setState({ from: clampFrom(all.findIndex((l) => l.track === track), all.length) }) }}
             className={`flex max-w-[160px] shrink-0 items-center gap-1.5 rounded-[4px] border px-2 py-1 text-left font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff] min-[900px]:max-w-none ${track.id === armed
               ? "border-[#69d7ff] bg-[#163248] text-[#c8f2ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))] text-[#9aa7bc] hover:text-[#e8eef8]"} ${shown.some((l) => l.track === track) ? "" : "opacity-60"}`}
           >
@@ -90,6 +98,7 @@ function Tracks({ all, shown, armed }: { all: readonly Lane[]; shown: readonly L
           </button>
         ))}
       </div>
+      <CockpitButton className="shrink-0 px-2 py-1" title={t("loop_track_hint")} onClick={() => { const id = addLoopTrack(t("loop_track_name")); if (id) useDevice.setState({ from: clampFrom(all.length, all.length + 1), view: "session" }) }}>+ {t("loop_track")}</CockpitButton>
     </div>
   )
 }
@@ -101,9 +110,10 @@ function Settings({ song, notes, drums, armed }: { song: Song; notes: boolean; d
   const taping = usePadRecorder((s) => s.state)
   const keys = useKeys((s) => s.open)
   const [told, tell] = useState("")
+  const loop = loopAt(song, useLoopSpot((s) => s.spot))
   const { running, outcome } = useCapture()
   const { root, kind } = playScale(song)
-  const empty = !song.tracks.some((x) => x.kind === "midi" && x.slots !== undefined)
+  const empty = !song.tracks.some((x) => x.slots !== undefined)
   function fill() {
     let result = { rows: 0, dropped: false }
     let done = false
@@ -114,6 +124,7 @@ function Settings({ song, notes, drums, armed }: { song: Song; notes: boolean; d
   const setScale = (own: { root: number; kind: ScaleKind }) => useHarmony.setState({ own })
   return (
     <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+      {loop && !notes && <LoopPanel key={`${loop.track.id} ${loop.slot}`} song={song} {...loop} />}
       <div className="flex flex-col items-start gap-1.5">
         <CockpitButton tone={empty ? "primary" : "default"} title={t("launch_fill_hint")} onClick={fill}>{t("launch_fill")}</CockpitButton>
         <p role="status">{told || (empty ? t("launch_empty_song") : "")}</p>

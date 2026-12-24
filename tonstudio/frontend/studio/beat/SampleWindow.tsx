@@ -11,7 +11,7 @@ import { useStudio } from "../store"
 import { freezeOrThaw } from "../trackActions"
 import { rowName } from "./drumNames"
 import { useRowChoice } from "./rowChoice"
-import { dropSample } from "./sampleActions"
+import { dropSample, putSample, trimPad, wholeFile } from "./sampleActions"
 import { SamplePicker } from "./SamplePicker"
 import { SampleSettings } from "./SampleSettings"
 import { findSample, useSamples } from "./sampleStore"
@@ -60,9 +60,9 @@ function SamplePanel({ roll: { track }, pitch }: { roll: Roll; pitch: number }) 
           </div>
         ) : <p>{t("sample_intro")}</p>}
         {pad && items && !item && <p role="alert" className="text-[#fbbf24]">{t("sample_lost")}</p>}
-        {item && <SampleWave key={`${track.id} ${pitch} ${pad.source_rel}`} trackId={track.id} pitch={pitch} pad={pad} duration={item.duration} locked={track.frozen === true} />}
+        {item && <SampleWave key={`${track.id} ${pitch} ${pad.source_rel}`} range={pad} duration={item.duration} locked={track.frozen === true} onTrim={(edge, seconds, total) => trimPad(track.id, pitch, edge, seconds, total)} onWhole={() => wholeFile(track.id, pitch)} />}
         {pad && <SampleSettings key={`${track.id} ${pitch}`} track={track} pitch={pitch} pad={pad} />}
-        <SamplePicker trackId={track.id} pitch={pitch} current={item} />
+        <SamplePicker current={item} onPick={({ source_rel }) => putSample(track.id, pitch, source_rel)} />
       </fieldset>
     </div>
   )

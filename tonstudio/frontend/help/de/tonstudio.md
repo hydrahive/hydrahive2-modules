@@ -248,7 +248,7 @@ gehört zu einem Projekt.
 
 ### Launchpad: Clips starten, spielen und mischen
 Der Reiter **Launchpad** zeigt ein Gerät mit 64 Pads, aufgebaut wie ein Novation Launchpad. Du brauchst dafür keine Hardware.
-Jede Spalte ist eine MIDI-Spur, jede Zeile einer ihrer Plätze A bis H.
+Jede Spalte ist eine Spur, jede Zeile einer ihrer Plätze A bis H.
 - **Aus dem Song füllen** macht aus jedem Abschnitt eine Zeile, höchstens acht. Ohne Abschnitte sind es je acht Takte.
   Belegte Pads und die Blöcke im Song bleiben, wie sie sind.
 - **Session:** Ein Pad startet sein Pattern, im Lauf am nächsten Taktende. Es blinkt grün, solange es wartet, und pulsiert,
@@ -259,6 +259,11 @@ Jede Spalte ist eine MIDI-Spur, jede Zeile einer ihrer Plätze A bis H.
 - **Note:** Die Pads spielen die links gewählte Spur, oben im Pad lauter als unten. Schlagzeug-Spuren zeigen ihre Klänge, die
   anderen eine Tonleiter oder alle Töne. Die Pfeile verschieben das Feld. Der Kreis oben nimmt auf, was du spielst.
 - **Nur Pads:** Eingeschaltet klingt nur, was du startest. Ausgeschaltet läuft der Song auf den übrigen Spuren mit.
+- **Audio-Loops:** **+ Loop-Spur** links legt eine Spur für Audiodateien an. Klicke auf eins ihrer leeren Pads und wähle rechts
+  eine Datei aus der Bibliothek, oder lade eine hoch. Sie läuft dann als Schleife im Takt. **Takte** sagt, wie viele Takte ein
+  Durchlauf füllt, das Studio schlägt etwas Passendes vor. Weicht die Länge bis zu einem Viertel ab, spielt der Loop etwas
+  schneller oder langsamer und klingt dadurch höher oder tiefer. Weicht sie mehr ab, wird er abgeschnitten oder es folgt
+  Stille. Ein Rechtsklick öffnet einen belegten Loop zum Ändern. Der Mitschnitt nimmt Loops noch nicht auf.
 - **In leeres Pad aufnehmen** schaltet die gewählte Spur scharf, im Mixer geht das auch mit **Record Arm**. Ihre leeren Pads
   leuchten dann rot. Drückst du eins, beginnt die Aufnahme am nächsten Taktende, und die Pads zeigen Töne zum Spielen. Der
   rote Punkt oben beendet sie am Taktende, danach läuft das neue Pattern gleich im Takt weiter.
@@ -371,7 +376,7 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Auf dem Launchpad fehlen Send A und B, mehr als acht Zeilen, Audio-Loops, frei belegbare Pads und Lichteffekte.
+Auf dem Launchpad fehlen Send A und B, mehr als acht Zeilen, frei belegbare Pads und Lichteffekte. Loops kommen nicht in den Mitschnitt.
 Effekte und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
@@ -454,4 +459,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.11.0, 24.12.2026*
+*Stand: Tonstudio 0.12.0, 24.12.2026*
