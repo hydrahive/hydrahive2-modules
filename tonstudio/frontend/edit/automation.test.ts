@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { Song } from "../types"
 import { addCurve, clearRange, curveOf, deletePoints, drawStroke, knobValue, movePoints, removeCurve, setPoint, switchCurve, toggleHold, valueAt, type AutomationOwner } from "./automation"
 import type { AutomationParam, AutomationPoint } from "./automationModel"
+import { curvesEnd } from "./automationLine"
 import { LIMITS, MAX_TICK } from "./limits"
 
 const pt = (tick: number, value: number, hold = false): AutomationPoint => ({ tick, value, ...(hold && { hold: true as const }) })
@@ -127,4 +128,9 @@ describe("Bereiche", () => {
     const voll = Array.from({ length: LIMITS.curve }, (_, i) => pt(i * 2, 0))
     expect(() => setPoint(song(voll), T, GAIN, 1, 0)).toThrow("10.000 Punkte")
   })
+})
+
+it("Ende der Bewegung: Was am Schluss stillsteht oder ausgeschaltet ist, zählt nicht", () => {
+  expect([curvesEnd(song()), curvesEnd(song(KURVE)), curvesEnd(song([...KURVE, pt(400, 0)])), curvesEnd(switchCurve(song(KURVE), T, GAIN, false))]).toEqual([0, 200, 400, 0])
+  expect(curvesEnd(setPoint(song(), M, GAIN, 960, 3))).toBe(960)
 })

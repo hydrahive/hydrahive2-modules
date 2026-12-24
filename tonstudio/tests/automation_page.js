@@ -27,8 +27,8 @@ const sprung = (d, a, b) => { const c = 2 * Math.cos((2 * Math.PI * HZ) / SR); l
 const tiefpass = (freq) => { const m = new Float32Array(1); new BiquadFilterNode(new OfflineAudioContext(1, 1, SR), { type: "lowpass", frequency: freq, Q: 20 * Math.log10(0.71) }).getFrequencyResponse(new Float32Array([HZ]), m, new Float32Array(1)); return db(m[0]) }
 
 /** Transport mit Dauerton in Spur „a“. `send`: hört den Eingang von Hall oder Echo ab statt der Summe */
-async function buehne(song, { send, loop, von = 0 } = {}) {
-  const a = await aufbau(song); await a.t.loaded(); a.t.setOpenEnd(true); if (loop) a.t.setLoop(loop)
+async function buehne(song, { send, loop, von = 0, offen = true } = {}) {
+  const a = await aufbau(song); await a.t.loaded(); a.t.setOpenEnd(offen); if (loop) a.t.setLoop(loop)
   const rec = send ? await recorder(a.ctx, a.engine.send(send)) : a.rec, o = new OscillatorNode(a.ctx, { frequency: HZ }), g = new GainNode(a.ctx, { gain: AMP })
   o.connect(g).connect(a.t.audio.input("a")); o.start(); await wait(100)
   const at = await start(a, von)
@@ -90,6 +90,20 @@ Object.assign(window.run, {
     await a.bis(a.at + 0.5); a.t.setSong(mit(true)); const an = jetzt(); await a.bis(a.at + an + 0.8); a.t.setSong(mit(false)); const aus = jetzt(); await a.bis(a.at + aus + 0.4); a.t.stop(); await wait(100)
     const wo = [0.2, 0.45, an + 0.1, an + 0.4, an + 0.75, aus + 0.1, aus + 0.3], [d] = a.schnitt(0, aus + 0.4), soll = (t) => (t > an && t < aus ? tiefpass(valueAt(c.points, t * 960, c.param)) : 0)
     const o = { t: wo.map(rund), soll: wo.map((t) => rund(soll(t))), ist: wo.map((t) => rund(mitte(d, t))), fehlt: a.rec.missing() }; await a.ende(); return o
+  },
+  /** Die Kette entsteht im Lauf neu, während eine Kurve den Filter zuhält. Der Regler selbst steht weit offen. */
+  async umbau(fall) {
+    const c = kurve("effects.filter.freq", [0, 100]), mit = (eq, type) => lang([spurMit([c], { effects: { filter: { ...DEFAULTS.filter, on: true, freq: 8000, type }, eq: { ...DEFAULTS.eq, on: eq } } })])
+    const a = await buehne(mit(fall === "aus", "lowpass")); await a.bis(a.at + 0.6); a.t.setSong(mit(fall === "ein", fall === "art" ? "bandpass" : "lowpass"))
+    const w = a.ctx.currentTime - a.at; await a.bis(a.at + w + 0.5); a.t.stop(); await wait(100)
+    const [d] = a.schnitt(0, w + 0.4); let spitze = -200; for (let t = w - 0.05; t < w + 0.25; t += 0.002) spitze = Math.max(spitze, mitte(d, t))
+    const o = { vorher: rund(mitte(d, 0.4)), spitze: rund(spitze), nachher: rund(mitte(d, w + 0.35)), fehlt: a.rec.missing() }; await a.ende(); return o
+  },
+  /** Der Clip endet nach 1 s, die Ausblendung läuft bis 3 s weiter. */
+  async ende() {
+    const c = kurve("gain_db", [0, 0], [960, 0], [2880, -40], [9600, -40]), clip = { id: "c", source_rel: "leer.wav", t_start: 0, src_start: 0, src_end: 1, gain_db: -60, fade_in: 0, fade_out: 0 }
+    const a = await buehne(lang([spurMit([c], { clips: [clip] })]), { offen: false }); await a.bis(a.at + 3.6); const steht = a.t.state(); a.t.stop(); await wait(100)
+    const [d] = a.schnitt(0, 3.5), wo = [0.5, 0.9, 1.3, 1.8, 2.3, 2.8, 3.3], o = { ist: wo.map((t) => rund(mitte(d, t))), soll: wo.map((t) => rund(valueAt(c.points, t * 960, c.param))), steht, fehlt: a.rec.missing() }; await a.ende(); return o
   },
   /** Wiedergabe gegen Render, auch mitten im Song und mit eingefrorener Spur */
   async wege(von, eis) {

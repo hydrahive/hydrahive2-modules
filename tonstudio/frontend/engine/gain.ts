@@ -14,18 +14,34 @@ export function ramp(ctx: BaseAudioContext, param: AudioParam, target: number, s
   param.linearRampToValueAtTime(target, now + seconds)
 }
 
+/** So kurz nach dem Einbau ist ein Baustein noch nicht zu hören. */
+const FRESH_S = 0.003
+
 /** Ein Regler im Klangweg. Solange eine Automations-Kurve ihn führt, merkt er sich nur, wie er steht. */
 export class Dial {
   readonly param: AudioParam
   private readonly ctx: BaseAudioContext
   private last: number
   private taken = false
+  private gone = false
+  private readonly born: number
 
   /** `start` steht schon im Baustein. */
   constructor(ctx: BaseAudioContext, param: AudioParam, start: number) {
     this.ctx = ctx
     this.param = param
     this.last = start
+    this.born = ctx.currentTime
+  }
+
+  /** Eben erst entstanden, sein Baustein blendet noch ein: Er darf ohne Rampe auf seinen Wert springen. */
+  get fresh(): boolean {
+    return this.ctx.currentTime - this.born < FRESH_S
+  }
+
+  /** Sein Baustein blendet aus und wird abgebaut. Bis dahin ist er zu hören und bleibt deshalb, wie er ist. */
+  retire(): void {
+    this.gone = true
   }
 
   to(target: number): void {
@@ -45,12 +61,13 @@ export class Dial {
   /** Zurück auf die Einstellung */
   release(seconds: number): void {
     this.taken = false
-    ramp(this.ctx, this.param, this.last, seconds)
+    if (!this.gone) ramp(this.ctx, this.param, this.last, seconds)
   }
 
   /** Bleibt bis zur Uhrzeit `at` auf `value` und geht dann zurück. Ein Handgriff davor gilt sofort. */
   releaseAt(value: number, at: number, seconds: number): void {
     this.taken = false
+    if (this.gone) return
     this.param.setValueAtTime(value, at)
     this.param.linearRampToValueAtTime(this.last, at + seconds)
   }

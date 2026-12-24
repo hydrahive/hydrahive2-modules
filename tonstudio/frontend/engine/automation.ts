@@ -40,7 +40,7 @@ export class Automation {
       const lane = this.lanes.get(dial)
       if (!lane) this.lanes.set(dial, new CurveLane(curved))
       const changed = lane?.read(curved) ?? true
-      if (changed && line && this.running) this.take(this.lanes.get(dial)!, line)
+      if (changed && line && this.running) this.take(this.lanes.get(dial)!, line, dial.fresh ? 0 : RAMP_S)
     }
     for (const dial of this.lanes.keys()) {
       if (seen.has(dial)) continue
@@ -83,7 +83,7 @@ export class Automation {
     this.lanes.clear()
   }
 
-  private take(lane: CurveLane, line: Timeline): void {
-    lane.take(locator(line), this.ctx.currentTime, line.start)
+  private take(lane: CurveLane, line: Timeline, ramp = RAMP_S): void {
+    lane.take(locator(line), this.ctx.currentTime, line.start, ramp)
   }
 }

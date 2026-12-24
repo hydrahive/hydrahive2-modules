@@ -6,8 +6,9 @@ import { useStudio } from "./store"
 
 export const useTrackChoice = create<{ id: string | null }>()(() => ({ id: null }))
 
+/** Meldet sich auch, wenn es dieselbe bleibt: Der Reiter „Automation“ kehrt dann von der Summe zu ihr zurück. */
 export function chooseTrack(id: string): void {
-  if (useTrackChoice.getState().id !== id) useTrackChoice.setState({ id })
+  useTrackChoice.setState({ id })
 }
 
 /** Ohne eigene Wahl gilt die erste Spur, so ist der Inspektor nie leer. */

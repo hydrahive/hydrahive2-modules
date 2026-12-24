@@ -2,6 +2,7 @@
 // Strich ausdünnen. Eingesetzte Randpunkte sorgen dafür, dass sich außerhalb des Ausschnitts nichts ändert.
 import { AUTOMATION, type AutomationParam, type AutomationPoint } from "./automationModel"
 import { MAX_TICK } from "./limits"
+import type { Song } from "../types"
 
 type Points = readonly AutomationPoint[]
 
@@ -81,4 +82,17 @@ export function thin(points: Points, param: AutomationParam): AutomationPoint[] 
     open.push([a, worst], [worst, b])
   }
   return points.filter((_, i) => kept.has(i))
+}
+
+/** Stelle, ab der keine eingeschaltete Kurve des Songs mehr etwas bewegt, 0 ohne Kurven */
+export function curvesEnd(song: Pick<Song, "tracks" | "groups"> & { master?: Song["master"] }): number {
+  let end = 0
+  for (const x of [...song.tracks, ...(song.groups ?? []), song.master]) {
+    for (const { on, points } of x?.automation ?? []) {
+      let i = on ? points.length - 1 : 0
+      while (i > 0 && points[i].value === points[i - 1].value) i--
+      if (i > 0) end = Math.max(end, points[i].tick)
+    }
+  }
+  return end
 }

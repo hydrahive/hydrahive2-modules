@@ -65,6 +65,8 @@ interface Drag {
   upwards: boolean
   /** Ein Tippen auf einen schon gewählten Punkt wählt nur ihn. */
   tap: number[]
+  /** Mit Umschalt auf einem neuen Punkt: Getippt kommt er zur Auswahl dazu, gezogen geht er allein. */
+  alone?: boolean
 }
 interface Pen { kind: "pen"; stroke: Map<number, number>; last: number }
 interface Frame { kind: "frame"; tick: number; share: number; before: number[] }
@@ -84,6 +86,8 @@ export class CurveTool implements Follower {
   private press: Press | null = null
   private pointer: { x: number; y: number } | null = null
   private held: Held = NO_KEYS
+  /** Trefferweite des letzten Klicks: Ein Doppelklick verrät nicht, ob ihn ein Finger gemacht hat. */
+  private reach = GRAB_PX
   private fresh = { tick: -1, time: -Infinity }
   private readonly host: CurveHost
 
@@ -138,6 +142,7 @@ export class CurveTool implements Follower {
     const { look, host } = this
     if (!look || !host.scene) return
     this.held = held
+    this.reach = reach
     this.pointer = { x, y }
     this.basis = curveAt(look.spot)
     const at = this.place()
@@ -154,7 +159,7 @@ export class CurveTool implements Follower {
     else if (hit) {
       const tap = more && chosen.has(hit.tick) ? [...chosen].filter((t) => t !== hit.tick) : more ? [...chosen, hit.tick] : [hit.tick]
       if (!chosen.has(hit.tick)) choosePoints(more ? tap : [hit.tick])
-      this.press = { ...base, kind: "move", hit, points: chosenAt(look.spot), ticks: 0, share: 0, sideways: false, upwards: false, tap }
+      this.press = { ...base, kind: "move", hit, points: chosenAt(look.spot), ticks: 0, share: 0, sideways: false, upwards: false, tap, alone: held.shift && !held.ctrl && !chosen.has(hit.tick) }
     } else {
       const { param } = look.spot
       const point = { tick: this.snapped(at.tick, held.alt), value: valueOf(param, this.magnet(at.share)) }
@@ -170,6 +175,11 @@ export class CurveTool implements Follower {
     const { press } = this
     if (press) {
       if (Math.hypot(x - press.x, y - press.y) >= DRAG_PX) press.moved = true
+      if (press.moved && press.kind === "move" && press.alone) {
+        press.alone = false
+        choosePoints([press.hit.tick])
+        press.points = chosenAt(this.look!.spot)
+      }
       if (press.kind === "pen") this.write()
       else if (press.kind === "frame") this.frame(press)
       else this.pull(press)
@@ -207,8 +217,8 @@ export class CurveTool implements Follower {
   }
 
   /** Doppelklick auf einen Punkt: halten oder weiterlaufen. Der eben erst gesetzte bleibt, wie er ist. */
-  double(x: number, y: number, reach = GRAB_PX): void {
-    const hit = this.hit(x, y, reach)
+  double(x: number, y: number): void {
+    const hit = this.hit(x, y, this.reach)
     if (!hit || !this.look || useAutomation.getState().tool === "pen") return
     if (hit.tick !== this.fresh.tick || performance.now() - this.fresh.time > DOUBLE_MS) holdPoints(this.look.spot, [hit.tick])
   }

@@ -10,7 +10,7 @@ import type { Loop, Timeline } from "../engine/timeline"
 import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
 import type { Song } from "../types"
-import { songEnd } from "./facts"
+import { playEnd } from "./facts"
 import { audioTime } from "./midi/clock"
 import { MidiOut } from "./midi/out"
 import { samplesFor } from "./samples"
@@ -72,7 +72,7 @@ export function seek(tick: number): void {
   const { song } = useStudio.getState()
   if (!song) return
   // Das Launchpad spielt hinter dem Songende weiter, dort darf man auch springen.
-  target = Math.min(Math.max(0, tick), openFor.has("pads") ? Infinity : songEnd(song))
+  target = Math.min(Math.max(0, tick), openFor.has("pads") ? Infinity : playEnd(song))
   if (usePlayer.getState().state === "stopped" || seekTimer === undefined) jump()
   set({ jumps: usePlayer.getState().jumps + 1 })
 }
@@ -185,7 +185,7 @@ export async function play(): Promise<void> {
     await s.opened
     if (mine !== turn) return
     // Live reicht über das Songende hinaus. Der Song beginnt dort trotzdem von vorn, wie sonst auch.
-    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= songEnd(useStudio.getState().song ?? song)) seek(0)
+    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= playEnd(useStudio.getState().song ?? song)) seek(0)
     await s.transport!.play()
     if (mine === turn) set({ ready: true, loading: false })
   } catch (error) {
