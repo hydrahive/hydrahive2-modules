@@ -11,6 +11,7 @@ import { useWide } from "../wide"
 import { countOn } from "./fxPresets"
 import { FxWindow, type FxSpot } from "./FxWindow"
 import { LimiterWindow } from "./LimiterWindow"
+import { LoudnessPanel } from "./LoudnessPanel"
 import { MixStrip } from "./MixStrip"
 import { keyOf, runLevels } from "./mixLevels"
 import { ReturnStrip } from "./ReturnStrip"
@@ -29,7 +30,7 @@ function Mixer({ song }: { song: Song }) {
   const chosen = chosenTrack(song, useTrackChoice((s) => s.id))?.id
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
-  // Neben der Summe ist auf schmalen Fenstern kein Platz: Dort stehen Hall und Echo am Ende der Züge.
+  // Neben der Summe ist auf schmalen Fenstern kein Platz: Dort stehen Hall, Echo und Lautheit am Ende der Züge.
   const wide = useWide()
   // Hall, Echo und Limiter haben ein eigenes Feld. Offen ist immer nur eins.
   const [back, setBack] = useState<{ send: SendName | "limiter"; wide: boolean; button: HTMLElement; strip: { current: HTMLElement | null } } | null>(null)
@@ -71,9 +72,11 @@ function Mixer({ song }: { song: Song }) {
           )
         })}
         {!wide && returns}
+        {!wide && <LoudnessPanel />}
       </div>
       <div className="flex min-h-[200px] shrink-0 gap-1 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
         {wide && returns}
+        {wide && <LoudnessPanel />}
         <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} limiterOpen={back?.send === "limiter"} onLimiter={onLimiter} />
       </div>
       {back && (back.send === "limiter" ? <LimiterWindow strip={back.strip} onClose={closeBack} /> : <ReturnWindow key={back.send} send={back.send} strip={back.strip} onClose={closeBack} />)}

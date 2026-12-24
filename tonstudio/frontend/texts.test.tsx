@@ -14,6 +14,7 @@ import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
+import { TARGET_IDS } from "./studio/mixer/loudnessModel"
 import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
@@ -94,6 +95,7 @@ const VORLAGEN: Record<string, string[]> = {
   "step_${label}": SCHRITTE,
   "fx_chain_${id}": Object.keys(CHAINS),
   "sidechain_preset_${id}": Object.keys(SIDECHAIN_PRESETS),
+  "loudness_target_${id}": [...TARGET_IDS],
   "fx_${name}": [...FX_NAMES],
   "fx_${send}": [...SENDS],
   "fx_note_${note}": Object.keys(ECHO_NOTES),

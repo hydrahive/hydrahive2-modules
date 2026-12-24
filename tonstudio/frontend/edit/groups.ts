@@ -53,6 +53,11 @@ function mixGroup(song: Song, id: string, field: "gain_db" | "pan", value: numbe
 /** Lautstärke der Summe */
 export const setMasterGain = (song: Song, db: number): Song =>
   !Number.isFinite(db) || song.master.gain_db === tenths(db) ? song : { ...song, master: { ...song.master, gain_db: tenths(db) } }
+/** Zielwert der Lautheit in LUFS, −40 bis 0. Nur zum Vergleichen, am Klang ändert er nichts. */
+export const setLoudnessTarget = (song: Song, lufs: number): Song => {
+  const next = Math.round(clamp(lufs, -40, 0) * 10) / 10 || 0
+  return !Number.isFinite(lufs) || song.master.loudness_lufs === next ? song : { ...song, master: { ...song.master, loudness_lufs: next } }
+}
 
 /** Löst eine Gruppe auf. Ihre Spuren bleiben, wo sie sind. */
 export const releaseGroup = (song: Song, id: string): Song =>
