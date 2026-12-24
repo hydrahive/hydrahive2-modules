@@ -33,3 +33,26 @@ def test_im_lauf_und_nach_dem_stopp(miss, fall):
     o = miss("lauf", fall)
     assert o["ist"] == pytest.approx(o["soll"], abs=0.6)
     assert o["nachStopp"] == pytest.approx(-9, abs=0.1) and o["knacken"] < 0.002
+
+
+@pytest.mark.parametrize(("von", "eis"), [(0, False), (700, False), (0, True), (1300, True)])
+def test_wiedergabe_wie_render(miss, von, eis):
+    o = miss("wege", von, eis)
+    assert o["live"] == pytest.approx(o["render"], abs=0.4) and max(o["render"]) - min(o["render"]) > 10
+
+
+def test_alle_28_regler_klingen_als_kurve_wie_von_hand(miss):
+    out = miss("regler")["out"]
+    assert len(out) == 28
+    for param, (kurve, grund) in out.items():
+        # Chorus und Kompressor fangen mit einem anderen Wert an, davon bleibt ein Hauch.
+        assert kurve < -45 and grund > kurve + 10, param
+
+
+def test_einfrieren_nimmt_keine_kurven_in_den_klang(miss):
+    assert miss("eis") == {"abweichung": 0, "laenge": True, "gueltig": True}
+
+
+def test_last_mit_50000_punkten(miss):
+    o = miss("last")
+    assert o["mit"] < 60 and o["planen"] < 20

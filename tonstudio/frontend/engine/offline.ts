@@ -10,6 +10,7 @@ import { Buses, mixOf } from "./buses"
 import { assignChannels } from "./channelMap"
 import { EngineError } from "./errors"
 import { addWorklet, loadLibrary, type SpessaCore, type SpessaLib } from "./library"
+import { planCurves } from "./offlineCurves"
 import { planDucks } from "./offlineDucks"
 import { planPads } from "./offlinePads"
 import { PadPlayer } from "./padPlayer"
@@ -91,6 +92,7 @@ async function render(
     }
     planTempo(buses, song.tempo_map, range.from, length / range.sampleRate)
     planDucks(ctx, song, events, ({ kind, id }) => (kind === "group" ? buses.duck(id) : strips.get(id)?.duck ?? null), (source) => samples?.get(source), { from: range.from, length: length / range.sampleRate })
+    planCurves(ctx, song, (owner) => (owner.kind === "track" ? strips.get(owner.id) ?? null : buses.strip(owner.kind === "group" ? owner.id : undefined)), range.from, length / range.sampleRate)
     const pads = new PadPlayer(ctx, (id) => strips.get(id)?.input ?? null, (source) => samples?.get(source))
     pads.setSong(song)
     planPads(ctx, pads, events, range.from, length / range.sampleRate)
