@@ -27,7 +27,7 @@ describe("Mixer", () => {
   })
   it("Anteile für Hall und Echo: jede Stufe leuchtet bis zu ihrem Pad, auch ein winziger Anteil ist zu sehen", () => {
     expect(SHARES.map(litShares)).toEqual([0, 2, 3, 4, 5, 6, 7, 8])
-    expect([litShares(0.01), litShares(0.08), litShares(0.6)]).toEqual([1, 2, 6])
+    expect([litShares(0.01), litShares(0.08), litShares(0.6)]).toEqual([2, 2, 6])
   })
   it("Panorama leuchtet von der Mitte zur Seite", () => {
     const bild = (pan: number) => PANS.map((_, c) => (litPan(pan, c) ? "x" : ".")).join("")

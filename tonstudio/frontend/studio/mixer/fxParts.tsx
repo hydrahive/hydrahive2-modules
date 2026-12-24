@@ -51,12 +51,13 @@ export function PresetPick({ of, name, value, className = "", onPick }: { of: Ef
   )
 }
 
+/** Gesperrt nur für die Bedienung, nicht für den Browser: Sonst verlöre der Knopf nach dem Klick den Fokus, und Entf träfe die Blöcke im Song. */
 export function ResetButton({ name, disabled, onClick }: { name: string; disabled: boolean; onClick: () => void }) {
   const { t } = useTranslation("tonstudio")
   return (
     <button
-      type="button" data-reset aria-label={t("fx_reset", { name })} title={t("fx_reset", { name })} disabled={disabled} onClick={onClick}
-      className="shrink-0 rounded-[4px] p-1 text-[#9aa7bc] outline-none hover:text-[#e8eef8] focus-visible:ring-2 focus-visible:ring-[#69d7ff] disabled:opacity-40"
+      type="button" data-reset aria-label={t("fx_reset", { name })} title={t("fx_reset", { name })} aria-disabled={disabled} onClick={() => { if (!disabled) onClick() }}
+      className="shrink-0 rounded-[4px] p-1 text-[#9aa7bc] outline-none hover:text-[#e8eef8] focus-visible:ring-2 focus-visible:ring-[#69d7ff] aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:text-[#9aa7bc]"
     ><RotateCcw size={13} aria-hidden /></button>
   )
 }

@@ -46,6 +46,7 @@ describe("Hall und Echo", () => {
   it("oft umgeschaltetes Ping-Pong: höchstens acht klingen aus, danach ist alles aufgeräumt", () => {
     const e = new Echo(ctx, new GainNode(ctx), werte, 0.5), eingang = e.input as unknown as { ziele: Set<unknown> }
     for (let i = 0; i < 40; i++) { e.set({ ...werte, ping_pong: i % 2 === 0 }); vi.advanceTimersByTime(150); expect(eingang.ziele.size).toBeLessThanOrEqual(10) }
+    for (let i = 0; i < 200; i++) { e.set({ ...werte, ping_pong: i % 2 === 0 }); vi.advanceTimersByTime(30); expect(eingang.ziele.size).toBeLessThanOrEqual(14) }
     vi.runAllTimers(); expect(eingang.ziele.size).toBe(1); e.dispose(); expect([eingang.ziele.size, vi.getTimerCount()]).toEqual([0, 0])
   })
   it("entstehen erst, wenn jemand sie benutzt; Panik setzt sie neu, ihre Eingänge bleiben", () => {

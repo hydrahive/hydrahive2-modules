@@ -28,8 +28,10 @@ function Mixer({ song }: { song: Song }) {
   const chosen = chosenTrack(song, useTrackChoice((s) => s.id))?.id
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
+  // Neben der Summe ist auf schmalen Fenstern kein Platz: Dort stehen Hall und Echo am Ende der Züge.
+  const wide = useWide()
   // Hall und Echo haben ein eigenes Feld. Offen ist immer nur eins.
-  const [back, setBack] = useState<{ send: SendName; button: HTMLElement; strip: { current: HTMLElement | null } } | null>(null)
+  const [back, setBack] = useState<{ send: SendName; wide: boolean; button: HTMLElement; strip: { current: HTMLElement | null } } | null>(null)
   const [spot, setSpot] = useState<FxSpot | null>(null)
   // Noch ein Klick schließt das Feld, ein anderer Zug übernimmt es.
   const onFx = useCallback((channel: Channel, button: HTMLElement) => {
@@ -38,15 +40,15 @@ function Mixer({ song }: { song: Song }) {
   }, [])
   const onReturn = useCallback((send: SendName, button: HTMLElement) => {
     setSpot(null)
-    setBack((now) => (now?.button === button ? null : { send, button, strip: { current: button.closest<HTMLElement>("[data-return]") } }))
-  }, [])
-  // Neben der Summe ist auf schmalen Fenstern kein Platz: Dort stehen sie am Ende der Züge.
-  const wide = useWide()
+    setBack((now) => (now?.button === button ? null : { send, wide, button, strip: { current: button.closest<HTMLElement>("[data-return]") } }))
+  }, [wide])
   const returns = SENDS.map((send) => <ReturnStrip key={send} send={send} open={back?.send === send} onOpen={onReturn} />)
   const open = spot && keyOf(spot.channel.kind, spot.channel.id)
   const named = spot && (spot.channel.kind === "track" ? tracks : groups ?? []).find((x) => x.id === spot.channel.id)
   // Der Zug ist weg, etwa gelöscht: Mit ihm geht sein Feld.
   if (spot && !named) setSpot(null)
+  // Hall und Echo sind umgezogen, das Feld stünde sonst neben nichts.
+  if (back && back.wide !== wide) setBack(null)
   return (
     // Rechts bleibt Platz für den schwebenden Hilfe-Knopf, sonst verdeckte er Wert und Namen der Summe.
     <div ref={root} data-mixer className="flex min-h-0 flex-1 overflow-y-auto py-1 pl-2 pr-16">

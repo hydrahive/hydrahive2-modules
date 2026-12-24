@@ -7,7 +7,7 @@ import { useStudio } from "./store"
 /** Textfelder haben ihr eigenes Rückgängig, ein offener Dialog verdeckt den Song. */
 function keysAreTaken(target: EventTarget | null): boolean {
   if (document.querySelector("[aria-modal='true']")) return true
-  return target instanceof Element && target.closest("input:not([type=range]), textarea, [contenteditable=true]") !== null
+  return target instanceof Element && target.closest("input:not([type=range]):not([type=checkbox]), textarea, [contenteditable=true]") !== null
 }
 
 /** Rückgängig und Wiederholen, auch mit Strg+Z, Strg+Umschalt+Z und Strg+Y. Der Tooltip nennt den Schritt. */
