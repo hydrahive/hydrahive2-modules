@@ -19,6 +19,7 @@ import { TARGET_IDS } from "./studio/mixer/loudnessModel"
 import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
+import { CHOICES, RUN_STEPS } from "./studio/export/exportModel"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
 import { CHAINS, PRESETS } from "./edit/effectPresets"
@@ -34,7 +35,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -48,6 +49,11 @@ const VORLAGEN: Record<string, string[]> = {
   "origin_${item.origin}": ["generated", "upload", "project", "template"],
   "produce_style_${wish.style}": STYLE_IDS,
   "produce_style_${id}": STYLE_IDS,
+  "export_about_${value.format}": [...CHOICES.format],
+  "export_loudness_about_${value.loudness}": [...CHOICES.loudness],
+  "export_step_${step}": RUN_STEPS,
+  "export_over_${report.over}": ["clipped", "between"],
+  "export_problem_${error.code}": ["no_song", "empty", "no_loop", "missing", "too_long", "silent"],
   "produce_faith_${f}": ["close", "free"],
   "produce_voice_${v}": [...VOICES],
   "produce_problem_${problem}": ["empty", "short", "long"],

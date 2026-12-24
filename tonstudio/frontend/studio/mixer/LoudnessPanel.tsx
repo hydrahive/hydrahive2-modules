@@ -1,17 +1,14 @@
 import { memo, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { setLoudnessTarget } from "../../edit/groups"
-import { PICK } from "../piano/ToolWindow"
-import { Slider } from "../Slider"
 import { useStudio } from "../store"
 import { ResetButton } from "./fxParts"
-import { distanceTo, levelText, TARGET_IDS, TARGET_MAX, TARGET_MIN, TARGET_START, targetId, TARGETS, type TargetId } from "./loudnessModel"
+import { LoudnessTarget } from "./LoudnessTarget"
+import { distanceTo, levelText, TARGET_START } from "./loudnessModel"
 import type { LoudnessFeed } from "./loudnessRun"
 
 /** Lautheit der Ausgabe neben der Summe, dazu der Zielwert. Die Messwerte gehen zehnmal je Sekunde direkt in die Seite, ohne React. */
 export const LoudnessPanel = memo(function LoudnessPanel({ feed }: { feed: LoudnessFeed }) {
   const { t, i18n } = useTranslation("tonstudio")
-  const change = useStudio((s) => s.change)
   const target = useStudio((s) => s.song?.master.loudness_lufs ?? TARGET_START)
   const root = useRef<HTMLDivElement>(null)
   const paint = useRef(() => undefined as void)
@@ -53,17 +50,7 @@ export const LoudnessPanel = memo(function LoudnessPanel({ feed }: { feed: Loudn
         {row(t("loudness_peak"), t("loudness_peak_hint"), "peak")}
       </dl>
       <p data-loudness-words className="min-h-8 leading-4 text-[#e8eef8]" />
-      <select
-        data-target aria-label={t("loudness_target_pick")} title={t("loudness_target_hint")} value={targetId(target)} className={`${PICK} mt-auto w-full`}
-        onChange={(e) => change("loudness_target", (s) => setLoudnessTarget(s, TARGETS[e.target.value as TargetId]))}
-      >
-        <option value="" disabled>{t("loudness_target_own")}</option>
-        {TARGET_IDS.map((id) => <option key={id} value={id}>{t(`loudness_target_${id}`)}</option>)}
-      </select>
-      <Slider
-        label={t("loudness_target")} value={target} min={TARGET_MIN} max={TARGET_MAX} step={0.5} reset={TARGET_START} spoken={`${levelText(target, i18n.language)} LUFS`} shown={levelText(target, i18n.language)}
-        hint={t("loudness_target_hint")} className="min-w-0 flex-1" onChange={(lufs) => change("loudness_target", (s) => setLoudnessTarget(s, lufs), "loudness_target")}
-      />
+      <LoudnessTarget className="mt-auto" />
     </div>
   )
 })
