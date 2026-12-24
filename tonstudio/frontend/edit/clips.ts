@@ -180,6 +180,21 @@ export function crossfadeClips(song: Song, ids: ClipIds): Song {
   })
 }
 
+/** Ausgewählte Clips einer Spur, nahtlose Teile zusammen */
+function runsIn(clips: readonly Clip[], chosen: ReadonlySet<string>): Clip[][] {
+  const runs: Clip[][] = []
+  for (const c of clips.filter((x) => chosen.has(x.id)).sort((a, b) => a.t_start - b.t_start)) {
+    const run = runs.find((r) => continues(r[r.length - 1], c))
+    if (run) run.push(c)
+    else runs.push([c])
+  }
+  return runs
+}
+export const clipRuns = (song: Song, ids: ClipIds): Clip[][] => {
+  const chosen = new Set(ids)
+  return song.tracks.filter(isAudio).flatMap((t) => runsIn(t.clips, chosen))
+}
+
 /**
  * Neues Tempo für die Auswahl. Der Anfang bleibt, die Länge ändert sich, Blenden behalten ihre Sekunden. Ausgewählte Teile, die sich
  * nahtlos fortsetzen, gelten als ein Stück: Sie bekommen dasselbe Tempo und rücken nach, sonst klaffte oder überlappte der Schnitt.
@@ -187,14 +202,8 @@ export function crossfadeClips(song: Song, ids: ClipIds): Song {
 function retimed(song: Song, ids: ClipIds, tempoFor: (run: readonly Clip[]) => number | null): Song {
   const chosen = new Set(ids)
   return withClips(song, (clips) => {
-    const runs: Clip[][] = []
-    for (const c of clips.filter((x) => chosen.has(x.id)).sort((a, b) => a.t_start - b.t_start)) {
-      const run = runs.find((r) => continues(r[r.length - 1], c))
-      if (run) run.push(c)
-      else runs.push([c])
-    }
     const now = new Map<Clip, Clip>()
-    for (const run of runs) {
+    for (const run of runsIn(clips, chosen)) {
       const wish = tempoFor(run)
       if (wish === null || !Number.isFinite(wish)) continue
       const tempo = Math.round(clamp(wish, ...CLIP_TEMPO) * 1e9) / 1e9
@@ -220,16 +229,19 @@ export const stretchClips = (song: Song, ids: ClipIds, seconds: number): Song =>
 /** Vorschlag in ganzen Takten, wie bei den Loops, mit Tempo und Taktart an der Stelle des Clips. Es zählt die Länge in der Datei. */
 export const suggestClipBars = (song: Song, run: readonly Clip[]): number =>
   suggestBars(song, sourceSeconds(run), tempoClock(song.tempo_map).toTicks(run[0].t_start))
+/** Tempo, mit dem die Teile auf ganze Takte passen. `null`: So weit lässt sich der Klang nicht dehnen. */
+function tempoForBars(song: Song, run: readonly Clip[], bars = suggestClipBars(song, run)): number | null {
+  const clock = tempoClock(song.tempo_map), map = song.signature_map
+  const from = clock.toTicks(run[0].t_start), { bar, start } = barAt(map, from)
+  const tempo = sourceSeconds(run) / (clock.toSeconds(barStart(map, bar + bars) + from - start) - run[0].t_start)
+  return tempo < CLIP_TEMPO[0] - 1e-9 || tempo > CLIP_TEMPO[1] + 1e-9 ? null : tempo
+}
+/** Gibt es ausgewählte Clips, die sich nicht auf so viele Takte bringen lassen? */
+export const missesBars = (song: Song, ids: ClipIds, bars?: number): boolean => clipRuns(song, ids).some((run) => tempoForBars(song, run, bars) === null)
 /** Bringt die Auswahl auf ganze Takte, ohne Angabe auf den Vorschlag. Reicht das Tempo dafür nicht, bleibt der Clip, wie er ist. */
 export function fitClipsToBars(song: Song, ids: ClipIds, bars?: number): Song {
   if (bars !== undefined && !(Number.isInteger(bars) && bars > 0)) return song
-  const clock = tempoClock(song.tempo_map), map = song.signature_map
-  return retimed(song, ids, (run) => {
-    const from = clock.toTicks(run[0].t_start), { bar, start } = barAt(map, from)
-    const to = barStart(map, bar + (bars ?? suggestClipBars(song, run))) + from - start
-    const tempo = sourceSeconds(run) / (clock.toSeconds(to) - run[0].t_start)
-    return tempo < CLIP_TEMPO[0] - 1e-9 || tempo > CLIP_TEMPO[1] + 1e-9 ? null : tempo
-  })
+  return retimed(song, ids, (run) => tempoForBars(song, run, bars))
 }
 
 export interface PastedClip {
