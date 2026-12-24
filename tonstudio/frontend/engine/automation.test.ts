@@ -51,3 +51,8 @@ it("10.000 Punkte: Geplant wird nur das nahe Fenster", () => {
   auto.set(lied(Array.from({ length: 10_000 }, (_, i) => ({ tick: i * 5, value: -(i % 20) }))), null); auto.begin(line); auto.plan(line, 0.15)
   expect(param.eintraege).toBeLessThan(60)
 })
+it("Regler einer abgebauten Kette bleiben stehen, ein eben erst eingebauter springt gleich auf den Kurvenwert", () => {
+  auto.set(lied(AUSBLENDEN), null); auto.begin(line); bis(1); dial.retire(); const vorher = param.db(1.05)
+  auto.set({ tracks: [], master: {}, tempo_map: [] } as unknown as Song, line); expect(param.db(1.05)).toBe(vorher)
+  expect([dial.fresh, new Dial(ctx, param as unknown as AudioParam, 1).fresh]).toEqual([false, true])
+})

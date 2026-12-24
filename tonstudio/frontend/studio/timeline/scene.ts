@@ -1,4 +1,5 @@
 // Was die Zeitachse vom Song braucht, ohne Regler, Titel und Klänge. Reine Funktionen.
+import { lastCurveTick } from "../../edit/automationMove"
 import { tempoClock } from "../../core/time"
 import { isStatePart } from "../../edit/seamState"
 import { slotOf } from "../../edit/slots"
@@ -64,6 +65,7 @@ export function sameScene(a: Song, b: Song): boolean {
   if (a === b) return true
   return a.patterns === b.patterns && a.sections === b.sections && a.signature_map === b.signature_map
     && a.tempo_map === b.tempo_map && a.chords === b.chords && a.groups === b.groups && a.tracks.length === b.tracks.length
+    && lastCurveTick(a) === lastCurveTick(b)
     && a.tracks.every((x, i) => {
       const y = b.tracks[i]
       return x === y || (x.id === y.id && x.color === y.color && x.mute === y.mute && x.solo === y.solo && x.group === y.group
@@ -114,7 +116,7 @@ export function buildScene(song: Song, folded: ReadonlySet<string> = OPEN): Scen
       transpose: 0, low: 127, high: 0, blocks: [],
     }
   })
-  const last = [...all.flatMap((l) => l.blocks.map((b) => b.end)), ...song.sections.map((s) => s.tick_end)]
+  const last = [...all.flatMap((l) => l.blocks.map((b) => b.end)), ...song.sections.map((s) => s.tick_end), lastCurveTick(song)]
     .reduce((m, n) => Math.max(m, n), 0)
   const { tempo_map, signature_map } = song
   const points = { chords: [...song.chords].sort((a, b) => a.tick - b.tick), tempo_map, signature_map }

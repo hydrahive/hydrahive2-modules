@@ -177,5 +177,8 @@ describe("Bild des Songs", () => {
     expect(sameScene(s, mit({ gain_db: -6, pan: 0.5, name: "x" }))).toBe(true)
     for (const o of [{ mute: true }, { solo: false }, { color: "#ffffff" }, { transpose: 1 }, { parts: [] }]) expect(sameScene(s, mit(o))).toBe(false)
     expect(sameScene(s, { ...s, patterns: { ...s.patterns } })).toBe(false)
+    // Eine Kurve zählt nur mit ihrem Ende: Bis dorthin reicht die Zeitachse.
+    const bis = (tick: number, value = 0) => mit({ automation: [{ param: "gain_db", on: true, points: [{ tick: 0, value }, { tick, value: -40 }] }] })
+    expect([sameScene(bis(BAR), bis(BAR, 3)), sameScene(bis(BAR), bis(90 * BAR)), buildScene(bis(90 * BAR)).end]).toEqual([true, false, 90 * BAR])
   })
 })

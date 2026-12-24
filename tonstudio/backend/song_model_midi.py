@@ -8,10 +8,10 @@ in Datei und Übertragung klein bleiben:
 """
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, TypedDict, TypeVar
+from typing import Annotated, Any, Literal, TypedDict
 
 from pydantic import (
-    BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
+    BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, StrictBool, model_serializer,
     model_validator)
 
 from .song_model_automation import GAIN_DB, PAN, Curves
