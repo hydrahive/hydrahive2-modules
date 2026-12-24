@@ -12,7 +12,15 @@ const db = (x) => +(20 * Math.log10(x || 1e-10)).toFixed(2)
 /** Die Tonhöhe steigt mit der Zeit: Eine falsche Stelle in der Datei fällt sofort auf. */
 const steigt = (t) => 0.4 * Math.sin(2 * Math.PI * (300 * t + 60 * t * t))
 const KLAENGE = { "steigt.wav": [6, steigt], "schlag.wav": [0.1, (t) => 0.8 * Math.sin(2 * Math.PI * 200 * t)], "ton.wav": [6, (t) => 0.3 * Math.sin(2 * Math.PI * 1000 * t)] }
-const lager = (rate = SR, klaenge = KLAENGE) => new SampleStore(async (q) => { if (!klaenge[q]) throw new Error("fehlt"); return wav(...klaenge[q]) }, decoder(rate))
+/** Steht für die Bibliothek: ein Klang, dessen Wert an jeder Stelle bekannt ist. Prüft nur den Weg dorthin, nicht das Dehnen selbst. */
+let gerechnet = 0
+async function ersatz(b, from, to, tempo) {
+  gerechnet++
+  const out = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: Math.round((to - from) / tempo * b.sampleRate), sampleRate: b.sampleRate })
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = out.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = steigt(from + (i / b.sampleRate) * tempo) }
+  return out
+}
+const lager = (rate = SR, klaenge = KLAENGE) => new SampleStore(async (q) => { if (!klaenge[q]) throw new Error("fehlt"); return wav(...klaenge[q]) }, decoder(rate), undefined, ersatz)
 let nr = 0
 const clip = (source_rel, more) => ({ id: `c${nr++}`, source_rel, t_start: 0, src_start: 0, src_end: KLAENGE[source_rel]?.[0] ?? 6, gain_db: 0, fade_in: 0, fade_out: 0, ...more })
 const sp = (id, more) => ({ ...audio(more), id })
@@ -23,6 +31,7 @@ const schlaege = () => [0.5, 1, 1.75].map((t_start) => clip("schlag.wav", { t_st
 const ORGEL = { m: muster([[240, 900, 57, 100], [1440, 900, 64, 100]], [], 5760) }
 const orgel = (more) => spur("o", "m", { program: 16 }, { parts: [{ id: "b", pattern_id: "m", tick_start: 0, length: 5760, offset: 0, mute: false }], ...more })
 const FAELLE = {
+  tempo: () => lied([sp("a", { clips: [clip("steigt.wav", { ...BLENDE, tempo: 0.8 })] })], {}),
   blenden: () => lied([sp("a", { clips: [clip("steigt.wav", BLENDE)] })], {}),
   schlaege: () => lied([sp("a", { clips: schlaege(), pan: 0.5, gain_db: -3 })], {}),
   hall: () => lied([sp("a", { clips: schlaege(), group: "g", sends: { reverb: 0.5 } })], {}, { groups: gruppe({ gain_db: -6, sends: { echo: 0.5 } }) }),
@@ -77,6 +86,18 @@ window.run = {
     const zwei = splitClips(ganz, [id], 1.234), drei = splitClips(zwei, zwei.tracks[0].clips.map((c) => c.id), 1.5), store = lager()
     const [a, b] = [(await rechne(ganz, 0, 2.6, store))[0], (await rechne(drei, 0, 2.6, store))[0]]
     return { teile: drei.tracks[0].clips.length, fehler: a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i])), 0), pegel: a.reduce((m, v) => Math.max(m, Math.abs(v)), 0) }
+  },
+  /** Clip mit eigenem Tempo, mit Ersatzklang: gegen den ausgerechneten Wert, geteilt gegen ungeteilt, und wie oft gerechnet wurde */
+  async tempo(tempo) {
+    const c = clip("steigt.wav", { t_start: 0.5, src_start: 1, src_end: 2.6, tempo }), ganz = lied([sp("a", { clips: [c] })], {}), store = lager(), dauer = 0.5 + 1.6 / tempo + 0.3
+    gerechnet = 0
+    const zwei = splitClips(ganz, [c.id], 0.9), [a] = await rechne(ganz, 0, dauer, store), [b] = await rechne(zwei, 0, dauer, store); let fehler = 0, naht = 0, pegel = 0
+    for (let i = 0; i < a.length; i++) {
+      const t = i / SR - 0.5, soll = t < 0 || t >= 1.6 / tempo - 1 / SR ? 0 : Math.SQRT1_2 * steigt(1 + t * tempo)
+      if (Math.abs(t) > 0.004 && Math.abs(t - 1.6 / tempo) > 0.004) fehler = Math.max(fehler, Math.abs(a[i] - soll))
+      naht = Math.max(naht, Math.abs(a[i] - b[i])); pegel = Math.max(pegel, Math.abs(a[i]))
+    }
+    return { fehler, naht, pegel, gerechnet, teile: zwei.tracks[0].clips.length }
   },
   /** Überblendung zweier verschiedener Klänge: Pegel in 50-ms-Fenstern. `gleich`: derselbe Klang an derselben Stelle, dort zählt die Summe */
   async ueberblendung(gleich) {
