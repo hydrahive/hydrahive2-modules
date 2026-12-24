@@ -76,11 +76,11 @@ const LIEDER = {
  * Ohne Chorus: Sein Hin und Her beginnt live mit dem Öffnen des Songs, im Render mit dem Song. `falsch` verstellt genau eine Sache. */
 const FALSCH = {
   lauter: (s) => { s.tracks[1].gain_db += 1.5 }, kurve: (s) => { s.tracks[0].automation = [] }, blende: (s) => { for (const c of s.tracks[1].clips) c.fade_in = c.fade_out = 0 }, limiter: (s) => { delete s.master.limiter },
-  hall: (s) => { s.tracks[1].sends = {} }, effekt: (s) => { delete s.tracks[0].effects }, note: (s) => { s.patterns.n.notes.splice(9, 3) }, spaeter: (s) => { for (const c of s.tracks[1].clips) c.t_start += 0.1 },
+  hall: (s) => { s.tracks[1].sends = {} }, effekt: (s) => { delete s.tracks[0].effects }, note: (s) => { s.patterns.n.notes.splice(17, 3) }, spaeter: (s) => { for (const c of s.tracks[1].clips) c.t_start += 0.1 },
 }
 LIEDER.alles = (falsch) => {
   const kurve = [{ param: "gain_db", on: true, points: [{ tick: 0, value: -14 }, { tick: 3840, value: 0 }, { tick: 5760, value: -8, hold: true }, { tick: 6720, value: -2 }] }]
-  const orgel = spur("o", "n", { program: 16 }, { group: "g", automation: kurve, sends: { echo: 0.2 }, effects: { filter: { ...DEFAULTS.filter, on: true, freq: 1500 } } })
+  const orgel = spur("o", "n", { program: 16 }, { group: "g", automation: kurve, sends: { echo: 0.2 }, effects: { filter: { ...DEFAULTS.filter, on: true, freq: 250 } } })
   const clips = [clip("beat.wav", { id: "c1", t_start: 0.5, src_start: 1, src_end: 4.5, fade_in: 1.2, fade_out: 0.8 }), clip("beat.wav", { id: "c2", t_start: 5.1, src_start: 0, src_end: 2.5, gain_db: 4, fade_out: 1.5 })]
   const s = lied([orgel, { ...audio({ clips, gain_db: 4, sends: { reverb: 0.4 } }), id: "a" }], { n: muster(NOTEN) }, {
     groups: [{ id: "g", name: "", color: null, mute: false, solo: false, gain_db: 5, effects: { eq: { ...DEFAULTS.eq, on: true, high: { ...DEFAULTS.eq.high, gain_db: 6 } } } }],
