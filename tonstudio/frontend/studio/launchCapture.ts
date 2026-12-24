@@ -6,9 +6,10 @@ import { barAt } from "../core/bars"
 import { addSpan, captureToSong, hasPads, overwrite, type Capture, type CaptureSpan } from "../edit/capture"
 import type { Song } from "../types"
 import { editSong } from "./blockActions"
-import { attachCapture, tellCapture, type LiveSpot } from "./live"
+import { attachCapture, refuseLocked, tellCapture, type LiveSpot } from "./live"
 import { activeLoop, isPlace, jumped, segmentAt, type LivePlace, type LivePlan, type LiveSegment } from "./livePlan"
 import { finishRecording } from "./record/recorder"
+import { useRecorder } from "./record/recorderState"
 import { attachSettle, useStudio } from "./store"
 
 /** `running`: Es wird mitgeschnitten, oder der Mitschnitt wartet im Stillstand auf die Wiedergabe. */
@@ -42,6 +43,7 @@ let heard: { at: LivePlace; tracks: readonly LiveSpot[] } | null = null
 export function startCapture(): void {
   const { song } = useStudio.getState()
   if (!song || useCapture.getState().running) return
+  if (useRecorder.getState().source === "mic") return refuseLocked()
   songId = song.id
   began = song
   forget()

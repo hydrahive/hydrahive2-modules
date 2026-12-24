@@ -56,7 +56,7 @@ export async function startRecording(trackId: string): Promise<void> {
   const track = midiTrack(song, trackId)
   if (run || !song || !track) return
   if (track.frozen) return refuseFrozen(trackId)
-  if (padRecording()) return refuseLocked()
+  if (padRecording() || useRecorder.getState().source === "mic") return refuseLocked()
   const { mode, range, quantize, delayMs } = useRecorder.getState()
   // Der Versatz der Spur gehört dazu: Ihre Noten klingen um ihn später, als sie geschrieben stehen.
   const delay = delayMs + track.delay_ms
@@ -134,7 +134,7 @@ function write(label: "record" | "record_last", trackId: string, take: Take, opt
 export function captureLast(trackId: string): void {
   const { song } = useStudio.getState()
   const track = midiTrack(song, trackId)
-  if (run || padRecording() || !song || !track) return
+  if (run || padRecording() || useRecorder.getState().source === "mic" || !song || !track) return
   if (track.frozen) return refuseFrozen(trackId)
   if (kept?.songId === song.id && kept.trackId === trackId) {
     if (write("record_last", trackId, kept.take, kept.options, kept.end)) kept = null

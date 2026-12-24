@@ -6,11 +6,12 @@ import type { MidiTrack, Song } from "../../types"
 import { MidiWindow } from "../midi/MidiWindow"
 import { useMidiInput } from "../midi/useMidiInput"
 import { usePadRecorder } from "../padRecorder"
-import { useTrackChoice } from "../trackChoice"
+import { chosenTrack, useTrackChoice } from "../trackChoice"
+import { startOn, stopAny } from "./anyRecording"
 import { inputTrack } from "./inputTrack"
 import { showKeys, useKeys } from "./keysModel"
 import { RecordOptions } from "./RecordOptions"
-import { captureLast, startRecording, stopRecording } from "./recorder"
+import { captureLast } from "./recorder"
 import { useRecorder } from "./recorderState"
 
 export function useInputTrack(song: Song): MidiTrack | null {
@@ -23,7 +24,10 @@ export function useInputTrack(song: Song): MidiTrack | null {
 export function RecordGroup({ song, taken }: { song: Song; taken: (target: EventTarget | null) => boolean }) {
   const { t } = useTranslation("tonstudio")
   const track = useInputTrack(song)
-  const { state, takes } = useRecorder()
+  const { state, takes, trackId: busy } = useRecorder()
+  const chosen = useTrackChoice((s) => s.id)
+  /** Hier nimmt der Knopf auf: MIDI-Spuren die gespielten Noten, Audiospuren das Mikrofon. */
+  const target = song.tracks.find((x) => x.id === busy) ?? chosenTrack(song, chosen)
   const keys = useKeys((s) => s.open)
   const on = state !== "off"
   const taping = usePadRecorder((s) => s.state !== "off")
@@ -33,20 +37,20 @@ export function RecordGroup({ song, taken }: { song: Song; taken: (target: Event
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "KeyR" || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || taken(e.target)) return
-      if (useRecorder.getState().state !== "off") stopRecording()
-      else if (id !== undefined) void startRecording(id)
+      if (useRecorder.getState().state !== "off") stopAny()
+      else if (target) void startOn(target)
     }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
-  }, [id, taken])
+  }, [target, taken])
 
   const name = track?.name || t("track_unnamed")
-  const about = on ? t("record_stop_hint") : track ? t("record_hint", { name }) : t("record_no_track")
+  const about = on ? t("record_stop_hint") : !target ? t("record_no_track") : target.kind === "audio" ? t("mic_record_hint", { name: target.name || t("track_unnamed") }) : t("record_hint", { name })
   return (
     <div role="group" aria-label={t("record_group")} className="flex flex-wrap items-center gap-1">
       <CockpitButton
-        tone={on ? "danger" : "default"} disabled={!on && !track} aria-pressed={on} data-record={state} title={about} className="flex items-center gap-1.5"
-        onClick={() => { if (on) stopRecording(); else if (id !== undefined) void startRecording(id) }}
+        tone={on ? "danger" : "default"} disabled={!on && !target} aria-pressed={on} data-record={state} title={about} className="flex items-center gap-1.5"
+        onClick={() => { if (on) stopAny(); else if (target) void startOn(target) }}
       >
         <Circle size={12} aria-hidden fill="currentColor" className={`text-rose-400 ${state === "recording" ? "motion-safe:animate-pulse" : ""}`} />{t("record")}
       </CockpitButton>

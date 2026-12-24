@@ -8,7 +8,8 @@ import { startScene, stopAllPads } from "../launchpad"
 import { stopPadRecording, usePadRecorder } from "../launchRecord"
 import { useLive } from "../live"
 import { usePlayer } from "../player"
-import { startRecording, stopRecording } from "../record/recorder"
+import { stopAny } from "../record/anyRecording"
+import { startRecording } from "../record/recorder"
 import { useRecorder } from "../record/recorderState"
 import { clampFrom, GREEN, movePitch, RED, type Lane, type Move, type NoteLayout } from "./deviceModel"
 import { MIX_FUNCTIONS, MIX_SENDS, useDevice, type View } from "./deviceStore"
@@ -86,7 +87,7 @@ export function Device({ song, lanes, armed, layout, scale, children }: Props) {
         name={taping !== "off" ? t("launch_record_stop") : recording ? t("record_stop_hint") : capturing ? t("launch_capture_stop") : !note ? t("launch_capture_hint") : armed ? t("record_hint", { name: armed.name || t("track_unnamed") }) : t("record_no_track")}
         onPress={() => {
           if (taping !== "off") stopPadRecording()
-          else if (recording) stopRecording()
+          else if (recording) stopAny()
           else if (capturing) stopCapture()
           else if (!note) startCapture()
           else if (armed) void startRecording(armed.id)

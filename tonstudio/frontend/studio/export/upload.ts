@@ -73,12 +73,14 @@ export async function upload({ projectId, order, onConvert, ...sound }: Upload):
  * Bei Abbruch und Fehlern verschwindet der angefangene Export auch auf dem Server. Ist nach `finishing` nur die Verbindung weg,
  * bleibt er: Die Datei steht dann später in der Liste.
  */
-export async function discardOnFailure<T>(projectId: string, id: string, work: (finishing: () => void) => Promise<T>): Promise<T> {
+export async function discardOnFailure<T>(
+  projectId: string, id: string, work: (finishing: () => void) => Promise<T>, discard: (projectId: string, id: string) => Promise<unknown> = tonstudioApi.deleteExport,
+): Promise<T> {
   let done = false
   try {
     return await work(() => { done = true })
   } catch (e) {
-    if (!done || !passing(e)) void tonstudioApi.deleteExport(projectId, id).catch(() => undefined)
+    if (!done || !passing(e)) void discard(projectId, id).catch(() => undefined)
     throw e
   }
 }
@@ -111,12 +113,12 @@ export async function send(put: () => Promise<Response>, signal: AbortSignal): P
 }
 
 /** Umwandeln dauert. Reißt dabei die Verbindung, arbeitet der Server weiter, und dieselbe Frage wartet wieder auf dieselbe Umwandlung. */
-export async function finish(ask: () => Promise<ExportFile>, signal: AbortSignal): Promise<ExportFile> {
+export async function finish<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted()          // sonst finge der Server nach einem Abbruch noch an
   return unlessAborted(askAgain(ask, signal), signal)
 }
 
-async function askAgain(ask: () => Promise<ExportFile>, signal: AbortSignal): Promise<ExportFile> {
+async function askAgain<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
   for (let failed = 0; ;) {
     const asked = Date.now()
     try {
