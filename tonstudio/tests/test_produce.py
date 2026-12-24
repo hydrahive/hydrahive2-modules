@@ -82,6 +82,23 @@ def test_vorlage_wird_mp3_und_auftrag_liefert_einen_clip(client, auth_headers, w
     assert meta["origin"] == "generated" and meta["template_rel"] == rel and meta["price_note"] == "0,10 $ je Anfrage"
 
 
+@pytest.mark.parametrize("mehr,soll", [({}, None), ({"lyrics_version": None}, None), ({"lyrics_version": 3}, 3)])
+def test_der_clip_kennt_seine_textversion(client, auth_headers, ws, anbieter, mehr, soll):
+    rel = _template(client, auth_headers).json()["source_rel"]
+    r = _order(client, auth_headers, rel, **mehr)
+    assert r.status_code == 200 and r.json()["lyrics_version"] == soll
+    [job] = _fertig(client, auth_headers)
+    meta = json.loads((ws / job["result"]["source_rel"]).with_suffix(".json").read_text("utf-8"))
+    assert job["lyrics_version"] == soll and meta["lyrics_version"] == soll
+
+
+@pytest.mark.parametrize("falsch", [0, -1, 1.5, "3", True, 10**12])
+def test_unsinnige_textversion_wird_nicht_bestellt(client, auth_headers, anbieter, falsch):
+    rel = _template(client, auth_headers).json()["source_rel"]
+    assert _order(client, auth_headers, rel, lyrics_version=falsch).status_code == 422
+    assert anbieter["calls"] == [] and client.get(f"{P}/produce", headers=auth_headers).json() == []
+
+
 def test_dieselbe_bestellung_kostet_nur_einmal(client, auth_headers, anbieter):
     rel = _template(client, auth_headers).json()["source_rel"]
     anbieter["warten"] = 0.1
