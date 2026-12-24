@@ -1,16 +1,17 @@
 // Aufnahme in einen leeren Launchpad-Platz. Sie beginnt und endet am Taktende, danach läuft der Platz im Takt weiter. Der
 // Song ändert sich erst am Ende, als ein Schritt im Verlauf. Kurz vor dem Ende liegt das Pattern schon für die Wiedergabe
 // über dem Song: Der Ablaufplaner plant voraus, sonst fehlte der Anfang. Gerechnet wird in edit/padTake.ts.
-import { barAt } from "../core/bars"
 import { logSpans } from "../core/spanLog"
 import { padTake, recordToSlot, wholeBars, type PadTake } from "../edit/padTake"
+import { LOOKAHEAD_S } from "../engine/scheduler"
 import type { Timeline } from "../engine/timeline"
 import type { MidiTrack, SlotName, Song } from "../types"
 import { editSong, refuseFrozen, useEditNotice } from "./blockActions"
 import { launch } from "./launchpad"
-import { place, placeNow, planOf, promiseSlot, refuseLocked, switchTracks, trackOf } from "./live"
-import { secondsTo, secondsToSwitch, STOP } from "./livePlan"
+import { placeNow, promiseSlot, refuseLocked, switchTracks, trackOf } from "./live"
+import { secondsToSwitch, STOP } from "./livePlan"
 import { PAD_OFF, usePadRecorder } from "./padRecorder"
+import { endTime, startTime } from "./padTiming"
 import { attachWatch, audio, heardAt, resend, setOverlay, stop, usePlayer } from "./player"
 import type { PlayEvent } from "./record/playEvents"
 import { attachRecorder, forgetPlayed } from "./record/playIn"
@@ -39,6 +40,8 @@ interface Run {
   line: Timeline | null
   /** Tempo und Loop, für die `start` gerechnet ist */
   basis: unknown[]
+  /** Ein neues Tempo oder ein neuer Loop gilt erst hinter dem schon Geplanten. Bis dahin wird `start` nachgerechnet. */
+  unsettled: number
   ready: boolean
 }
 let run: Run | null = null
@@ -68,7 +71,7 @@ export function recordPad(trackId: string, slot: SlotName): void {
   const start = playing && now ? now.ctx.currentTime + secondsToSwitch(placeNow(song)) : Infinity
   run = {
     songId: song.id, trackId, slot, events: [], start, end: Infinity, fresh: !playing, started: state === "stopped" && !loading,
-    line: playing && now ? now.transport.timeline : null, basis: basisOf(song), ready: false,
+    line: playing && now ? now.transport.timeline : null, basis: basisOf(song), unsettled: 0, ready: false,
   }
   keepLogFrom(heardAt())
   promiseSlot({ trackId, slot })
@@ -161,15 +164,6 @@ function prepare(mine: Run, line: Timeline): void {
   resend()
 }
 
-/** Uhrzeit, zu der der Platz laut Zeitplan übernimmt, ohne den Zeitversatz der Spur */
-function endTime(mine: Run, song: Song, track: MidiTrack, now: number): number {
-  const plan = planOf(mine.trackId)
-  const at = place(song, track)
-  const segment = plan?.segments.findLast((s) => s.slot === mine.slot)
-  const seconds = segment ? secondsTo(at, segment.from) : plan?.jump === mine.slot && at.loop ? secondsTo(at, at.loop.to) : secondsToSwitch(at)
-  return now + seconds - track.delay_ms / 1000
-}
-
 /** Nach jedem Planen: Hat etwas begonnen, ist es bald zu Ende, ist es vorbei? Am Transport ändert sich hier noch nichts. */
 function follow(line: Timeline, now: number): void {
   const { song } = useStudio.getState()
@@ -184,7 +178,8 @@ function follow(line: Timeline, now: number): void {
     const basis = basisOf(song)
     const stale = moved || basis.some((x, i) => x !== mine.basis[i])
     mine.basis = basis
-    if (mine.fresh || stale) mine.start = startTime(song, line, now)
+    if (stale) mine.unsettled = now + 2 * LOOKAHEAD_S
+    if (mine.fresh || now < mine.unsettled) mine.start = startTime(song, line, now)
     if (now >= mine.start) mark("recording")
     return
   }
@@ -192,23 +187,13 @@ function follow(line: Timeline, now: number): void {
   if (moved) return later(() => finishNow(line.start, true))
   if (state !== "ending" || usePlayer.getState().state !== "playing") return
   const own = track.delay_ms / 1000
-  if (now < mine.end + own) mine.end = endTime(mine, song, track, now)
+  if (now < mine.end + own) mine.end = endTime(mine.slot, song, track, now)
   if (!mine.ready && now >= mine.end + own - READY_S) {
     mine.ready = true
     later(() => prepare(mine, line))
   }
   // Was bis zum Ende gespielt wurde, kommt um die Verzögerung später an.
   if (now >= mine.end + own && heardAt() >= mine.end + delayOf(track) / 1000) later(() => adopt((m, t) => takeUntil(m, t, m.end, line)))
-}
-
-const onBar = (song: Song, tick: number) => tick - barAt(song.signature_map, tick).start < 0.01
-
-/** Beginnt die Wiedergabe erst, gilt ihr Anfang, wenn er auf einem Taktstrich liegt, sonst das nächste Taktende. */
-function startTime(song: Song, line: Timeline, now: number): number {
-  const from = Math.max(now, line.start)
-  const tick = line.tickAt(from)
-  const at = { song, tick, loop: usePlayer.getState().loop }
-  return now <= line.start && onBar(song, tick) ? line.start : from + secondsToSwitch(at)
 }
 
 attachRecorder((trackId, event) => {
