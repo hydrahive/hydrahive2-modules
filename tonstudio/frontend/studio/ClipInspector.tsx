@@ -28,7 +28,8 @@ export function ClipInspector({ clips }: { clips: Clip[] }) {
         <span data-clip-file className="min-w-0 flex-1 break-words text-[#e8eef8]">{files.length === 1 ? files[0] : t("mixed")}</span>
       </div>
       <Field
-        {...field(t("clip_start"), (c) => c.t_start, 3)} onCommit={(text) => editSong("clip_move", (s) => each(s, (x, c) => moveClips(x, [c.id], { seconds: Math.max(0, parse(text)!) - c.t_start })))}
+        {...field(t("clip_start"), (c) => c.t_start, 3)} hint={clips.length > 1 ? t("clip_start_group") : undefined}
+        onCommit={(text) => editSong("clip_move", (s) => moveClips(s, ids, { seconds: Math.max(0, parse(text)!) - Math.min(...clips.map((c) => c.t_start)) }))}
         onStep={(d, big) => editSong("clip_move", (s) => moveClips(s, ids, { seconds: by(d, big) }), `clip-start ${merge}`)}
       />
       <Field

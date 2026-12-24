@@ -92,9 +92,10 @@ function apply(song: Song, all: readonly string[], plan: Plan, ghost: boolean, d
   if (kind === "start") return trimStart(resizeStart(song, ids, ticks, least), clips, seconds, shortest)
   if (kind === "end") return trimEnd(resizeEnd(song, ids, ticks, least), clips, seconds, durationOf, shortest)
   const [part, clip] = [{ ticks, tracks: audio ? 0 : tracks }, { seconds, tracks: audio ? tracks : 0 }]
-  const moved = moveClips(moveParts(song, ids, part), clips, clip)
-  // Eine Kopie genau auf dem Original wäre unsichtbar und klänge doppelt
-  return kind === "move" || moved === song ? moved : copyClips(copyParts(song, ids, part, ghost), clips, clip)
+  if (kind === "move") return moveClips(moveParts(song, ids, part), clips, clip)
+  // Eine Kopie genau auf dem Original wäre unsichtbar und klänge doppelt. Bei gemischter Auswahl bewegt sich manchmal nur eine Art.
+  const copied = moveParts(song, ids, part) === song ? song : copyParts(song, ids, part, ghost)
+  return moveClips(song, clips, clip) === song ? copied : copyClips(copied, clips, clip)
 }
 
 export class BlockTool {
