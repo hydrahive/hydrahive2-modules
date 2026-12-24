@@ -17,6 +17,8 @@ export interface MicTake {
   trackName: string
   tape: Tape
   time: AudioTakeTime
+  /** Songstelle in Sekunden, an der ein Durchlauf im Loop beginnt */
+  loopStart?: number
   /** Kommt, wenn das Band vollständig und das Mikrofon zu ist. Mit Fehler endete die Aufnahme von selbst. */
   ready: Promise<MicError | null>
 }
@@ -112,10 +114,10 @@ async function store(job: Job): Promise<MicResult> {
 }
 
 /** Legt die Dateien in den Song, für den sie aufgenommen wurden, als einen Schritt. Liefert die Durchläufe, die jetzt dort liegen. */
-function place({ projectId, songId, trackId }: MicTake, pieces: readonly Piece[]): Set<number> {
+function place({ projectId, songId, trackId, loopStart }: MicTake, pieces: readonly Piece[]): Set<number> {
   const before = useStudio.getState()
   if (pieces.length === 0 || before.projectId !== projectId || before.song?.id !== songId) return new Set()
-  const rounds = roundsOnTrack(pieces)
+  const rounds = roundsOnTrack(pieces, loopStart)
   const files = pieces.filter((p) => rounds.has(p.round)).map(({ source_rel, second, duration }) => ({ source_rel: source_rel!, second, duration }))
   if (!before.song.tracks.some((t) => t.id === trackId && t.kind === "audio")) return new Set()
   editSong("record", (song) => addMicClips(song, trackId, files))

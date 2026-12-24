@@ -134,10 +134,12 @@ function finish(ended: MicError | null = null, closing = false): void {
   // Was zuletzt zu hören war, kommt erst nach dem Weg durch Lautsprecher und Mikrofon an.
   const taped = closing ? shut(input).then(() => ended) : recording.finish(end + delay).then(async (error) => { await shut(input); return error ?? ended })
   const open = useStudio.getState().song
-  const latest = open?.id === song.id ? open : song
+  const latest = open?.id === song.id ? open : song, clock = tempoClock(latest.tempo_map)
+  const { loop } = usePlayer.getState()
   keepTake({
     projectId, songId: song.id, trackId, trackName: audioTrack(latest, trackId)?.name ?? audioTrack(song, trackId)!.name, tape: recording.tape, ready: taped,
-    time: { spans, start, end, clock: tempoClock(latest.tempo_map), range, delay },
+    ...(loop && { loopStart: clock.toSeconds(Math.max(loop.from, range?.from ?? 0)) }),
+    time: { spans, start, end, clock, range, delay },
   })
 }
 

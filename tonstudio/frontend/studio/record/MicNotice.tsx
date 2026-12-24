@@ -58,6 +58,8 @@ function Job({ job: { id, trackName, state, share, error } }: { job: MicJob }) {
 }
 
 const SHOW_MS = 8000
+/** Mehr Namen machen die Meldung nur lang */
+const MOST_NAMES = 3
 
 function Result({ result }: { result: MicResult }) {
   const { t, i18n } = useTranslation("tonstudio")
@@ -75,7 +77,7 @@ function Result({ result }: { result: MicResult }) {
     <div role="status" data-mic-result={place} className={`${box} ${plain ? "border-emerald-400/60 text-emerald-200" : "border-amber-300/60 text-amber-200"}`}>
       <span className="min-w-0 flex-1 break-words">
         {t(`mic_done_${place}`, { name: trackName || t("track_unnamed") })}
-        {place === "track" && kept.length > 0 && ` ${t("mic_kept", { names: kept.join(", ") })}`}
+        {place === "track" && kept.length > 0 && ` ${kept.length > MOST_NAMES ? t("mic_kept_many", { n: kept.length }) : t("mic_kept", { names: kept.join(", ") })}`}
         {missing > 0 && ` ${t("mic_missing", { seconds })}`}
         {clipped && ` ${t("mic_clipped")}`}
         {ended && ` ${micErrorText(ended, i18n.language)}`}

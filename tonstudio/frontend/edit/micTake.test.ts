@@ -17,3 +17,11 @@ it("Clips liegen über den alten, vor dem Songanfang fehlt das Stück davor", ()
   expect(new Set(["c2", ...clips.map((c) => c.id)]).size).toBe(4); expect(clips[1]).toMatchObject({ gain_db: 0, fade_in: 0, fade_out: 0 })
   for (const id of ["m", "fehlt"]) expect(addMicClips(lied, id, [{ source_rel: "neu", second: 2, duration: 3 }])).toBe(lied)
 })
+
+it("kurz nach dem Loop-Sprung gestoppt: Der vorige ganze Durchlauf kommt auf die Spur, nicht der Rest", () => {
+  expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 4, 8), teil(2, 4, 0.6)], 4)]).toEqual([1])
+  expect([...roundsOnTrack([teil(0, 0, 12), teil(1, 4, 0.6)], 4)], "der erste begann vor dem Loop").toEqual([0])
+  expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 4, 5)], 4)]).toEqual([1])
+  // Selbst gesprungen: Auch ein kurzes Stück ist gewollt.
+  expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 6, 1)], 4)]).toEqual([1]); expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 30, 1)], 4)].sort()).toEqual([0, 1])
+})

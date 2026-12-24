@@ -135,7 +135,8 @@ früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Min
    Schritt zum Rückgängigmachen.
 
 - Was schon auf der Spur lag, bleibt liegen, und beides klingt zusammen. Lösch oder kürz den alten Clip, wenn du ihn nicht mehr willst.
-- Im Loop kommt jeder Durchlauf in eine eigene Datei. Auf der Spur liegt der letzte, die früheren findest du in der Bibliothek.
+- Im Loop kommt jeder Durchlauf in eine eigene Datei. Auf der Spur liegt der letzte, die anderen findest du in der Bibliothek.
+  Stoppst du kurz nach dem Sprung zum Anfang, zählt der Durchlauf davor.
 - **Ein- und Ausstieg** gilt auch hier.
 - **Verzögerung ausgleichen:** Liegt die Aufnahme neben dem Takt, nimm zur Probe ein Klatschen zum **Klick** auf und stell den Wert
   so ein, dass beides zusammenfällt. Liegt es zu spät, höher, zu früh, niedriger. Das hängt vom Gerät ab, mit Bluetooth ist es viel.
@@ -143,7 +144,8 @@ früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Min
 - Lässt sich eine Aufnahme nicht speichern, bleibt sie in diesem Fenster, bis **Noch einmal versuchen** klappt oder du sie
   verwirfst. Lass die Seite so lange offen.
 - Alle Aufnahmen liegen in der **Bibliothek** des Projekts, auch wenn du den Clip löschst oder die Aufnahme rückgängig machst.
-- **Aufnahmen vom Mikrofon gehen nie an ein Musikmodell.** Unter **Produzieren** fehlen sie in der Vorlage, dort steht dann ein Hinweis.
+- **Das Studio schickt Aufnahmen vom Mikrofon keinem Musikmodell.** Unter **Produzieren** fehlen sie in der Vorlage, dort steht dann ein Hinweis.
+  Lädst du eine Aufnahme oder einen Export mit deiner Stimme herunter und als gewöhnliche Datei wieder hoch, erkennt das Studio sie nicht mehr.
 
 Aufnehmen geht nur über HTTPS. Lange Aufnahmen werden in mehrere Dateien geteilt, die nahtlos aneinander liegen.
 
@@ -593,4 +595,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.21.0, 24.12.2026*
+*Stand: Tonstudio 0.22.0, 24.12.2026*
