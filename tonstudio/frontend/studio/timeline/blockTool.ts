@@ -51,6 +51,8 @@ interface Press {
   before: ReadonlySet<string>
   /** ID der Spur, auf die der Stift malt */
   paint: string | null
+  /** Einmal gedehnt bleibt gedehnt */
+  stretch?: boolean
 }
 
 /** Was beim Loslassen geschieht */
@@ -303,8 +305,8 @@ export class BlockTool {
   private planFor(press: Press, { lane, block, zone }: Hit): Plan {
     const { view } = this.host
     const { clock, lanes } = this.host.scene!
-    // Umschalt+Alt am rechten Rand dehnt den Clip, mit Raster. Alt allein kürzt ohne Raster.
-    const stretch = zone === "end" && block.clip !== undefined && this.held.shift && this.held.alt
+    // Umschalt+Alt am rechten Rand dehnt den Clip, mit Raster. Alt allein kürzt ohne Raster. Es bleibt beim Dehnen, auch wenn die Tasten vor der Maus losgehen.
+    const stretch = press.stretch ||= zone === "end" && block.clip !== undefined && this.held.shift && this.held.alt
     const free = this.held.alt && !stretch
     const fade = zone === "fadeIn" || zone === "fadeOut" ? block.clip![zone] : null
     const origin = fade ?? (zone === "end" ? block.end : block.start)

@@ -1,7 +1,7 @@
 // Befehle der Tasten für alles, was ausgewählt ist: Blöcke, Audio-Clips oder beides zusammen. Beides zusammen ist ein Schritt im Verlauf.
 import { tempoClock } from "../core/time"
 import { clipParts } from "../edit/clipboard"
-import { chosenClips, clipEnd, copyClips, deleteClips, glueClips, splitClips } from "../edit/clips"
+import { chosenClips, clipEnd, copyClips, deleteClips, glueClips, isAudio, pasteClips, splitClips } from "../edit/clips"
 import { copyParts, deleteParts, glueParts, splitParts } from "../edit/parts"
 import type { Song } from "../types"
 import { editParts, oneStep, possible, runAction, useEditNotice, type BlockAction } from "./blockActions"
@@ -28,6 +28,8 @@ function copy(song: Song, clips: string[]): void {
 /** Fügt Blöcke und Clips mit ihrem Abstand ein. Danach ist beides ausgewählt, der Abspielstrich steht hinter dem Letzten. */
 function paste(song: Song, tick: number): void {
   const clock = tempoClock(song.tempo_map), wait = getWait(), ends: number[] = [], added: string[] = []
+  // Passen die Clips nicht, kommt gar nichts, sonst stünden die Blöcke allein da.
+  try { pasteClips(song, getAudio(), clock.toSeconds(tick) + wait.seconds) } catch (error) { return useEditNotice.setState({ error, hint: null }) }
   const run = (act: () => void) => { act(); ends.push(position()); added.push(...selected()) }
   oneStep(() => {
     run(() => runAction("paste", tick + wait.ticks))
@@ -62,6 +64,7 @@ export function runChosen(action: BlockAction, tick: number): void {
   if (!song) return
   if (action === "paste") {
     if (getAudio().length === 0) return runAction(action, tick)
+    if (!song.tracks.some(isAudio)) return useEditNotice.setState({ error: null, hint: "paste_audio" })
     return getClip() ? paste(song, tick) : runClipAction(action, tick)
   }
   const clips = selectedClips(song), can = possible(song, selected(), tick)
