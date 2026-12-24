@@ -21,7 +21,7 @@ export function ExportProgress({ step, share, kind = "file", stem }: { step: Run
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         {/* Nur der Schritt meldet sich, die Prozente läse ein Vorleser sonst pausenlos vor. */}
         <p role="status" className="min-w-0 break-words font-bold text-[#e8eef8]">{t("export_step", { n: steps.indexOf(step) + 1, of: steps.length })} {t(`export_step_${step}`)}{stem && ` ${stem.name ? t("export_stem", { ...stem }) : t("export_stem_unnamed", { ...stem })}`}</p>
-        <span aria-hidden className="tabular-nums">{done} %</span>
+        <span aria-hidden className="shrink-0 whitespace-nowrap tabular-nums">{done} %</span>
       </div>
       <div role="progressbar" aria-label={t("export_progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-2 overflow-hidden rounded-full bg-[rgb(var(--hh-s-tief,13_20_32))]">
         <div className="h-full origin-left bg-[#69d7ff] transition-transform motion-reduce:transition-none" style={{ transform: `scaleX(${done / 100})` }} />

@@ -33,7 +33,7 @@ function wav(seconds, f, channels = 1) {
 }
 
 /** Der Server nach Absprache. `stoer(method, path, n)` darf eine Antwort vorgeben, werfen oder warten. */
-const server = { stuecke: [], order: null, geloescht: 0, part_bytes: 100_000, stoer: null, zahl: 0, geladen: [] }
+const server = { stuecke: [], dateien: [], noten: 0, order: null, geloescht: 0, part_bytes: 100_000, stoer: null, zahl: 0, geladen: [] }
 const echt = window.fetch.bind(window), json = (o, status = 200) => new Response(JSON.stringify(o), { status })
 window.fetch = async (url, init = {}) => {
   const path = String(url), method = init.method ?? "GET"
@@ -43,19 +43,22 @@ window.fetch = async (url, init = {}) => {
   if (rest.startsWith("/file?rel=")) { const q = decodeURIComponent(rest.slice(10)); server.geladen.push(q); return KLAENGE[q] ? new Response(wav(q === "lang.wav" ? 40 : 12, KLAENGE[q])) : json({}, 404) }
   const gestoert = await server.stoer?.(method, rest, server.zahl++, init.signal); if (gestoert) return gestoert
   if (rest === "/exports" && method === "POST") { server.order = JSON.parse(init.body); server.stuecke = []; return json({ export_id: "x1", part_bytes: server.part_bytes }) }
+  if (rest === "/packages" && method === "POST") { server.order = JSON.parse(init.body); server.dateien = server.order.files.map(() => []); return json({ export_id: "x1", part_bytes: server.part_bytes, paths: [] }) }
   if (method === "PUT") {
     if (init.headers["Content-Type"] !== "application/octet-stream" || init.headers.Authorization !== "Bearer geheim") return json({}, 400)
-    const n = Number(rest.split("/").at(-1)); if (n > server.stuecke.length) return json({}, 409)
-    server.stuecke[n] = new Uint8Array(await new Response(init.body).arrayBuffer()); return json({})
+    if (rest === "/packages/x1/score") { server.noten = init.body.byteLength; return json({}) }
+    const [, , , , i, , m] = rest.split("/"), paket = rest.startsWith("/packages/"), ziel = paket ? server.dateien[i] : server.stuecke, n = Number(paket ? m : rest.split("/").at(-1)); if (n > ziel.length) return json({}, 409)
+    ziel[n] = new Uint8Array(await new Response(init.body).arrayBuffer()); return json({})
   }
   if (rest === "/exports/x1/finish") { const { frames, ...o } = server.order; return json({ ...o, export_id: "x1", duration: frames / o.sample_rate, bytes: 1, created_at: "", created_by: "till" }) }
+  if (rest === "/packages/x1/finish") return json({ export_id: "x1", format: "zip" })
   if (method === "DELETE") { server.geloescht++; return json({}) }
   return json([])
 }
 /** Zusammengesetzte Stücke wieder als Klang */
-function empfangen() {
-  const roh = new Uint8Array(server.stuecke.reduce((n, s) => n + s.length, 0)); let at = 0
-  for (const s of server.stuecke) { roh.set(s, at); at += s.length }
+function empfangen(stuecke = server.stuecke) {
+  const roh = new Uint8Array(stuecke.reduce((n, s) => n + s.length, 0)); let at = 0
+  for (const s of stuecke) { roh.set(s, at); at += s.length }
   const v = new DataView(roh.buffer), n = roh.length / 6, wert = (o) => (v.getUint16(o, true) | (v.getInt8(o + 2) << 16)) / 2 ** 23
   return { roh, sides: [0, 3].map((k) => Float32Array.from({ length: n }, (_, i) => wert(i * 6 + k))) }
 }
@@ -90,10 +93,10 @@ LIEDER.alles = (falsch) => {
   FALSCH[falsch]?.(s); return s
 }
 const base64 = async (data) => { const r = new FileReader(); await new Promise((f) => { r.onload = f; r.readAsDataURL(new Blob([data])) }); return r.result.split(",")[1] }
-const WAHL = { name: "Probe", format: "wav", bits: 24, bitrate: 320, sample_rate: RATE, range: "song", loudness: "mixer" }
+const WAHL = { kind: "file", name: "Probe", format: "wav", bits: 24, bitrate: 320, sample_rate: RATE, range: "song", loudness: "mixer" }
 function stelle(name, ziel, minuten) {          // bei „alles“ statt der Minuten, was falsch sein soll
   const song = LIEDER[name](minuten); if (ziel !== undefined) song.master = { ...song.master, loudness_lufs: ziel }
-  cancelExport(); Object.assign(server, { stoer: null, zahl: 0, geloescht: 0, geladen: [], stuecke: [], part_bytes: 100_000 })
+  cancelExport(); Object.assign(server, { stoer: null, zahl: 0, geloescht: 0, geladen: [], stuecke: [], dateien: [], noten: 0, part_bytes: 100_000 })
   useStudio.setState({ projectId: "p", song }); usePlayer.setState({ loop: null }); setOtherMix(null); return song
 }
 const code = (e) => e?.code ?? e?.name ?? null
@@ -164,6 +167,22 @@ window.run = {
     await startExport(WAHL); aus(); const ms = performance.now() - t; await wait(100)
     const { step, error } = useExport.getState(), geloescht = server.geloescht; stelle("ton")
     return { step, fehler: code(error), geloescht, ms, rahmen: document.querySelectorAll("iframe").length, danach: (await lauf({})).step }
+  },
+  /** Paket: Summe der angekommenen Einzelspuren gegen den Render ohne Regler und Limiter der Summe, in dB unter Vollausschlag */
+  async paket(name, loop) {
+    const song = stelle(name); usePlayer.setState({ loop }); const o = await lauf({ kind: "package", range: loop ? "loop" : "song" }), klang = server.dateien.map((d) => empfangen(d).sides), n = klang[0][0].length
+    const from = loop ? loop.from / 960 : 0, store = new SampleStore(async (q) => wav(12, KLAENGE[q]), decoder(RATE)), ohne = { ...song, master: { gain_db: 0, loudness_lufs: -14 } }
+    const b = await renderOffline(ohne, { from, to: from + n / RATE, sampleRate: RATE }, loadBank, undefined, store), db = (v) => +(20 * Math.log10(v || 1e-10)).toFixed(1); let summe = 0, mix = 0, fehlt = 0
+    for (const k of [0, 1]) b.getChannelData(k).forEach((v, i) => { const s = klang.slice(1).map((x) => x[k][i]); summe = Math.max(summe, Math.abs(s.reduce((a, c) => a + c, 0) - v)); fehlt = Math.max(fehlt, Math.abs(s[0] - v)); mix = Math.max(mix, Math.abs(klang[0][k][i] - v)) })
+    return { ...o, laengen: [...new Set(klang.map(([l]) => l.length))], sekunden: n / RATE, dateien: server.order.files.map((f) => [f.kind, f.track_ids]), noten: server.noten, summe: db(summe), mix: db(mix), fehlt: db(fehlt), rahmen: document.querySelectorAll("iframe").length }
+  },
+  /** Abbruch, während die Einzelspuren rechnen oder die erste hochgeht */
+  async paketAbbruch(wann) {
+    stelle("alles"); let gerechnet = false; server.stoer = async (method, path) => { if (wann === "hochladen" && path.endsWith("/files/1/parts/1")) { cancelExport(); await wait(50) } }
+    const aus = useExport.subscribe((s) => { if (wann === "rechnen" && s.step === "stems" && !gerechnet) { gerechnet = true; queueMicrotask(cancelExport) } })
+    await startExport({ ...WAHL, kind: "package" }); aus(); await wait(100)
+    const { step, error } = useExport.getState(), o = { step, fehler: code(error), geloescht: server.geloescht, stuecke: server.dateien.slice(1).flat().length, rahmen: document.querySelectorAll("iframe").length }
+    stelle("alles"); return { ...o, danach: (await lauf({ kind: "package" })).step }
   },
   /** Netzfehler: Jedes zweite Stück scheitert zweimal, danach ist die Datei trotzdem ganz. */
   async netz(immer) {
