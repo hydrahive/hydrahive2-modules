@@ -11,7 +11,7 @@ describe("Lautheits-Anzeige", () => {
     expect(distanceTo(-14, -Infinity).kind).toBe("none")
   })
   it("Texte und übliche Vorgaben", () => {
-    expect([levelText(-14.24, "de"), levelText(-Infinity, "de"), levelText(-0.01, "en")]).toEqual(["-14,2", "–", "0.0"])
+    expect([levelText(-14.24, "de"), levelText(-Infinity, "de"), levelText(-0.01, "en"), levelText(-1168.2, "de"), levelText(-70, "de")]).toEqual(["-14,2", "–", "0.0", "–", "-70,0"])
     expect(TARGET_IDS.map((id) => targetId(TARGETS[id]))).toEqual(TARGET_IDS)
     expect(targetId(-15)).toBe("")
   })

@@ -21,6 +21,8 @@ export function distanceTo(target: number, integrated: number): Distance {
   const off = Math.round((integrated - target) * 10) / 10
   return { kind: Math.abs(off) <= CLOSE ? "hit" : off > 0 ? "louder" : "quieter", lu: Math.abs(off) }
 }
+/** Leiser gilt als still, wie bei der Gesamtlautheit. Ausklingende Filter lieferten sonst Werte wie -1168. */
+const SILENT = -70
 /** „-14,2“, bei Stille „–“ */
 export const levelText = (value: number, language: string): string =>
-  (Number.isFinite(value) ? (Math.round(value * 10) / 10 || 0).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "–")
+  (Number.isFinite(value) && value >= SILENT ? (Math.round(value * 10) / 10 || 0).toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "–")
