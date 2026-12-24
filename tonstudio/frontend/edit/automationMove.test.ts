@@ -25,8 +25,10 @@ const start = (s: Song, id: string) => s.sections.find((x) => x.id === id)!.tick
 function gleich(vorher: Song, nachher: Song, from: number, at: number, length = 2 * T) {
   const { param } = vorher.tracks[0].automation[0]
   const off = (t: number) => Math.abs(valueAt(points(nachher), at + t, param) / (valueAt(points(vorher), from + t, param) || 1) - (valueAt(points(vorher), from + t, param) === 0 ? 0 : 1))
-  for (let t = 0; t < length; t += 1 + (t % 37)) expect(off(t), `Tick ${from + t}`).toBeLessThan(1e-7)
-  expect(off(length - 1)).toBeLessThan(1e-7)
+  // Nur ein `expect` je Aufruf: Tausende davon dauerten auf langsamen Rechnern länger, als ein Test darf.
+  let [worst, tick] = [off(length - 1), length - 1]
+  for (let t = 0; t < length; t += 1 + (t % 37)) if (!(off(t) <= worst)) [worst, tick] = [off(t), t]
+  expect(worst, `Tick ${from + tick}`).toBeLessThan(1e-7)
 }
 const KURVEN: Record<string, AutomationPoint[]> = {
   "Schräge über alle Schnitte": [pt(0, -20), pt(T, -40), pt(5 * T, 0), pt(6 * T, -10)],
