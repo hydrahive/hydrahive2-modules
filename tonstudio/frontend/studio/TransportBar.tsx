@@ -46,9 +46,10 @@ export function TransportBar({ song }: { song: Song }) {
   const { state, loading, loop, error, click } = usePlayer()
   const end = songEnd(song)
   const active = state !== "stopped" || loading
-  // Ein leerer Song spielt nichts, aber aufnehmen lässt sich darin.
+  // Ein leerer Song spielt nichts, aber aufnehmen lässt sich darin. Was schon läuft, muss sich immer stoppen lassen:
+  // Pads spielen auch ohne einen einzigen Block im Song.
   const idle = useRecorder((s) => s.state === "off")
-  const nothing = end === 0 && idle
+  const nothing = end === 0 && idle && !active
   const map = song.signature_map
   /** Auch ein Bereich, der im Lineal gezogen wurde */
   const looping = loop !== null
@@ -103,7 +104,7 @@ export function TransportBar({ song }: { song: Song }) {
             <CockpitButton className={ICON} aria-label={t("section_next")} title={t("section_next")} onClick={nextSection}><ChevronsRight size={14} aria-hidden /></CockpitButton>
           )}
           <CockpitButton
-            disabled={nothing} aria-pressed={looping} tone={looping ? "primary" : "default"} title={t("loop_hint")}
+            disabled={end === 0 && !looping} aria-pressed={looping} tone={looping ? "primary" : "default"} title={t("loop_hint")}
             onClick={() => setLoop(looping ? null : { from: 0, to: end })}
           >
             {t("loop")}
