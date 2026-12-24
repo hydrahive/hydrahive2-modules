@@ -301,8 +301,25 @@ Der Reiter **Mischpult** zeigt je Spur einen Kanalzug, dahinter die Gruppen und 
 - **Lautheit** steht neben der Summe, auf schmalen Fenstern am Ende der Züge. **Jetzt** gilt für die letzten 3 Sekunden, **Gesamt**
   seit dem Start der Wiedergabe. Darunter steht, wie weit du vom **Zielwert** weg bist, zum Beispiel -14 für Streaming. Der
   Zielwert ändert nichts am Klang. Gemessen wird nur, solange das Mischpult offen ist: Lass es für den ganzen Song offen.
+- **Mix-Stände** rechts oben sichert alles, was du am Mischpult eingestellt hast, auch Effekte und Kurven. **Laden** stellt einen
+  Stand ein, die Diskette überschreibt ihn mit dem jetzigen Mix. Unter **Vergleichen** legst du zwei Mischungen auf **A** und **B** und
+  schaltest beim Abspielen um, auch mit den Tasten A und B. Dabei ändert sich nur, was du hörst. Drehst du an einem Regler oder
+  schließt das Feld, hörst du wieder deinen jetzigen Mix. **Diesen Stand übernehmen** behält den gehörten.
 - Viele Spuren schiebst du seitlich durch. Ist das Feld zu niedrig, gibt dir **Editor groß** rechts oben mehr Platz.
-- Beim Produzieren zählen die Regler von Spuren und Gruppen mit, Regler und Limiter der Summe nicht.
+- Beim Produzieren zählen Regler und Kurven von Spuren und Gruppen mit. Regler, Kurve und Limiter der Summe zählen nicht.
+
+### Automation: Regler im Lauf des Songs bewegen
+Im Reiter **Automation** zeichnest du Kurven, denen Regler beim Abspielen folgen: Lautstärke, Panorama, Anteile für Hall und Echo
+und alle Zahlenwerte der Effekte, je Spur und Gruppe. An der Summe geht die Lautstärke. Der Reiter braucht ein Fenster ab 900 Pixel Breite.
+- **Wählen:** Oben rechts wählst du Kanalzug und Regler. Ein Punkt vor dem Namen heißt: Hier gibt es schon eine Kurve.
+- **Punkte:** Ein Klick setzt einen Punkt, Ziehen verschiebt ihn. Umschalt zieht feiner und ohne Einrasten, Alt nur ohne Einrasten. Mit dem
+  **Stift** zeichnest du frei, mit dem **Rahmen** wählst du mehrere. Links stehen Stelle und Wert zum Eintippen.
+- **Halten:** Ein Doppelklick auf einen Punkt oder die Taste H lässt den Wert bis zum nächsten Punkt stehen. Solche Punkte sind eckig.
+- **Kurve an** schaltet die Kurve aus und wieder ein. Ausgeschaltet gilt der Regler. Ist ein Effekt aus, ruht seine Kurve.
+- Solange der Song läuft, führt die Kurve. Was du am Regler drehst, gilt nach dem Stopp. Ein kleines **A** an einem Regler heißt, dass
+  er einer Kurve folgt. Ein Klick darauf öffnet sie.
+- Reicht eine Kurve über den letzten Block hinaus, spielt der Song bis zu ihrem Ende. So blendest du auch den Hall aus.
+- Verschiebst, verdoppelst oder löschst du Abschnitte, wandern die Kurven mit.
 
 ### Eigene Samples
 - Wähle im Beatcomputer eine Zeile und klicke auf **Sample**. Dort nimmst du eine Datei aus der Bibliothek oder lädst mit
@@ -408,7 +425,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Was noch nicht geht
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Das Mischpult hat noch keine Automation. Als Audiodatei sichern geht noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
+Als Audiodatei sichern geht noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
 ## Die Bibliothek
@@ -490,4 +507,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.16.0, 24.12.2026*
+*Stand: Tonstudio 0.17.0, 24.12.2026*
