@@ -61,7 +61,7 @@ window.run = {
         return [a.t.level("a") ?? a.engine.level("a"), a.engine.busLevel("g"), a.engine.busLevel()].map(db)
       })
       out[name] = { live: seiten(ton), anzeige: extra }
-      if (s.tracks[0].kind === "midi" && !s.tracks[0].frozen) out[name].render = seiten(kanaele(await renderOffline(s, { from: 0, to: 1.7, sampleRate: SR }, loadBank, undefined, store)))
+      if (art === "clip" || (s.tracks[0].kind === "midi" && !s.tracks[0].frozen)) out[name].render = seiten(kanaele(await renderOffline(s, { from: 0, to: 1.7, sampleRate: SR }, loadBank, undefined, store)))
     }
     return out
   },

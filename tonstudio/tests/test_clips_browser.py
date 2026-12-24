@@ -28,7 +28,8 @@ def test_clip_mit_blenden_stimmt_wert_fuer_wert(miss, von):
 @pytest.mark.parametrize(("fall", "tick"), [
     ("blenden", 0), ("blenden", 672), ("blenden", 1920), ("schlaege", 0), ("hall", 0), ("kurve", 0), ("kurve", 1200), ("kette", 0), ("kette_gruppe", 0), ("gemischt", 0)])
 def test_render_wie_wiedergabe(miss, fall, tick):
-    o = miss("vergleich", fall, tick)
+    # Der Synthesizer setzt live und im Render bis zu 2 ms versetzt ein, auch ohne Audiospur. In kurzen Fenstern zählte nur das.
+    o = miss("vergleich", fall, tick, 0.2 if fall == "gemischt" else 0.05)
     if o["fehlt"]:
         pytest.skip("Die Aufnahme hat Lücken, der Rechner war zu langsam")
     assert o["stellen"] > 5 and o["laut"] > -30
