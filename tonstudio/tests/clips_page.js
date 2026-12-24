@@ -2,6 +2,7 @@
 import { freezeTrack } from "/frontend/engine/freeze"
 import { renderOffline } from "/frontend/engine/offline"
 import { decoder, SampleStore } from "/frontend/engine/samples"
+import { stretchSound } from "/frontend/engine/stretchSound"
 import { crossfadeClips, moveClips, setFade, splitClips } from "/frontend/edit/clips"
 import { templateOf } from "/frontend/studio/produce/range"
 import { loadBank, muster, rms, spur, SR, wait } from "/audio_tools.js"
@@ -98,6 +99,41 @@ window.run = {
       naht = Math.max(naht, Math.abs(a[i] - b[i])); pegel = Math.max(pegel, Math.abs(a[i]))
     }
     return { fehler, naht, pegel, gerechnet, teile: zwei.tracks[0].clips.length }
+  },
+  /** Echte Bibliothek: Tonhöhe in Cent, Pegel in 50-ms-Fenstern, Versatz kurzer Schläge und Pegel ganz am Anfang und Ende, Ausschnitt mitten aus der Datei */
+  async dehnen(tempo, rate) {
+    const neu = (f, sek) => { const b = new AudioBuffer({ numberOfChannels: 2, length: sek * rate, sampleRate: rate }); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = f(i / rate, c) } return b }
+    const cent = [], pegel = [], w = Math.round(rate / 20); let laenge = 0
+    for (const f of [55, 329.6, 440, 3000]) {
+      const y = (await stretchSound(neu((t, c) => 0.5 * Math.sin(2 * Math.PI * f * (c ? 1.5 : 1) * t), 4), 0.5, 3.5, tempo)), hz = [0, 1].map((c) => {
+        const x = y.getChannelData(c), z = []
+        for (let i = Math.round(x.length / 5); i < x.length * 0.8; i++) if (x[i - 1] < 0 && x[i] >= 0) z.push(i - 1 + x[i - 1] / (x[i - 1] - x[i]))
+        return ((z.length - 1) * rate) / (z.at(-1) - z[0])
+      })
+      cent.push(1200 * Math.log2(hz[0] / f), 1200 * Math.log2(hz[1] / f / 1.5)); laenge = Math.max(laenge, Math.abs(y.length - (3 / tempo) * rate))
+      const x = y.getChannelData(0); for (let i = 0; i + w <= x.length; i += w) pegel.push(db(rms(x, i, i + w) / (0.5 * Math.SQRT1_2)))
+    }
+    const y = (await stretchSound(neu((t) => { const k = t % 0.5; return k < 0.02 ? 0.8 * Math.sin(2 * Math.PI * 900 * k) * Math.exp(-k * 240) : 0 }, 4), 0.25, 3.75, tempo)).getChannelData(0), versatz = []
+    for (let k = 0; k < 7; k++) {
+      const soll = ((0.25 + k * 0.5) / tempo) * rate; let best = 0, bei = 0
+      for (let i = Math.round(soll - (0.2 / tempo) * rate); i < soll + (0.2 / tempo) * rate; i++) if (Math.abs(y[i]) > best) { best = Math.abs(y[i]); bei = i }
+      versatz.push(+((1000 * (bei - soll)) / rate).toFixed(1))
+    }
+    return { cent: Math.max(...cent.map(Math.abs)), leise: Math.min(...pegel), laut: Math.max(...pegel), laenge, versatz }
+  },
+  /** Oft hintereinander, danach ein kaputter Aufruf: kommt als Fehler an und hängt nicht */
+  async dehnenOft(n) {
+    const b = new AudioBuffer({ numberOfChannels: 1, length: SR / 2, sampleRate: SR }); let erster, gleich = true; b.getChannelData(0).forEach((_, i, d) => { d[i] = steigt(i / SR) })
+    for (let i = 0; i < n; i++) { const x = (await stretchSound(b, 0, 0.5, 0.8)).getChannelData(0); erster ??= x; gleich &&= x.every((v, j) => v === erster[j]) }
+    const fehler = await stretchSound(b, 0, 0.5, NaN).then(() => null, (e) => e.code ?? String(e))
+    return { gleich, fehler }
+  },
+  /** Fünf Minuten Stereo: Rechenzeit, und ob die Seite dabei flüssig bleibt */
+  async dehnenLang() {
+    const b = new AudioBuffer({ numberOfChannels: 2, length: 300 * SR, sampleRate: SR }); for (let c = 0; c < 2; c++) b.getChannelData(c).forEach((_, i, d) => { d[i] = 0.3 * Math.sin(i / (20 + c)) })
+    let letzter = performance.now(), stau = 0, an = true; const tick = () => { const t = performance.now(); stau = Math.max(stau, t - letzter); letzter = t; if (an) setTimeout(tick, 0) }; tick()
+    const t = performance.now(), y = await stretchSound(b, 0, 300, 0.8); an = false
+    return { ms: Math.round(performance.now() - t), stau: Math.round(stau), sekunden: y.duration }
   },
   /** Überblendung zweier verschiedener Klänge: Pegel in 50-ms-Fenstern. `gleich`: derselbe Klang an derselben Stelle, dort zählt die Summe */
   async ueberblendung(gleich) {

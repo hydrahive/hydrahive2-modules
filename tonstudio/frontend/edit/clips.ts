@@ -4,7 +4,7 @@
 import { barAt, barStart } from "../core/bars"
 import { tempoClock } from "../core/time"
 import type { AudioTrack, Clip, Song } from "../types"
-import { CLIP_TEMPO, clipEnd, continues, lengthOf, seamless, sourceAt, tempoOf } from "./clipTime"
+import { CLIP_TEMPO, clipEnd, continues, lengthOf, seamless, SEAM_S, sourceAt, tempoOf } from "./clipTime"
 import { suggestBars } from "./loops"
 import { MAX_TICK, withinLimits } from "./limits"
 import { clamp, freshIds } from "./parts"

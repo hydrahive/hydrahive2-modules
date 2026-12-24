@@ -7,7 +7,7 @@ import type { StretchedSound } from "./loopPieces"
 
 /** Dehnt den Ausschnitt `from` bis `to` (Sekunden). Das Ergebnis dauert (to - from) / tempo und beginnt genau bei `from`. */
 export type Stretch = (sound: AudioBuffer, from: number, to: number, tempo: number) => Promise<AudioBuffer>
-/** Solange keine Bibliothek zum Dehnen mitkommt: Der Clip bleibt still, und das wird gemeldet. */
+/** Vorrat ohne Dehnen, etwa in Tests: Der Clip bleibt still, und das wird gemeldet. */
 export const noStretch: Stretch = async () => { throw new EngineError("stretch_unavailable") }
 
 /** Was am Stück gebraucht wird */

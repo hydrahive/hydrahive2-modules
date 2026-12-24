@@ -80,6 +80,24 @@ def test_eigenes_tempo_nimmt_den_gedehnten_klang(miss, tempo):
     assert o["naht"] < 1e-5 and o["gerechnet"] == 1, "geteilt klingt es gleich und wird nicht neu gerechnet"
 
 
+@pytest.mark.parametrize("rate", [44100, 48000])
+@pytest.mark.parametrize("tempo", [0.5, 0.8, 1.25, 2])
+def test_dehnen_aendert_das_tempo_und_nicht_die_tonhoehe(miss, tempo, rate):
+    o = miss("dehnen", tempo, rate)
+    assert o["laenge"] <= 1 and o["cent"] < 3
+    assert o["leise"] > -1 and o["laut"] < 1, "auch in den ersten und letzten 50 ms"
+    assert max(abs(v) for v in o["versatz"]) < 8, "Schläge sitzen (ms)"
+
+
+def test_dehnen_oft_und_fehler(miss):
+    assert miss("dehnenOft", 160) == {"gleich": True, "fehler": "stretch_unavailable"}
+
+
+def test_dehnen_haelt_die_seite_nicht_an(miss):
+    o = miss("dehnenLang")
+    assert o["sekunden"] == pytest.approx(375, abs=0.001) and o["ms"] < 60_000 and o["stau"] < 1500
+
+
 @pytest.mark.parametrize("gleich", [False, True])
 def test_ueberblendung_ohne_loch(miss, gleich):
     o = miss("ueberblendung", gleich)

@@ -2,8 +2,13 @@
 // „../“ auf vorhandene Dateien, kennt das Anhängsel „?url“ nicht und würde das ganze Modul still entfernen.
 // `no-inline`: Kleine Dateien würden sonst als `data:` eingebettet, und das verbieten die Kopfzeilen des Servers.
 import dynamics from "./engine/dynamics.worklet.js?url&no-inline"
+import stretchWorker from "./engine/stretch.worker.js?url&no-inline"
+import stretchLib from "./vendor/signalsmith/SignalsmithStretch.js?url"
 import url from "./vendor/spessasynth/lib/spessasynth_processor.min.js?url"
 
 export const workletUrl: string = url
 /** Eigene Worklets: Seitenkette, Limiter, Lautheit */
 export const dynamicsUrl: string = dynamics
+/** Tempo ohne Tonhöhe: eigener Worker und die Bibliothek, die er lädt */
+export const stretchWorkerUrl: string = stretchWorker
+export const stretchLibUrl: string = stretchLib
