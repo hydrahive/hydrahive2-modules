@@ -107,7 +107,9 @@ window.run = {
     const L = { ...RETURN_DEFAULTS.reverb, ...werte }, ohne = await zug(klick, L.length_s + 1), mit = await zug(klick, L.length_s + 1, { sends: { reverb: 1 }, returns: { reverb: L } }), d = mit[0].map((v, i) => v - ohne[0][i])
     const e = new Float64Array(d.length); let sum = 0; for (let i = d.length - 1; i >= 0; i--) e[i] = sum += d[i] * d[i]
     const bei = (x) => e.findIndex((v) => 10 * Math.log10(v / e[0]) <= x) / SR
-    return { t60: +((bei(-35) - bei(-5)) * 2).toFixed(3), einsatz: schlaege(d, 0.0005)[0], hoehen: linie(d, 9000, 0.05, 0.3) - linie(d, 700, 0.05, 0.3), energie: db(Math.sqrt(e[0] / ohne[0].reduce((n, v) => n + v * v, 0))) }
+    // Über viele Töne gemittelt und auf den Klick selbst bezogen: Ein Raum aus Rauschen hat bei einzelnen Tönen zufällig tiefe Kerben.
+    const band = (ab) => { const kraft = (x, a, b) => Array.from({ length: 40 }, (_, i) => 10 ** (linie(x, ab * (1 + i / 40), a, b) / 10)).reduce((n, v) => n + v, 0); return 10 * Math.log10(kraft(d, 0.02, 0.3) / kraft(ohne[0], 0, 0.28)) }
+    return { t60: +((bei(-35) - bei(-5)) * 2).toFixed(3), einsatz: schlaege(d, 0.0005)[0], hoehen: band(6000) - band(500), energie: db(Math.sqrt(e[0] / ohne[0].reduce((n, v) => n + v * v, 0))) }
   },
   /** Wiedergabe gegen Render für eine Spur mit eigenem Sample. `eis`: dieselbe Orgel gefroren und nicht */
   async wege(fall) {
