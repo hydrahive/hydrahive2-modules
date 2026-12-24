@@ -63,10 +63,13 @@ export function drawCurve(ctx: CanvasRenderingContext2D, picture: CurvePicture):
     ctx.fillStyle = SOFT
     label(ctx, s.name || picture.kindName(s.kind), left, right, 9)
   }
-  for (const { tick, kind } of gridLines(scene.bars, from, to, view.scale)) {
+  for (const { tick, kind, label: bar } of gridLines(scene.bars, from, to, view.scale)) {
     ctx.fillStyle = kind === "bar" ? colors.strong : colors.edge
     ctx.globalAlpha = kind === "sub" ? 0.4 : 0.8
     ctx.fillRect(Math.round(tickToX(view, tick)), 0, 1, height)
+    if (bar === undefined) continue
+    ctx.fillStyle = SOFT
+    ctx.fillText(String(bar), Math.round(tickToX(view, tick)) + 4, height - 7)
   }
   ctx.fillStyle = colors.edge
   ctx.globalAlpha = 0.8

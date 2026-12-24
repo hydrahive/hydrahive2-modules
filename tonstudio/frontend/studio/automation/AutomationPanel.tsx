@@ -184,7 +184,7 @@ function Panel({ song, controller, tools }: { song: Song; controller: TimelineCo
           <div className="absolute -left-px h-full w-0.5 bg-white/80" />
         </div>
         {!curve && (
-          <p data-start className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-4 text-center text-xs text-[#c8f2ff]">
+          <p data-start className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center px-4 text-center text-xs text-[#c8f2ff]">
             <span className="rounded-[4px] bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 py-1">{t("automation_start", { value: text.value(param, knob) })}</span>
           </p>
         )}

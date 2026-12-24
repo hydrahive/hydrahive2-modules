@@ -71,6 +71,8 @@ export function StudioView(props: StudioProps) {
   const big = useLower((s) => s.open && s.big) && wide
   /** Das große Launchpad braucht die Höhe für seine 64 Pads. */
   const pads = useLower((s) => s.tab === "launch") && big
+  /** Die Kurven hängen an der Zeitachse: Groß lässt sie stehen, auf niedrigen Fenstern nur Lineal und Leisten. */
+  const curves = useLower((s) => s.tab === "automation") && big
   // Gehört dem Song und nicht der Zeitachse: Macht der Editor sich groß, bleiben Zoom und Stelle erhalten.
   const timeline = useMemo(() => ({ songId: song?.id, controller: new TimelineController() }), [song?.id])
   const failed = (e: unknown) => setError(failureText(e, i18n.language, t("offline")))
@@ -160,10 +162,10 @@ export function StudioView(props: StudioProps) {
       {song ? (
         <>
           <TransportBar song={song} />
-          {!pads && <SongFacts key={`facts-${song.id}`} song={song} />}
-          {!pads && <SectionFlow key={`flow-${song.id}`} sections={song.sections} />}
-          {!big && (
-            <div key={song.id} className={`flex gap-[10px] ${!wide ? "shrink-0" : lower || keys ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
+          {!pads && !curves && <SongFacts key={`facts-${song.id}`} song={song} />}
+          {!pads && !curves && <SectionFlow key={`flow-${song.id}`} sections={song.sections} />}
+          {(!big || curves) && (
+            <div key={song.id} className={`flex gap-[10px] ${curves ? "h-[180px] shrink-0 [@media(min-height:850px)]:h-[250px]" : !wide ? "shrink-0" : lower || keys ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
               <Arrange song={song} controller={timeline.controller} onSave={save} player={player} />
               {wide && <Inspector song={song} />}
             </div>
