@@ -253,8 +253,8 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
 - Der **Inspektor** rechts zeigt die gewählte Spur: Name, Farbe, Klang, **Transponieren**, **Anschlag** und
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
-- Das Feld **Editoren** unten hat Reiter, zum Beispiel für Pianorolle, Beatcomputer, Launchpad, Mischpult, Automation und
-  Produzieren. Reiter ohne Inhalt sind noch in Arbeit.
+- Das Feld **Editoren** unten hat Reiter, zum Beispiel für Pianorolle, Beatcomputer, Liste, Launchpad, Mischpult, Automation
+  und Produzieren. Nur **Noten** ist noch in Arbeit.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
 
@@ -305,6 +305,24 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
   Pianorolle an oder tippe die Tonnamen. Die gelbe Linie zeigt, wo die nächste Note hinkommt, ein Klick ins Lineal
   versetzt sie. Mit **Akkord sammeln** wählst du erst mehrere Töne und setzt sie dann zusammen.
 - Bei einem Schlagzeug steht jede Taste für ein Instrument, deshalb gibt es dort keine Tonleiter.
+
+### Liste: jedes Ereignis als Zeile
+Der Reiter **Liste** zeigt alle Noten und Regler des gewählten Blocks als Tabelle, nach Zeit geordnet: **Position**
+(Takt.Schlag.Tick), **Art**, **Note / Regler**, **Wert** und **Länge**, bei Noten auch **Wahrscheinlichkeit**, **Wirbel** und
+**Verschiebung**. Er braucht ein Fenster ab 900 Pixel Breite.
+
+- **Ändern:** Doppelklick, F2 oder Enter öffnet ein Feld. Enter übernimmt, Escape verwirft, Tab übernimmt und geht zum nächsten Feld.
+  Töne schreibst du als Name (C4, F#2), als Zahl oder bei Schlagzeug mit dem Namen des Klangs, Längen als Takte.Schläge.Ticks
+  oder nur als Ticks. Zu große Werte werden auf das Erlaubte begrenzt, Unverständliches bekommt einen roten Rand.
+- **Mehrere auf einmal:** Mit Strg oder Umschalt wählst du mehrere Zeilen, Strg+A wählt alle sichtbaren. Eine Eingabe gilt für alle
+  gewählten Zeilen derselben Art. Eine neue **Position** verschiebt alle gewählten um denselben Weg. Entf löscht sie.
+- **Tasten:** Pfeile, Bild auf und ab, Pos1 und Ende wandern. Mit Strg und Pfeil hoch oder runter wanderst du, ohne die Auswahl zu ändern, Strg und
+  Leertaste nimmt die Zeile dazu oder heraus.
+- **Filter:** nach Art, einzelnem Regler, Tonhöhe und Wert. Mit einer Grenze für den Ton stehen nur noch Noten da. **Nur Auswahl** zeigt, was beim
+  Drücken gewählt war. Daneben steht, wie viele Ereignisse zu sehen sind. Geändert und gelöscht wird nur, was zu sehen ist.
+- **Ereignis hinzufügen** legt am Abspielstrich ein neues an. Welche Art, wählst du daneben.
+- Gewählte Noten sind auch in der Pianorolle gewählt und umgekehrt.
+- Beim Abspielen ist die laufende Zeile grün markiert. **Mitlaufen** hält sie im Bild.
 
 ### Beatcomputer: Schlagzeug Schritt für Schritt
 - Jede Zeile ist ein Klang, jedes Feld ein Schritt. Ein Klick setzt oder leert ein Feld, Ziehen malt mehrere. Läuft der
