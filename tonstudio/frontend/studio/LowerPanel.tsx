@@ -103,12 +103,13 @@ export function LowerPanel() {
         />
       )}
       <div data-editor-head={open && ready && wide ? "" : undefined} className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 pb-1 pt-2">
-        <div ref={tabs} role="tablist" aria-label={t("lower")} className={`flex min-w-0 gap-1 overflow-x-auto ${open && wide ? "" : "flex-1"}`} onKeyDown={tabKeys}>
+        <div ref={tabs} role="tablist" aria-label={t("lower")} className={`flex min-w-0 gap-0.5 overflow-x-auto min-[1800px]:gap-1 ${open && wide ? "" : "flex-1"}`} onKeyDown={tabKeys}>
+          {/* Eng, solange der Platz knapp ist: Sonst brechen die Werkzeuge daneben um und nehmen den Noten die Höhe. */}
           {LOWER_TABS.map((id) => (
             <button
               key={id} type="button" role="tab" id={`lower-tab-${id}`} aria-selected={open && tab === id} aria-controls={open ? "lower-content" : undefined} tabIndex={tab === id ? 0 : -1}
               onClick={() => pickLower(id)}
-              className={`shrink-0 rounded-[4px] px-2.5 py-1 text-xs font-bold ${focus} ${open && tab === id ? "bg-[#163248] text-[#c8f2ff]" : "text-[#9aa7bc] hover:text-[#e8eef8]"}`}
+              className={`shrink-0 rounded-[4px] px-1.5 py-1 text-xs font-bold min-[1800px]:px-2.5 ${focus} ${open && tab === id ? "bg-[#163248] text-[#c8f2ff]" : "text-[#9aa7bc] hover:text-[#e8eef8]"}`}
             >{t(`lower_${id}`)}</button>
           ))}
         </div>
