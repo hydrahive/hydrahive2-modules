@@ -81,7 +81,7 @@ describe("Dialog", () => {
 it("Knopf: gesperrt ohne Song, zeigt Lauf, Ergebnis und Fehler", () => {
   const knopf = (state: object) => { useExport.setState(state); return renderToStaticMarkup(<ExportButton />) }
   expect(knopf({})).not.toMatch(/\sdisabled=""/); useStudio.setState({ song: null }); expect(knopf({})).toMatch(/\sdisabled=""/)
-  expect(knopf({ step: "render", share: 0.5 })).toContain("Export 33 %"); expect(knopf({ step: "done" })).toContain("Export fertig"); expect(knopf({ step: null, error: new Error("x") })).toContain("Export gescheitert")
+  expect(knopf({ step: "render", share: 0.4 })).toContain("Export 27 %"); expect(knopf({ step: "done" })).toContain("Export fertig"); expect(knopf({ step: null, error: new Error("x") })).toContain("Export gescheitert")
 })
 it("gemerkte Wahl: Unbekanntes und Kaputtes fällt auf die Vorgabe zurück", () => {
   const start = { format: "wav", bits: 24, bitrate: 320, sample_rate: 48000, loudness: "mixer" }
