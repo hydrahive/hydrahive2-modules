@@ -1,7 +1,8 @@
 // Maus auf Blöcken und Audio-Clips: Klick, Auswahlrahmen und Ziehen. Läuft außerhalb von React, damit ein Bild nur das Zeichnen kostet.
 // Mit dem Stift malt das Ziehen auf freier Fläche einen neuen Block, Blöcke selbst lassen sich weiter anfassen.
 // Beim Ziehen zeigt die Zeitachse eine Vorschau, der Song ändert sich erst beim Loslassen.
-import { chosenClips, copyClips, LEAST_S, moveClips, setFade, trimEnd, trimStart, type DurationOf } from "../../edit/clips"
+import { chosenClips, copyClips, LEAST_S, moveClips, setClipTempo, setFade, trimEnd, trimStart, type DurationOf } from "../../edit/clips"
+import { tempoForEnd } from "../../edit/clipTempo"
 import { EditError } from "../../edit/errors"
 import { paintPart, type Stroke } from "../../edit/paint"
 import { copyParts, moveParts, resizeEnd, resizeStart } from "../../edit/parts"
@@ -54,10 +55,12 @@ interface Press {
 
 /** Was beim Loslassen geschieht */
 interface Plan {
-  kind: "move" | "copy" | "ghost" | "start" | "end" | "fadeIn" | "fadeOut"
+  kind: "move" | "copy" | "ghost" | "start" | "end" | "stretch" | "fadeIn" | "fadeOut"
   ticks: number
-  /** Derselbe Weg für Audio-Clips, bei einer Blende ihre Länge */
+  /** Derselbe Weg für Audio-Clips, bei einer Blende ihre Länge, beim Dehnen die Songstelle des neuen Endes */
   seconds: number
+  /** Der angefasste Block */
+  id: string
   tracks: number
   /** `tracks` zählt Audiospuren und gilt nur für Clips, sonst nur für Blöcke. */
   audio: boolean
@@ -80,7 +83,7 @@ const LEAST_CLIP_S = 0.05
 /** Neben der Zeitachse rollt sie von selbst, höchstens so viele Pixel je Bild. */
 const PULL_MAX = 24
 const PULL_SOFT = 4
-const CURSORS: Record<Plan["kind"], string> = { move: "grabbing", copy: "copy", ghost: "alias", start: "ew-resize", end: "ew-resize", fadeIn: "col-resize", fadeOut: "col-resize" }
+const CURSORS: Record<Plan["kind"], string> = { move: "grabbing", copy: "copy", ghost: "alias", start: "ew-resize", end: "ew-resize", stretch: "ew-resize", fadeIn: "col-resize", fadeOut: "col-resize" }
 
 function apply(song: Song, all: readonly string[], plan: Plan, ghost: boolean, durationOf: DurationOf): Song {
   const { kind, ticks, seconds, tracks, audio, least } = plan
@@ -89,6 +92,10 @@ function apply(song: Song, all: readonly string[], plan: Plan, ghost: boolean, d
   const shortest = least > LEAST ? LEAST_CLIP_S : LEAST_S
   if (kind === "fadeIn") return setFade(song, clips, "fade_in", seconds)
   if (kind === "fadeOut") return setFade(song, clips, "fade_out", seconds)
+  if (kind === "stretch") {
+    const tempo = tempoForEnd(song, clips, plan.id, seconds)
+    return tempo === null ? song : setClipTempo(song, clips, tempo)
+  }
   if (kind === "start") return trimStart(resizeStart(song, ids, ticks, least), clips, seconds, shortest)
   if (kind === "end") return trimEnd(resizeEnd(song, ids, ticks, least), clips, seconds, durationOf, shortest)
   const [part, clip] = [{ ticks, tracks: audio ? 0 : tracks }, { seconds, tracks: audio ? tracks : 0 }]
@@ -179,6 +186,7 @@ export class BlockTool {
     // Nur Clips: Im Verlauf steht dann auch „Clip“.
     const clips = song !== null && chosenClips(song, ids).length === ids.length
     if (plan.kind === "fadeIn" || plan.kind === "fadeOut") editParts("clip_fade", change)
+    else if (plan.kind === "stretch") editParts("clip_tempo", change)
     else if (clips && plan.kind === "move") editParts("clip_move", change)
     else if (clips && (plan.kind === "copy" || plan.kind === "ghost")) editParts("clip_copy", change, true)
     else if (clips) editParts("clip_trim", change)
@@ -295,7 +303,9 @@ export class BlockTool {
   private planFor(press: Press, { lane, block, zone }: Hit): Plan {
     const { view } = this.host
     const { clock, lanes } = this.host.scene!
-    const free = this.held.alt
+    // Umschalt+Alt am rechten Rand dehnt den Clip, mit Raster. Alt allein kürzt ohne Raster.
+    const stretch = zone === "end" && block.clip !== undefined && this.held.shift && this.held.alt
+    const free = this.held.alt && !stretch
     const fade = zone === "fadeIn" || zone === "fadeOut" ? block.clip![zone] : null
     const origin = fade ?? (zone === "end" ? block.end : block.start)
     const target = Math.max(0, origin + (this.at.x + view.scroll) / view.scale - press.tick)
@@ -309,7 +319,8 @@ export class BlockTool {
     const ticks = Math.round(place - origin)
     const seconds = clock.toSeconds(place) - clock.toSeconds(origin)
     const least = free ? LEAST : Math.max(LEAST, snap.step)
-    const plan = { ticks, seconds, tracks: 0, audio: block.clip !== undefined, least }
+    const plan = { ticks, seconds, id: block.id, tracks: 0, audio: block.clip !== undefined, least }
+    if (stretch) return { ...plan, kind: "stretch", seconds: clock.toSeconds(place) }
     if (zone === "fadeIn") return { ...plan, kind: zone, seconds: Math.max(0, clock.toSeconds(place) - clock.toSeconds(block.start)) }
     if (zone === "fadeOut") return { ...plan, kind: zone, seconds: Math.max(0, clock.toSeconds(block.end) - clock.toSeconds(place)) }
     if (zone !== "body") return { ...plan, kind: zone }

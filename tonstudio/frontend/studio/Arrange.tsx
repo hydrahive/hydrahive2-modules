@@ -7,6 +7,7 @@ import type { TimelineController, TimelinePlayer } from "./timeline/controller"
 import { BAR_HEIGHT } from "./timeline/layout"
 import { StripLabels, StripToggle } from "./timeline/StripLabels"
 import { Timeline } from "./timeline/Timeline"
+import { ClipTempoStatus } from "./ClipTempoStatus"
 import { TimelineTools } from "./timeline/TimelineTools"
 import { TrackList } from "./TrackList"
 import { useWide } from "./wide"
@@ -29,7 +30,7 @@ export function Arrange({ song, controller, onSave, player = null }: Props) {
   const wide = useWide()
   return (
     <><EditNotice /><CockpitPanel
-      eyebrow={t("tracks")} actions={wide && <><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>} flush
+      eyebrow={t("tracks")} actions={<><ClipTempoStatus />{wide && <><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>}</>} flush
       className="min-w-0 flex-1 [&>header>div:last-child]:shrink [&>header>div:last-child]:flex-wrap"
       bodyClassName={wide ? "grid grid-cols-[clamp(400px,36%,480px)_minmax(0,1fr)] overflow-y-auto overflow-x-hidden" : ""}
     >

@@ -11,6 +11,8 @@ import { tickToX, xToTick, type View } from "./view"
 export interface ClipLook {
   wave: (source: string) => WaveState
   text: (state: "loading" | "missing" | "large") => string
+  /** Eigenes Tempo eines Clips, etwa „83,3 %“ */
+  tempo: (tempo: number) => string
 }
 /** Schmaler hat ein Block keine Ränder und keine Griffe. */
 export const MIN_EDGES_PX = 24
