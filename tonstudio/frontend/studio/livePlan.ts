@@ -60,10 +60,12 @@ export const activeLoop = (at: LivePlace): Loop | null =>
   at.loop && at.tick < at.loop.to && secondsTo({ ...at, tick: at.loop.from }, at.loop.to) >= MIN_LOOP_S ? at.loop : null
 
 const lastOf = (plan: LivePlan): LiveSegment => plan.segments[plan.segments.length - 1]
-const START: LivePlan = { segments: [{ from: 0, slot: null }] }
+/** Die Spur spielt den Song. */
+export const START: LivePlan = { segments: [{ from: 0, slot: null }] }
 
+export const segmentAt = (plan: LivePlan, tick: number): LiveSegment => plan.segments.findLast((s) => s.from <= tick) ?? plan.segments[0]
 /** Was gerade klingt */
-export const nowOf = (plan: LivePlan, tick: number): LiveSlot => (plan.segments.findLast((s) => s.from <= tick) ?? plan.segments[0]).slot
+export const nowOf = (plan: LivePlan, tick: number): LiveSlot => segmentAt(plan, tick).slot
 /** Was als Nächstes kommt, `undefined`: nichts wartet */
 export function nextOf(plan: LivePlan, tick: number): LiveSlot | undefined {
   if (plan.wish !== undefined) return plan.wish
