@@ -1,0 +1,24 @@
+{
+  "recording": [
+    "tonstudio/recordings/0123456789abcdef0123456789abcdef.flac",
+    "tonstudio/recordings/x.wav",
+    "tonstudio/recordings/unfinished/x/raw.pcm",
+    "tonstudio//recordings/x.flac",
+    "./tonstudio/./recordings/x.flac",
+    "tonstudio/clips/../recordings/x.flac",
+    "../tonstudio/recordings/x.flac",
+    "Tonstudio/RECORDINGS/x.flac"
+  ],
+  "other": [
+    "",
+    "tonstudio/recordings",
+    "tonstudio/recordings/",
+    "tonstudio/clips/0123456789abcdef0123456789abcdef.flac",
+    "tonstudio/recordings/../clips/x.flac",
+    "tonstudio/recordings2/x.flac",
+    "tonstudio/clips/recordings/x.flac",
+    "media/tonstudio/recordings/x.flac",
+    "media/audio/recordings.flac",
+    "recordings/x.flac"
+  ]
+}

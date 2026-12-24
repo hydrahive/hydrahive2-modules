@@ -9,5 +9,6 @@ function subscribe(changed: () => void): () => void {
   return () => list.removeEventListener("change", changed)
 }
 
+export const isWide = (): boolean => window.matchMedia(QUERY).matches
 /** Reicht die Fensterbreite für Zeitachse und Editoren? */
-export const useWide = (): boolean => useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches)
+export const useWide = (): boolean => useSyncExternalStore(subscribe, isWide)

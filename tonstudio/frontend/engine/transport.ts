@@ -1,6 +1,9 @@
 // Transport: Start, Stopp, Springen und Loop für die Oberfläche. Rechnet in Ticks, die Position kommt aus der Audio-Uhr.
 import { countInBeats } from "../core/meter"
+import { tempoIndex } from "../core/time"
 import type { MidiEvent, Song } from "../types"
+import { Automation } from "./automation"
+import { mixOf } from "./buses"
 import { Click, type ClickSettings } from "./click"
 import { ClipTracks } from "./clipTracks"
 import { isCurrent, type FrozenSound } from "./freeze"
@@ -9,6 +12,8 @@ import { tapped, type MidiTap } from "./midiTap"
 import { PadPlayer } from "./padPlayer"
 import { keepPads, type SampleStore } from "./samples"
 import { LOOKAHEAD_S, Scheduler } from "./scheduler"
+import { quarterAt } from "./returns"
+import { Sidechains } from "./sidechain"
 import { SongEventCache, type SongEvents } from "./songEvents"
 import { songTracks } from "./songTracks"
 import type { Loop, Timeline } from "./timeline"
@@ -22,6 +27,9 @@ export type TransportEvent =
   /** Zum Beispiel eine fehlende Klangbank (`EngineError`). Die Wiedergabe geht mit Ersatzklang weiter. */
   | { type: "error"; error: unknown }
 
+/** Länger als der Abstand zwischen zwei Durchgängen des Ablaufplaners, kürzer als seine Vorausschau */
+const PACE_S = 0.08
+
 export class Transport {
   private readonly ctx: BaseAudioContext
   private readonly engine: StudioEngine
@@ -32,6 +40,8 @@ export class Transport {
   /** Audiospuren: Kanalzüge und Spieler */
   private readonly audio: ClipTracks
   private readonly clips: FrozenPlayer
+  private readonly sidechains: Sidechains
+  private readonly automation: Automation
   private readonly samples: SampleStore | null
   private readonly tap: MidiTap | null
   /** Eigene Samples des zuletzt gesetzten Songs sind geladen oder gescheitert */
@@ -67,8 +77,10 @@ export class Transport {
     this.engine = engine
     this.click = new Click(ctx, clickTo)
     this.frozen = new FrozenPlayer(ctx, engine)
-    this.audio = new ClipTracks(ctx, () => engine.output)
+    this.audio = new ClipTracks(ctx, (group) => engine.bus(group), (name) => engine.send(name))
     this.clips = new FrozenPlayer(ctx, this.audio)
+    this.sidechains = new Sidechains(ctx, { duck: (c) => (c.kind === "track" ? this.audio.duck(c.id) : null) ?? engine.duck(c), tap: (id) => this.audio.tap(id) })
+    this.automation = new Automation(ctx, (owner) => (owner.kind === "track" ? this.audio.strip(owner.id) : null) ?? engine.strip(owner))
     this.samples = samples
     this.tap = tap
     this.pads = new PadPlayer(ctx, (id) => engine.input(id), (source) => samples?.get(source))
@@ -79,7 +91,10 @@ export class Transport {
         this.click.plan(line, limit)
         this.frozen.plan(line, limit)
         this.clips.plan(line, limit)
+        this.sidechains.plan(line, limit)
+        this.automation.plan(line, limit)
         this.tap?.plan(line, limit)
+        this.pace()
         if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
         this.trace?.(line)
       },
@@ -103,11 +118,11 @@ export class Transport {
     this.loadSamples()
   }
 
-  /** Bis ein Sample da ist, klingt die Klangbank. Danach gilt derselbe Song noch einmal, mit Sample. */
+  /** Bis ein Sample da ist, klingt die Klangbank. Danach gilt derselbe Song noch einmal, mit Sample. Gedehnte Clips kommen zuletzt. */
   private loadSamples(): void {
     const { samples, song } = this
     if (!samples || !song || samples.settled(song)) return
-    this.sampled = samples.load(song).then((error) => {
+    this.sampled = samples.load(song, () => { if (!this.disposed && this.song) this.apply(this.song) }).then((error) => {
       if (this.disposed || !this.song) return
       this.apply(this.song)
       if (error !== null && this.song.id === song.id) this.emit({ type: "error", error })
@@ -123,17 +138,41 @@ export class Transport {
     this.click.map = song.signature_map
     this.tap?.setSong(song)
     this.frozen.set(this.sounds.filter((s) => isCurrent(s, song)), this.scheduler.horizon)
-    this.clips.set(this.audio.read(song, (source) => this.samples?.get(source)), this.scheduler.horizon)
     const ids = new Set(events.tracks.map((t) => t.trackId))
     for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
-    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks.map((t) => (this.frozen.has(t.trackId) ? { ...t, events: [] } : t))).then(
+    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks.map((t) => (this.frozen.has(t.trackId) ? { ...t, events: [] } : t)), mixOf(song)).then(
       (switched) => this.settled(ready, ids, switched),
       (error: unknown) => {
         this.settled(ready, ids, true)
         if (ready === this.ready) this.emit({ type: "error", error })
       })
     this.ready = ready
+    // Danach: Erst jetzt gibt es im Motor die Gruppen, an denen Audiospuren hängen.
+    this.clips.set(this.audio.read(song, (source) => this.samples?.get(source), this.samples?.stretched(song)), this.scheduler.horizon)
+    this.follow()
     this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
+    this.pace()
+  }
+
+  /** Seitenketten und Automation, auch wenn Kanalzüge erst jetzt entstanden sind */
+  private follow(): void {
+    if (!this.song || !this.events) return
+    this.sidechains.set(this.song, this.events, this.scheduler.timeline, this.scheduler.horizon)
+    this.automation.set(this.song, this.scheduler.timeline)
+  }
+
+  /** Das Echo folgt dem Tempo. Ein Wechsel kommt etwas voraus beim Motor an und gilt dann genau an seiner Stelle. */
+  private pace(): void {
+    if (!this.song) return
+    const map = this.song.tempo_map
+    const line = this.scheduler.timeline
+    if (!line) return this.engine.tempo(quarterAt(map, Math.floor(this.restTick + 1e-3)))
+    const now = this.ctx.currentTime
+    const ahead = now + PACE_S
+    const tick = Math.floor(line.tickAt(ahead) + 1e-3)
+    const span = line.spanAt(ahead)
+    const changed = span.at + span.clock.toSeconds(map[tempoIndex(map, tick)]?.tick ?? 0) - span.second
+    this.engine.tempo(quarterAt(map, tick), Math.min(ahead, Math.max(now, span.at, changed)))
   }
 
   /**
@@ -151,6 +190,7 @@ export class Transport {
   private settled(ready: Promise<void>, ids: Set<string>, switched: boolean): void {
     if (switched) this.scheduler.resync()
     if (ready !== this.ready) return
+    this.follow()
     const fresh = ids.size > this.live.size
     this.live = ids
     if (fresh) this.scheduler.update(this.arrangement(this.events!), false)
@@ -208,6 +248,8 @@ export class Transport {
     this.frozen.stop()
     this.clips.stop()
     this.pads.stop()
+    this.sidechains.stop()
+    this.automation.stop()
     this.click.stop()
     this.trace?.(null)
     this.notify()
@@ -273,6 +315,8 @@ export class Transport {
     this.disposed = true
     this.stop()
     this.pads.dispose()
+    this.sidechains.dispose()
+    this.automation.dispose()
     this.audio.dispose()
     this.scheduler.dispose()
     this.tap?.dispose()
@@ -294,6 +338,7 @@ export class Transport {
     this.pads.stop()
     this.restTick = tick
     this.scheduler.stop()
+    this.pace()
     const free = this.tap?.stop() ?? 0
     const start = this.scheduler.play(song, clock.toSeconds(tick), length * rate, Math.max(counting ? this.countUntil : 0, free))
     this.countUntil = bars > 0 || counting ? start : 0
@@ -303,6 +348,10 @@ export class Transport {
     // Der erste Klick gehört wie die ersten Noten gleich geplant, nicht erst beim nächsten Takt des Planers
     const line = this.scheduler.timeline!
     const limit = Math.min(this.ctx.currentTime + LOOKAHEAD_S, line.reaches(song.end))
+    this.sidechains.begin(line)
+    this.sidechains.plan(line, limit)
+    this.automation.begin(line)
+    this.automation.plan(line, limit)
     this.click.plan(line, limit)
     this.tap?.plan(line, limit)
     this.notify()
@@ -315,6 +364,8 @@ export class Transport {
   private ended(): void {
     this.restTick = this.events?.endTick ?? 0
     this.pads.finish()
+    this.sidechains.ended()
+    this.automation.ended()
     this.trace?.(null)
     this.tap?.ended()
     this.notify()

@@ -2,17 +2,20 @@
 
 - Eigene Clips unter ``tonstudio/clips/`` (erzeugt oder hochgeladen), mit Sidecar.
 - Projekt-Audio aus festen Quellordnern: siehe ``sources.py`` (Namen, Duplikate, Umbenennen).
+- Aufnahmen vom Mikrofon unter ``tonstudio/recordings/``: siehe ``recordings.py``.
 - Hochladen: Endung, Größe UND Inhalt (ffprobe) prüfen. Gespeichert unter einer neuen ID, Originalname im Sidecar.
-- Löschen: nur eigene Clips, nie Projektdateien.
+- Löschen: nur eigene Clips und Aufnahmen, nie Projektdateien.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import storage
+from . import recording_parts, recordings, storage
 from ._ffprobe import probe_audio
+from .nofollow import replace_file
 from .sources import LabelError, dedupe, files_in, load_labels, project_audio, set_label
 
 __all__ = ["LabelError", "UploadError", "add_upload", "delete_clip", "files_in", "list_sources", "set_label",
@@ -27,14 +30,12 @@ def _now() -> str:
 
 
 def write_sidecar(clip: Path, meta: dict) -> None:
-    tmp = clip.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
-    tmp.replace(clip.with_suffix(".json"))
+    replace_file(clip.with_suffix(".json"), json.dumps(meta, ensure_ascii=False, indent=2).encode())
 
 
 def _read_sidecar(clip: Path) -> dict:
     try:
-        return json.loads(clip.with_suffix(".json").read_text("utf-8"))
+        return json.loads(storage.read_own(clip.with_suffix(".json")).decode())
     except (OSError, ValueError):
         return {}
 
@@ -42,7 +43,7 @@ def _read_sidecar(clip: Path) -> dict:
 def _own_clips(project_id: str) -> list[dict]:
     out = []
     for p in storage.clips_dir(project_id).iterdir():
-        if p.is_file() and storage.audio_ext(p.name) and storage.is_valid_id(p.stem):
+        if p.is_file() and storage.audio_ext(p.name) and storage.is_valid_id(p.stem) and not storage.is_recording(storage.rel_to_workspace(project_id, p)):
             meta = _read_sidecar(p)
             out.append({
                 "source_rel": storage.rel_to_workspace(project_id, p), "origin": meta.get("origin", "upload"),
@@ -54,7 +55,8 @@ def _own_clips(project_id: str) -> list[dict]:
 
 
 async def list_sources(project_id: str) -> list[dict]:
-    own = _own_clips(project_id)
+    await asyncio.to_thread(recording_parts.drop_expired, project_id)          # wartet auf die Sperre
+    own = _own_clips(project_id) + recordings.listing(project_id)
     proj, paths = await project_audio(project_id)
     paths.update({i["source_rel"]: storage.workspace_root(project_id) / i["source_rel"] for i in own})
     items = dedupe(own + proj, paths)
@@ -89,7 +91,9 @@ async def add_upload(project_id: str, filename: str, data: bytes, *, user: str) 
 
 
 def delete_clip(project_id: str, source_rel: str) -> bool:
-    """Nur eigene Clips (``tonstudio/clips/<id>.<ext>``) löschen. Projektdateien bleiben immer unberührt."""
+    """Nur eigene Clips (``tonstudio/clips/<id>.<ext>``) und Aufnahmen löschen. Projektdateien bleiben immer unberührt."""
+    if storage.leads_to_recording(project_id, source_rel):
+        return recordings.remove(project_id, source_rel)
     path = storage.safe_under(storage.workspace_root(project_id), source_rel)
     clips = storage.clips_dir(project_id).resolve()
     if path is None or path.parent != clips or not path.is_file() or not storage.is_valid_id(path.stem):

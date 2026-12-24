@@ -70,6 +70,7 @@ function Produce({ song, projectId }: { song: Song; projectId: string }) {
       <section aria-label={t("produce_order")} className="flex min-w-0 flex-col gap-2">
         <p className={head}>{t("produce_order")}</p>
         <p>{t("produce_template", { count: template.tracks, length: fmtDuration(template.to - template.from) })} {loop ? t("produce_range_loop") : t("produce_range_song")}</p>
+        {template.withoutRecordings && <p data-no-recordings className="text-amber-200">{t("produce_no_recordings")}</p>}
         {problem && <p className="text-amber-200">{t(`produce_problem_${problem}`)}</p>}
         <details>
           <summary className="cursor-pointer text-xs font-bold hover:text-[#e8eef8]">{t("produce_prompt")}</summary>

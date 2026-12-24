@@ -6,7 +6,8 @@ import { tempoClock } from "../../core/time"
 import { recordTake, type RecordOptions, type RecordResult } from "../../edit/record"
 import type { MidiTrack, Song } from "../../types"
 import { editSong, refuseFrozen, useEditNotice } from "../blockActions"
-import { lockLive } from "../live"
+import { lockLive, refuseLocked } from "../live"
+import { padRecording } from "../padRecorder"
 import { attachWatch, audio, heardAt, play, position, resend, setOpenEnd, setOverlay, stop, usePlayer } from "../player"
 import { attachSettle, useStudio } from "../store"
 import { LoopRounds } from "./loopRounds"
@@ -55,6 +56,7 @@ export async function startRecording(trackId: string): Promise<void> {
   const track = midiTrack(song, trackId)
   if (run || !song || !track) return
   if (track.frozen) return refuseFrozen(trackId)
+  if (padRecording() || useRecorder.getState().source === "mic") return refuseLocked()
   const { mode, range, quantize, delayMs } = useRecorder.getState()
   // Der Versatz der Spur gehört dazu: Ihre Noten klingen um ihn später, als sie geschrieben stehen.
   const delay = delayMs + track.delay_ms
@@ -110,6 +112,9 @@ const takeUntil = ({ events, start, delayMs }: Run, end: number, before = Infini
 
 const hasNotes = (take: Take): boolean => take.rounds.some((r) => r.notes.length + r.events.length > 0)
 
+/** Schließt ab, was gerade aufgenommen wird, ohne die Wiedergabe anzuhalten. */
+export const finishRecording = finish
+
 /** `false`: Der Song ist, wie er war. Was gespielt wurde, bleibt dann gemerkt. `until` wie bei `forgetPlayed` */
 function write(label: "record" | "record_last", trackId: string, take: Take, options: RecordOptions, until?: number): boolean {
   const { song } = useStudio.getState()
@@ -129,7 +134,7 @@ function write(label: "record" | "record_last", trackId: string, take: Take, opt
 export function captureLast(trackId: string): void {
   const { song } = useStudio.getState()
   const track = midiTrack(song, trackId)
-  if (run || !song || !track) return
+  if (run || padRecording() || useRecorder.getState().source === "mic" || !song || !track) return
   if (track.frozen) return refuseFrozen(trackId)
   if (kept?.songId === song.id && kept.trackId === trackId) {
     if (write("record_last", trackId, kept.take, kept.options, kept.end)) kept = null

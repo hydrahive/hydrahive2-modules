@@ -8,7 +8,9 @@ from __future__ import annotations
 import math
 
 from .song_model import DEFAULT_BPM, FORMAT_VERSION
-from .song_model_midi import MAX_TICK, PPQ
+from .song_model_automation import without_foreign
+from .song_model_base import MAX_TICK
+from .song_model_midi import PPQ
 
 _DENOMINATORS = (1, 2, 4, 8, 16, 32, 64)
 _MAX_ID = 64
@@ -49,10 +51,22 @@ def _unique_ids(tracks: list[dict]) -> list[dict]:
     return out
 
 
-def upgrade(song: dict) -> dict:
-    """v1 → v2. Ein v2-Song kommt unverändert zurück. Das Format selbst prüft songs._load."""
-    if song.get("format_version") != 1:
+def _known_automation(song: dict) -> dict:
+    """Ohne Einträge aus der Zeit, als ``automation`` noch keine Form hatte. Hat der Song keine, kommt er unverändert zurück."""
+    tracks = song.get("tracks")
+    if not isinstance(tracks, list):
         return song
+    clean = [{**t, "automation": kept} if isinstance(t, dict) and (kept := without_foreign(t.get("automation"))) is not t.get("automation")
+             else t for t in tracks]
+    return song if all(a is b for a, b in zip(clean, tracks)) else {**song, "tracks": clean}
+
+
+def upgrade(song: dict) -> dict:
+    """v1 → v2, dazu die Automation. Sonst kommt ein v2-Song unverändert zurück. Das Format selbst prüft songs._load."""
+    return _known_automation(song if song.get("format_version") != 1 else _from_v1(song))
+
+
+def _from_v1(song: dict) -> dict:
     bpm = song.get("bpm") or DEFAULT_BPM
     num, den = _signature(song.get("time_signature"))
     return {

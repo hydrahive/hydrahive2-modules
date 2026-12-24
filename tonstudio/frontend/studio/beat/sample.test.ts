@@ -107,20 +107,20 @@ describe("Bibliothek", () => {
   it("Hochgeladenes liegt auf der Zeile, die beim Start gewählt war, und steht oben in der Liste", async () => {
     useSamples.setState({ items: [datei("alt.wav")] })
     server.upload.mockResolvedValue({ source_rel: "neu.wav", name: "k.wav" })
-    await useSamples.getState().upload(file(), "a", 38)
+    await useSamples.getState().upload(file(), (i) => putSample("a", 38, i.source_rel))
     expect([pad(38), useSamples.getState().items!.map((i) => [i.source_rel, i.group])]).toEqual([newPad("neu.wav"), [["neu.wav", "tonstudio"], ["alt.wav", "media"]]])
   })
   it("abgelehnt oder zu groß: Meldung mit Namen, der Song bleibt", async () => {
     server.upload.mockRejectedValue(new Error("kein Audio"))
-    await useSamples.getState().upload(file(), "a", 38)
+    await useSamples.getState().upload(file(), (i) => putSample("a", 38, i.source_rel))
     expect([useSamples.getState().failed, useSamples.getState().busy]).toEqual([{ name: "k.wav", error: new Error("kein Audio") }, false])
-    await useSamples.getState().upload(file(MAX_SAMPLE_MB * 1024 * 1024 + 1), "a", 38)
+    await useSamples.getState().upload(file(MAX_SAMPLE_MB * 1024 * 1024 + 1), (i) => putSample("a", 38, i.source_rel))
     expect([useSamples.getState().failed, server.upload.mock.calls.length, spur().pads]).toEqual([{ name: "k.wav", error: null }, 1, undefined])
   })
   it("inzwischen ein anderer Song: Die Datei landet nicht auf dessen Spur", async () => {
     let fertig = (_: unknown) => {}
     server.upload.mockReturnValue(new Promise((ok) => { fertig = ok }))
-    const lauf = useSamples.getState().upload(file(), "a", 38)
+    const lauf = useSamples.getState().upload(file(), (i) => putSample("a", 38, i.source_rel))
     await oeffne("p1", lied("s2"))
     fertig({ source_rel: "neu.wav", name: "k.wav" })
     await lauf

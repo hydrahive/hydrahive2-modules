@@ -11,6 +11,7 @@ import pytest
 
 MODULE = Path(__file__).resolve().parents[1]
 VENDOR = MODULE / "frontend" / "vendor" / "spessasynth"
+STRETCH = MODULE / "frontend" / "vendor" / "signalsmith"
 ASSETS = MODULE / "backend" / "assets"
 SF_SHA = "8a3141fa94f096648795266261b277bfaedb1f9427ca3fc3549badff179639d1"
 META = {"MANIFEST.json", "HERKUNFT.md"}
@@ -24,7 +25,7 @@ def _files(root: Path) -> set[str]:
     return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
 
 
-@pytest.mark.parametrize("root", [VENDOR, ASSETS], ids=["bibliothek", "klangbank"])
+@pytest.mark.parametrize("root", [VENDOR, STRETCH, ASSETS], ids=["bibliothek", "dehnen", "klangbank"])
 def test_dateien_stimmen_mit_manifest_und_nichts_extra(root):
     files = json.loads((root / "MANIFEST.json").read_text())["files"]
     assert _files(root) - META == set(files)
@@ -40,6 +41,14 @@ def test_versionen_und_lizenzen():
         text = (VENDOR / p["dir"] / "LICENSE").read_text()
         assert ("Apache License" if p["license"] == "Apache-2.0" else "MIT License") in text
         assert p["version"] in (VENDOR / "HERKUNFT.md").read_text()
+
+
+def test_dehnen_ist_die_datei_aus_dem_paket():
+    """SHA-256 von `package/SignalsmithStretch.mjs` aus dem Paket, dessen `integrity` im Manifest steht."""
+    paket = json.loads((STRETCH / "MANIFEST.json").read_text())["packages"]["signalsmith-stretch"]
+    assert paket["version"] == "1.3.2" and paket["license"] == "MIT" and "1.3.2" in (STRETCH / "HERKUNFT.md").read_text()
+    assert _sha(STRETCH / "SignalsmithStretch.js") == "97530b11d5bc01015af4cde40d6aa55ff10c40aa1294ca4c8c5762027d517a46"
+    assert "MIT License" in (STRETCH / "LICENSE").read_text()
 
 
 def test_nur_die_importe_wurden_geaendert():
@@ -79,7 +88,7 @@ def test_importe_sind_ohne_npm_aufloesbar():
 
 def test_keine_quellkarten_und_nichts_von_gitignore_verschluckt():
     assert not list(VENDOR.rglob("*.map"))
-    paths = [str(p) for root in (VENDOR, ASSETS) for p in root.rglob("*") if p.is_file()]
+    paths = [str(p) for root in (VENDOR, STRETCH, ASSETS) for p in root.rglob("*") if p.is_file()]
     try:
         r = subprocess.run(["git", "check-ignore", "--no-index", *paths], cwd=MODULE, capture_output=True, text=True)
     except FileNotFoundError:

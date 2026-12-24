@@ -15,53 +15,20 @@ from pydantic import BaseModel, Field, ValidationError
 from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query
 from hydrahive.api.middleware.errors import coded
 
-from . import generate, library, providers, routes_produce, routes_scores, routes_sound, routes_versions, songs, storage
-from .song_model import check_limits
+from . import generate, library, providers, recordings, routes_exports, routes_packages, routes_produce, routes_recordings, routes_scores, routes_sound, routes_versions, songs, storage
 from ._http import (
-    Auth, SongBody, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing,
+    Auth, OpenFileResponse, SongBody, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing,
     version_conflict)
+from .source_check import check_sources
 
 router = APIRouter()
 router.include_router(routes_versions.router)
 router.include_router(routes_sound.router)
 router.include_router(routes_scores.router)
 router.include_router(routes_produce.router)
-
-
-def _dicts(value: object) -> list[dict]:
-    """Nur die Objekte einer Liste. Falsche Formen meldet danach die Song-Prüfung (422)."""
-    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
-
-
-# Tiefer liegt keine Datei der Bibliothek. Jede Ebene kostet beim Auflösen Zeit, bei 8.192 Pads zählt das.
-MAX_SOURCE_DEPTH = 32
-
-
-def _check_sources(project_id: str, body: dict) -> None:
-    """Jede Quelle eines Clips oder Pads muss im Projekt liegen (kein ``../``, kein absoluter Pfad), die eines Pads auch
-    eine Audio-Endung haben. Ob es die Datei gibt, zählt nicht: Sonst ließe sich ein Song nicht mehr speichern, sobald
-    ein Clip gelöscht ist. Vorher zählen, sonst kosten Millionen erfundener Clips erst einmal Millionen Pfadprüfungen."""
-    try:
-        check_limits(body)
-    except ValueError as e:
-        raise coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song", message=str(e)) from e
-    root = storage.workspace_root(project_id)
-    sources: dict[str, bool] = {}          # jede Quelle nur einmal prüfen, True = eines Pads
-    for t in _dicts(body.get("tracks")):
-        for c in _dicts(t.get("clips")):
-            sources.setdefault(str(c.get("source_rel") or ""), False)
-        pads = t.get("pads")
-        for pad in _dicts(list(pads.values()) if isinstance(pads, dict) else None):
-            sources[str(pad.get("source_rel") or "")] = True
-    for rel, is_pad in sources.items():
-        if rel.count("/") >= MAX_SOURCE_DEPTH:
-            raise coded(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid_song",
-                        message=f"Der Pfad einer Audiodatei hat zu viele Ordner (höchstens {MAX_SOURCE_DEPTH - 1})")
-        path = storage.safe_under(root, rel)
-        if path is None:
-            raise coded(status.HTTP_400_BAD_REQUEST, "source_outside_project")
-        if is_pad and not storage.audio_ext(path.name):
-            raise coded(status.HTTP_400_BAD_REQUEST, "source_not_audio")
+router.include_router(routes_exports.router)
+router.include_router(routes_packages.router)
+router.include_router(routes_recordings.router)
 
 
 # ── Modelle ────────────────────────────────────────────────────────────────────
@@ -82,7 +49,7 @@ def list_songs(project_id: str, auth: Auth) -> list[dict]:
 @router.post("/projects/{project_id}/songs")
 def create_song(project_id: str, body: SongBody, auth: Auth) -> dict:
     guard(auth[0], project_id)
-    _check_sources(project_id, body)
+    check_sources(project_id, body)
     try:
         return songs.create(project_id, body)
     except songs.SoundfontMissing as e:
@@ -100,7 +67,7 @@ def get_song(project_id: str, song_id: str, auth: Auth) -> dict:
 @router.put("/projects/{project_id}/songs/{song_id}")
 def save_song(project_id: str, song_id: str, body: SongBody, auth: Auth) -> dict:
     guard(auth[0], project_id)
-    _check_sources(project_id, body)
+    check_sources(project_id, body)
     song_or_404(project_id, song_id)
     try:
         expected = int(body.get("expected_version") or 0)
@@ -197,9 +164,14 @@ def get_file(
     Nimmt auch ``?token=``, weil <audio> keinen Authorization-Header setzen kann."""
     guard(who.username, project_id)
     path = storage.safe_under(storage.workspace_root(project_id), rel)
-    if path is None or not path.is_file() or not storage.audio_ext(path.name):
+    if path is None or not storage.audio_ext(path.name):
         raise coded(status.HTTP_404_NOT_FOUND, "file_not_found")
-    return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "audio/mpeg")
+    try:
+        # Aufnahmen gibt es nur unter ihrem eigenen Pfad, nie über einen Umweg: An ihm erkennt der Browser sie.
+        file = (recordings.open_audio if storage.leads_to_recording(project_id, rel) else storage.open_inside)(project_id, rel)
+    except FileNotFoundError as e:
+        raise coded(status.HTTP_404_NOT_FOUND, "file_not_found") from e
+    return OpenFileResponse(file, media_type=mimetypes.guess_type(path.name)[0] or "audio/mpeg")
 
 
 # ── Erzeugen ───────────────────────────────────────────────────────────────────

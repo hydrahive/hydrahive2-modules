@@ -17,8 +17,9 @@ const held = new Map<string, Held>()
 const buffers = new Map<string, readonly PlayEvent[]>()
 
 type Hook = (trackId: string, event: PlayEvent) => void
-let recorder: Hook | null = null
-export const attachRecorder = (hook: Hook): void => { recorder = hook }
+const recorders: Hook[] = []
+/** Aufnahme im Song und in einen Launchpad-Platz. Jede nimmt nur, was zu ihr gehört, es läuft höchstens eine. */
+export const attachRecorder = (hook: Hook): void => { recorders.push(hook) }
 
 type Watcher = (trackId: string, pitch: number, down: boolean) => void
 const watchers = new Set<Watcher>()
@@ -40,7 +41,7 @@ export function playIn(trackId: string, event: PlayEvent): void {
   sound(trackId, event)
   // Vor dem ersten Ton steht die Uhr noch, alles läge auf derselben Stelle.
   if (event.time > 0) buffers.set(trackId, rememberPlayed(buffers.get(trackId) ?? [], event))
-  recorder?.(trackId, event)
+  for (const hook of recorders) hook(trackId, event)
 }
 
 function sound(trackId: string, event: PlayEvent): void {

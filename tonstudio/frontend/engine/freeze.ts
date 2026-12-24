@@ -2,6 +2,7 @@
 // denn der Klang läuft beim Abspielen noch durch den Kanalzug. Der Versatz der Spur steckt im Klang.
 import { flattenSong } from "../core/flatten"
 import type { MidiTrack, Song } from "../types"
+import type { Fade } from "./fades"
 import { renderOffline } from "./offline"
 import { padSeconds } from "./padPlayer"
 import type { SampleStore } from "./samples"
@@ -24,8 +25,15 @@ export interface FrozenPiece {
   buffer: AudioBuffer
   /** Ausschnitt und Lautstärke eines Audio-Clips, sonst gilt der ganze Klang */
   offset?: number
+  /** Dauer in der Wiedergabe, auch wenn `rate` nicht 1 ist */
   length?: number
   gain?: number
+  /** Abspielgeschwindigkeit eines Loops, sonst 1 */
+  rate?: number
+  /** Setzt mitten im Ton ein und blendet deshalb kurz ein */
+  soft?: boolean
+  /** Ein- und Ausblenden eines Audio-Clips */
+  fade?: Fade
 }
 export const pieceSeconds = (p: FrozenPiece): number => p.length ?? p.buffer.duration
 
@@ -57,9 +65,9 @@ export function isCurrent(sound: FrozenSound, song: Song): boolean {
   return track?.kind === "midi" && track.frozen === true && sameInputs(sound.inputs, frozenInputs(song, track))
 }
 
-/** Die Spur allein. Auch Stumm und Solo ihrer Gruppe dürfen nicht in den Klang, sie wirken im Kanalzug. */
+/** Die Spur allein. Gruppe, Summe, Effekte, Seitenkette, Limiter, Automation, Hall und Echo dürfen nicht in den Klang, sie wirken beim Abspielen. */
 const soloSong = (song: Song, track: MidiTrack): Song =>
-  ({ ...song, groups: undefined, tracks: [{ ...track, gain_db: 0, pan: 0, mute: false, solo: false }] })
+  ({ ...song, groups: undefined, master: { ...song.master, gain_db: 0, limiter: undefined, automation: undefined }, tracks: [{ ...track, gain_db: 0, pan: 0, mute: false, solo: false, effects: undefined, sends: {}, sidechain: undefined, automation: [] }] })
 
 /** Sekunden bis zum Ende des Ausklangs, 0 für eine Spur ohne Noten */
 function renderSeconds(alone: Song, samples?: SampleStore): number {

@@ -93,10 +93,27 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
   Gruppe stehen in `tracks` direkt hintereinander, sonst lehnt der Server den Song ab. Gruppen ohne Spur werden nicht
   gespeichert, ohne Gruppen fehlen beide Felder. Stumm: Eine Spur klingt nicht, wenn sie oder ihre Gruppe stumm ist. Solo:
   Steht irgendwo eine Spur oder Gruppe auf Solo, klingen nur Spuren, die selbst oder deren Gruppe auf Solo stehen. Stumm
-  gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
+  gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. `gain_db` (−60 bis 24) und `pan` (−1 bis 1) einer Gruppe wirken
+  auf die Summe ihrer Spuren, in Grundstellung (0) fehlen die Felder. Danach kommt `master.gain_db`, in Wiedergabe und Render. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
 - **Pattern-Plätze:** `slots` an einer MIDI-Spur nennt zu den Buchstaben `A` bis `H` je ein Pattern aus `patterns`. Ein Platz
   hält sein Pattern im Song, auch wenn kein Block es benutzt. Verkettet wird mit gewöhnlichen Blöcken, eine zweite
   Ablauf-Ebene gibt es nicht. Ohne Plätze fehlt das Feld.
+- **Effekte:** `effects` an einer Spur oder Gruppe wirkt vor dem Fader, immer in der Reihenfolge `filter`, `eq`, `compressor`,
+  `distortion`, `chorus`. Jeder hat `on` und behält seine Werte, wenn er aus ist. `sends` nennt die Anteile (0 bis 1) für `reverb`
+  und `echo`, abgegriffen hinter Fader, Stumm und Solo. Sie gehen an
+  den Effekten der Gruppe vorbei, folgen aber ihrem Fader. `returns` am Song stellt Hall und Echo ein, samt Pegel des Rückwegs. Beide
+  gehen in die Summe. Was in Grundstellung steht, fehlt. Grenzen: `backend/song_model_fx.py`. Einfrieren rechnet Effekte nicht ein.
+- **Seitenkette:** `sidechain` an einer Spur oder Gruppe senkt sie ab, wenn `source` spielt: `{ "on": true, "source": "<Spur>",
+  "pitch": 36, "amount_db": 12, "attack_ms": 5, "release_ms": 200 }`. `pitch` ist die Tonhöhe im Pattern, `null` heißt jede Note.
+  MIDI-Spuren lösen mit ihren Noten aus, Audiospuren mit ihrem Pegel, beide auch stumm. Zeigt `source` ins Leere, ruht sie.
+- **Limiter:** `master.limiter` (`on`, `ceiling_db`, `release_ms`) wirkt nach dem Regler der Summe. Kein Wert liegt danach über
+  `ceiling_db`, Spitzen zwischen zwei Werten zählt er nicht. Er verzögert die Summe um 5 ms. Der Klick geht nicht hindurch.
+  `loudness_lufs` bleibt ein Zielwert für die Anzeige. Grenzen beider: `backend/song_model_dynamics.py`.
+- **Audio-Loops:** `slots` an einer Audiospur nennt zu den Buchstaben `A` bis `H` je einen Loop aus der Bibliothek:
+  `{ "source_rel": "tonstudio/clips/….wav", "start_s": 0, "end_s": null, "bars": 4, "gain_db": 0 }`. `bars` (1 bis 256) sind die
+  ganzen Takte, die ein Durchlauf füllt. Passt die Länge des Ausschnitts nicht dazu, spielt er schneller oder langsamer, die
+  Tonhöhe wandert mit. Weicht sie um mehr als ein Viertel ab, bleibt das Tempo der Datei: Zu lange Loops enden mit den Takten, zu
+  kurze lassen den Rest still. Die Quelle wird geprüft wie bei `pads`. Ohne Plätze fehlt das Feld.
 - **Eigene Samples:** `pads` an einer MIDI-Spur nennt zu einer Tonhöhe (`"0"` bis `"127"`, die der Note im Pattern, ohne
   `transpose`) ein Sample aus der Bibliothek: `{ "source_rel": "tonstudio/clips/….wav", "start_s": 0, "end_s": null, "tune": 0,
   "gain_db": 0, "pan": 0, "choke": 0 }`. `end_s` liegt nach `start_s`, `null` heißt bis zum Schluss. `tune` sind −24 bis 24 Halbtöne,

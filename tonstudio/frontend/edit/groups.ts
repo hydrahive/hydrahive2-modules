@@ -1,16 +1,19 @@
 // Spur-Gruppen als reine Funktionen für `useStudio.change`. Ändert sich nichts, kommt derselbe Song zurück, unberührte
 // Spuren bleiben dieselben Objekte. Die Ordnung (Spuren beieinander, keine leeren Gruppen) hält groupList.ts.
 import type { Song, Track, TrackGroup } from "../types"
+import { dropSources, moveSource } from "./dynamics"
 import { inGroup, outside, withTracks } from "./groupList"
 import { withinLimits, withinLooseLimit } from "./limits"
+import { copyInMixes, mixedGroupIds } from "./mixUpkeep"
 import { clamp, freshIds } from "./parts"
+import { GAIN_MAX, GAIN_MIN } from "../studio/trackEdits"
 import { COLOR, copyName, copyTracks, insert, moveTrack, shortName } from "./tracks"
 
 /** Platz weiter oben oder unten */
 export type Direction = -1 | 1
 
 const find = (song: Song, id: string) => song.groups?.find((g) => g.id === id)
-const newId = (song: Song) => freshIds("g", (song.groups ?? []).map((g) => g.id))()
+const newId = (song: Song) => freshIds("g", [...(song.groups ?? []).map((g) => g.id), ...mixedGroupIds(song)])()
 const membersOf = (song: Song, id: string) => song.tracks.filter((t) => t.group === id)
 
 /** Fasst Spuren an der Stelle der obersten zusammen. Aus anderen Gruppen gehen sie dabei heraus. */
@@ -36,6 +39,26 @@ export const setGroupColor = (song: Song, id: string, color: string | null): Son
   color === null || COLOR.test(color) ? patchGroup(song, id, { color }) : song
 export const toggleGroupMute = (song: Song, id: string): Song => patchGroup(song, id, { mute: !find(song, id)?.mute })
 export const toggleGroupSolo = (song: Song, id: string): Song => patchGroup(song, id, { solo: !find(song, id)?.solo })
+
+const tenths = (db: number) => Math.round(clamp(db, GAIN_MIN, GAIN_MAX) * 10) / 10 || 0      // nie −0
+/** Lautstärke der ganzen Gruppe. In Grundstellung fehlt das Feld, so schreibt es auch der Server. */
+export const setGroupGain = (song: Song, id: string, db: number): Song => (Number.isFinite(db) ? mixGroup(song, id, "gain_db", tenths(db)) : song)
+export const setGroupPan = (song: Song, id: string, pan: number): Song =>
+  Number.isFinite(pan) ? mixGroup(song, id, "pan", Math.round(clamp(pan, -1, 1) * 100) / 100 || 0) : song
+function mixGroup(song: Song, id: string, field: "gain_db" | "pan", value: number): Song {
+  const group = find(song, id)
+  if (!group || (group[field] ?? 0) === value) return song
+  const { [field]: _, ...rest } = group
+  return { ...song, groups: song.groups!.map((g) => (g === group ? (value === 0 ? rest : { ...rest, [field]: value }) : g)) }
+}
+/** Lautstärke der Summe */
+export const setMasterGain = (song: Song, db: number): Song =>
+  !Number.isFinite(db) || song.master.gain_db === tenths(db) ? song : { ...song, master: { ...song.master, gain_db: tenths(db) } }
+/** Zielwert der Lautheit in LUFS, −40 bis 0. Nur zum Vergleichen, am Klang ändert er nichts. */
+export const setLoudnessTarget = (song: Song, lufs: number): Song => {
+  const next = Math.round(clamp(lufs, -40, 0) * 10) / 10 || 0
+  return !Number.isFinite(lufs) || song.master.loudness_lufs === next ? song : { ...song, master: { ...song.master, loudness_lufs: next } }
+}
 
 /** Löst eine Gruppe auf. Ihre Spuren bleiben, wo sie sind. */
 export const releaseGroup = (song: Song, id: string): Song =>
@@ -97,15 +120,16 @@ export function duplicateGroup(song: Song, id: string, ghost = false): Song {
   const members = membersOf(song, id)
   if (!group || members.length === 0) return song
   const copy = { ...group, id: newId(song), name: copyName(new Set(song.groups!.map((g) => g.name)), group.name) }
-  const { patterns, tracks } = copyTracks(song, members, ghost)
+  const { patterns, tracks, ids } = copyTracks(song, members, ghost)
   const end = song.tracks.indexOf(members[members.length - 1]) + 1
   const all = insert(song.tracks, tracks.map((t) => inGroup(t, copy.id)), end)
-  return withinLooseLimit(withinLimits({ ...withTracks(song, all, [...song.groups!, copy]), patterns }))
+  const next = { ...withTracks(song, all, [...song.groups!, moveSource(copy, ids)]), patterns }
+  return withinLooseLimit(withinLimits(copyInMixes(next, ids, new Map([[id, copy.id]]), (x) => moveSource(x, ids))))
 }
 
 /** Löscht eine Gruppe mit ihren Spuren. */
 export const deleteGroup = (song: Song, id: string): Song =>
-  find(song, id) ? withTracks(song, song.tracks.filter((t) => t.group !== id)) : song
+  find(song, id) ? dropSources(withTracks(song, song.tracks.filter((t) => t.group !== id))) : song
 
 /** IDs der Gruppen, die es vorher nicht gab */
 export function addedGroups(before: Song, after: Song): string[] {

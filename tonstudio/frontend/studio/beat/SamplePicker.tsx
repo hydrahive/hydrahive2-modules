@@ -9,14 +9,12 @@ import { useSinglePlayer } from "../../useSinglePlayer"
 import { failureText } from "../failure"
 import { PICK, useKept } from "../piano/ToolWindow"
 import { focus } from "./beatLook"
-import { putSample } from "./sampleActions"
 import { MAX_SAMPLE_MB, useSamples } from "./sampleStore"
 
 interface Props {
-  trackId: string
-  pitch: number
-  /** Eintrag, der gerade auf der Zeile liegt */
+  /** Eintrag, der gerade gewählt ist */
   current: LibraryItem | undefined
+  onPick: (item: LibraryItem) => void
 }
 
 /** Kurze Klänge brauchen Nachkommastellen, „0:00“ sagte nichts. */
@@ -24,7 +22,7 @@ const length = (seconds: number | null, language: string) =>
   seconds && seconds < 10 ? `${seconds.toLocaleString(language, { maximumFractionDigits: 2 })} s` : fmtDuration(seconds)
 
 /** Datei aus der Bibliothek wählen, anhören oder eine neue hochladen */
-export function SamplePicker({ trackId, pitch, current }: Props) {
+export function SamplePicker({ current, onPick }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const { projectId, items, error, busy, failed, load, upload } = useSamples()
   const [{ query }, keep] = useKept("sample", { query: "" })
@@ -41,7 +39,7 @@ export function SamplePicker({ trackId, pitch, current }: Props) {
           onChange={(e) => {
             const file = e.target.files?.[0]
             e.target.value = ""
-            if (file) void upload(file, trackId, pitch)
+            if (file) void upload(file, onPick)
           }}
         />
         <CockpitButton className="px-2 py-1" disabled={busy} title={t("sample_upload_hint")} onClick={() => input.current?.click()}>{busy ? t("uploading") : t("upload")}</CockpitButton>
@@ -74,7 +72,7 @@ export function SamplePicker({ trackId, pitch, current }: Props) {
                     {plays ? <Pause size={12} aria-hidden /> : <Play size={12} aria-hidden />}
                   </button>
                   <button
-                    type="button" aria-pressed={on} title={name} onClick={() => putSample(trackId, pitch, item.source_rel)}
+                    type="button" aria-pressed={on} title={name} onClick={() => onPick(item)}
                     className={`flex min-w-0 flex-1 items-center gap-2 rounded-[4px] px-1 py-0.5 text-left ${focus}`}
                   >
                     <span className="min-w-0 flex-1 truncate">{name}</span>

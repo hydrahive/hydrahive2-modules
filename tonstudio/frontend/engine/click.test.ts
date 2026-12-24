@@ -48,7 +48,7 @@ function setup(settings = { on: true, gainDb: 0, countInBars: 0 as 0 | 1 | 2 }) 
   const notes: number[] = []
   const engine = {
     setTracks: async () => false, noteOn: (_t: string, _p: number, _v: number, at: number) => notes.push(at),
-    noteOff: () => undefined, event: () => undefined, resetTrack: () => undefined, panic: () => undefined,
+    noteOff: () => undefined, event: () => undefined, resetTrack: () => undefined, tempo: () => undefined, panic: () => undefined,
   } as unknown as StudioEngine
   const t = new Transport(ctx as unknown as BaseAudioContext, engine)
   const log: string[] = []

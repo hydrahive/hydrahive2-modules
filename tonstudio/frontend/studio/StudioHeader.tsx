@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Song } from "../types"
+import { ExportButton } from "./export/ExportButton"
 import { grab } from "./history"
 import { SaveState } from "./SaveState"
 import { useStudio } from "./store"
@@ -22,7 +23,7 @@ interface Props extends StudioProps {
   onSave: () => void
 }
 
-/** Kopfzeile: Projekt, Song, Titel, Rückgängig, Speicherstand, MIDI öffnen und sichern. */
+/** Kopfzeile: Projekt, Song, Titel, Rückgängig, Speicherstand, MIDI öffnen und sichern, Exportieren. */
 export function StudioHeader({ projects, projectId, songs, busy, onProject, onSong, onFile, onSave, onChanged }: Props) {
   const { t } = useTranslation("tonstudio")
   const song = useStudio((s) => s.song)
@@ -43,7 +44,7 @@ export function StudioHeader({ projects, projectId, songs, busy, onProject, onSo
       {song && <TitleField key={song.id} song={song} />}
       {song && <UndoButtons />}
       <SaveState onChanged={onChanged} />
-      <div className="ml-auto flex gap-2">
+      <div className="ml-auto flex flex-wrap justify-end gap-2">
         <input
           ref={input} type="file" accept=".mid,.midi,.kar,audio/midi" hidden
           onChange={(e) => {
@@ -54,6 +55,7 @@ export function StudioHeader({ projects, projectId, songs, busy, onProject, onSo
         />
         <CockpitButton tone="primary" disabled={busy || !projectId} onClick={() => input.current?.click()}>{t("midi_open")}</CockpitButton>
         <CockpitButton disabled={!song?.tracks.some((x) => x.kind === "midi")} aria-label={t("midi_save_song")} title={t("midi_save_song")} onClick={onSave}>{t("midi_save")}</CockpitButton>
+        <ExportButton />
       </div>
     </header>
   )

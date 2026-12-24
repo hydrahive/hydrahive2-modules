@@ -1,5 +1,6 @@
 import { useEffect } from "react"
-import { runAction, type BlockAction } from "../blockActions"
+import type { BlockAction } from "../blockActions"
+import { runChosen } from "../chosenActions"
 import { selectVisible } from "../folds"
 import { openEditor } from "../openEditor"
 import { select, selected } from "../selection"
@@ -21,17 +22,17 @@ const inside = (target: EventTarget | null, selector: string) => target instance
 /** Am Griff einer Spur oder eines Abschnitts gelten diese Tasten ihm, nicht den ausgewählten Blöcken. */
 const GRIP_KEYS = new Set(["delete", "backspace", "d"])
 
-/** Eingaben haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. Ein Regler setzt sich mit Entf zurück. */
+/** Eingaben haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. Ein Regler setzt sich mit Entf zurück, und wer im Mischpult ist, meint keine Blöcke. */
 function isTaken(e: KeyboardEvent): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
-  if (inside(e.target, "[data-piano], [data-piano-tools], [data-beat], [data-editor-head]")) return true          // dort gelten dieselben Tasten den Noten
+  if (inside(e.target, "[data-piano], [data-piano-tools], [data-beat], [data-event-list], [data-automation], [data-editor-head]")) return true          // dort gelten dieselben Tasten den Noten oder Punkten
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
-    || ((e.key === "Delete" || e.key === "Backspace") && inside(e.target, "input"))
+    || ((e.key === "Delete" || e.key === "Backspace") && inside(e.target, "input, [data-mixer], [data-mixes]"))
     || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
     || (e.key.toLowerCase() === "g" && inside(e.target, "ul [data-grip]"))          // gruppiert Spuren
 }
 
-/** Tasten für Blöcke. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */
+/** Tasten für Blöcke und Audio-Clips. Sie gelten im ganzen Studio, die Zeitachse braucht dafür keinen Fokus. */
 export function useBlockKeys(controller: TimelineController): void {
   useEffect(() => {
     const { blocks, sections, strips } = controller
@@ -61,7 +62,7 @@ export function useBlockKeys(controller: TimelineController): void {
         if (!action) selectVisible()
         // Ohne ausgewählte Blöcke oder mit markiertem Text gilt die normale Zwischenablage des Browsers.
         else if (action !== "paste" && (selected().size === 0 || !window.getSelection()?.isCollapsed)) return
-        else if (!e.repeat) runAction(action, controller.splitTick())
+        else if (!e.repeat) runChosen(action, controller.splitTick())
       } else {
         if (e.key.toLowerCase() === "b" && !e.shiftKey) {
           if (!e.repeat) controller.setPen(!controller.pen)
@@ -76,7 +77,7 @@ export function useBlockKeys(controller: TimelineController): void {
         if (e.key === "Enter" && inside(e.target, "[data-timeline] [role=application]")) openEditor()
         else if (e.key === "Escape") select([])
         else if (!action) return
-        else if (!e.repeat) runAction(action, controller.splitTick())
+        else if (!e.repeat) runChosen(action, controller.splitTick())
       }
       e.preventDefault()
     }

@@ -55,7 +55,7 @@ def test_viele_ungueltige_elemente_ergeben_nur_die_fehler_des_ersten(body):
 def test_jede_liste_im_modell_bricht_beim_ersten_fehler_ab():
     """Damit ein neues Listenfeld die Lücke nicht wieder öffnet. Ausgenommen ist, was beliebige Werte annimmt."""
     from backend.song_model import SongIn
-    from backend.song_model_midi import _entry_by_entry
+    from backend.song_model_base import _entry_by_entry
     offen, gesehen = [], 0
 
     def walk(node, where: str, einzeln: bool = False) -> None:
@@ -82,7 +82,7 @@ def test_jede_liste_im_modell_bricht_beim_ersten_fehler_ab():
     (_pattern(notes=[[0, 1, 60, 100], ["x"], ["x"]]), "patterns.a.notes.1.0: "),
     (_pattern(notes=[["a", 1, 60, 100]] * 3), "patterns.a.notes.0.0: "),
     (_pattern(events=[[0, "cc", 1, 200]] * 3), "patterns.a.events.0.3: "),
-    (_spur(automation=[{}, 0, 0]), "tracks.0.audio.automation.1: "),
+    (_spur(automation=[{"param": "pan", "on": True, "points": [{"tick": 0, "value": 0}]}, 0, 0]), "tracks.0.audio.automation.1: "),
 ])
 def test_meldung_nennt_die_erste_kaputte_stelle(client, auth_headers, body, meldung):
     r = client.post(f"{P}/songs", json=body, headers=auth_headers)

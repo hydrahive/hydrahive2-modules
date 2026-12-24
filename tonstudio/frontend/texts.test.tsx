@@ -7,15 +7,27 @@ import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { BLOCK_ACTIONS } from "./studio/blockActions"
+import { CLIP_ACTIONS } from "./studio/clipActions"
 import { GROUP_ACTIONS } from "./studio/groupActions"
 import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
+import { EVENT_KINDS } from "./edit/eventFields"
+import { COLUMNS } from "./studio/list/listText"
+import { CURVE_TOOLS } from "./studio/automation/automationStore"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
+import { TARGET_IDS } from "./studio/mixer/loudnessModel"
+import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
+import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
+import { CHOICES, stepsOf } from "./studio/export/exportModel"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
+import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
+import { CHAINS, PRESETS } from "./edit/effectPresets"
+import { DYNAMICS } from "./edit/dynamicsModel"
+import { SIDECHAIN_PRESETS } from "./edit/dynamics"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
@@ -26,7 +38,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/list/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -37,9 +49,18 @@ const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("stu
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
   "group_${g}": GROUPS,
-  "origin_${item.origin}": ["generated", "upload", "project", "template"],
+  "origin_${item.origin}": ["generated", "upload", "project", "template", "recording"],
   "produce_style_${wish.style}": STYLE_IDS,
   "produce_style_${id}": STYLE_IDS,
+  "export_about_${value.format}": [...CHOICES.format],
+  "export_loudness_about_${value.loudness}": [...CHOICES.loudness],
+  "export_step_${step}": stepsOf("package"),
+  "mic_${name}": ["echoCancellation", "noiseSuppression", "autoGainControl"],
+  "mic_done_${place}": ["track", "library", "empty"],
+  "export_kind_${x}": [...CHOICES.kind],
+  "export_kind_about_${value.kind}": [...CHOICES.kind],
+  "export_over_${report.over}": ["clipped", "between"],
+  "export_problem_${error.code}": ["no_song", "empty", "no_loop", "missing", "too_long", "silent"],
   "produce_faith_${f}": ["close", "free"],
   "produce_voice_${v}": [...VOICES],
   "produce_problem_${problem}": ["empty", "short", "long"],
@@ -59,7 +80,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples", "record_none", "record_full", "live_record"],
+  "edit_hint_${hint}": ["paste", "list_place", "paste_audio", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "mic_full", "mic_rate", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples", "record_none", "record_full", "live_record", "pads_full", "clip_bars"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],
@@ -86,6 +107,31 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_${name}": [...ROLL_TOOLS],
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
+  "clip_do_${action}": [...CLIP_ACTIONS],
+  "clip_${side}": ["fade_in", "fade_out"],
+  "clip_wave_${state}": ["loading", "missing", "large"],
+  "fx_chain_${id}": Object.keys(CHAINS),
+  "sidechain_preset_${id}": Object.keys(SIDECHAIN_PRESETS),
+  "loudness_target_${id}": [...TARGET_IDS],
+  "automation_tool_${name}": [...CURVE_TOOLS],
+  "automation_tool_hint_${name}": [...CURVE_TOOLS],
+  "fx_${resting}": [...FX_NAMES],
+  "fx_${name}": [...FX_NAMES],
+  "fx_${send}": [...SENDS],
+  "fx_note_${note}": Object.keys(ECHO_NOTES),
+  "fx_band_${band}": [...BANDS],
+  "fx_filter_${type}": [...FILTER_TYPES],
+  "fx_field_${field}": [...new Set(Object.values({ ...RANGES, ...DYNAMICS }).flatMap((part) => Object.keys(part)))],
+  "fx_preset_${of}_${id}": Object.entries(PRESETS).flatMap(([of, all]) => Object.keys(all).map((id) => `${of}_${id}`)),
+  "launch_mix_${what}": [...MIX_FUNCTIONS],
+  "launch_note_${move}": ["up", "down", "left", "right"],
+  "launch_layout_${x}": ["scale", "chromatic"],
+  "launch_light_${x}": ["off", ...EFFECTS],
+  "scale_kind_${k}": [...SCALE_KINDS],
+  "list_col_${c}": [...COLUMNS],
+  "list_kind_${kind}": [...EVENT_KINDS],
+  "list_kinds_${kind}": [...EVENT_KINDS],
+  "lane_name_cc${n}": NAMED_LANES.flatMap((id) => (id.startsWith("cc") ? [id.slice(2)] : [])),
   "lower_${id}": [...LOWER_TABS],
   "lower_${tab}": [...LOWER_TABS],
   "lower_about_${tab}": [...LOWER_TABS],
@@ -97,7 +143,7 @@ function benutzt(): string[] {
     if (m[1]) return [m[1]]
     const werte = m[2] ? VORLAGEN[m[2]] : undefined
     if (!werte) throw new Error(`${n}: Schlüssel nicht prüfbar: ${m[0]}`)
-    return werte.map((w) => m[2].replace(/\$\{[^}]+\}/, w))
+    return werte.map((w) => m[2].replace(/\$\{[^}]+\}(_\$\{[^}]+\})?/, w))
   }))
 }
 
@@ -122,6 +168,11 @@ describe("Texte (tonstudio)", () => {
       expect(Object.keys(texte).filter((k) => k.startsWith("startbeat_")).sort()).toEqual(schluessel)
       expect(new Set(schluessel.map((k) => texte[k])).size).toBe(schluessel.length)
     }
+  })
+
+  it("jede Voreinstellung der Seitenkette hat einen Namen, und keiner ist übrig", () => {
+    const schluessel = VORLAGEN["sidechain_preset_${id}"].map((id) => `sidechain_preset_${id}`).sort()
+    for (const texte of [de, en]) expect(Object.keys(texte).filter((k) => k.startsWith("sidechain_preset_")).sort()).toEqual(schluessel)
   })
 
   it("im Start stehen nur die Menü-Texte", () => {

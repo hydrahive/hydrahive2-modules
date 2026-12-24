@@ -9,7 +9,7 @@ import { playIn } from "./playIn"
 const ACCENT = 127
 
 /** Eingabefelder, Menüs und Dialoge haben eigene Tasten. Regler und Häkchen brauchen keine Buchstaben. */
-function isTaken(target: EventTarget | null): boolean {
+export function isTaken(target: EventTarget | null): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
   return target instanceof Element && target.closest("input:not([type=range]):not([type=checkbox]), textarea, select, [contenteditable=true]") !== null
 }

@@ -40,7 +40,7 @@ async function setup(s: Song, clearable = false) {
   ctx = { currentTime: 0, state: "running", baseLatency: 0 }
   heard = []
   const engine = { setTracks: async () => false, noteOn: (_: string, p: number) => heard.push(p), noteOff: () => undefined, event: () => undefined,
-    resetTrack: () => undefined, panic: () => undefined } as unknown as StudioEngine
+    resetTrack: () => undefined, tempo: () => undefined, panic: () => undefined } as unknown as StudioEngine
   t = new Transport(ctx as unknown as BaseAudioContext, engine, {} as AudioNode, null, new MidiOut(ctx as unknown as AudioContext))
   put(s)
   await flush()

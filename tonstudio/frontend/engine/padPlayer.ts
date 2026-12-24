@@ -11,6 +11,8 @@ const LOOP_FADE_S = 0.25
 const FADE_IN_S = 0.001
 /** So lange darf ein Sample nach dem Songende noch klingen */
 const TAIL_S = 10
+/** So lange nach dem Songende ist spätestens alles still */
+export const AFTER_END_S = TAIL_S + LOOP_FADE_S
 /** Stimmen je Spur, danach weicht die älteste */
 export const MAX_VOICES = 32
 /** Glättet Sprünge der Regler */
@@ -131,9 +133,9 @@ export class PadPlayer implements SampleOutput {
     for (const v of this.voices) if (v.trackId === trackId) this.end(v, time, CUT_S)
   }
 
-  /** Songende: Klänge dürfen ausklingen, aber nicht minutenlang. */
-  finish(): void {
-    for (const v of this.voices) this.end(v, this.ctx.currentTime + TAIL_S, LOOP_FADE_S)
+  /** Songende: Klänge dürfen ausklingen, aber nicht minutenlang. Im Render steht `time` schon vorher fest. */
+  finish(time = this.ctx.currentTime): void {
+    for (const v of this.voices) this.end(v, time + TAIL_S, LOOP_FADE_S)
   }
 
   /** Beendet, was nur vorgehört wird: Lange Samples stapeln sich sonst. `only`: nur diese Töne */

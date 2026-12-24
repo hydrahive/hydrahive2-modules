@@ -1,9 +1,11 @@
 // Baut die Zeitachse aus Stücken der alten neu zusammen: Grundlage für Verschieben, Verdoppeln und Löschen von
 // Abschnitten (sections.ts). Alles, was eine Zeit hat, wandert mit. Am Anfang jedes Stücks gelten Tempo, Takt und Akkord,
-// die dort schon galten, und derselbe Stand der Regler (seamState.ts). Nur `automation` wandert nicht mit, ihre Form legt
-// erst Paket J fest.
+// die dort schon galten, und derselbe Stand der Regler (seamState.ts) und derselbe Wert jeder Automations-Kurve
+// (automationMove.ts).
 import { cutTempo, PPQ, tempoClock, type TempoClock } from "../core/time"
 import type { Clip, Part, ScoreText, Section, SignaturePoint, Song, TempoPoint } from "../types"
+import { lastStoredTick, moveAutomation } from "./automationMove"
+import { clipEnd, seamless, sourceAt } from "./clipTime"
 import { EditError } from "./errors"
 import { MAX_TICK, patternsOf, withinLimits, withinLooseLimit } from "./limits"
 import { endOf, freshIds, isMidi, wrap } from "./parts"
@@ -40,7 +42,7 @@ export function rearrange(song: Song, pieces: Piece[]): Song {
   const signature_map = keep(song.signature_map, moveSignatures(song.signature_map, placed))
   const texts = song.score.texts && keep(song.score.texts, moveTexts(song.score.texts, placed))
   const { tracks, patterns } = moveTracks(song, placed, tempoClock(tempo_map))
-  const next = withinLimits({
+  const next = withinLimits(moveAutomation({
     ...song, patterns, tempo_map, signature_map,
     bpm: tempo_map[0].bpm,
     time_signature: `${signature_map[0].num}/${signature_map[0].den}`,
@@ -48,7 +50,7 @@ export function rearrange(song: Song, pieces: Piece[]): Song {
     sections: keep(song.sections, moveSections(song.sections, placed)),
     tracks: keep(song.tracks, tracks),
     score: texts === song.score.texts ? song.score : { ...song.score, texts },
-  })
+  }, placed))
   return (texts?.length ?? 0) > (song.score.texts?.length ?? 0) ? withinLooseLimit(next) : next
 }
 
@@ -65,7 +67,7 @@ function place(pieces: Piece[]): Placed[] {
 }
 
 function lastTick(song: Song): number {
-  let last = 0
+  let last = lastStoredTick(song)
   const see = (tick: number) => { last = Math.max(last, tick) }
   for (const t of song.tracks) if (isMidi(t)) for (const p of t.parts) see(endOf(p))
   for (const s of song.sections) see(s.tick_end)
@@ -288,27 +290,25 @@ function moveParts(song: Song, parts: Part[], placed: Placed[], newId: Namer): P
 
 function moveClips(clips: Clip[], placed: Placed[], newId: Namer): Clip[] {
   const near = (a: number, b: number) => Math.abs(a - b) <= SAME_TIME
-  const endAt = (c: Clip) => c.t_start + c.src_end - c.src_start
   const cut = clips.flatMap((clip) => placed.flatMap((piece) => {
     const from = Math.max(clip.t_start, piece.from)
-    const to = Math.min(endAt(clip), piece.to)
+    const to = Math.min(clipEnd(clip), piece.to)
     if (to - from <= SAME_TIME) return []
     const ownStart = near(from, clip.t_start)
-    const ownEnd = near(to, endAt(clip))
+    const ownEnd = near(to, clipEnd(clip))
     const id = newId(clip, ownStart)
     const t_start = Math.max(0, (ownStart ? clip.t_start : from) - piece.from + piece.at)
     if (id === clip.id && ownEnd && near(t_start, clip.t_start)) return [clip]
     return [{
       ...clip, id, t_start,
-      src_start: ownStart ? clip.src_start : clip.src_start + from - clip.t_start,
-      src_end: ownEnd ? clip.src_end : clip.src_start + to - clip.t_start,
+      src_start: ownStart ? clip.src_start : sourceAt(clip, from),
+      src_end: ownEnd ? clip.src_end : sourceAt(clip, to),
       fade_in: ownStart ? clip.fade_in : 0,
       fade_out: ownEnd ? clip.fade_out : 0,
     }]
   }))
   return heal(cut, (c) => c.t_start, (c) => placed.some((p) => near(p.at, c.t_start)),
-    (a, b) => a.source_rel === b.source_rel && a.gain_db === b.gain_db && a.fade_out === 0 && b.fade_in === 0
-      && near(endAt(a), b.t_start) && near(a.src_end, b.src_start),
+    (a, b) => a.gain_db === b.gain_db && a.fade_out === 0 && b.fade_in === 0 && seamless(a, b),
     (a, b) => ({ ...a, src_end: b.src_end, fade_out: b.fade_out }))
 }
 

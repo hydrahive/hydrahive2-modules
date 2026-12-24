@@ -4,10 +4,13 @@ import type { Loop } from "../../engine/timeline"
 import { recall, remember } from "../memory"
 import { selected } from "../selection"
 import { BlockTool, type Preview } from "./blockTool"
+import { LOADING } from "./clipWaves"
+import type { ClipLook } from "./drawClip"
 import { drawBlocks, drawHead, drawLanes, type Picture } from "./draw"
 import { barBeat, SNAP_MODES, snapCell, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
 import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
+import { RecordingArea } from "./recordingArea"
 import type { Scene } from "./scene"
 import { SectionTool } from "./sectionTool"
 import { StripTool } from "./stripTool"
@@ -34,6 +37,17 @@ export interface TimelineElements {
   barContent: HTMLElement
   /** Abspielstrich im Lineal und in den Zeilen */
   cursors: HTMLElement[]
+  /** Roter Bereich der Mikrofon-Aufnahme */
+  recording: HTMLElement
+}
+
+/** Zeichenfläche unter der Zeitachse mit demselben Ausschnitt und Abspielstrich (Automation) */
+export interface Follower {
+  /** Hier wird gerade gezogen. */
+  readonly active: boolean
+  readonly cursor: HTMLElement | null
+  /** Nach jedem Bild der Zeitachse */
+  paint(colors: Palette): void
 }
 
 /** `paused`: Der Nutzer hat beim Abspielen selbst gerollt. Der nächste Start läuft wieder mit. */
@@ -55,11 +69,14 @@ export class TimelineController {
   readonly sections = new SectionTool(this)
   /** Bedienung der Leisten für Akkorde, Tempo und Takt */
   readonly strips = new StripTool(this)
+  private readonly recording = new RecordingArea()
+  private follower: Follower | null = null
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
   private penOn = false
   private follow: Follow = "on"
   private speak: (bar: number, beat: number) => string = (bar, beat) => `${bar}.${beat}`
   private kindName: Picture["kindName"] = (kind) => kind
+  private look: ClipLook = { wave: () => LOADING, text: () => "", tempo: () => "" }
   private spoken = ""
   private el: TimelineElements | null = null
   private player: TimelinePlayer | null = null
@@ -172,6 +189,15 @@ export class TimelineController {
     this.watch()
   }
 
+  setFollower(follower: Follower | null): void {
+    this.follower = follower
+    this.invalidate()
+  }
+  /** Lage der Zeitachse im Fenster. `null`, solange sie nicht zu sehen ist */
+  place(): { left: number; width: number } | null {
+    return this.el && { left: this.el.box.getBoundingClientRect().left, width: this.el.box.clientWidth }
+  }
+
   /** Beschreibt eine Stelle für Vorleser. */
   setSpeak(speak: (bar: number, beat: number) => string): void {
     this.speak = speak
@@ -182,6 +208,15 @@ export class TimelineController {
     this.kindName = kindName
     this.invalidate()
   }
+
+  /** Wellenformen und ihre Meldungen */
+  setLook(look: ClipLook): void {
+    this.look = look
+    this.still = null
+    this.invalidate()
+  }
+  /** Länge einer Datei in Sekunden, sobald sie geladen ist */
+  durationOf = (source: string): number | undefined => { const w = this.look.wave(source); return w.state === "ready" ? w.wave.duration : undefined }
 
   // --- Ausschnitt ---
 
@@ -354,7 +389,7 @@ export class TimelineController {
     const height = Math.ceil(Math.min(total, window.innerHeight + 2 * MARGIN))
     this.slab = { top: Math.round(Math.min(Math.max(0, top - MARGIN), Math.max(0, total - height))), height }
     const loop = this.drag?.moved ? this.drag.loop : this.player?.loop ?? null
-    const picture = { scene: preview?.scene ?? scene, view, colors, loop, selected: preview?.ids ?? selected(), area: this.blocks.area, kindName: this.kindName }
+    const picture = { scene: preview?.scene ?? scene, view, colors, loop, selected: preview?.ids ?? selected(), area: this.blocks.area, look: this.look, kindName: this.kindName }
     const head = surface(el.head, view.width, HEAD_HEIGHT)
     const marks = this.sections.preview
     if (head) drawHead(head, marks ? { ...picture, scene: { ...scene, sections: [...marks] } } : picture)
@@ -373,6 +408,7 @@ export class TimelineController {
       this.barLeft = el.bar.scrollLeft
     }
     this.placeCursor()
+    this.follower?.paint(colors)
     if (this.blocks.pull()) this.invalidate()
   }
 
@@ -391,7 +427,7 @@ export class TimelineController {
     }
     ctx.clearRect(0, 0, view.width, height)
     ctx.drawImage(still.canvas, 0, 0, view.width, height)
-    drawBlocks(ctx, { scene, view, selected: ids }, top, height, ids)
+    drawBlocks(ctx, { scene, view, selected: ids, look: this.look }, top, height, ids)
   }
 
   /** Beim Abspielen je Bild, sonst gemütlich: Auch die Transportleiste kann im Stand springen. */
@@ -406,7 +442,7 @@ export class TimelineController {
     }
     const run = () => {
       this.playFrame = requestAnimationFrame(run)
-      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active && !this.sections.active && !this.strips.active) {
+      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active && !this.sections.active && !this.strips.active && !this.follower?.active) {
         const next = followView(this.view, this.player.position(), this.scene.end)
         if (next !== this.view) {
           this.view = next
@@ -422,10 +458,12 @@ export class TimelineController {
     const { el, player, scene, view } = this
     if (!el || !scene) return
     const tick = player?.position() ?? 0
-    for (const cursor of el.cursors) {
+    const cursors = this.follower?.cursor ? [...el.cursors, this.follower.cursor] : el.cursors
+    for (const cursor of cursors) {
       cursor.style.visibility = player ? "visible" : "hidden"
       cursor.style.transform = `translateX(${tickToX(view, tick).toFixed(2)}px)`
     }
+    this.recording.place(el.recording, scene, view, tick)
     // Vorleser: im Lauf nicht jede Zählzeit ansagen
     if (player?.state === "playing") return
     const { bar, beat } = barBeat(scene.bars, tick)

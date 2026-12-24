@@ -9,8 +9,9 @@ import type { FrozenSound } from "../engine/freeze"
 import type { Loop, Timeline } from "../engine/timeline"
 import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
-import type { Song } from "../types"
-import { songEnd } from "./facts"
+import { tonstudioApi } from "../api"
+import type { Song, Soundfont } from "../types"
+import { playEnd } from "./facts"
 import { audioTime } from "./midi/clock"
 import { MidiOut } from "./midi/out"
 import { samplesFor } from "./samples"
@@ -64,11 +65,15 @@ export const position = (): number => target ?? session?.transport?.position() ?
 /** Spitzenpegel einer Spur, 0 solange es keinen Motor gibt */
 export const level = (trackId: string): number => session?.transport?.level(trackId) ?? session?.engine?.level(trackId) ?? 0
 
+/** Spitzenpegel einer Gruppe, ohne Angabe der Summe */
+export const busLevel = (group?: string): number => session?.engine?.busLevel(group) ?? 0
+
 /** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
 export function seek(tick: number): void {
   const { song } = useStudio.getState()
   if (!song) return
-  target = Math.min(Math.max(0, tick), songEnd(song))
+  // Das Launchpad spielt hinter dem Songende weiter, dort darf man auch springen.
+  target = Math.min(Math.max(0, tick), openFor.has("pads") ? Infinity : playEnd(song))
   if (usePlayer.getState().state === "stopped" || seekTimer === undefined) jump()
   set({ jumps: usePlayer.getState().jumps + 1 })
 }
@@ -90,23 +95,31 @@ export interface PlayerWatch {
   /** Gleich ist der AudioContext weg, und mit ihm seine Uhr. */
   closing(): void
 }
-let watch: PlayerWatch | null = null
-export const attachWatch = (next: PlayerWatch): void => { watch = next }
+const watches: PlayerWatch[] = []
+/** Gemeldet wird in der Reihenfolge der Anmeldung, das Ende umgekehrt: Wer auf einem anderen aufbaut, braucht ihn dann noch. */
+export const attachWatch = (next: PlayerWatch): void => { watches.push(next) }
 
 /** Was die Aufnahme schon im Song hätte: Es klingt mit, steht aber noch nicht in `useStudio`. Danach `resend` aufrufen. */
 let overlay: ((song: Song) => Song) | null = null
 export const setOverlay = (next: typeof overlay): void => { overlay = next }
-/** Live-Umschalten baut auf dem auf, was die Aufnahme dazulegt. */
+/** Anderer Mix zum Anhören (mixer/mixActions.ts). Der Song in `useStudio` bleibt, wie er ist. Danach `resend` aufrufen. */
+let otherMix: ((song: Song) => Song) | null = null
+export const setOtherMix = (next: typeof otherMix): void => { otherMix = next }
+/** Live-Umschalten baut auf dem auf, was die Aufnahme dazulegt, und auf dem Mix, der gerade zu hören ist. */
 function heardSong(song: Song | null): Song | null {
-  const all = song && overlay ? overlay(song) : song
+  const taken = song && overlay ? overlay(song) : song
+  const all = taken && otherMix ? otherMix(taken) : taken
   return live ? live.song(all) : all
 }
 
+const openFor = new Set<"record" | "pads">()
 let openEnd = false
-/** Die Wiedergabe läuft über das Songende hinaus weiter. */
-export function setOpenEnd(open: boolean): void {
-  openEnd = open
-  session?.transport?.setOpenEnd(open)
+/** Die Wiedergabe läuft über das Songende hinaus weiter, solange es Aufnahme oder Launchpad brauchen. */
+export function setOpenEnd(open: boolean, by: "record" | "pads" = "record"): void {
+  if (open) openFor.add(by)
+  else openFor.delete(by)
+  openEnd = openFor.size > 0
+  session?.transport?.setOpenEnd(openEnd)
 }
 
 /** Gibt dem Transport den offenen Song neu, nachdem sich an Live oder Aufnahme etwas geändert hat. */
@@ -177,7 +190,7 @@ export async function play(): Promise<void> {
     await s.opened
     if (mine !== turn) return
     // Live reicht über das Songende hinaus. Der Song beginnt dort trotzdem von vorn, wie sonst auch.
-    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= songEnd(useStudio.getState().song ?? song)) seek(0)
+    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= playEnd(useStudio.getState().song ?? song)) seek(0)
     await s.transport!.play()
     if (mine === turn) set({ ready: true, loading: false })
   } catch (error) {
@@ -281,7 +294,7 @@ export function close(): void {
 
 /** Gibt Motor und AudioContext frei. Lässt `turn` stehen, damit ein wartendes Play seinen Fehler noch melden kann. */
 function release(): void {
-  if (session) watch?.closing()
+  if (session) for (const watch of [...watches].reverse()) watch.closing()
   const s = session
   session = null
   if (!s) return
@@ -309,7 +322,7 @@ function open(projectId: string): Session {
     })
     const { loop, click } = usePlayer.getState()
     const now = useStudio.getState().song!
-    transport.trace = (line) => { if (session === s) watch?.planned(line, ctx.currentTime) }
+    transport.trace = (line) => { if (session === s) for (const watch of watches) watch.planned(line, ctx.currentTime) }
     transport.setSong(heardSong(now) ?? now)
     transport.setOpenEnd(openEnd)
     transport.setFrozen(frozen)
@@ -326,13 +339,21 @@ function open(projectId: string): Session {
   return s
 }
 
+/**
+ * Klangbänke eines Projekts. Rechnet ein Export noch für das vorige Projekt, fragt er selbst nach: Stellte er die gemeinsame Liste
+ * zurück, wirkten Hochladen und Löschen im Klang-Dialog auf das falsche Projekt.
+ */
+async function banksOf(projectId: string): Promise<Soundfont[]> {
+  const shared = () => { const { projectId: now, banks } = useSounds.getState(); return now === projectId ? banks : null }
+  if (!shared() && useStudio.getState().projectId === projectId) await useSounds.getState().load(projectId)
+  return shared() ?? tonstudioApi.soundfonts(projectId)
+}
+
 /** Eigene Klangbänke brauchen ihre Prüfsumme aus der Liste des Projekts. Fehlt die Bank dort, meldet es das Laden. */
 export function bankLoader(projectId: string): LoadBank {
   return async (id) => {
     if (id === BUILTIN) return loadSoundfont(id)
-    const known = useSounds.getState()
-    if (known.projectId !== projectId || !known.banks) await known.load(projectId)
-    const bank = useSounds.getState().banks?.find((b) => b.id === id)
+    const bank = (await banksOf(projectId)).find((b) => b.id === id)
     return loadSoundfont(id, bank && { projectId, sha256: bank.sha256 })
   }
 }

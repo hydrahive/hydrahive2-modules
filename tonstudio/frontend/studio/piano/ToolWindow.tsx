@@ -1,13 +1,15 @@
 // Fenster der Werkzeugzeile: gemeinsamer Rahmen und Bausteine. Es bleibt offen, damit sich dabei Noten wählen und Werte
 // ausprobieren lassen.
 import { X } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { GRID_KINDS, NOTE_VALUES, type GridChoice, type GridKind, type NoteValue } from "./noteCommands"
 
 const GAP = 8
+/** So viel Höhe soll ein Fenster unter der Transportleiste mindestens haben */
+const MIN_HEIGHT = 340
 export const PICK = "min-w-0 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-1.5 py-0.5 text-xs text-[#e8eef8]"
 
 interface Props {
@@ -26,7 +28,7 @@ interface Props {
 }
 
 /** Beschriftung neben einem Symbol. Auf schmalen Fenstern bräche die Werkzeugzeile sonst um und nähme den Noten Platz. */
-export const WideName = ({ children }: { children: ReactNode }) => <span className="ml-1 hidden min-[1600px]:inline">{children}</span>
+export const WideName = ({ children }: { children: ReactNode }) => <span className="ml-1 hidden min-[1680px]:inline">{children}</span>
 
 /** Knopf samt Fenster */
 export function ToolWindow({ label, hint, icon, named, open, onOpen, title, width, children }: Props) {
@@ -44,18 +46,27 @@ export function ToolWindow({ label, hint, icon, named, open, onOpen, title, widt
   )
 }
 
-/** Schwebendes Fenster über seinem Knopf (`anchor`), ganz oben auf der Seite darunter */
-export function Frame({ label, title, width, anchor, onClose, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; onClose: () => void }) {
+/** Schwebendes Fenster über seinem Knopf (`anchor`), ganz oben auf der Seite darunter. `beside`: daneben und unter der Transportleiste, damit `anchor`, Start und Stopp frei bleiben */
+export function Frame({ label, title, width, anchor, beside = false, onClose, onKey, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; beside?: boolean; onClose: () => void; onKey?: (e: KeyboardEvent) => void }) {
   const { t } = useTranslation("tonstudio")
   const box = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState({ left: 0, top: 0 })
+  const [at, setAt] = useState<{ left: number; top: number; maxHeight?: number }>({ left: 0, top: 0 })
 
   // Über dem Knopf, damit die Noten frei bleiben. Reicht der Platz nicht, rückt das Fenster ins Bild.
   useLayoutEffect(() => {
     const place = () => {
-      const { left, top, bottom } = anchor.current!.getBoundingClientRect()
+      const { left, right, top, bottom } = anchor.current!.getBoundingClientRect()
       const { offsetWidth, offsetHeight } = box.current!
       const fit = (value: number, most: number) => Math.max(GAP, Math.min(value, most - GAP))
+      if (beside) {
+        const next = right + GAP + offsetWidth <= window.innerWidth - GAP ? right + GAP : left - GAP - offsetWidth
+        const bar = document.querySelector("[data-transport]")?.getBoundingClientRect().bottom ?? 0
+        // Auf niedrigen Fenstern bliebe darunter zu wenig übrig, dort zählt der Platz mehr.
+        const from = bar > 0 && window.innerHeight - bar >= MIN_HEIGHT ? bar + GAP : GAP
+        const maxHeight = window.innerHeight - from - GAP
+        const height = Math.min(offsetHeight, maxHeight)
+        return setAt({ left: fit(next, window.innerWidth - offsetWidth), top: Math.max(from, fit(bottom - height, window.innerHeight - height)), maxHeight })
+      }
       setAt({ left: fit(left, window.innerWidth - offsetWidth), top: fit(top < window.innerHeight / 3 ? bottom + GAP : top - offsetHeight - GAP, window.innerHeight - offsetHeight) })
     }
     place()
@@ -63,21 +74,21 @@ export function Frame({ label, title, width, anchor, onClose, children }: Pick<P
     size.observe(box.current!)
     size.observe(document.body)
     return () => size.disconnect()
-  }, [anchor])
+  }, [anchor, beside])
   useEffect(() => box.current!.focus(), [])
 
   return createPortal(
     <div
       ref={box} data-piano-tools role="dialog" aria-label={label} tabIndex={-1} style={{ ...at, width }}
       onKeyDown={(e) => {
-        if (e.key !== "Escape") return
+        if (e.key !== "Escape") return onKey?.(e)
         e.preventDefault()
         e.stopPropagation()           // hebt sonst auch die Auswahl der Noten auf
         onClose()
       }}
-      className="fixed z-40 max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[6px] border border-[rgb(var(--hh-s-rand-hover,70_97_127))] bg-[rgb(var(--hh-s-kopf,31_42_61))] p-3 text-xs text-[#9aa7bc] shadow-xl shadow-black/50 outline-none"
+      className="fixed z-40 scroll-pt-12 max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-[6px] border border-[rgb(var(--hh-s-rand-hover,70_97_127))] bg-[rgb(var(--hh-s-kopf,31_42_61))] p-3 text-xs text-[#9aa7bc] shadow-xl shadow-black/50 outline-none"
     >
-      <div className="mb-2 flex items-center justify-between gap-3">
+      <div className={`mb-2 flex items-center justify-between gap-3 ${beside ? "sticky -top-3 z-10 -mx-3 -mt-3 bg-[rgb(var(--hh-s-kopf,31_42_61))] px-3 pb-1 pt-3" : ""}`}>
         {title}
         <button type="button" aria-label={t("window_close", { name: label })} title={t("window_close", { name: label })} onClick={onClose} className="rounded-[4px] p-0.5 hover:text-[#e8eef8]"><X size={14} aria-hidden /></button>
       </div>

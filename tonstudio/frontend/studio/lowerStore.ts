@@ -2,10 +2,12 @@
 import { create } from "zustand"
 import { recall, remember } from "./memory"
 
-export const LOWER_TABS = ["piano", "beat", "list", "score", "mixer", "produce"] as const
+export const LOWER_TABS = ["piano", "beat", "launch", "list", "score", "mixer", "automation", "produce"] as const
 export type LowerTab = (typeof LOWER_TABS)[number]
-/** Diese gibt es schon, nur sie lassen sich groß zeigen. */
-export const EDITORS: readonly LowerTab[] = ["piano", "beat"]
+/** Editoren für einen Block */
+export const EDITORS: readonly LowerTab[] = ["piano", "beat", "list"]
+/** Diese lassen sich groß zeigen. */
+export const CAN_BE_BIG: readonly LowerTab[] = [...EDITORS, "launch", "mixer", "automation"]
 
 /**
  * `focus`: Der Editor soll beim nächsten Zeichnen den Fokus nehmen. `big`: Er nimmt den Platz der Zeitachse mit, das merkt
@@ -21,7 +23,9 @@ export function showLower(open: boolean): void {
 }
 export function pickLower(tab: LowerTab): void {
   remember("lower-tab", tab)
-  useLower.setState(EDITORS.includes(tab) ? { tab } : { tab, big: false })
+  // Die 64 Pads brauchen Platz: Das Launchpad geht gleich groß auf.
+  if (tab !== useLower.getState().tab || !useLower.getState().open) useLower.setState((s) => ({ big: tab === "launch" || (s.big && s.tab !== "launch" && CAN_BE_BIG.includes(tab)) }))
+  useLower.setState({ tab })
   showLower(true)
 }
 

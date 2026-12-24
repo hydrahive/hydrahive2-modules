@@ -1,7 +1,12 @@
 // Prüft einen Song, der nicht vom Server kommt, sondern aus dem Browser: Er kann alt oder kaputt sein, und die Oberfläche
 // verlässt sich auf seine Form. Bereiche wie in backend/song_model.py und song_model_midi.py, das letzte Wort hat der
 // Server beim Speichern. Bekommt das Format neue Pflichtfelder, gehören sie auch hierher.
+import { isCurves } from "../edit/automationModel"
+import { CLIP_TEMPO } from "../edit/clipTime"
+import { isSidechain } from "../edit/dynamicsModel"
+import { isEffects, isReturns, isShares } from "../edit/effectModel"
 import { MAX_TICK, SLOTS } from "../edit/limits"
+import { isChannelMix, isMaster, isMixes } from "../edit/mixModel"
 import type { Song } from "../types"
 
 type Bag = Record<string, unknown>
@@ -45,6 +50,7 @@ const pattern = (v: unknown) => bag(v) && text(v.name) && (v.kind === "notes" ||
 /** Quelle im Projekt, nie darüber. Andere lehnte der Server beim Speichern ab, der Stand ließe sich dann nicht retten. */
 const source = (v: unknown) => text(v) && v !== "" && !v.startsWith("/") && !v.includes("\0") && !v.split("/").includes("..")
 const clip = (c: Bag) => text(c.id) && source(c.source_rel) && num(c.gain_db, -60, 24)
+  && (c.tempo === undefined || num(c.tempo, ...CLIP_TEMPO))
   && [c.t_start, c.src_start, c.src_end, c.fade_in, c.fade_out].every((n) => num(n, 0, Number.MAX_VALUE))
 
 const part = (p: Bag, patterns: Bag) => text(p.id) && text(p.pattern_id) && Object.hasOwn(patterns, p.pattern_id)
@@ -61,14 +67,19 @@ const pad = (v: unknown) => bag(v) && source(v.source_rel) && num(v.start_s, 0, 
   && num(v.tune, -24, 24) && num(v.gain_db, -60, 24) && num(v.pan, -1, 1) && int(v.choke, 0, 8)
 const pads = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => ROW_NAME.test(name) && pad(x)))
 
+/** Audio-Loops auf den Plätzen einer Audiospur */
+const loop = (v: unknown) => bag(v) && source(v.source_rel) && num(v.start_s, 0, MAX_SAMPLE_TIME) && int(v.bars, 1, 256) && num(v.gain_db, -60, 24)
+  && (v.end_s === null || (num(v.end_s, 0, MAX_SAMPLE_TIME) && (v.end_s as number) > (v.start_s as number)))
+const loops = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => (SLOTS as readonly string[]).includes(name) && loop(x)))
+
 const instrument = (v: unknown) => bag(v) && text(v.soundfont) && int(v.bank, 0, 16383) && midi(v.program)
   && flag(v.drums) && text(v.drum_map)
 
 function track(t: Bag, patterns: Bag): boolean {
   if (!text(t.id) || !text(t.name) || !text(t.role) || !textOrNull(t.color) || !num(t.gain_db, -60, 24) || !num(t.pan, -1, 1)
-    || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !list(t.automation, bag)
-    || (t.group !== undefined && !text(t.group))) return false
-  if (t.kind === "audio") return bags(t.clips, clip)
+    || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !isCurves(t.automation)
+    || (t.group !== undefined && !text(t.group)) || !isEffects(t.effects) || !isShares(t.sends) || !isSidechain(t.sidechain)) return false
+  if (t.kind === "audio") return bags(t.clips, clip) && loops(t.slots)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
     && num(t.delay_ms, -1000, 1000) && (t.frozen === undefined || t.frozen === true) && bags(t.parts, (p) => part(p, patterns))
     && slots(t.slots, patterns) && pads(t.pads)
@@ -79,7 +90,7 @@ const map = (v: unknown, each: (x: Bag) => boolean) => bags(v, (x) => tick(x.tic
   && (v as { tick: number }[])[0]?.tick === 0
   && (v as { tick: number }[]).every((x, i, all) => i === 0 || x.tick > all[i - 1].tick)
 
-const group = (g: Bag) => text(g.id) && text(g.name) && textOrNull(g.color) && flag(g.mute) && flag(g.solo)
+const group = (g: Bag) => text(g.id) && text(g.name) && textOrNull(g.color) && flag(g.mute) && flag(g.solo) && isChannelMix(g)
 
 /** Jede Gruppe einer Spur gibt es genau einmal, und ihre Spuren stehen beieinander. */
 function grouped(tracks: Bag[], groups: unknown): boolean {
@@ -102,6 +113,6 @@ export function isSong(v: unknown): v is Song {
     && bags(v.sections, section)
     && bag(patterns) && Object.values(patterns).every(pattern)
     && bags(v.tracks, (t) => track(t, patterns)) && grouped(v.tracks as Bag[], v.groups)
-    && bag(master) && num(master.gain_db, -60, 24) && num(master.loudness_lufs, -40, 0)
+    && isMaster(master) && isReturns(v.returns) && isMixes(v.mixes)
     && bag(lyrics) && bag(score) && [score.copyright, score.file_name].every((x) => x === undefined || longText(x))
 }

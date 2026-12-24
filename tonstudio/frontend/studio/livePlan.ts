@@ -5,8 +5,11 @@ import { LOOKAHEAD_S } from "../engine/scheduler"
 import { MIN_LOOP_S, type Loop } from "../engine/timeline"
 import type { SlotName, Song } from "../types"
 
+/** Die Spur schweigt. */
+export const STOP = "stop"
 /** Platz, `null`: die Blöcke der Spur */
-export type LiveSlot = SlotName | null
+export type LiveSlot = SlotName | typeof STOP | null
+export const isPlace = (slot: LiveSlot | undefined): slot is SlotName => slot !== undefined && slot !== null && slot !== STOP
 
 /** Ab `from` spielt `slot`, das Pattern beginnt dort mit Schritt 1. */
 export interface LiveSegment {
@@ -37,7 +40,7 @@ const GUARD_S = LOOKAHEAD_S + 0.1
 /** So lange vor dem Loop-Sprung wird umgelegt */
 const CUT_S = 0.5
 
-const secondsTo = ({ song, tick }: LivePlace, to: number): number => {
+export const secondsTo = ({ song, tick }: LivePlace, to: number): number => {
   const clock = tempoClock(song.tempo_map)
   return clock.toSeconds(to) - clock.toSeconds(tick)
 }
@@ -57,10 +60,12 @@ export const activeLoop = (at: LivePlace): Loop | null =>
   at.loop && at.tick < at.loop.to && secondsTo({ ...at, tick: at.loop.from }, at.loop.to) >= MIN_LOOP_S ? at.loop : null
 
 const lastOf = (plan: LivePlan): LiveSegment => plan.segments[plan.segments.length - 1]
-const START: LivePlan = { segments: [{ from: 0, slot: null }] }
+/** Die Spur spielt den Song. */
+export const START: LivePlan = { segments: [{ from: 0, slot: null }] }
 
+export const segmentAt = (plan: LivePlan, tick: number): LiveSegment => plan.segments.findLast((s) => s.from <= tick) ?? plan.segments[0]
 /** Was gerade klingt */
-export const nowOf = (plan: LivePlan, tick: number): LiveSlot => (plan.segments.findLast((s) => s.from <= tick) ?? plan.segments[0]).slot
+export const nowOf = (plan: LivePlan, tick: number): LiveSlot => segmentAt(plan, tick).slot
 /** Was als Nächstes kommt, `undefined`: nichts wartet */
 export function nextOf(plan: LivePlan, tick: number): LiveSlot | undefined {
   if (plan.wish !== undefined) return plan.wish
@@ -71,6 +76,10 @@ export const goalOf = (plan: LivePlan): LiveSlot => (plan.wish !== undefined ? p
 export const afterJump = (plan: LivePlan): LiveSlot => (plan.jump !== undefined ? plan.jump : lastOf(plan).slot)
 /** Die Spur spielt wieder ihre Blöcke, und nichts wartet. */
 export const isOver = (plan: LivePlan, tick: number): boolean => goalOf(plan) === null && nowOf(plan, tick) === null && nextOf(plan, tick) === undefined
+
+/** Der Teil, der noch zählt: das laufende Segment und was danach kommt */
+export const upcoming = (plan: LivePlan, tick: number): LiveSlot[] =>
+  [...plan.segments.slice(Math.max(0, plan.segments.findLastIndex((s) => s.from <= tick))).map((s) => s.slot), ...[plan.jump, plan.wish].filter((s) => s !== undefined)]
 
 /** Im Stillstand oder nach einem Sprung: gilt sofort, gezählt ab dem Taktstrich davor. */
 export const planAt = ({ song, tick }: LivePlace, slot: LiveSlot): LivePlan => ({ segments: [{ from: barAt(song.signature_map, tick).start, slot }] })
@@ -88,6 +97,19 @@ export function choose(plan: LivePlan = START, slot: LiveSlot, at: LivePlace): L
   let next = barAt(at.song.signature_map, at.tick).next
   while (secondsTo(at, next) < GUARD_S) ({ next } = barAt(at.song.signature_map, next))
   return loop && next >= loop.to ? { ...base, jump: slot } : { segments: [...base.segments, { from: next, slot }] }
+}
+
+/** Sekunden bis zur nächsten Umschaltstelle: So lange dauert es, bis gilt, was `choose` jetzt einträgt. */
+export function secondsToSwitch(at: LivePlace): number {
+  const loop = activeLoop(at)
+  const left = loop ? secondsTo(at, loop.to) : Infinity
+  if (loop && left < GUARD_S) {
+    const again = { ...at, tick: loop.from }
+    return left + (secondsTo(again, loop.to) < GUARD_S ? secondsTo(again, loop.to) : secondsToSwitch(again))
+  }
+  let next = barAt(at.song.signature_map, at.tick).next
+  while (secondsTo(at, next) < GUARD_S) ({ next } = barAt(at.song.signature_map, next))
+  return Math.min(left, secondsTo(at, next))
 }
 
 /** Fällig kurz vor dem Loop-Sprung, wenn danach etwas anderes liegen muss als jetzt. Sonst kommt derselbe Plan zurück. */

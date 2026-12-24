@@ -21,7 +21,7 @@ vi.mock("../../engine/engine", () => ({
   createEngine: async () => {
     await h.gate
     return {
-      setTracks: async () => false, resetTrack() {}, panic() {}, level: () => 0, input: () => ({}), dispose: async () => undefined,
+      setTracks: async () => false, resetTrack() {}, tempo() {}, panic() {}, level: () => 0, input: () => ({}), dispose: async () => undefined,
       event: (id: string, e: unknown, time: number) => h.events.push([id, e, time]),
       noteOn: (id: string, pitch: number, _v: number, time: number) => h.notes.push([id, pitch, time, true]),
       noteOff: (id: string, pitch: number, time: number) => h.notes.push([id, pitch, time, false]),

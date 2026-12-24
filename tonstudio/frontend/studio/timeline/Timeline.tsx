@@ -1,11 +1,13 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { Song } from "../../types"
-import { getClip } from "../clipboard"
+import { getAudio, getClip } from "../clipboard"
 import { useFolds } from "../folds"
 import { byMenuKey } from "../menuKey"
 import { selected, useSelection } from "../selection"
+import { useStudio } from "../store"
 import { BlockMenu, type MenuPlace } from "./BlockMenu"
+import { clipSources, clipWave, loadWaves, watchWaves } from "./clipWaves"
 import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./controller"
 import { barBeat } from "./grid"
 import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
@@ -24,6 +26,7 @@ interface Props {
 const samePlayer = (a: TimelinePlayer | null, b: TimelinePlayer | null) => a === b || (a !== null && b !== null
   && a.state === b.state && a.loop === b.loop && a.position === b.position && a.seek === b.seek && a.setLoop === b.setLoop)
 
+const percent = (tempo: number, language: string) => `${(tempo * 100).toLocaleString(language, { maximumFractionDigits: 1 })} %`
 /** Ein Finger, der weniger weit wandert, tippt. */
 const TAP_PX = 8
 const held = (e: PointerEvent) => ({ ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey })
@@ -32,7 +35,7 @@ const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-
 
 /** Zeitachse: Taktlineal, Abschnitte und Blöcke. Regler, Titel und Klänge zeichnen hier nichts neu. */
 export const Timeline = memo(function Timeline({ song, controller, player }: Props) {
-  const { t } = useTranslation("tonstudio")
+  const { t, i18n } = useTranslation("tonstudio")
   const folds = useFolds((s) => s.ids)
   const scene = useMemo(() => buildScene(song, folds), [song, folds])
   const root = useRef<HTMLDivElement>(null)
@@ -45,6 +48,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   const headCursor = useRef<HTMLDivElement>(null)
   const laneCursor = useRef<HTMLDivElement>(null)
   const stripCursor = useRef<HTMLDivElement>(null)
+  const recording = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; from: number } | null>(null)
   const { blocks } = controller
   const [menu, setMenu] = useState<MenuPlace | null>(null)
@@ -56,10 +60,20 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   useEffect(() => controller.setScene(scene), [controller, scene])
   useEffect(() => useSelection.subscribe(() => controller.invalidate()), [controller])
   useBlockKeys(controller)
+  const projectId = useStudio((s) => s.projectId)
+  const sources = useMemo(() => clipSources(song), [song])
+  // Nach dem Start der Wiedergabe noch einmal: Sie versucht fehlende Dateien neu.
+  const playing = player?.state
+  useEffect(() => loadWaves(projectId, sources), [projectId, sources, playing])
+  useEffect(() => {
+    const show = () => controller.setLook({ wave: clipWave, text: (state) => t(`clip_wave_${state}`), tempo: (tempo) => percent(tempo, i18n.language) })
+    show()
+    return watchWaves(show)
+  }, [controller, t, i18n.language])
   useEffect(() => controller.setPlayer(player), [controller, player])
   useEffect(() => controller.attach({
     head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,
-    bar: bar.current!, barContent: barContent.current!, cursors: [headCursor.current!, laneCursor.current!, stripCursor.current!],
+    bar: bar.current!, barContent: barContent.current!, cursors: [headCursor.current!, laneCursor.current!, stripCursor.current!], recording: recording.current!,
   }), [controller])
   useEffect(() => controller.setSpeak((b, beat) => t("timeline_at", { bar: b, beat })), [controller, t])
 
@@ -90,7 +104,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
     // Menü-Taste oder Umschalt+F10: Es gibt keine Stelle, es gilt die Auswahl
     const byKey = byMenuKey(e)
     if (!byKey) blocks.pick(e.clientX - r.left, e.clientY - r.top)
-    if (selected().size === 0 && !getClip()) return
+    if (selected().size === 0 && !getClip() && getAudio().length === 0) return
     e.preventDefault()
     setMenu({ x: byKey ? r.left + 20 : e.clientX, y: byKey ? Math.max(0, r.top) + 20 : e.clientY, tick: controller.splitTick() })
   }
@@ -178,6 +192,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
         onContextMenu={openMenu}
       >
         <canvas ref={lanes} role="img" aria-label={names ? `${about} ${t("timeline_sections", { names })}` : about} className="absolute left-0 top-0 block" />
+        <div ref={recording} data-recording-area aria-hidden className="pointer-events-none absolute rounded-[3px] border border-rose-400 bg-rose-500/35" style={{ visibility: "hidden" }} />
         <div ref={laneCursor} aria-hidden className={line} style={{ visibility: "hidden" }}>
           <div className="absolute -left-px h-full w-0.5 bg-white/80" />
         </div>

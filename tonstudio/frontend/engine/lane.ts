@@ -1,6 +1,7 @@
 // Eine Spur im Ablaufplaner: weiß, was als Nächstes zu senden ist und welche Tasten gerade gedrückt sind.
 import { firstAt, stateAt } from "../core/chase"
 import type { FlatEvent, TrackEvents } from "../core/flatten"
+import { sameState } from "../core/sameState"
 import type { TempoClock } from "../core/time"
 import type { MidiEvent } from "../types"
 import { convert, secondIn, type Timeline } from "./timeline"
@@ -139,9 +140,8 @@ export class Lane {
   }
 
   private restateIfChanged(before: MidiEvent[], after: MidiEvent[]): void {
-    const values = (state: MidiEvent[]) => JSON.stringify(state.map(([, ...rest]) => rest))
     // Unnötiges Zurücksetzen würde ein gehaltenes Pedal lösen
-    if (values(before) !== values(after)) this.restate(after)
+    if (!sameState(before, after)) this.restate(after)
   }
 
   private restate(state: MidiEvent[]): void {

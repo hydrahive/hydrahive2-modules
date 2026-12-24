@@ -1,6 +1,10 @@
-// Klangmotor: verteilt Spuren auf Synth-Instanzen und führt jede über ihren eigenen Kanalzug zur Summe.
+// Klangmotor: verteilt Spuren auf Synth-Instanzen und führt jede über ihren eigenen Kanalzug in ihre Gruppe und die Summe.
 import type { FlatEvent, TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
+import type { SendName } from "../edit/effectModel"
+import type { AutomationOwner } from "../edit/automation"
+import type { Channel } from "../edit/effects"
+import { Buses, NEUTRAL, type MixSettings } from "./buses"
 import { assignChannels, type ChannelSlot } from "./channelMap"
 import { EngineError } from "./errors"
 import { SynthInstance } from "./instance"
@@ -35,6 +39,7 @@ interface Voice {
 
 class Engine implements StudioEngine {
   readonly output: GainNode
+  private readonly buses: Buses
   private readonly ctx: AudioContext
   private readonly library: { lib: SpessaLib; core: SpessaCore }
   private readonly loadBank: LoadBank
@@ -45,7 +50,7 @@ class Engine implements StudioEngine {
   /** Zuletzt gewünschter Stand. Überholte Aufrufe werden übersprungen. */
   private latest: EngineTrack[] = []
   /** Mischung des neuesten Aufrufs. Ein älterer, der noch auf eine Klangbank wartet, darf sie nicht zurücknehmen. */
-  private mix = new Map<string, StripSettings>()
+  private mix = new Map<string, StripSettings & Pick<EngineTrack, "group" | "sends">>()
   /** Was die Spuren spielen, soweit bekannt */
   private events = new Map<string, readonly FlatEvent[]>()
   private disposed = false
@@ -58,21 +63,25 @@ class Engine implements StudioEngine {
     this.loadBank = loadBank
     this.output = new GainNode(ctx)
     this.output.connect(ctx.destination)
+    this.buses = new Buses(ctx, this.output)
     this.aborted = new Promise<never>((_, reject) => { this.abort = reject })
     this.aborted.catch(() => undefined)
   }
 
-  setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[]): Promise<boolean> {
+  setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[], mix: MixSettings = NEUTRAL): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false)
     this.latest = tracks
     if (events) this.events = new Map(events.map((t) => [t.trackId, t.events]))
     // Sofort: Löschen, Stumm, Solo und Lautstärke warten nicht auf eine Klangbank.
-    const audible = audibleIds(tracks, undefined)
-    this.mix = new Map(tracks.map((t) => [t.id, { gainDb: t.gainDb, pan: t.pan, audible: audible.has(t.id) }]))
+    this.buses.set(mix)
+    const audible = audibleIds(tracks.map(({ group: _, ...t }) => t), undefined)
+    this.mix = new Map(tracks.map((t) => [t.id, { gainDb: t.gainDb, pan: t.pan, audible: audible.has(t.id), group: t.group, effects: t.effects, sends: t.sends }]))
     for (const [id, voice] of [...this.voices]) {
       const settings = this.mix.get(id)
-      if (settings) voice.strip.set(settings)
-      else this.remove(id)
+      if (!settings) { this.remove(id); continue }
+      voice.strip.set(settings)
+      voice.strip.route(this.buses.input(settings.group))
+      voice.strip.send(settings.sends, this.buses.send, false, this.buses.gainDb(settings.group))
     }
     const run = this.queue.then(() => this.apply(tracks))
     this.queue = run.catch(() => undefined)
@@ -120,7 +129,8 @@ class Engine implements StudioEngine {
       switched = synth.setInstrument(slot.channel, t) || switched
       let voice = this.voices.get(t.id)
       if (!voice) {
-        voice = { slot, synth, strip: new Strip(this.ctx, this.output, settings) }
+        voice = { slot, synth, strip: new Strip(this.ctx, this.buses.input(settings.group), settings) }
+        voice.strip.send(settings.sends, this.buses.send, true, this.buses.gainDb(settings.group))
         synth.connect(slot.channel, voice.strip.input)
       }
       voice.slot = slot
@@ -169,6 +179,34 @@ class Engine implements StudioEngine {
     return this.voices.get(trackId)?.strip.input ?? null
   }
 
+  bus(group?: string): AudioNode {
+    return this.buses.input(group)
+  }
+
+  send(name: SendName): AudioNode {
+    return this.buses.send(name)
+  }
+
+  strip(owner: AutomationOwner): Strip | null {
+    return owner.kind === "track" ? this.voices.get(owner.id)?.strip ?? null : this.buses.strip(owner.kind === "group" ? owner.id : undefined)
+  }
+
+  duck({ kind, id }: Channel): AudioParam | null {
+    return kind === "group" ? this.buses.duck(id) : this.voices.get(id)?.strip.duck ?? null
+  }
+
+  tempo(quarter: number, at?: number): void {
+    this.buses.tempo(quarter, at)
+  }
+
+  busLevel(group?: string): number {
+    return this.buses.level(group)
+  }
+
+  reduction(): number {
+    return this.buses.reduction
+  }
+
   noteOn(trackId: string, pitch: number, velocity: number, time = 0): void {
     const v = this.voices.get(trackId)
     v?.synth.noteOn(v.slot.channel, pitch, velocity, time)
@@ -195,6 +233,7 @@ class Engine implements StudioEngine {
 
   panic(): void {
     for (const synth of this.synths.values()) synth.silenceAll()
+    this.buses.hush()
   }
 
   async dispose(): Promise<void> {
@@ -207,6 +246,7 @@ class Engine implements StudioEngine {
     for (const v of this.voices.values()) v.strip.dispose()
     this.voices.clear()
     this.synths.clear()
+    this.buses.dispose()
     this.output.disconnect()
   }
 }

@@ -1,5 +1,6 @@
 // Ordnung der Gruppen in der Spurliste: Spuren einer Gruppe stehen immer beieinander, Gruppen ohne Spur gibt es nicht.
 import type { Song, Track, TrackGroup } from "../types"
+import { tidyMixes } from "./mixUpkeep"
 
 /** Dieselbe Spur in einer anderen Gruppe, ohne Angabe in keiner. Dann fehlt das Feld. */
 export function inGroup(track: Track, group: string | undefined): Track {
@@ -8,13 +9,13 @@ export function inGroup(track: Track, group: string | undefined): Track {
   return (group === undefined ? rest : { ...rest, group }) as Track
 }
 
-/** Neue Spuren und Gruppen. Leere Gruppen fallen weg, ohne Gruppen fehlt das Feld. */
+/** Neue Spuren und Gruppen. Leere Gruppen fallen weg, ohne Gruppen fehlt das Feld. Was wegfällt, vergessen auch die Mix-Stände. */
 export function withTracks(song: Song, tracks: Track[], groups: readonly TrackGroup[] = song.groups ?? []): Song {
   const used = new Set(tracks.map((t) => t.group))
   const kept = groups.filter((g) => used.has(g.id))
   const { groups: old, ...rest } = song
-  if (kept.length === 0) return { ...rest, tracks }
-  return { ...rest, tracks, groups: kept.length === old?.length && kept.every((g, i) => g === old[i]) ? old : kept }
+  if (kept.length === 0) return tidyMixes({ ...rest, tracks })
+  return tidyMixes({ ...rest, tracks, groups: kept.length === old?.length && kept.every((g, i) => g === old[i]) ? old : kept })
 }
 
 /** Nächster Platz ab `index`, an dem eine Gruppe nicht zerrissen wird */

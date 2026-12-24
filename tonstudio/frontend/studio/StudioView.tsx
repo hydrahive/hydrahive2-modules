@@ -18,6 +18,7 @@ import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
 import { KeysPanel } from "./record/KeysPanel"
 import { useKeys } from "./record/keysModel"
+import { MicNotice } from "./record/MicNotice"
 import { useInputTrack } from "./record/RecordGroup"
 import { SectionFlow } from "./SectionFlow"
 import { SongFacts } from "./SongFacts"
@@ -69,6 +70,10 @@ export function StudioView(props: StudioProps) {
   const lower = useLower((s) => s.open)
   const keys = useKeys((s) => s.open)
   const big = useLower((s) => s.open && s.big) && wide
+  /** Das große Launchpad braucht die Höhe für seine 64 Pads. */
+  const pads = useLower((s) => s.tab === "launch") && big
+  /** Die Kurven hängen an der Zeitachse: Groß lässt sie stehen, auf niedrigen Fenstern nur Lineal und Leisten. */
+  const curves = useLower((s) => s.tab === "automation") && big
   // Gehört dem Song und nicht der Zeitachse: Macht der Editor sich groß, bleiben Zoom und Stelle erhalten.
   const timeline = useMemo(() => ({ songId: song?.id, controller: new TimelineController() }), [song?.id])
   const failed = (e: unknown) => setError(failureText(e, i18n.language, t("offline")))
@@ -154,19 +159,20 @@ export function StudioView(props: StudioProps) {
     >
       <StudioHeader {...props} busy={busy} onSong={openSong} onFile={openFile} onSave={() => save()} />
       <ImportStatus />
+      <MicNotice />
       {error && <p role="alert" className="rounded-[4px] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
       {song ? (
         <>
           <TransportBar song={song} />
-          <SongFacts key={`facts-${song.id}`} song={song} />
-          <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
-          {!big && (
-            <div key={song.id} className={`flex gap-[10px] ${!wide ? "shrink-0" : lower || keys ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
+          {!pads && !curves && <SongFacts key={`facts-${song.id}`} song={song} />}
+          {!pads && !curves && <SectionFlow key={`flow-${song.id}`} sections={song.sections} />}
+          {(!big || curves) && (
+            <div key={song.id} className={`flex gap-[10px] ${curves ? "h-[180px] shrink-0 [@media(min-height:850px)]:h-[250px]" : !wide ? "shrink-0" : lower || keys ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
               <Arrange song={song} controller={timeline.controller} onSave={save} player={player} />
               {wide && <Inspector song={song} />}
             </div>
           )}
-          <LowerPanel />
+          <LowerPanel controller={timeline.controller} />
           <Keys song={song} />
         </>
       ) : (

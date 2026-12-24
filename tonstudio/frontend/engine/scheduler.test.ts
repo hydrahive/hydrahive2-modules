@@ -115,3 +115,13 @@ describe("Ablaufplaner", () => {
     expect(s.log).toEqual([["cc", 30, 0.62]])
   })
 })
+
+it("Geänderter Parameter im Lauf: Der neue Wert wird gesendet, unveränderte lassen alles in Ruhe", () => {
+  const rpn = (...values: number[]): FlatEvent[] => values.flatMap((v, nr) => [[101, 0], [100, nr], [6, v]].map(([c, x]): FlatEvent => ({ time: 0, type: "event", event: [0, "cc", c, x] })))
+  const s = setup()
+  s.scheduler.play(song([lane([...rpn(5, 5, 7), ...note(0, 60, 4)])]))
+  s.runTo(0.5); s.log.length = 0
+  s.scheduler.update(song([lane([...rpn(5, 5, 7), ...note(0, 60, 4)])]), false); expect(s.log).toEqual([])
+  s.scheduler.update(song([lane([...rpn(7, 5, 7), ...note(0, 60, 4)])]), false)
+  expect(s.log.map((e) => [e[0], e[1]])).toEqual([["reset", 0], ...[0, 0, 7, 0, 1, 5, 0, 2, 7].map((v) => ["cc", v])])
+})

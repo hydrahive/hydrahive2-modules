@@ -1,8 +1,8 @@
 {
   "id": "tonstudio",
   "name": "Tonstudio",
-  "version": "0.10.0",
-  "description": "MIDI-Songs öffnen, mit eingebauten oder eigenen Klangbänken abspielen, umbauen (Spuren, Blöcke, Songablauf, Akkorde, Tempo) und wieder sichern. Noten in der Pianorolle schreiben, Schlagzeug im Beatcomputer bauen, auch mit eigenen Samples. Einspielen mit Klaviatur, PC-Tastatur oder MIDI-Keyboard. Unter „Produzieren“ macht Lyria 4 aus dem eigenen Song eine fertige Aufnahme. Dazu Musik-Clips mit KI erzeugen (Lyria über OpenRouter), eigene Audiodateien hochladen und Songs verwalten, je Projekt.",
+  "version": "0.23.0",
+  "description": "MIDI-Songs öffnen, mit eingebauten oder eigenen Klangbänken abspielen, umbauen (Spuren, Blöcke, Songablauf, Akkorde, Tempo) und wieder sichern. Noten in der Pianorolle schreiben, Schlagzeug im Beatcomputer bauen, auch mit eigenen Samples. Einspielen mit Klaviatur, PC-Tastatur oder MIDI-Keyboard. Auf dem Launchpad mit 64 Pads Patterns und Audio-Loops im Takt starten, Töne spielen, mischen und den Auftritt in den Song mitschneiden. Unter „Produzieren“ macht Lyria 4 aus dem eigenen Song eine fertige Aufnahme. Dazu Musik-Clips mit KI erzeugen (Lyria über OpenRouter), eigene Audiodateien hochladen und Songs verwalten, je Projekt.",
   "icon": "AudioLines",
   "nav_group": "working",
   "permissions": [],

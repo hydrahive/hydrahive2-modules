@@ -48,7 +48,7 @@ class Param {
   setValueAtTime(v: number) { this.value = v }
   linearRampToValueAtTime(v: number) { this.value = v }
 }
-/** Alle angelegten Lautstärke-Knoten: erst der Ausgang des Motors, dann je Spur Lautstärke und Stumm/Solo. */
+/** Alle angelegten Lautstärke-Knoten: erst der Ausgang, dann je Kanalzug (Summe, Spuren) Lautstärke, Anfang und Ende der Effekte, Stumm/Solo und Verbindung. */
 let gains: Node[] = []
 class Node {
   gain: Param
@@ -86,7 +86,7 @@ describe("Motor, während eine Klangbank lädt", () => {
     const langsam = new Promise<ArrayBuffer>((r) => { fertig = r })
     const e = await motor((id) => (id === "neu" ? langsam : Promise.resolve(new ArrayBuffer(8))))
     await e.setTracks([track("a")])
-    const [, laut, offen] = gains
+    const [laut, offen] = [gains[8], gains[13]]
     const erster = e.setTracks([track("a"), track("b", { soundfont: "neu" })])
     await kurz()
     const zweiter = e.setTracks([track("a", { mute: true, gainDb: -60 }), track("b", { soundfont: "neu", mute: true })])
@@ -94,7 +94,7 @@ describe("Motor, während eine Klangbank lädt", () => {
     fertig(new ArrayBuffer(8))
     await erster
     expect([laut.gain.value, offen.gain.value]).toEqual([0, 0])
-    expect(gains[4].gain.value, "b entsteht schon stumm").toBe(0)
+    expect(gains[20].gain.value, "b entsteht schon stumm").toBe(0)
     await zweiter
   })
 
@@ -108,7 +108,7 @@ describe("Motor, während eine Klangbank lädt", () => {
     beide.push(e.setTracks([track("a")]))
     fertig(new ArrayBuffer(8))
     await Promise.all(beide)
-    expect(gains).toHaveLength(3)
+    expect(gains).toHaveLength(15)
   })
 
   it("dispose wartet nicht auf den Download und lädt nichts nach", async () => {

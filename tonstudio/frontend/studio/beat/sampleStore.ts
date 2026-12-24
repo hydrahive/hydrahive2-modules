@@ -1,10 +1,9 @@
-// Bibliothek des Projekts für die Samples im Beatcomputer: Liste, Hochladen und die Meldung, wenn es schiefgeht.
+// Bibliothek des Projekts für Samples im Beatcomputer und Loops auf dem Launchpad: Liste, Hochladen und die Meldung, wenn es schiefgeht.
 import { create } from "zustand"
 import { tonstudioApi } from "../../api"
 import { MAX_SAMPLE_BYTES } from "../../engine/samples"
 import type { LibraryItem } from "../../types"
 import { useStudio } from "../store"
-import { putSample } from "./sampleActions"
 
 /** Größere spielt der Klangmotor nicht, und ab 64 MB bricht der Webserver ohne verständliche Meldung ab. */
 export const MAX_SAMPLE_MB = MAX_SAMPLE_BYTES / 1024 / 1024
@@ -25,8 +24,8 @@ interface SampleState {
   failed: UploadFailure | null
   /** Holt die Liste neu. Fehler stehen in `error`. */
   load(projectId: string): Promise<void>
-  /** Lädt eine Datei hoch und legt sie auf die Zeile, die beim Start gewählt war. */
-  upload(file: File, trackId: string, pitch: number): Promise<void>
+  /** Lädt eine Datei hoch und gibt sie an `put`, sofern dann noch derselbe Song offen ist. */
+  upload(file: File, put: (item: LibraryItem) => void): Promise<void>
 }
 
 export const useSamples = create<SampleState>()((set, get) => ({
@@ -52,7 +51,7 @@ export const useSamples = create<SampleState>()((set, get) => ({
     }
   },
 
-  async upload(file, trackId, pitch) {
+  async upload(file, put) {
     const { projectId, song } = useStudio.getState()
     if (!song || get().busy) return
     if (file.size > MAX_SAMPLE_MB * 1024 * 1024) return set({ failed: { name: file.name, error: null } })
@@ -67,7 +66,7 @@ export const useSamples = create<SampleState>()((set, get) => ({
       }
       // Inzwischen ein anderer Song: Die Datei liegt in der Bibliothek, dieselbe Spur-ID meint aber eine andere Spur.
       const now = useStudio.getState()
-      if (now.projectId === projectId && now.song?.id === song.id) putSample(trackId, pitch, item.source_rel)
+      if (now.projectId === projectId && now.song?.id === song.id) put(item)
     } catch (error) {
       const tooBig = (error as { status?: number }).status === 413
       set({ failed: { name: file.name, error: tooBig ? null : error } })

@@ -33,45 +33,50 @@ def _nummern(song_dir) -> list[int]:
     return sorted(int(p.stem) for p in (song_dir / "versions").glob("*.json") if p.stem.isdigit())
 
 
+@pytest.fixture
+def lied(tmp_path):
+    return tmp_path / "tonstudio" / "songs" / ("a" * 32)
+
+
 # ── Ausdünnen ──────────────────────────────────────────────────────────────────
 
-def test_120_staende_ueber_5_tage(tmp_path):
+def test_120_staende_ueber_5_tage(lied):
     from backend.versions import prune
-    _staende(tmp_path, 120, 5)                     # Tag 1: 1–24, Tag 2: 25–48, Tag 3: 49–72, Tag 4: 73–96 …
-    prune(tmp_path)
-    assert _nummern(tmp_path) == [24, 48, *range(71, 121)]
-    prune(tmp_path)
-    assert _nummern(tmp_path) == [24, 48, *range(71, 121)], "zweimal ausdünnen ändert nichts mehr"
+    _staende(lied, 120, 5)                     # Tag 1: 1–24, Tag 2: 25–48, Tag 3: 49–72, Tag 4: 73–96 …
+    prune(lied)
+    assert _nummern(lied) == [24, 48, *range(71, 121)]
+    prune(lied)
+    assert _nummern(lied) == [24, 48, *range(71, 121)], "zweimal ausdünnen ändert nichts mehr"
 
 
-def test_genau_50_staende_bleiben_alle(tmp_path):
+def test_genau_50_staende_bleiben_alle(lied):
     from backend.versions import prune
-    _staende(tmp_path, 50, 1)
-    prune(tmp_path)
-    assert _nummern(tmp_path) == list(range(1, 51))
+    _staende(lied, 50, 1)
+    prune(lied)
+    assert _nummern(lied) == list(range(1, 51))
 
 
-def test_benannter_und_v1_stand_ueberleben(tmp_path):
+def test_benannter_und_v1_stand_ueberleben(lied):
     from backend.versions import prune, set_label
-    _staende(tmp_path, 120, 5, v1=(1, 2, 30))
-    set_label(tmp_path, 10, "Vor dem Umbau")
-    prune(tmp_path)
-    assert _nummern(tmp_path) == [1, 2, 10, 24, 30, 48, *range(71, 121)]
-    set_label(tmp_path, 10, "")
-    prune(tmp_path)
-    assert 10 not in _nummern(tmp_path), "Name entfernt → normale Regel"
+    _staende(lied, 120, 5, v1=(1, 2, 30))
+    set_label(lied, 10, "Vor dem Umbau")
+    prune(lied)
+    assert _nummern(lied) == [1, 2, 10, 24, 30, 48, *range(71, 121)]
+    set_label(lied, 10, "")
+    prune(lied)
+    assert 10 not in _nummern(lied), "Name entfernt → normale Regel"
 
 
-def test_unlesbare_staende_und_kaputte_namensliste_loeschen_nichts(tmp_path):
+def test_unlesbare_staende_und_kaputte_namensliste_loeschen_nichts(lied):
     from backend.versions import prune
-    _staende(tmp_path, 60, 1)
-    (tmp_path / "versions" / "3.json").write_text("{kaputt")
-    prune(tmp_path)
-    assert _nummern(tmp_path) == [3, *range(11, 61)]
-    _staende(tmp_path, 60, 1)
-    (tmp_path / "versions" / "labels.json").write_text("{kaputt")
-    prune(tmp_path)
-    assert _nummern(tmp_path) == list(range(1, 61)), "ohne lesbare Namen wird nichts gelöscht"
+    _staende(lied, 60, 1)
+    (lied / "versions" / "3.json").write_text("{kaputt")
+    prune(lied)
+    assert _nummern(lied) == [3, *range(11, 61)]
+    _staende(lied, 60, 1)
+    (lied / "versions" / "labels.json").write_text("{kaputt")
+    prune(lied)
+    assert _nummern(lied) == list(range(1, 61)), "ohne lesbare Namen wird nichts gelöscht"
 
 
 def test_speichern_duennt_aus_und_behaelt_benannten_stand(ws):
@@ -183,6 +188,21 @@ def test_v1_stand_zurueckholen(client, auth_headers, song, ws):
     assert json.loads(f.read_text())["format_version"] == 1
 
 
+@pytest.mark.parametrize("spur, code", [
+    ({"kind": "audio", "clips": [{"id": "c", "source_rel": "../../x.wav", "src_end": 1}]}, "source_outside_project"),
+    ({"kind": "audio", "slots": {"A": {"source_rel": "../../x.wav", "bars": 1}}}, "source_outside_project"),
+    ({"kind": "audio", "slots": {"A": {"source_rel": "tonstudio/geheim.txt", "bars": 1}}}, "source_not_audio"),
+    ({"kind": "midi", "pads": {"36": {"source_rel": "/etc/x.wav"}}}, "source_outside_project"),
+])
+def test_zurueckholen_prueft_die_quellen(client, auth_headers, song, ws, spur, code):
+    """Ein von Hand geänderter Stand bringt keinen Verweis in den Song, den Speichern ablehnen würde."""
+    f = ws / "tonstudio" / "songs" / song["id"] / "versions" / "1.json"
+    f.write_text(json.dumps(json.loads(f.read_text()) | {"tracks": [{"id": "t", "name": "", **spur}]}))
+    r = client.post(f"{P}/songs/{song['id']}/versions/1/restore", json={"expected_version": 3}, headers=auth_headers)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == code, r.text
+    assert client.get(f"{P}/songs/{song['id']}", headers=auth_headers).json()["version"] == 3
+
+
 def test_unbekannte_version_oder_song_ist_404(client, auth_headers, song):
     url = f"{P}/songs/{song['id']}/versions"
     for n in ("99", "0", "-1"):
@@ -208,8 +228,8 @@ def test_jeder_fehlercode_der_routen_hat_einen_text():
     import re
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    codes = {c for f in (root / "backend").glob("*.py") for c in re.findall(r'coded\([^)]*?"([a-z_]+)"', f.read_text())}
+    codes = {c for f in (root / "backend").glob("*.py") for c in re.findall(r'(?:coded|ExportError)\([^)]*?"([a-z_]+)"', f.read_text())}
     texte = (root / "frontend" / "errors.ts").read_text()
-    assert "version_not_found" in codes
+    assert {"version_not_found", "exports_full", "parts_missing"} <= codes
     # project_not_found übersetzt der Kern
     assert [c for c in sorted(codes - {"project_not_found"}) if texte.count(f"  {c}:") != 2] == []

@@ -28,3 +28,14 @@ export function ownCopy(sound: AudioBuffer): AudioBuffer {
   for (let side = 0; side < numberOfChannels; side++) copy.copyToChannel(sound.getChannelData(side), side)
   return copy
 }
+
+/** Scheitert sofort, wenn `signal` abbricht. Anhalten lässt sich ein laufender Render nicht, er endet mit seinem Fenster. */
+export function unlessAborted<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work
+  return new Promise<T>((done, fail) => {
+    const stop = () => fail(signal.reason)
+    if (signal.aborted) stop()
+    signal.addEventListener("abort", stop, { once: true })
+    work.then(done, fail).finally(() => signal.removeEventListener("abort", stop))
+  })
+}

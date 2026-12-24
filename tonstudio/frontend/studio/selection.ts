@@ -1,4 +1,4 @@
-// Ausgewählte Blöcke. Sie gehören nicht zum Song und nicht in den Verlauf. Verschwindet ein Block (Rückgängig, Löschen,
+// Ausgewählte Blöcke und Audio-Clips. Sie gehören nicht zum Song und nicht in den Verlauf. Verschwindet ein Block (Rückgängig, Löschen,
 // anderer Song), fällt er auch hier heraus.
 import { create } from "zustand"
 import { isStatePart } from "../edit/seamState"
@@ -11,7 +11,7 @@ export const selected = (): ReadonlySet<string> => useSelection.getState().ids
 /** Stand-Blöcke des Songablaufs sind unsichtbar und lassen sich nicht auswählen. */
 function partIds(): string[] {
   const { song } = useStudio.getState()
-  return song?.tracks.flatMap((t) => (t.kind === "midi" ? t.parts.filter((p) => !isStatePart(song.patterns, p)).map((p) => p.id) : [])) ?? []
+  return song?.tracks.flatMap((t) => (t.kind === "midi" ? t.parts.filter((p) => !isStatePart(song.patterns, p)).map((p) => p.id) : t.clips.map((c) => c.id))) ?? []
 }
 
 /** Wählt genau diese Blöcke. IDs, die es im Song nicht gibt, bleiben draußen. */

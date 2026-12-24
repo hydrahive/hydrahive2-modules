@@ -1,0 +1,56 @@
+import { memo, useEffect, useRef } from "react"
+import { useTranslation } from "react-i18next"
+import { useStudio } from "../store"
+import { ResetButton } from "./fxParts"
+import { LoudnessTarget } from "./LoudnessTarget"
+import { distanceTo, levelText, TARGET_START } from "./loudnessModel"
+import type { LoudnessFeed } from "./loudnessRun"
+
+/** Lautheit der Ausgabe neben der Summe, dazu der Zielwert. Die Messwerte gehen zehnmal je Sekunde direkt in die Seite, ohne React. */
+export const LoudnessPanel = memo(function LoudnessPanel({ feed }: { feed: LoudnessFeed }) {
+  const { t, i18n } = useTranslation("tonstudio")
+  const target = useStudio((s) => s.song?.master.loudness_lufs ?? TARGET_START)
+  const root = useRef<HTMLDivElement>(null)
+  const paint = useRef(() => undefined as void)
+  useEffect(() => {
+    paint.current = () => {
+      const { short, integrated, peak } = feed.last
+      const write = (name: string, text: string) => {
+        const el = root.current?.querySelector<HTMLElement>(`[data-loudness-${name}]`)
+        if (el && el.textContent !== text) el.textContent = text
+      }
+      write("now", `${levelText(short, i18n.language)} LUFS`)
+      write("all", `${levelText(integrated, i18n.language)} LUFS`)
+      write("peak", `${levelText(20 * Math.log10(peak), i18n.language)} dB`)
+      const { kind, lu } = distanceTo(target, integrated)
+      const amount = levelText(lu, i18n.language)
+      write("words", kind === "none" ? t("loudness_none") : kind === "hit" ? t("loudness_hit") : kind === "louder" ? t("loudness_louder", { lu: amount }) : t("loudness_quieter", { lu: amount }))
+    }
+    paint.current()
+  }, [feed, target, t, i18n.language])
+  useEffect(() => {
+    feed.onStep = () => paint.current()
+    return () => { feed.onStep = null }
+  }, [feed])
+  const row = (label: string, hint: string, value: "now" | "all" | "peak") => (
+    <div title={hint} className="flex items-baseline justify-between gap-1">
+      <dt>{label}</dt>
+      <dd className="whitespace-nowrap tabular-nums text-[#e8eef8]" {...{ [`data-loudness-${value}`]: "" }} />
+    </div>
+  )
+  return (
+    <div ref={root} role="group" aria-label={t("loudness")} data-loudness className="flex w-[148px] shrink-0 flex-col gap-1 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 py-1 text-[11px] text-[#9aa7bc]">
+      <div className="flex items-center justify-between">
+        <b className="text-xs text-[#e8eef8]">{t("loudness")}</b>
+        <ResetButton name={t("loudness")} disabled={false} onClick={() => feed.run?.reset()} />
+      </div>
+      <dl className="flex flex-col">
+        {row(t("loudness_now"), t("loudness_now_hint"), "now")}
+        {row(t("loudness_all"), t("loudness_all_hint"), "all")}
+        {row(t("loudness_peak"), t("loudness_peak_hint"), "peak")}
+      </dl>
+      <p data-loudness-words className="min-h-8 leading-4 text-[#e8eef8]" />
+      <LoudnessTarget className="mt-auto" />
+    </div>
+  )
+})

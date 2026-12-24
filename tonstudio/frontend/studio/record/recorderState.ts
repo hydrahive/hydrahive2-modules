@@ -10,6 +10,8 @@ export const DELAY_MAX = 500
 interface RecorderState extends RecordOptions {
   /** `waiting`: Die Klänge laden noch, oder es wird vorgezählt */
   state: "off" | "waiting" | "recording"
+  /** Woher die laufende Aufnahme kommt: gespielte Noten oder das Mikrofon (micRecorder.ts) */
+  source: "midi" | "mic"
   trackId: string | null
   /** Ausgleich in Millisekunden: So viel später als gehört kommt Gespieltes an. Die Verzögerung der Ausgabe ist schon abgezogen. */
   delayMs: number
@@ -18,7 +20,7 @@ interface RecorderState extends RecordOptions {
 }
 const inRange = (ms: number) => Math.min(DELAY_MAX, Math.max(DELAY_MIN, Math.round(ms) || 0))
 export const useRecorder = create<RecorderState>()(() => ({
-  state: "off", trackId: null, mode: "overdub", range: undefined, quantize: undefined, delayMs: inRange(Number(recall("record-delay"))), takes: null,
+  state: "off", source: "midi", trackId: null, mode: "overdub", range: undefined, quantize: undefined, delayMs: inRange(Number(recall("record-delay"))), takes: null,
 }))
 
 /** Gilt ab der nächsten Aufnahme. */

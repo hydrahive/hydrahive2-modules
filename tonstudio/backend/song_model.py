@@ -13,9 +13,13 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     BaseModel, ConfigDict, Discriminator, Field, SerializerFunctionWrapHandler, Tag, model_serializer, model_validator)
 
+from .song_model_automation import MAX_AUTOMATION_POINTS, count_points
+from .song_model_base import FastDict, FastList, Tick
+from .song_model_fx import Returns
+from .song_model_loop import MAX_SLOTS, AudioLoop
 from .song_model_midi import (
-    PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase,
-    TrackGroup)
+    PPQ, Chord, Id, MidiTrack, Pattern, SignaturePoint, SlotName, TempoPoint, TrackBase, TrackGroup)
+from .song_model_mix import MAX_MIX_POINTS, MAX_MIXES, Master, Mix, mixed_channels
 from .song_model_pad import MAX_PADS
 
 FORMAT = "hydrahive.song"
@@ -31,14 +35,18 @@ MAX_PATTERNS = 5_000
 MAX_CLIPS = 5_000
 MAX_POINTS = 20_000                # je Akkorde, Tempo- und Taktwechsel
 MAX_LOOSE_BYTES = 4_000_000        # frei geformte Teile zusammen, sie landen in jeder Version
-OPTIONAL_FIELDS = ("groups",)       # fehlen im Song, wenn sie leer sind
-MAX_DEPTH = 50                     # für frei geformte Teile (Effekte, Automation, Liedtext, Noten)
+OPTIONAL_FIELDS = ("groups", "returns", "mixes")       # fehlen im Song, wenn sie leer sind
+MAX_DEPTH = 50                     # für frei geformte Teile (Effekte, Liedtext, Noten)
 
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
 
 
 class SongFormatError(ValueError):
     """Eine Song-Datei hat ein Format, das dieses Modul nicht kennt."""
+
+
+# Tempo eines Clips als Faktor, wie ``CLIP_TEMPO`` in frontend/edit/clipTime.ts
+CLIP_TEMPO = (0.5, 2.0)
 
 
 class Clip(BaseModel):
@@ -51,6 +59,8 @@ class Clip(BaseModel):
     gain_db: float = Field(default=0.0, ge=-60, le=24)
     fade_in: float = Field(default=0.0, ge=0)
     fade_out: float = Field(default=0.0, ge=0)
+    # Schneller oder langsamer bei gleicher Tonhöhe: Auf der Zeitachse dauert der Clip (src_end - src_start) / tempo
+    tempo: float = Field(default=1.0, ge=CLIP_TEMPO[0], le=CLIP_TEMPO[1])
 
     @model_validator(mode="after")
     def _range(self) -> "Clip":
@@ -58,11 +68,21 @@ class Clip(BaseModel):
             raise ValueError("src_end muss nach src_start liegen")
         return self
 
+    @model_serializer(mode="wrap")
+    def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Ein Clip im eigenen Tempo der Datei hat kein Feld ``tempo``: Alte Songs bleiben gleich."""
+        out = handler(self)
+        if out.get("tempo") == 1:
+            del out["tempo"]
+        return out
+
 
 class Track(TrackBase):
     """Audiospur."""
     kind: Literal["audio"] = "audio"
     clips: FastList[Clip] = Field(default_factory=list)
+    # Platz → Loop. Ohne Plätze fehlt das Feld (``TrackBase._only_if_set``)
+    slots: FastDict[SlotName, AudioLoop] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod
@@ -105,12 +125,6 @@ class Ref(BaseModel):
     ref: str | dict | None = None
 
 
-class Master(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    gain_db: float = Field(default=0.0, ge=-60, le=24)
-    loudness_lufs: float = Field(default=-14.0, ge=-40, le=0)
-
-
 def _items(value: Any, key: str) -> int:
     """Einträge in ``value[key]``; 0, wenn die Form nicht stimmt (das meldet danach die Feldprüfung)."""
     found = value.get(key) if isinstance(value, dict) else None
@@ -120,6 +134,8 @@ def _items(value: Any, key: str) -> int:
 def check_limits(data: dict) -> None:
     """Nur zählen: billig, auch bei sehr großen Anfragen."""
     tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
+    groups = data.get("groups") if isinstance(data.get("groups"), list) else []
+    mixes = data.get("mixes") if isinstance(data.get("mixes"), list) else []
     patterns = data["patterns"].values() if isinstance(data.get("patterns"), dict) else []
     for label, count, limit in (
         ("Spuren", len(tracks), MAX_TRACKS),
@@ -130,9 +146,15 @@ def check_limits(data: dict) -> None:
         ("Patterns", len(patterns), MAX_PATTERNS),
         ("Clips", sum(_items(t, "clips") for t in tracks), MAX_CLIPS),
         ("Pads", sum(_items(t, "pads") for t in tracks), MAX_TRACKS * MAX_PADS),
+        ("Plätze", sum(_items(t, "slots") for t in tracks), MAX_TRACKS * MAX_SLOTS),
         ("Akkorde", _items(data, "chords"), MAX_POINTS),
         ("Tempowechsel", _items(data, "tempo_map"), MAX_POINTS),
         ("Taktwechsel", _items(data, "signature_map"), MAX_POINTS),
+        ("Automations-Punkte", sum(count_points(x) for x in (*tracks, *groups, data.get("master"))), MAX_AUTOMATION_POINTS),
+        ("Mix-Stände", len(mixes), MAX_MIXES),
+        ("Spuren in einem Mix-Stand", max((_items(m, "tracks") for m in mixes), default=0), MAX_TRACKS),
+        ("Gruppen in einem Mix-Stand", max((_items(m, "groups") for m in mixes), default=0), MAX_GROUPS),
+        ("Automations-Punkte in den Mix-Ständen", sum(map(count_points, mixed_channels(mixes))), MAX_MIX_POINTS),
     ):
         if count > limit:
             raise ValueError(f"Zu viele {label}: {count:,} (höchstens {limit:,})".replace(",", "."))
@@ -189,6 +211,8 @@ class SongIn(BaseModel):
     tracks: FastList[AnyTrack] = Field(default_factory=list)
     groups: FastList[TrackGroup] = Field(default_factory=list)
     master: Master = Field(default_factory=Master)
+    returns: Returns = Field(default_factory=Returns)
+    mixes: FastList[Mix] = Field(default_factory=list)
     lyrics: Ref = Field(default_factory=Ref)
     score: Ref = Field(default_factory=Ref)
 
@@ -219,21 +243,25 @@ class SongIn(BaseModel):
         if len(set(ids)) < len(ids):
             raise ValueError(f"Zwei Spuren haben dieselbe ID {next(i for i in ids if ids.count(i) > 1)}")
         self.groups = _used_groups(self.groups, self.tracks)
+        mixes = [m.id for m in self.mixes]
+        if len(set(mixes)) < len(mixes):
+            raise ValueError(f"Zwei Mix-Stände haben dieselbe ID {next(i for i in mixes if mixes.count(i) > 1)}")
         for t in self.tracks:
             for part in getattr(t, "parts", ()):
                 if part.pattern_id not in self.patterns:
                     raise ValueError(f"Block {part.id} zeigt auf das Pattern {part.pattern_id}, das im Song fehlt")
-            for slot, pattern_id in getattr(t, "slots", {}).items():
+            for slot, pattern_id in (t.slots.items() if isinstance(t, MidiTrack) else ()):
                 if pattern_id not in self.patterns:
                     raise ValueError(f"Platz {slot} der Spur {t.id} zeigt auf das Pattern {pattern_id}, das im Song fehlt")
-        _check_depth([dict(self.lyrics), dict(self.score), *([t.inserts, t.automation] for t in self.tracks)])
-        loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.automation, t.sends] for t in self.tracks]]
+        _check_depth([dict(self.lyrics), dict(self.score), *(t.inserts for t in self.tracks)])
+        loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.sends] for t in self.tracks],
+                 *(c.sends for m in self.mixes for c in (*m.tracks.values(), *m.groups.values()))]
         try:
             size = len(json.dumps(loose, allow_nan=False, ensure_ascii=False).encode("utf-8"))
         except (TypeError, ValueError) as e:
             raise ValueError("Der Song enthält Werte, die sich nicht speichern lassen (z. B. NaN)") from e
         if size > MAX_LOOSE_BYTES:
-            raise ValueError(f"Effekte, Automation, Liedtext und Noten sind zusammen zu groß "
+            raise ValueError(f"Effekte, Liedtext und Noten sind zusammen zu groß "
                              f"(höchstens {MAX_LOOSE_BYTES // 1_000_000} MB)")
         return self
 

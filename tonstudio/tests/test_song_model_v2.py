@@ -44,7 +44,7 @@ def _full() -> dict:
              "parts": [{"id": "b1", "pattern_id": "p1", "tick_start": 0, "length": 7680, "offset": 240, "mute": True}],
              "gain_db": -3.0, "pan": 0.5, "mute": False, "solo": True,
              "inserts": [{"type": "eq", "on": True}], "sends": {"hall": -12.0},
-             "automation": [{"param": "gain_db", "points": [[0, -6.0]]}]},
+             "automation": [{"param": "gain_db", "on": True, "points": [{"tick": 0, "value": -6.0}, {"tick": 960, "value": 0.0, "hold": True}]}]},
             {"id": "t9", "kind": "audio", "name": "Produktion 3", "role": "full", "color": None,
              "clips": [{"id": "c1", "source_rel": "tonstudio/clips/a.mp3", "t_start": 1.5, "src_start": 0.0,
                         "src_end": 30.0, "gain_db": 0.0, "fade_in": 0.5, "fade_out": 2.0}],
@@ -285,8 +285,10 @@ def test_platz_ohne_pattern_wird_abgelehnt():
         _song_in(_mit_plaetzen({"A": "p", "B": "x"}))
 
 
-def test_audiospur_kennt_keine_plaetze():
-    assert "slots" not in _song_in({"tracks": [{"id": "a", "kind": "audio", "slots": {"A": "p"}}]})["tracks"][0]
+def test_audiospur_kennt_keine_patterns_auf_plaetzen():
+    """Auf ihren Plätzen liegen Loops, siehe test_loops.py."""
+    with pytest.raises(ValidationError, match="slots"):
+        _song_in({"tracks": [{"id": "a", "kind": "audio", "slots": {"A": "p"}}]})
 
 
 def _gruppiert(*gruppen: str | None, groups=("g1", "g2")) -> dict:
@@ -495,7 +497,7 @@ def test_route_kaputte_spur_ist_422_statt_absturz(client, auth_headers):
 
 @pytest.mark.parametrize("bauen", [
     lambda t: {"lyrics": {"text": t}}, lambda t: {"score": {"ref": t}}, lambda t: {"tracks": [{"id": "t", "sends": {t: 1}}]},
-    lambda t: {"tracks": [{"id": "t", "inserts": [{"x": t}]}]}, lambda t: {"tracks": [{"id": "t", "automation": [{"x": t}]}]}])
+    lambda t: {"tracks": [{"id": "t", "inserts": [{"x": t}]}]}])
 def test_frei_geformte_teile_haben_eine_gemeinsame_grenze(bauen):
     """Sie landen unverändert in song.json und in jeder Version."""
     _song_in(bauen("x" * 3_900_000))
@@ -556,7 +558,7 @@ def test_doppelte_spur_id_wird_abgelehnt():
 
 
 @pytest.mark.parametrize("ebenen", [60, 300, 2000])
-@pytest.mark.parametrize("feld", ["inserts", "automation", "lyrics", "score"])
+@pytest.mark.parametrize("feld", ["inserts", "lyrics", "score"])
 def test_zu_tief_verschachtelt_ist_422(client, auth_headers, feld, ebenen):
     tief = '{"a":' + "[" * ebenen + "]" * ebenen + "}"
     body = '{"%s":%s}' % (feld, tief) if feld in ("lyrics", "score") else '{"tracks":[{"id":"t","%s":[%s]}]}' % (feld, tief)
@@ -602,3 +604,33 @@ def test_eingefroren_und_gruppe_zusammen():
     for extra in felder:
         out = MidiTrack.model_validate({**spur, **extra}).model_dump()
         assert {k: out[k] for k in ("group", "frozen") if k in out} == extra
+
+
+# ── Tempo eines Audio-Clips ────────────────────────────────────────────────────
+
+def _clip_mit(**mehr) -> dict:
+    clip = {"id": "c", "source_rel": "a.mp3", "src_end": 4, **mehr}
+    return _song_in({"tracks": [{"id": "t", "clips": [clip]}]})["tracks"][0]["clips"][0]
+
+
+@pytest.mark.parametrize("tempo", [0.5, 0.8, 1.25, 2])
+def test_clip_tempo_bleibt_erhalten(tempo):
+    assert _clip_mit(tempo=tempo)["tempo"] == tempo
+
+
+def test_clip_ohne_eigenes_tempo_hat_kein_feld():
+    assert "tempo" not in _clip_mit() and _clip_mit(tempo=1) == _clip_mit()
+
+
+@pytest.mark.parametrize("tempo", [0, 0.49, 2.01, -1, float("nan"), float("inf"), "schnell", None])
+def test_clip_tempo_ausserhalb_der_grenzen(tempo):
+    with pytest.raises(ValidationError):
+        _clip_mit(tempo=tempo)
+
+
+def test_clip_tempo_hat_im_browser_dieselben_grenzen():
+    from pathlib import Path
+
+    from backend.song_model import CLIP_TEMPO
+    text = (Path(__file__).resolve().parents[1] / "frontend" / "edit" / "clipTime.ts").read_text()
+    assert f"CLIP_TEMPO = [{CLIP_TEMPO[0]:g}, {CLIP_TEMPO[1]:g}] as const" in text

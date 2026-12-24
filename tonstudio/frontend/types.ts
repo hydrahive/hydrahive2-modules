@@ -1,4 +1,8 @@
 // Typen passend zu backend/song_model.py und song_model_midi.py (Format hydrahive.song v2) und backend/providers/_base.py.
+import type { AutomationCurve } from "./edit/automationModel"
+import type { Limiter, Sidechain } from "./edit/dynamicsModel"
+import type { Effects, Returns } from "./edit/effectModel"
+import type { Mix } from "./edit/mixModel"
 
 export interface SongSummary {
   id: string
@@ -20,6 +24,8 @@ export interface Clip {
   gain_db: number
   fade_in: number
   fade_out: number
+  /** Tempo ohne Änderung der Tonhöhe, 0,5 bis 2: Auf der Zeitachse dauert der Clip (src_end - src_start) / tempo. Fehlt bei 1 */
+  tempo?: number
 }
 
 /** Zusatz einer Note: Wahrscheinlichkeit 0..1, Wirbel 1..8, Verschiebung in Ticks */
@@ -85,8 +91,14 @@ interface TrackBase {
   mute: boolean
   solo: boolean
   inserts: Record<string, unknown>[]
+  /** Anteile für Hall und Echo, 0 bis 1. Was fehlt, steht auf 0. */
   sends: Record<string, number>
-  automation: Record<string, unknown>[]
+  /** Kette vor dem Fader. Was in Grundstellung steht, fehlt. */
+  effects?: Effects
+  /** Weicht einer anderen Spur aus. Fehlt in Grundstellung. */
+  sidechain?: Sidechain
+  /** Kurven, die Regler dieser Spur bewegen, je Regler höchstens eine */
+  automation: AutomationCurve[]
   /** ID aus `Song.groups`. Ohne Gruppe fehlt das Feld. */
   group?: string
 }
@@ -100,14 +112,39 @@ export interface TrackGroup {
   /** Wirken zusätzlich zu den Schaltern der Spuren, siehe `audibleIds` */
   mute: boolean
   solo: boolean
+  /** Lautstärke und Panorama der ganzen Gruppe, Grenzen wie bei einer Spur. In Grundstellung (0) fehlt das Feld. */
+  gain_db?: number
+  pan?: number
+  /** Wie an der Spur, wirkt auf die ganze Gruppe. Fehlt in Grundstellung. */
+  effects?: Effects
+  sends?: Record<string, number>
+  sidechain?: Sidechain
+  /** Wie an der Spur. Ohne Kurven fehlt das Feld. */
+  automation?: AutomationCurve[]
 }
+
+/** An der Summe bewegt sich nur die Lautstärke. */
+export type MasterCurve = AutomationCurve & { param: "gain_db" }
 
 export interface AudioTrack extends TrackBase {
   kind: "audio"
   clips: Clip[]
+  /** Platz → Loop. Ohne Plätze fehlt das Feld. */
+  slots?: Partial<Record<SlotName, AudioLoop>>
 }
 
-/** Pattern-Platz einer MIDI-Spur, alle stehen in `SLOTS` (edit/limits.ts). */
+/** Audio-Loop aus der Bibliothek auf einem Platz einer Audiospur */
+export interface AudioLoop {
+  source_rel: string
+  /** Ausschnitt der Datei in Sekunden, `null`: bis zum Schluss */
+  start_s: number
+  end_s: number | null
+  /** Ganze Takte, die ein Durchlauf füllt, 1 bis 256 */
+  bars: number
+  gain_db: number
+}
+
+/** Platz einer Spur: ein Pattern oder ein Audio-Loop, alle stehen in `SLOTS` (edit/limits.ts). */
 export type SlotName = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H"
 
 /** Eigenes Sample aus der Bibliothek statt des Klangs einer Tonhöhe */
@@ -183,7 +220,12 @@ export interface Song {
   tracks: Track[]
   /** Ohne Gruppen fehlt das Feld. Gruppen ohne Spur gibt es nicht. */
   groups?: TrackGroup[]
-  master: { gain_db: number; loudness_lufs: number }
+  /** `loudness_lufs` ist ein Zielwert und ändert nichts am Klang. Ohne eingestellten Limiter und ohne Kurven fehlen die Felder. */
+  master: { gain_db: number; loudness_lufs: number; limiter?: Limiter; automation?: MasterCurve[] }
+  /** Einstellungen von Hall und Echo. Was in Grundstellung steht, fehlt. */
+  returns?: Returns
+  /** Mix-Stände. Ohne Stände fehlt das Feld. */
+  mixes?: Mix[]
   lyrics: { ref: unknown }
   score: Score
   created_at: string
@@ -242,7 +284,8 @@ export interface ScoreFile extends StoredFile {
 
 export interface LibraryItem {
   source_rel: string
-  origin: "generated" | "upload" | "project" | "template"
+  /** `recording`: vom Mikrofon, siehe core/recording.ts */
+  origin: "generated" | "upload" | "project" | "template" | "recording"
   /** Herkunft für die Gliederung: eigene Tonstudio-Clips, Atelier, Agenten (generated/), Musicplayer-Upload */
   group: "tonstudio" | "atelier" | "generated" | "media"
   name: string
@@ -309,4 +352,59 @@ export interface MusicRequest {
 export interface GenerateResult extends LibraryItem {
   returned_text: string
   price_note: string
+}
+
+export type ExportFormat = "wav" | "flac" | "mp3"
+
+/** Bestellung eines Mixdowns. `bits` zählt bei WAV und FLAC, `bitrate` in kbit/s bei MP3. */
+export interface ExportOrder {
+  song_id: string
+  name: string
+  format: ExportFormat
+  bits: 16 | 24
+  bitrate: 192 | 256 | 320
+  sample_rate: 44100 | 48000
+  /** Werte je Kanal */
+  frames: number
+}
+
+/** Datei eines Export-Pakets, der Mix genau einmal */
+export interface PackageFile {
+  kind: "mix" | "track" | "group"
+  name: string
+  track_ids: string[]
+}
+
+/** Export-Paket: Mix und Einzelspuren, alle gleich lang */
+export interface PackageOrder extends Omit<ExportOrder, "format" | "bitrate"> {
+  audio: "wav" | "flac"
+  song_version: number
+  bpm: number
+  key: string | null
+  /** Gemessene Lautheit des Mix in LUFS */
+  loudness: number | null
+  /** Sekunden ab Anfang der Dateien */
+  sections: { name: string; kind: Section["kind"]; t_start: number; t_end: number }[]
+  lyrics: string | null
+  files: PackageFile[]
+}
+
+/** Aufnahme vom Mikrofon, immer 24 Bit */
+export interface RecordingOrder {
+  name: string
+  channels: 1 | 2
+  /** Echte Rate des Geräts, 8000 bis 96000 */
+  sample_rate: number
+  /** Werte je Kanal */
+  frames: number
+}
+
+/** Fertige Datei auf dem Server */
+export interface ExportFile extends Omit<ExportOrder, "frames" | "format"> {
+  format: ExportFormat | "zip"
+  export_id: string
+  duration: number
+  bytes: number
+  created_at: string
+  created_by: string
 }

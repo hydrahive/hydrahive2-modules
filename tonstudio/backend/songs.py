@@ -16,8 +16,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import soundfonts, storage, versions
+from .nofollow import replace_file
 from .song_migrate import upgrade
 from .song_model import FORMAT, FORMAT_VERSION, OPTIONAL_FIELDS, SongFormatError, SongIn
+from .source_check import check_sources
 
 _READABLE = (1, FORMAT_VERSION)
 _SERVER_FIELDS = ("id", "format", "format_version", "version", "created_at", "updated_at")
@@ -60,10 +62,10 @@ def _check_format(data: dict) -> None:
 def _load(d: Path) -> dict | None:
     """song.json, wie sie auf der Platte liegt (v1 oder v2)."""
     f = d / "song.json"
-    if not f.is_file():
-        return None
     try:
-        data = json.loads(f.read_text("utf-8"))
+        data = json.loads(storage.read_own(f).decode())
+    except FileNotFoundError:
+        return None
     except ValueError as e:
         raise SongFormatError("Die Song-Datei ist nicht lesbar") from e
     if not isinstance(data, dict):
@@ -76,9 +78,7 @@ def _snapshot(d: Path, version: int) -> None:
     """Aktuellen Stand unverändert als Version ablegen (Byte für Byte, damit auch v1 v1 bleibt)."""
     target = d / "versions" / f"{version}.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".tmp")
-    shutil.copyfile(d / "song.json", tmp)
-    tmp.replace(target)
+    replace_file(target, storage.read_own(d / "song.json"))
 
 
 def _normalize(body: dict) -> dict:
@@ -185,6 +185,7 @@ def restore_version(project_id: str, song_id: str, version: int, *, expected_ver
             return None
         _check_format(old)
         content = _normalize(upgrade(old))
+        check_sources(project_id, content)       # der Stand kann älter als die Prüfung oder von Hand geändert sein
         replaced = _without_soundfont(project_id, content)
         for t in replaced:
             t["instrument"]["soundfont"] = "builtin"

@@ -2,7 +2,7 @@
 // am Anfang. Damit jedes Stück nach dem Umbau klingt wie vorher, steht an seinem Anfang ein Stand-Block: ein Tick lang,
 // ohne Noten, mit genau den Reglern, die dort sonst anders stünden. Vorhandene Patterns bleiben unberührt, Geister-Kopien
 // also verbunden. Jeder Umbau berechnet die Stand-Blöcke neu; überflüssige verschwinden dabei samt Pattern.
-import { firstAt, stateAt } from "../core/chase"
+import { CC_RESET, firstAt, stateAt } from "../core/chase"
 import type { FlatEvent } from "../core/flatten"
 import { Budget, placeTrack } from "../core/place"
 import type { MidiEvent, MidiTrack, Part, Pattern, Song } from "../types"
@@ -57,7 +57,7 @@ const isDrumParam = (key: string) => /^n(2[4-689]|3[01]),/.test(key)
 const PASSING = new Set([84, 96, 97])
 
 /** Fasst den Stand aus `stateAt` zusammen: Dort stehen Bank, Programm und (N)RPN noch als Folge von Ereignissen. */
-function controlsOf(track: MidiTrack, events: readonly MidiEvent[]): Controls {
+export function controlsOf(track: MidiTrack, events: readonly MidiEvent[]): Controls {
   const { bank, program } = track.instrument
   const out: Controls = {
     values: new Map(), bank: [bank & 127, bank >> 7], sound: [bank & 127, bank >> 7, program], params: new Map(),
@@ -107,13 +107,13 @@ const differingParams = (a: Controls, b: Controls) =>
   [...new Set([...a.params.keys(), ...b.params.keys()])].filter((key) => !equal(paramOf(a, key), paramOf(b, key)))
 
 /** Stand vor und nach den eigenen Reglern, die genau auf der Stelle liegen */
-interface Moment {
+export interface Moment {
   before: Controls
   after: Controls
 }
 
 /** Ereignisse, die `now` auf den Stand `want` bringen. Was die Stelle ohnehin selbst einstellt, bleibt weg. */
-function transition(now: Moment, want: Moment): MidiEvent[] {
+export function transition(now: Moment, want: Moment): MidiEvent[] {
   const open = new Set(differing(now.after, want.after))
   const soundOpen = !sameSound(now.after, want.after)
   if (open.size === 0 && !soundOpen && differingParams(now.after, want.after).length === 0
@@ -164,7 +164,7 @@ function transition(now: Moment, want: Moment): MidiEvent[] {
 }
 
 /** Regler einer Spur in Ticks statt Sekunden, zur selben Zeit in der Reihenfolge der Blöcke */
-function eventsOf(patterns: Song["patterns"], track: MidiTrack, parts: Part[]): FlatEvent[] {
+export function eventsOf(patterns: Song["patterns"], track: MidiTrack, parts: Part[]): FlatEvent[] {
   const silent = Object.fromEntries(parts.map((p) => [p.pattern_id, { ...patterns[p.pattern_id], notes: [] }]))
   return placeTrack(silent, { ...track, parts }, new Budget()).events
     .map(({ tick, event }): FlatEvent => ({ time: tick, type: "event", event })).sort((a, b) => a.time - b.time)
@@ -194,9 +194,11 @@ class Walk {
 const asFlat = (events: readonly MidiEvent[]) => events.map((event): FlatEvent => ({ time: 0, type: "event", event }))
 
 /** Alte Stelle `from` liegt jetzt bei `at`. */
-interface Seam {
+export interface Seam {
   from: number
   at: number
+  /** Hier beginnen andere Noten: Pedal, Tonhöhenrad und was sonst nur zu den alten gehört, gilt nicht weiter. */
+  fresh?: true
 }
 
 /**
@@ -209,7 +211,8 @@ export function restoreState(
   const old = stateParts(song.patterns, track.parts)
   const none = { parts: [], patterns: {} }
   const oldEvents = eventsOf(song.patterns, track, track.parts)
-  if (oldEvents.length === 0) return none
+  const newEvents = eventsOf(song.patterns, track, moved)
+  if (oldEvents.length === 0 && newEvents.length === 0) return none
 
   const points = [...new Map(seams.map((s) => [s.at, s])).values()].sort((a, b) => a.at - b.at)
     .filter(({ at }, i, all) => moved.some((p) => p.tick_start < (all[i + 1]?.at ?? Infinity) && p.tick_start + p.length > at))
@@ -218,20 +221,27 @@ export function restoreState(
     return { before, after: controlsOf(track, walk.to(tick, Infinity)) }
   }
   const wanted = new Map<number, Moment>()
+  const fresh = new Map<number, MidiEvent[]>()
   const oldWalk = new Walk(oldEvents)
   for (const from of [...new Set(points.map((p) => p.from))].sort((a, b) => a - b)) {
     const own = old.filter((p) => p.tick_start === from).reduce((n, p) => n + song.patterns[p.pattern_id].events.length, 0)
-    wanted.set(from, moment(oldWalk, from, own))
+    fresh.set(from, [...oldWalk.to(from, own), [0, "cc", CC_RESET, 0]])
+    wanted.set(from, moment(oldWalk, from, 0))
   }
 
   const spare = [...old]
   const parts: Part[] = []
   const patterns: Record<string, Pattern> = {}
-  const newEvents = eventsOf(song.patterns, track, moved)
   let walk = new Walk(newEvents)
-  for (const { from, at } of points) {
+  /** Der Stand aus `fresh`, dazu was die neuen Blöcke gleich selbst einstellen */
+  const begin = (from: number, at: number): Moment => {
+    const state = asFlat(fresh.get(from)!)
+    const own = newEvents.slice(firstAt(newEvents, at)).filter((e) => e.time === at)
+    return { before: controlsOf(track, stateAt(state, Infinity)), after: controlsOf(track, stateAt([...state, ...own], Infinity)) }
+  }
+  for (const { from, at, fresh: isFresh } of points) {
     const start = walk.to(at)
-    const events = transition(moment(walk, at, 0), wanted.get(from)!)
+    const events = transition(moment(walk, at, 0), isFresh ? begin(from, at) : wanted.get(from)!)
     if (events.length === 0) continue
     walk = new Walk(newEvents.slice(firstAt(newEvents, at)))
     walk.add(asFlat([...start, ...events]))

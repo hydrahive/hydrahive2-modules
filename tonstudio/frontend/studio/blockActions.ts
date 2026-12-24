@@ -1,6 +1,7 @@
 // Befehle für die ausgewählten Blöcke, gleich für Tasten, Menü und Maus. Gerechnet wird in edit/parts.ts.
 import { create } from "zustand"
 import { clipParts, pasteParts } from "../edit/clipboard"
+import { addedClips } from "../edit/clips"
 import { EditError } from "../edit/errors"
 import { patternUsers } from "../edit/limits"
 import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts, splitParts } from "../edit/parts"
@@ -13,9 +14,9 @@ import { BUILTIN, isMissing, useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
 /** Befehl, der gerade nichts bewirkt. Der Hinweis dazu heißt `edit_hint_…`. */
-export type EditHint = "paste" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank" | "paste_pads" | "paste_bank_pads"
+export type EditHint = "paste" | "list_place" | "paste_audio" | "split" | "glue" | "release" | "section" | "frozen" | "paste_bank" | "paste_pads" | "paste_bank_pads"
   | "tempo" | "signature" | "signature_same" | "ramp" | "audio_tempo" | "chords_none" | "chords_unclear" | "chords_same" | "notes_same" | "notes_place" | "notes_clip"
-  | "step_full" | "step_tie" | "step_back" | "step_chord" | "midi_samples" | "record_none" | "record_full" | "live_record"
+  | "step_full" | "step_tie" | "step_back" | "step_chord" | "midi_samples" | "record_none" | "record_full" | "live_record" | "pads_full" | "clip_bars" | "mic_full" | "mic_rate"
 interface Notice {
   error: unknown
   hint: EditHint | null
@@ -38,6 +39,14 @@ useStudio.subscribe(({ song }, { song: before }) => {
   if (song?.id !== before?.id || song?.tracks !== before?.tracks || song?.sections !== before?.sections) clearNotice()
 })
 
+let shared: string | undefined
+let shares = 0
+/** Alles, was `fn` am Song ändert, ist im Verlauf ein Schritt. */
+export function oneStep(fn: () => void): void {
+  shared = `together ${++shares}`
+  try { fn() } finally { shared = undefined }
+}
+
 /**
  * Ändert den Song als einen Schritt. Passt es nicht in die Grenzen, bleibt er und die Meldung erscheint.
  * `merge` wie bei `useStudio.change`
@@ -45,20 +54,23 @@ useStudio.subscribe(({ song }, { song: before }) => {
 export function editSong(label: string, fn: (song: Song) => Song, merge?: string): void {
   clearNotice()
   try {
-    useStudio.getState().change(label, fn, merge)
+    useStudio.getState().change(label, fn, merge ?? shared)
   } catch (error) {
     if (!(error instanceof EditError || error instanceof EngineError)) throw error
     useEditNotice.setState({ error })
   }
 }
 
-/** Wie `editSong`, für Blöcke. `pickNew`: Neue Blöcke sind danach ausgewählt. */
+/** Blöcke und Clips, die es vorher nicht gab */
+export const addedBlocks = (before: Song, after: Song): string[] => [...addedParts(before, after), ...addedClips(before, after)]
+
+/** Wie `editSong`, für Blöcke und Clips. `pickNew`: Neue Blöcke sind danach ausgewählt. */
 export function editParts(label: string, fn: (song: Song) => Song, pickNew = false): void {
   const { song } = useStudio.getState()
   if (!song) return
   editSong(label, fn)
   const next = useStudio.getState().song
-  if (pickNew && next && next !== song) select(addedParts(song, next))
+  if (pickNew && next && next !== song) select(addedBlocks(song, next))
 }
 
 /** Was mit der Auswahl gerade geht */
@@ -75,7 +87,7 @@ export interface Possible {
 
 export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Possible {
   const users = patternUsers(song)
-  const out: Possible = { any: ids.size > 0, paste: getClip() !== null, split: false, glue: false, release: false, allMuted: true }
+  const out: Possible = { any: false, paste: getClip() !== null, split: false, glue: false, release: false, allMuted: true }
   const all: Part[] = []
   for (const track of song.tracks) {
     if (track.kind !== "midi") continue
@@ -89,6 +101,7 @@ export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Po
     }
     if (count.true > 1 || count.false > 1) out.glue = true
   }
+  out.any = all.length > 0
   out.release = all.some((p) => users.get(p.pattern_id)! > 1)
   return out
 }

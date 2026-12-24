@@ -67,7 +67,7 @@ describe("Spuren", () => {
     while (s.tracks.length < LIMITS.tracks) s = addTrack(s, { kind: "midi" })
     expect(() => addTrack(s, { kind: "audio" })).toThrow("64 Spuren")
     expect(() => duplicateTrack(s, "t1")).toThrow("64 Spuren")
-    const b = basis(), dick = { ...b, tracks: [{ ...b.tracks[0], automation: [{ x: "ä".repeat(1_100_000) }] }, ...b.tracks.slice(1)] }
+    const b = basis(), dick = { ...b, tracks: [{ ...b.tracks[0], inserts: [{ x: "ä".repeat(1_100_000) }] }, ...b.tracks.slice(1)] }
     expect(() => duplicateTrack(dick, "t1")).toThrow("zu groß")
   })
 })
