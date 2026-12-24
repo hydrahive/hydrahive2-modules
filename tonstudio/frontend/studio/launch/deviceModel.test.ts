@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MidiTrack } from "../../types"
-import { clampFrom, keyOfPad, litLevels, litPan, LEVELS, movePitch, padOfKey, padPitches, PADS, padState, PANS, START } from "./deviceModel"
+import { clampFrom, keyOfPad, litLevels, litPan, litShares, LEVELS, movePitch, padOfKey, padPitches, PADS, padState, PANS, SHARES, START } from "./deviceModel"
 
 const spur = (more: Partial<MidiTrack> = {}) => ({ kind: "midi", slots: { A: "a", B: "b" }, ...more }) as MidiTrack
 const C_MOLL = { root: 0, kind: "minor" } as const
@@ -24,6 +24,10 @@ describe("Mixer", () => {
   it("jede Stufe leuchtet bis zu ihrem Pad", () => {
     expect(LEVELS.map(litLevels)).toEqual([0, 2, 3, 4, 5, 6, 7, 8])
     expect([litLevels(-40), litLevels(-1), litLevels(24)]).toEqual([1, 6, 8])
+  })
+  it("Anteile für Hall und Echo: jede Stufe leuchtet bis zu ihrem Pad, auch ein winziger Anteil ist zu sehen", () => {
+    expect(SHARES.map(litShares)).toEqual([0, 2, 3, 4, 5, 6, 7, 8])
+    expect([litShares(0.01), litShares(0.08), litShares(0.6)]).toEqual([1, 2, 6])
   })
   it("Panorama leuchtet von der Mitte zur Seite", () => {
     const bild = (pan: number) => PANS.map((_, c) => (litPan(pan, c) ? "x" : ".")).join("")

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+import { setSend } from "../../edit/effects"
 import { SLOTS } from "../../edit/limits"
 import { displayName } from "../../libraryView"
 import type { Song } from "../../types"
@@ -9,17 +10,18 @@ import { useLive } from "../live"
 import { openBeat, openPiano } from "../lowerStore"
 import { findSample, useSamples } from "../beat/sampleStore"
 import { openSlot } from "../slots/slotActions"
+import { RETURN_COLORS } from "../mixer/returnColors"
 import { useStudio } from "../store"
 import { chooseTrack } from "../trackChoice"
 import { GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "../trackEdits"
-import { GREEN, litLevels, litPan, LEVELS, PADS, padState, PANS, RED, shownColor, SIDE, spotOf, type Lane } from "./deviceModel"
-import { useDevice, type MixFunction } from "./deviceStore"
+import { GREEN, litLevels, litPan, litShares, LEVELS, PADS, padState, PANS, RED, SHARES, shownColor, SIDE, spotOf, type Lane } from "./deviceModel"
+import { MIX_SENDS, useDevice, type MixFunction } from "./deviceStore"
 import { showLoop, useLoopSpot } from "./loopActions"
 import { strike } from "./lightShow"
 import { PadGrid, type PadLook } from "./PadGrid"
 
 const nothing = () => undefined
-const FULL: readonly (MixFunction | null)[] = ["volume", "pan"]
+const FULL: readonly (MixFunction | null)[] = ["volume", "pan", "send_a", "send_b"]
 /** Farben der untersten Zeile wie beim Launchpad X */
 const ROW_COLORS: Partial<Record<MixFunction, string>> = { stop: RED, mute: "#ffd23f", solo: "#4d8dff", arm: RED }
 
@@ -33,6 +35,7 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
   const items = useSamples((s) => s.items)
   const spot = useLoopSpot((s) => s.spot)
   const nameOf = ({ track }: Lane) => track.name || t("track_unnamed")
+  const send = mix ? MIX_SENDS[mix] : undefined
   const bottom = mix && !FULL.includes(mix) ? mix : null
 
   function clip(row: number, lane: Lane | undefined): PadLook {
@@ -68,6 +71,11 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
       return { pressed: Math.abs(PANS[column] - track.pan) === near, color: litPan(track.pan, column) ? trackColor(track, index) : null, name: `${t("pan", { name: nameOf(lane) })}: ${side}`, text: column === 0 ? nameOf(lane) : undefined }
     }
     const step = SIDE - 1 - row
+    if (send) {
+      const lit = litShares(track.sends[send] ?? 0)
+      const share = `${Math.round(SHARES[step] * 100)} %`
+      return { pressed: step === 0 ? lit === 0 : step === lit - 1, color: step < lit ? RETURN_COLORS[send] : null, name: `${nameOf(lane)}, ${t("fx_send", { name: t(`fx_${send}`) })}: ${share}`, text: share }
+    }
     const db = LEVELS[step] === GAIN_MIN ? t("gain_off") : `${LEVELS[step].toLocaleString(i18n.language, { signDisplay: "exceptZero" })} dB`
     const lit = litLevels(track.gain_db)
     return { pressed: step === 0 ? lit === 0 : step === lit - 1, color: step < lit ? GREEN : null, name: `${t("gain", { name: nameOf(lane) })}: ${db}`, text: db }
@@ -95,6 +103,7 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
     const { id, slots } = track
     if (useDevice.getState().view === "session") strike(pad, shownColor(looks[pad]))
     if (mix === "volume") return change("gain", (s) => setGain(s, id, LEVELS[SIDE - 1 - row]), `gain ${id}`)
+    if (send) return change("fx_send", (s) => setSend(s, { kind: "track", id }, send, SHARES[SIDE - 1 - row]), `fx_send track ${id} ${send}`)
     if (mix === "pan") return change("pan", (s) => setPan(s, id, PANS[column]), `pan ${id}`)
     if (bottom && row === SIDE - 1) {
       if (bottom === "stop") return stopPad(id)

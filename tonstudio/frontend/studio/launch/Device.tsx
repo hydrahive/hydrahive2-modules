@@ -11,7 +11,7 @@ import { usePlayer } from "../player"
 import { startRecording, stopRecording } from "../record/recorder"
 import { useRecorder } from "../record/recorderState"
 import { clampFrom, GREEN, movePitch, RED, type Lane, type Move, type NoteLayout } from "./deviceModel"
-import { MIX_FUNCTIONS, useDevice, type View } from "./deviceStore"
+import { MIX_FUNCTIONS, MIX_SENDS, useDevice, type View } from "./deviceStore"
 import { pulseWith } from "./lightShow"
 import { freeFocus } from "./usePadKeys"
 
@@ -97,8 +97,9 @@ export function Device({ song, lanes, armed, layout, scale, children }: Props) {
       {children}
       {view === "mixer"
         ? MIX_FUNCTIONS.map((what) => {
-          const later = what === "send_a" || what === "send_b"
-          return <Edge key={what} id={what} name={later ? t("launch_mix_later") : t(`launch_mix_${what}`)} on={mix === what} color="#ffffff" off={later} onPress={() => useDevice.setState({ mix: mix === what ? null : what })}>{t(`launch_mix_${what}`)}</Edge>
+          const send = MIX_SENDS[what]
+          const title = send ? `${t(`launch_mix_${what}`)}: ${t(`fx_${send}`)}` : t(`launch_mix_${what}`)
+          return <Edge key={what} id={what} name={title} on={mix === what} color="#ffffff" onPress={() => useDevice.setState({ mix: mix === what ? null : what })}>{t(`launch_mix_${what}`)}</Edge>
         })
         : SLOTS.map((slot) => (
           <Edge key={slot} id={`scene-${slot}`} name={t("launch_scene", { slot })} on={playsRow(slot)} off={!song.tracks.some((x) => x.slots?.[slot] !== undefined)} onPress={() => { startScene(slot); pulseWith(slot) }}>

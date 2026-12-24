@@ -1,5 +1,6 @@
 // Was das Launchpad gerade zeigt. Gehört nicht zum Song und nicht in den Verlauf.
 import { create } from "zustand"
+import type { SendName } from "../../edit/effectModel"
 import type { Scale } from "../../edit/scales"
 import type { Song } from "../../types"
 import { useHarmony } from "../piano/harmony/harmonyStore"
@@ -9,9 +10,10 @@ import { START, type NoteLayout } from "./deviceModel"
 
 export const VIEWS = ["session", "mixer", "note"] as const
 export type View = (typeof VIEWS)[number]
-/** Knöpfe rechts im Mixer, von oben. `send` gibt es erst mit dem Mischpult. */
+/** Knöpfe rechts im Mixer, von oben. „Send A“ ist der Hall, „Send B“ das Echo. */
 export const MIX_FUNCTIONS = ["volume", "pan", "send_a", "send_b", "stop", "mute", "solo", "arm"] as const
 export type MixFunction = (typeof MIX_FUNCTIONS)[number]
+export const MIX_SENDS: Partial<Record<MixFunction, SendName>> = { send_a: "reverb", send_b: "echo" }
 
 interface DeviceState {
   view: View

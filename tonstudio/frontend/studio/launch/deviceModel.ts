@@ -43,6 +43,10 @@ export function padState(track: Track, slot: SlotName, live: LiveTrack | undefin
 export const LEVELS = [-60, -24, -16, -10, -6, -3, 0, 6] as const
 /** So viele Pads leuchten, von unten */
 export const litLevels = (db: number): number => (db <= LEVELS[0] ? 0 : LEVELS.filter((level) => level <= db + 1e-6).length)
+/** Anteil für Hall oder Echo je Zeile, von unten. Das unterste Pad schaltet ganz ab. */
+export const SHARES = [0, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1] as const
+/** So viele Pads leuchten, von unten. Auch der kleinste Anteil zeigt sich. */
+export const litShares = (share: number): number => (share <= 0 ? 0 : Math.max(1, SHARES.filter((step) => step <= share + 1e-6).length))
 /** Panorama je Spalte. Die Mitte sind zwei Pads. */
 export const PANS = [-1, -0.6, -0.3, 0, 0, 0.3, 0.6, 1] as const
 /** Es leuchtet von der Mitte bis zum eingestellten Wert. */
