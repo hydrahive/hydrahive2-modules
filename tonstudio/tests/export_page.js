@@ -1,24 +1,30 @@
 // Prüfseite für test_export_browser.py: der echte Export-Store gegen einen nachgestellten Server. Alle Klänge entstehen hier.
-import { measure, toTarget } from "/frontend/engine/master"
+import { limiterDelay, measure, toTarget } from "/frontend/engine/master"
 import { renderOffline } from "/frontend/engine/offline"
 import { decodedLimit, decoder, SampleStore } from "/frontend/engine/samples"
 import { cancelExport, startExport, useExport } from "/frontend/studio/export/exportStore"
-import { setOtherMix, usePlayer } from "/frontend/studio/player"
+import { audio as motor, close, loadAudio, play, seek, setOtherMix, usePlayer } from "/frontend/studio/player"
 import { useStudio } from "/frontend/studio/store"
-import { loadBank, muster, spur, wait } from "/audio_tools.js"
+import { DEFAULTS } from "/frontend/edit/effectModel"
+import { loadBank, muster, recorder, spur, wait } from "/audio_tools.js"
 import { audio } from "/mix_page.js"
 import { lied } from "/transport_page.js"
 
 const RATE = 48000, P = "/api/modules/tonstudio/projects/p"
 let saat = 7
 const rausch = () => ((saat = (saat * 16807) % 2147483647) / 2147483647) * 2 - 1
+/** Rauschen, das nach oben leiser wird und bei 24 kHz endet: Was über 22 kHz liegt, gibt es bei 44,1 kHz nicht, der Vergleich hinge sonst daran. */
+let davor = 0
+const weich = () => { const v = rausch(), mitte = (v + davor) / 2; davor = v; return mitte }
 /** Schläge über einem Teppich: große Spitzen bei wenig Lautheit */
 const schlag = (t) => 0.02 * Math.sin(2 * Math.PI * 330 * t) + (t % 0.5 < 0.004 ? 0.95 * Math.sin(2 * Math.PI * 1000 * t) : 0)
 const KLAENGE = {
   "ton.wav": (t) => 0.1 * Math.sin(2 * Math.PI * 440 * t), "laut.wav": (t) => 0.95 * Math.sin(2 * Math.PI * 440 * t), "musik.wav": (t) => 0.12 * Math.sin(2 * Math.PI * 220 * t) + 0.25 * rausch() * Math.exp(-8 * (t % 0.5)),
-  "schlag.wav": schlag, "spitz.wav": (t) => 0.99 * Math.sin(2 * Math.PI * 12000 * t + Math.PI / 4), "still.wav": () => 0,
+  "schlag.wav": schlag, // 205 Hz trifft keinen Ton der Orgel: Sonst hinge der Pegel daran, wie beide Schwingungen auf 2 ms genau liegen.
+  "beat.wav": (t) => 0.12 * Math.sin(2 * Math.PI * 205 * t) + 0.35 * weich() * Math.exp(-8 * (t % 0.5)), "spitz.wav": (t) => 0.99 * Math.sin(2 * Math.PI * 12000 * t + Math.PI / 4), "still.wav": () => 0,
 }
 function wav(seconds, f, channels = 1) {
+  saat = 7; davor = 0          // dieselbe Datei klingt bei jedem Laden gleich
   const n = Math.round(seconds * RATE), size = 2 * channels, v = new DataView(new ArrayBuffer(44 + size * n)), text = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)))
   text(0, "RIFF"); v.setUint32(4, 36 + size * n, true); text(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, channels, true)
   v.setUint32(24, RATE, true); v.setUint32(28, RATE * size, true); v.setUint16(32, size, true); v.setUint16(34, 16, true); text(36, "data"); v.setUint32(40, size * n, true)
@@ -66,8 +72,24 @@ const LIEDER = {
     audio({ clips: Array.from({ length: Math.floor(minuten * 7.5) }, (_, i) => clip("musik.wav", { id: `c${i}`, t_start: i * 8 })) })], { n: muster(NOTEN) }),
   hall: () => lied([tonspur("ton.wav", { sends: { reverb: 0.5 } }, { src_end: 2 })], {}),
 }
+/** Alles auf einmal: Orgel mit Filter, Echo und Kurve in einer Gruppe mit EQ, Clips mit Blenden und Hall, dazu ein Limiter, der arbeiten muss.
+ * Ohne Chorus: Sein Hin und Her beginnt live mit dem Öffnen des Songs, im Render mit dem Song. `falsch` verstellt genau eine Sache. */
+const FALSCH = {
+  lauter: (s) => { s.tracks[1].gain_db += 1.5 }, kurve: (s) => { s.tracks[0].automation = [] }, blende: (s) => { for (const c of s.tracks[1].clips) c.fade_in = c.fade_out = 0 }, limiter: (s) => { delete s.master.limiter },
+  hall: (s) => { s.tracks[1].sends = {} }, effekt: (s) => { delete s.tracks[0].effects }, note: (s) => { s.patterns.n.notes.splice(9, 3) }, spaeter: (s) => { for (const c of s.tracks[1].clips) c.t_start += 0.1 },
+}
+LIEDER.alles = (falsch) => {
+  const kurve = [{ param: "gain_db", on: true, points: [{ tick: 0, value: -14 }, { tick: 3840, value: 0 }, { tick: 5760, value: -8, hold: true }, { tick: 6720, value: -2 }] }]
+  const orgel = spur("o", "n", { program: 16 }, { group: "g", automation: kurve, sends: { echo: 0.2 }, effects: { filter: { ...DEFAULTS.filter, on: true, freq: 1500 } } })
+  const clips = [clip("beat.wav", { id: "c1", t_start: 0.5, src_start: 1, src_end: 4.5, fade_in: 1.2, fade_out: 0.8 }), clip("beat.wav", { id: "c2", t_start: 5.1, src_start: 0, src_end: 2.5, gain_db: 4, fade_out: 1.5 })]
+  const s = lied([orgel, { ...audio({ clips, gain_db: 4, sends: { reverb: 0.4 } }), id: "a" }], { n: muster(NOTEN) }, {
+    groups: [{ id: "g", name: "", color: null, mute: false, solo: false, gain_db: 5, effects: { eq: { ...DEFAULTS.eq, on: true, high: { ...DEFAULTS.eq.high, gain_db: 6 } } } }],
+    master: { gain_db: 9, loudness_lufs: -14, limiter: { on: true, ceiling_db: -3, release_ms: 100 } } })
+  FALSCH[falsch]?.(s); return s
+}
+const base64 = async (data) => { const r = new FileReader(); await new Promise((f) => { r.onload = f; r.readAsDataURL(new Blob([data])) }); return r.result.split(",")[1] }
 const WAHL = { name: "Probe", format: "wav", bits: 24, bitrate: 320, sample_rate: RATE, range: "song", loudness: "mixer" }
-function stelle(name, ziel, minuten) {
+function stelle(name, ziel, minuten) {          // bei „alles“ statt der Minuten, was falsch sein soll
   const song = LIEDER[name](minuten); if (ziel !== undefined) song.master = { ...song.master, loudness_lufs: ziel }
   cancelExport(); Object.assign(server, { stoer: null, zahl: 0, geloescht: 0, geladen: [], stuecke: [], part_bytes: 100_000 })
   useStudio.setState({ projectId: "p", song }); usePlayer.setState({ loop: null }); setOtherMix(null); return song
@@ -86,6 +108,21 @@ window.run = {
     stelle(name, ziel); const o = await lauf(wahl)
     if (o.step === "done") { const { sides } = empfangen(); o.angekommen = await measure(sides, wahl.sample_rate ?? RATE); o.frames = sides[0].length; o.order = server.order }
     o.stuecke = server.stuecke.map((s) => s.length); o.geladen = server.geladen; return o
+  },
+  /** Export „wie im Mischpult“: der Auftrag und alles, was beim Server ankommt */
+  async hochgeladen(name, falsch, sample_rate = RATE) {
+    stelle(name, undefined, falsch); const { step, fehler, report } = await lauf({ sample_rate }); return { step, fehler, report, order: server.order, pcm: await base64(empfangen().roh) }
+  },
+  /** Spielt den Song mit dem Player des Studios und nimmt auf, was in den Lautsprecher geht. Hat die Aufnahme Lücken, noch einmal von vorn. */
+  async wiedergabe(name, sekunden, falsch, versuche = 5) {
+    const luecken = []; let sides, rate, reduktion
+    while (luecken.at(-1) !== 0 && luecken.length < versuche) {
+      stelle(name, undefined, falsch); close(); seek(0); const { ctx, engine, transport } = await loadAudio() ?? {}; if (!ctx) throw usePlayer.getState().error
+      const rec = await recorder(ctx, engine.output); await wait(300); reduktion = 0; await play(); const at = motor().transport.timeline.start + limiterDelay(ctx.sampleRate) / ctx.sampleRate
+      while (ctx.currentTime < at + sekunden + 0.3) { reduktion = Math.min(reduktion, engine.reduction()); await wait(10) }
+      rate = ctx.sampleRate; sides = rec.cut(at, sekunden); luecken.push(rec.missing()); close()
+    }
+    const beide = Float32Array.from({ length: sides[0].length * 2 }, (_, i) => sides[i % 2][i >> 1]); return { rate, luecken, reduktion, klang: await base64(beide) }
   },
   /** Angekommenes gegen den Render, Wert für Wert. Loop, Klick und fremder Mix dürfen nicht hineinspielen. */
   async gleich(name, loop) {

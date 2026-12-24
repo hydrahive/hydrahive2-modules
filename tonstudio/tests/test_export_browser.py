@@ -32,10 +32,11 @@ def los(browser, port, monkeypatch):  # noqa: F811
     page.on("pageerror", lambda e: problems.append(str(e)))
     page.goto(f"http://127.0.0.1:{port}/export")
     page.wait_for_function("window.bereit === true")
+    page.click("button")          # sonst gibt der Browser keinen Ton
 
     def rufen(name, *args):
         o = page.evaluate(f"run.{name}({', '.join(json.dumps(a) for a in args)})")
-        print("\n", name, *args, "→", o)
+        print("\n", name, *args, "→", str(o)[:700])
         return o
     yield rufen
     assert problems == []
