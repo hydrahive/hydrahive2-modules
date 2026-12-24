@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 from . import storage
+from .nofollow import Folder
 
 _CACHE = ".meta-cache.json"
 
@@ -37,10 +38,9 @@ async def _probe(path: Path) -> dict:
 
 def _sidecar(path: Path) -> dict:
     side = path.with_name(path.name + ".json")
-    if side.is_symlink() or not side.is_file():
-        return {}
     try:
-        data = json.loads(side.read_text("utf-8"))
+        with Folder.at(side.parent) as folder, folder.file(side.name, linked=True) as f:
+            data = json.loads(f.read().decode())
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -53,17 +53,14 @@ def _first_line(text: object, n: int = 120) -> str | None:
 
 def _load(project_id: str) -> dict:
     try:
-        data = json.loads((storage.tonstudio_root(project_id) / _CACHE).read_text("utf-8"))
+        data = json.loads(storage.read_own(storage.tonstudio_root(project_id) / _CACHE).decode())
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
 def _save(project_id: str, cache: dict) -> None:
-    target = storage.tonstudio_root(project_id) / _CACHE
-    tmp = target.with_suffix(".tmp")
-    tmp.write_text(json.dumps(cache, ensure_ascii=False), "utf-8")
-    tmp.replace(target)
+    storage.write_json(storage.tonstudio_root(project_id) / _CACHE, cache)
 
 
 async def enrich(project_id: str, items: list[dict], paths: dict[str, Path]) -> None:

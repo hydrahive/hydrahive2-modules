@@ -115,7 +115,7 @@ async def _run(project_id: str, job: dict, template: Path, user: str) -> None:
         model, backend = await providers.resolve(job["model"])
         if not model.audio_ref:
             raise providers.ProviderError("Dieses Modell nimmt keine Vorlage an.")
-        made = await backend.arrange(model.id, job["prompt"], await asyncio.to_thread(template.read_bytes))
+        made = await backend.arrange(model.id, job["prompt"], await asyncio.to_thread(storage.read_own, template))
         clip = storage.clips_dir(project_id) / f"{storage.new_id()}.{made.ext}"
         await asyncio.to_thread(clip.write_bytes, made.audio)
         info = await probe_audio(clip)
@@ -129,6 +129,8 @@ async def _run(project_id: str, job: dict, template: Path, user: str) -> None:
             **info})
         job.update(state="done", result={"source_rel": storage.rel_to_workspace(project_id, clip),
                                          "duration": info["duration"]})
+    except FileNotFoundError:
+        job.update(state="error", code="failed", message="Die Vorlage gibt es nicht mehr.")
     except providers.UnknownModel:
         job.update(state="error", code="failed", message="Dieses Modell gibt es nicht mehr.")
     except providers.ProviderError as e:

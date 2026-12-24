@@ -1,24 +1,44 @@
 """Fertigstellen eines Exports: ffmpeg macht aus den angenommenen Stücken WAV, FLAC oder MP3.
 
 Die Umwandlung läuft als eigener Auftrag weiter, auch wenn die Verbindung abreißt. Wer noch einmal fertigstellt, wartet auf
-denselben oder bekommt den fertigen Eintrag."""
+denselben oder bekommt den fertigen Eintrag. ffmpeg liest und schreibt geöffnete Dateien: Wer im Workspace währenddessen etwas
+vertauscht, erreicht damit weder die Umwandlung noch eine fremde Datei."""
 from __future__ import annotations
 
 import asyncio
-import shutil
+import os
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from typing import BinaryIO
 
-from . import exports, songs, storage
-from ._ffprobe import probe_audio, run
-from .exports import Entry, ExportError, Order, audio_file
+from . import exports, songs
+from ._ffprobe import probe_open, run
+from .export_places import find
+from .exports import Entry, ExportError, Order, audio_name
+from .nofollow import Folder, reopen, same
 
 MAX_CONVERTING = 2
 _converting = asyncio.Semaphore(MAX_CONVERTING)          # weitere warten
 _running: dict[tuple[str, str, str], asyncio.Task[Entry]] = {}
 
 
-def _command(order: Order, source: Path, target: Path) -> list[str]:
+@dataclass
+class Job:
+    order: Order
+    folder: Folder
+    source: BinaryIO
+    ready: Folder
+    target: BinaryIO
+
+    def deleted(self) -> bool:
+        return os.fstat(self.target.fileno()).st_nlink == 0
+
+    def close(self) -> None:
+        for x in (self.source, self.target, self.ready, self.folder):
+            x.close()
+
+
+def _command(order: Order, source: BinaryIO, target: BinaryIO) -> list[str]:
     """Format, Rate und Kanäle der Eingabe stehen fest, ffmpeg rät nichts."""
     if order.format == "mp3":
         codec = ["-c:a", "libmp3lame", "-b:a", f"{order.bitrate}k", "-id3v2_version", "3"]
@@ -30,65 +50,96 @@ def _command(order: Order, source: Path, target: Path) -> list[str]:
         elif not wav:
             codec += ["-sample_fmt", "s32", "-bits_per_raw_sample", "24"]
     return ["ffmpeg", "-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file", "-f", "s24le", "-ar", str(order.sample_rate), "-ac", "2",
-            "-i", f"file:{source}", "-map", "0:a:0", "-map_metadata", "-1", *codec, "-metadata", f"title={order.name}",
-            "-f", order.format, f"file:{target}"]
+            "-i", f"file:{reopen(source)}", "-map", "0:a:0", "-map_metadata", "-1", *codec, "-metadata", f"title={exports.clean(order.name)}",
+            "-f", order.format, f"file:{reopen(target)}"]
 
 
 def _failed() -> ExportError:
     return ExportError(500, "export_failed", "Die Datei ließ sich nicht umwandeln. Bitte versuch es noch einmal.")
 
 
-def _prepare(project_id: str, export_id: str, user: str) -> Entry | tuple[Path, Order]:
+def _prepare(project_id: str, export_id: str, user: str) -> Entry | Job:
     with songs.LOCK:
         if done := exports.finished(project_id, export_id):
+            done[0].close()
             return done[1]
         folder, order = exports.opened(project_id, export_id, user)
         got = exports.received(folder, order)
         if got != order.total:
             raise ExportError(409, "parts_missing", "Es fehlen noch Stücke.", next_part=got // exports.PART_BYTES, received_bytes=got)
-        shutil.rmtree(folder / "ready", ignore_errors=True)          # Rest eines gescheiterten Versuchs
-        (folder / "ready").mkdir()
+        try:
+            source = folder.file("mix.pcm", size=order.total)
+        except FileNotFoundError as e:
+            raise exports.not_found() from e
+        try:
+            if "ready" in folder.names():
+                folder.remove("ready")          # Rest eines gescheiterten Versuchs
+            ready = folder.make("ready")
+            target = ready.new_file(audio_name(order))
+        except OSError as e:
+            raise _failed() from e
         exports.busy.add(export_id)
-        return folder, order
+        return Job(order, folder, source, ready, target)
 
 
-def _publish(export_id: str, folder: Path, order: Order) -> Entry:
-    """Ein Umbenennen macht den Export fertig, vorher sieht ihn niemand."""
-    ready = folder / "ready"
+def _is(parent: Folder, name: str, folder: Folder) -> bool:
+    try:
+        with parent.sub(name) as found:
+            return same(found, folder)
+    except FileNotFoundError:
+        return False
+
+
+def _publish(project_id: str, export_id: str, job: Job) -> Entry:
+    """Ein Umbenennen macht den Export fertig, vorher sieht ihn niemand. Sichtbar wird nur, was ffmpeg geschrieben hat."""
+    order = job.order
     with songs.LOCK:
-        if not ready.is_dir():               # gelöscht, oder der Song liegt im Papierkorb
+        place = find(project_id, export_id, unfinished=True)
+        if place is None or not same(place.folder, job.folder):          # gelöscht, oder der Song liegt im Papierkorb
             raise exports.not_found()
         now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        entry = Entry(**order.model_dump(include=set(exports.Settings.model_fields)), export_id=export_id, song_id=order.song_id,
-                      duration=round(order.seconds, 3), bytes=audio_file(ready, order).stat().st_size, created_at=now, created_by=order.created_by)
-        storage.write_json(ready / "export.json", entry.model_dump())
-        ready.rename(folder.parent.parent / export_id)
-        shutil.rmtree(folder, ignore_errors=True)
+        entry = Entry(**order.model_dump(include=set(exports.Settings.model_fields)), export_id=export_id, song_id=place.song_id,
+                      duration=round(order.seconds, 3), bytes=os.fstat(job.target.fileno()).st_size, created_at=now, created_by=order.created_by)
+        try:
+            with job.ready.file(audio_name(order)) as written:
+                if not same(written, job.target):
+                    raise _failed()
+            job.ready.write("export.json", entry.model_dump_json().encode())
+            if not _is(place.folder, "ready", job.ready):
+                raise _failed()
+            os.rename("ready", export_id, src_dir_fd=place.folder.fileno(), dst_dir_fd=place.shelf.fileno())
+            if not _is(place.shelf, export_id, job.ready):          # genau dazwischen vertauscht
+                place.shelf.remove(export_id)
+                raise _failed()
+        except OSError as e:
+            raise _failed() from e
+        try:
+            place.parent.remove(export_id)
+        except OSError:
+            pass                                 # verfällt sonst nach zwei Stunden
     return entry
 
 
 async def _build(project_id: str, export_id: str, user: str) -> Entry:
-    state = await asyncio.to_thread(_prepare, project_id, export_id, user)
-    if isinstance(state, Entry):
-        return state
-    folder, order = state
-    target = audio_file(folder / "ready", order)
+    job = await asyncio.to_thread(_prepare, project_id, export_id, user)
+    if isinstance(job, Entry):
+        return job
+    order = job.order
     try:
         async with _converting:
-            if not target.parent.is_dir():
+            if job.deleted():
                 raise exports.not_found()
             try:
-                code, _ = await run(*_command(order, folder / "mix.pcm", target), timeout=60 + order.seconds / 5)
+                code, _ = await run(*_command(order, job.source, job.target), timeout=60 + order.seconds / 5, files=(job.source, job.target))
             except TimeoutError as e:
                 raise _failed() from e
-            info = await probe_audio(target) if code == 0 else None
+            info = await probe_open(job.target, order.format) if code == 0 else None
         if info is None or abs(info["duration"] - order.seconds) > 0.2:
-            if not folder.is_dir():
-                raise exports.not_found()
-            raise _failed()
-        return await asyncio.to_thread(_publish, export_id, folder, order)
+            raise exports.not_found() if job.deleted() else _failed()
+        return await asyncio.to_thread(_publish, project_id, export_id, job)
     finally:
         exports.busy.discard(export_id)
+        job.close()
 
 
 async def finish(project_id: str, export_id: str, user: str) -> Entry:

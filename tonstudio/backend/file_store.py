@@ -50,12 +50,20 @@ class FileStore:
         paths = (self._path(project_id, f"{file_id}.{ext}") for ext in self.extensions)
         return next((p for p in paths if p and p.is_file()), None)
 
+    def open(self, project_id: str, file_id: str) -> tuple[BinaryIO, str] | None:
+        """Datei zum Ausliefern und ihr Name"""
+        path = self.find(project_id, file_id)
+        try:
+            return (storage.open_inside(project_id, storage.rel_to_workspace(project_id, path)), path.name) if path else None
+        except FileNotFoundError:
+            return None
+
     def describe(self, project_id: str, file_id: str) -> dict | None:
         meta = self._path(project_id, f"{file_id}.json")
         if meta is None or self.find(project_id, file_id) is None:
             return None
         try:
-            data = json.loads(meta.read_text("utf-8"))
+            data = json.loads(storage.read_own(self.folder(project_id) / f"{file_id}.json").decode())
             return {"id": file_id, **{k: data[k] for k in _META}}
         except (OSError, ValueError, KeyError, TypeError):
             return None

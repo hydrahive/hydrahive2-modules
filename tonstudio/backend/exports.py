@@ -4,20 +4,21 @@
     songs/<song_id>/exports/unfinished/<export_id>/ angefangen: order.json und mix.pcm (s24le, stereo, ohne Kopf)
 
 Wie weit ein angefangener Export ist, sagt allein die Länge von ``mix.pcm``. Alles, was Ordner anlegt, verschiebt oder
-löscht, läuft unter ``songs.LOCK``: Sonst entstünde ein Song neu, der gerade in den Papierkorb geht.
+löscht, läuft unter ``songs.LOCK``: Sonst entstünde ein Song neu, der gerade in den Papierkorb geht. Vor Projektmitgliedern,
+die im Workspace Dateien vertauschen, schützt die Sperre nicht: Dafür wird nur über geöffnete Ordner gearbeitet (nofollow.py).
 """
 from __future__ import annotations
 
-import json
+import os
 import shutil
 import time
-from collections.abc import Iterator
-from pathlib import Path
-from typing import Literal
+from typing import BinaryIO, Literal
 
 from pydantic import BaseModel, Field
 
 from . import songs, storage
+from .export_places import UNFINISHED, base, find, read, walk
+from .nofollow import Folder, Untrusted
 
 PART_BYTES = 16 * 1024 * 1024          # der nginx des Kerns lässt 64 MB je Anfrage durch
 FRAME_BYTES = 2 * 3                    # stereo, 24 Bit
@@ -28,7 +29,6 @@ MAX_STORED = 100                       # fertige Exporte je Projekt …
 MAX_STORED_BYTES = 10 * 1000 ** 3      # … und ihre Größe zusammen. Eine Stunde WAV in 24 Bit braucht 1 GB.
 KEEP_FREE_BYTES = 2 * 1000 ** 3        # so viel bleibt auf der Platte frei
 _HEADER_BYTES = 64 * 1024
-UNFINISHED = "unfinished"
 
 
 class ExportError(RuntimeError):
@@ -54,7 +54,7 @@ class Order(Settings):
     song_id: str
     frames: int = Field(ge=1)
     created_by: str
-    started: float                                  # Unix-Zeit
+    started: float = Field(allow_inf_nan=False)     # Unix-Zeit
 
     @property
     def total(self) -> int:
@@ -75,7 +75,7 @@ class Order(Settings):
 class Entry(Settings):
     export_id: str
     song_id: str
-    duration: float
+    duration: float = Field(ge=0, allow_inf_nan=False)
     bytes: int
     created_at: str
     created_by: str
@@ -89,70 +89,57 @@ def clean(text: str) -> str:
     return " ".join("".join(c if c.isprintable() else " " for c in text).split())
 
 
-def _dirs(project_id: str, *, unfinished: bool, trash: bool = False) -> Iterator[Path]:
-    """Ordner aller Exporte. Verknüpfungen, die aus der Ablage hinausführen, zählen nicht."""
-    base = (storage.trash_dir if trash else storage.songs_dir)(project_id).resolve()
-    for song in base.iterdir():
-        parent = song / "exports" / UNFINISHED if unfinished else song / "exports"
-        if storage.is_valid_id(song.name) and parent.is_dir() and parent.resolve() == parent:
-            yield from (d for d in parent.iterdir() if storage.is_valid_id(d.name) and d.is_dir() and not d.is_symlink())
+def audio_name(entry: Settings) -> str:
+    return f"audio.{entry.format}"
 
 
-def _dir(project_id: str, export_id: str, *, unfinished: bool) -> Path | None:
-    if not storage.is_valid_id(export_id):
-        return None
-    return next((d for d in _dirs(project_id, unfinished=unfinished) if d.name == export_id), None)
-
-
-def _read[T: BaseModel](file: Path, model: type[T]) -> T | None:
-    try:
-        return model.model_validate(json.loads(file.read_text("utf-8")))
-    except (OSError, ValueError):                   # ValidationError ist auch ein ValueError
-        return None
-
-
-def audio_file(folder: Path, entry: Settings) -> Path:
-    return folder / f"audio.{entry.format}"
-
-
-def _entry(folder: Path) -> Entry | None:
-    entry = _read(folder / "export.json", Entry)
+def _open(song_id: str, folder: Folder) -> tuple[BinaryIO, Entry] | None:
+    """Klang und Eintrag eines fertigen Exports"""
+    entry = read(folder, "export.json", Entry)
     if entry is None or entry.export_id != folder.name:
         return None
-    file = audio_file(folder, entry)
-    if not file.is_file() or file.is_symlink():
+    try:
+        file = folder.file(audio_name(entry))
+    except FileNotFoundError:
         return None
     # Der Ordner sagt, wohin der Export gehört, und die Platte, wie groß er ist.
-    return entry.model_copy(update={"song_id": folder.parent.parent.name, "bytes": file.stat().st_size})
+    return file, entry.model_copy(update={"song_id": song_id, "bytes": os.fstat(file.fileno()).st_size})
 
 
 def listing(project_id: str) -> list[Entry]:
     """Fertige Exporte, neueste zuerst"""
+    found = []
     with songs.LOCK:
         _drop_expired(project_id)
-        found = [e for d in _dirs(project_id, unfinished=False) if (e := _entry(d))]
+        for place in walk(project_id, unfinished=False):
+            if done := _open(place.song_id, place.folder):
+                done[0].close()
+                found.append(done[1])
     return sorted(found, key=lambda e: (e.created_at, e.export_id), reverse=True)
 
 
-def finished(project_id: str, export_id: str) -> tuple[Path, Entry] | None:
+def finished(project_id: str, export_id: str) -> tuple[BinaryIO, Entry] | None:
+    """Fertiger Export. Die Datei ist geprüft und offen, wer sie bekommt, schließt sie."""
     with songs.LOCK:
-        folder = _dir(project_id, export_id, unfinished=False)
-        entry = _entry(folder) if folder else None
-    return (folder, entry) if folder and entry else None
+        place = find(project_id, export_id, unfinished=False)
+        return _open(place.song_id, place.folder) if place else None
 
 
-def _expired(folder: Path, order: Order | None) -> bool:
+def _expired(folder: Folder, order: Order | None) -> bool:
     if folder.name in busy:
         return False
-    return time.time() - (order.started if order else folder.stat().st_mtime) > EXPIRES_S
+    return time.time() - (order.started if order else os.fstat(folder.fileno()).st_mtime) > EXPIRES_S
 
 
 def _drop_expired(project_id: str) -> None:
     """Auch im Papierkorb: Dort käme sonst niemand mehr an angefangene Exporte heran."""
     for trash in (False, True):
-        for d in list(_dirs(project_id, unfinished=True, trash=trash)):
-            if _expired(d, _read(d / "order.json", Order)):
-                shutil.rmtree(d, ignore_errors=True)
+        for place in walk(project_id, unfinished=True, trash=trash):
+            if _expired(place.folder, read(place.folder, "order.json", Order)):
+                try:
+                    place.parent.remove(place.folder.name)
+                except OSError:
+                    pass          # beim nächsten Mal wieder
 
 
 def size_text(n: int) -> str:
@@ -182,53 +169,57 @@ def begin(project_id: str, order: Order) -> str:
     if order.seconds > MAX_MINUTES * 60:
         raise ExportError(422, "export_too_long", f"Ein Export darf höchstens {MAX_MINUTES} Minuten lang sein.")
     with songs.LOCK:
-        song = storage.songs_dir(project_id) / order.song_id
-        if not storage.is_valid_id(order.song_id) or not (song / "song.json").is_file():
+        try:
+            song = base(project_id).sub(order.song_id) if storage.is_valid_id(order.song_id) else None
+        except FileNotFoundError:
+            song = None
+        if song is None or song.size("song.json") is None:
             raise ExportError(404, "song_not_found", "Diesen Song gibt es nicht mehr.")
         _drop_expired(project_id)
-        running = [(d, o) for d in _dirs(project_id, unfinished=True) if (o := _read(d / "order.json", Order))]
+        running = [(p.folder, o) for p in walk(project_id, unfinished=True) if (o := read(p.folder, "order.json", Order))]
         own = [d.name for d, o in running if o.created_by == order.created_by]
         if len(own) >= MAX_OPEN:
             raise ExportError(409, "exports_open", f"Es laufen schon {len(own)} Exporte von dir. Bitte warte, bis einer fertig ist, oder brich "
                               "einen ab. Liegen gebliebene verfallen nach 2 Stunden.", export_ids=own)
         _check_stored(project_id, order, [o for _, o in running])
         # Was laufende Exporte noch schreiben werden, ist schon vergeben.
-        promised = sum(o.total + o.out_bytes - _size(d) for d, o in running)
-        if shutil.disk_usage(song).free < promised + order.total + order.out_bytes + KEEP_FREE_BYTES:
+        promised = sum(o.total + o.out_bytes - (d.size("mix.pcm") or 0) for d, o in running)
+        if shutil.disk_usage(song.fileno()).free < promised + order.total + order.out_bytes + KEEP_FREE_BYTES:
             raise ExportError(507, "disk_full", f"Auf dem Server ist zu wenig Platz frei. Dieser Export braucht {size_text(order.total + order.out_bytes)}.")
         export_id = storage.new_id()
-        parent = song / "exports" / UNFINISHED
-        parent.mkdir(parents=True, exist_ok=True)
-        if parent.resolve() != song.resolve() / "exports" / UNFINISHED:
-            raise ExportError(409, "export_failed", "Der Ordner für Exporte ist eine Verknüpfung.")
-        storage.write_json(parent / export_id / "order.json", order.model_dump())
+        try:
+            with song.make("exports").make(UNFINISHED).make(export_id) as folder:
+                folder.write("order.json", order.model_dump_json().encode())
+        except Untrusted as e:
+            raise ExportError(409, "export_failed", "Der Ordner für Exporte ist eine Verknüpfung.") from e
     return export_id
 
 
-def _size(folder: Path) -> int:
-    file = folder / "mix.pcm"
-    return file.stat().st_size if file.is_file() and not file.is_symlink() else 0
-
-
-def received(folder: Path, order: Order) -> int:
+def received(folder: Folder, order: Order) -> int:
     """Bytes in ganzen Stücken. Ein halbes am Ende stammt von einem Absturz und wird überschrieben."""
-    size = _size(folder)
+    try:
+        with folder.file("mix.pcm") as f:
+            size = os.fstat(f.fileno()).st_size
+    except Untrusted as e:
+        raise not_found() from e
+    except FileNotFoundError:
+        size = 0
     return size if size == order.total else min(size, order.total) // PART_BYTES * PART_BYTES
 
 
-def opened(project_id: str, export_id: str, user: str) -> tuple[Path, Order]:
+def opened(project_id: str, export_id: str, user: str) -> tuple[Folder, Order]:
     """Angefangener Export. Weiterführen kann ihn nur, wer ihn begonnen hat."""
-    folder = _dir(project_id, export_id, unfinished=True)
-    order = _read(folder / "order.json", Order) if folder else None
-    if folder is None or order is None or order.created_by != user or _expired(folder, order):
+    place = find(project_id, export_id, unfinished=True)
+    order = read(place.folder, "order.json", Order) if place else None
+    if place is None or order is None or order.created_by != user or _expired(place.folder, order):
         raise not_found()
-    return folder, order
+    return place.folder, order
 
 
 def delete(project_id: str, export_id: str) -> None:
     with songs.LOCK:
-        folders = [d for unfinished in (False, True) if (d := _dir(project_id, export_id, unfinished=unfinished))]
-        if not folders:
+        places = [p for unfinished in (False, True) if (p := find(project_id, export_id, unfinished=unfinished))]
+        if not places:
             raise not_found()
-        for d in folders:
-            shutil.rmtree(d)
+        for place in places:
+            place.parent.remove(export_id)

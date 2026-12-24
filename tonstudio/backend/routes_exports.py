@@ -15,7 +15,7 @@ from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_qu
 from hydrahive.api.middleware.errors import coded
 
 from . import export_convert, exports
-from ._http import Auth, guard
+from ._http import Auth, OpenFileResponse, guard
 from .export_parts import add_part
 
 router = APIRouter()
@@ -84,8 +84,8 @@ async def get_export(project_id: str, export_id: str, who: Annotated[AuthPrincip
     found = await run_in_threadpool(exports.finished, project_id, export_id)
     if found is None:
         raise rejected(exports.not_found())
-    folder, entry = found
-    return FileResponse(exports.audio_file(folder, entry), media_type=MEDIA_TYPES[entry.format], filename=download_name(entry))
+    file, entry = found
+    return OpenFileResponse(file, media_type=MEDIA_TYPES[entry.format], filename=download_name(entry))
 
 
 @router.delete(BASE + "/{export_id}")

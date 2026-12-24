@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from hydrahive.api.middleware.errors import coded
 
 from . import soundfont_presets, soundfont_use, soundfonts
-from ._http import Auth, guard
+from ._http import Auth, OpenFileResponse, guard
 from .uploads import UploadRejected, read_upload
 
 router = APIRouter()
@@ -25,16 +25,14 @@ def _not_found():
     return coded(status.HTTP_404_NOT_FOUND, "soundfont_not_found")
 
 
-def _file(path: Path) -> FileResponse:
-    return FileResponse(path, media_type="application/octet-stream",
-                        headers={"Cache-Control": "private, max-age=31536000, immutable"})
+_AS_FILE = {"media_type": "application/octet-stream", "headers": {"Cache-Control": "private, max-age=31536000, immutable"}}
 
 
 @router.get("/soundfonts/{soundfont_id}")
 def get_builtin(soundfont_id: str, auth: Auth) -> FileResponse:
     if soundfont_id != "builtin" or not BUILTIN.is_file():
         raise _not_found()
-    return _file(BUILTIN)
+    return FileResponse(BUILTIN, **_AS_FILE)
 
 
 @router.get("/soundfonts/{soundfont_id}/presets")
@@ -64,10 +62,10 @@ async def upload_soundfont(project_id: str, request: Request, auth: Auth) -> dic
 @router.get(BASE + "/{soundfont_id}")
 def get_soundfont(project_id: str, soundfont_id: str, auth: Auth) -> FileResponse:
     guard(auth[0], project_id)
-    path = soundfonts.find(project_id, soundfont_id)
-    if path is None:
+    found = soundfonts.open_file(project_id, soundfont_id)
+    if found is None:
         raise _not_found()
-    return _file(path)
+    return OpenFileResponse(found[0], **_AS_FILE)
 
 
 @router.get(BASE + "/{soundfont_id}/presets")

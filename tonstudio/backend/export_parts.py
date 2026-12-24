@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import errno
 import shutil
-import tempfile
 from collections.abc import AsyncIterator
 from typing import BinaryIO
 
@@ -12,11 +11,12 @@ from starlette.concurrency import run_in_threadpool
 
 from . import songs
 from .exports import PART_BYTES, ExportError, not_found, opened, received
+from .nofollow import Folder
 
 _WRITE_BYTES = 1024 * 1024
 
 
-def _expected(project_id: str, export_id: str, user: str, n: int) -> tuple[int, int, str]:
+def _expected(project_id: str, export_id: str, user: str, n: int) -> tuple[int, int, Folder]:
     """Größe dieses Stücks, bisher empfangene Bytes und Ordner. Schon bekannte Stücke sind erlaubt."""
     with songs.LOCK:
         folder, order = opened(project_id, export_id, user)
@@ -26,7 +26,7 @@ def _expected(project_id: str, export_id: str, user: str, n: int) -> tuple[int, 
         raise ExportError(422, "part_unknown", f"Dieser Export hat nur {parts} Stücke.", parts=parts)
     if n * PART_BYTES > done:
         raise ExportError(409, "part_order", "Es fehlt ein früheres Stück.", next_part=done // PART_BYTES)
-    return min(PART_BYTES, order.total - n * PART_BYTES), done, str(folder)
+    return min(PART_BYTES, order.total - n * PART_BYTES), done, folder
 
 
 def _append(project_id: str, export_id: str, user: str, n: int, part: BinaryIO, size: int) -> int:
@@ -37,17 +37,21 @@ def _append(project_id: str, export_id: str, user: str, n: int, part: BinaryIO, 
             return done                      # dieselbe Anfrage kam zweimal
         if done < n * PART_BYTES:
             raise ExportError(409, "part_order", "Es fehlt ein früheres Stück.", next_part=done // PART_BYTES)
-        file = folder / "mix.pcm"
-        if file.is_symlink():
-            raise not_found()
-        with file.open("ab") as out:
-            out.truncate(done)
+        try:
+            mix = folder.file("mix.pcm", write=True)
+        except FileNotFoundError:
+            if done:
+                raise
+            mix = folder.new_file("mix.pcm")          # scheitert, wenn dort etwas Fremdes liegt
+        with mix:
+            mix.truncate(done)
+            mix.seek(done)
             part.seek(0)
             try:
-                shutil.copyfileobj(part, out, _WRITE_BYTES)
-                out.flush()
+                shutil.copyfileobj(part, mix, _WRITE_BYTES)
+                mix.flush()
             except OSError:
-                out.truncate(done)
+                mix.truncate(done)
                 raise
         return done + size
 
@@ -64,7 +68,7 @@ async def add_part(project_id: str, export_id: str, user: str, n: int, announced
     known = n * PART_BYTES < done          # wird gelesen und gezählt, aber nicht geschrieben
     got = 0
     try:
-        with tempfile.TemporaryFile(dir=folder) as part:
+        with folder, folder.scratch() as part:
             waiting = bytearray()
             async for chunk in body:
                 got += len(chunk)
@@ -82,7 +86,7 @@ async def add_part(project_id: str, export_id: str, user: str, n: int, announced
                 return done
             await run_in_threadpool(part.write, waiting)
             return await run_in_threadpool(_append, project_id, export_id, user, n, part, size)
-    except FileNotFoundError as e:           # inzwischen gelöscht oder im Papierkorb
+    except FileNotFoundError as e:           # inzwischen gelöscht, im Papierkorb oder vertauscht
         raise not_found() from e
     except OSError as e:
         if e.errno in (errno.ENOSPC, errno.EDQUOT):

@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 import time
 from collections import namedtuple
 
 import pytest
+from _hh_isolation import remove_test_tree
 from test_exports import P, anlegen, code, ganz, kleine_stuecke, lied, roh, stueck, ton  # noqa: F401 - Fixture
 
 from conftest import PROJECT_ID
@@ -141,7 +141,7 @@ def test_ffmpeg_scheitert_oder_haengt_dann_noch_einmal(client, auth_headers, mon
     [x] = _bereit(client, auth_headers, song)
     echt, fristen = export_convert.run, []
 
-    async def kaputt(*args, timeout):
+    async def kaputt(*args, timeout, **mehr):
         fristen.append(timeout)
         if len(fristen) == 1:
             return 1, b""
@@ -162,13 +162,13 @@ def test_zwei_umwandlungen_zugleich_und_doppeltes_fertigstellen(client, auth_hea
     monkeypatch.setattr(export_convert, "_converting", asyncio.Semaphore(export_convert.MAX_CONVERTING))
     echt, laeuft, rufe, meist = export_convert.run, 0, 0, 0
 
-    async def gezaehlt(*args, timeout):
+    async def gezaehlt(*args, timeout, **mehr):
         nonlocal laeuft, rufe, meist
         laeuft, rufe = laeuft + 1, rufe + 1
         meist = max(meist, laeuft)
         await asyncio.sleep(0.2)
         try:
-            return await echt(*args, timeout=timeout)
+            return await echt(*args, timeout=timeout, **mehr)
         finally:
             laeuft -= 1
     monkeypatch.setattr(export_convert, "run", gezaehlt)
@@ -189,8 +189,8 @@ def test_waehrend_der_umwandlung_geloescht(client, auth_headers, monkeypatch, so
     [x] = _bereit(client, auth_headers, song)
     echt = export_convert.run
 
-    async def dazwischen(*args, timeout):
-        out = await echt(*args, timeout=timeout)
+    async def dazwischen(*args, timeout, **mehr):
+        out = await echt(*args, timeout=timeout, **mehr)
         if weg == "export":
             exports.delete(PROJECT_ID, x)
         else:
@@ -209,7 +209,7 @@ def test_verknuepfungen_fuehren_nicht_hinaus(client, auth_headers, ws, song, tmp
     (ordner / e["export_id"] / "audio.wav").unlink()
     (ordner / e["export_id"] / "audio.wav").symlink_to(geheim)
     assert client.get(f"{P}/exports/{e['export_id']}/file", headers=auth_headers).status_code == 404
-    shutil.rmtree(ordner)
+    remove_test_tree(ordner)
     ordner.symlink_to(tmp_path)
     assert client.get(f"{P}/exports", headers=auth_headers).json() == []
     assert code(anlegen(client, auth_headers, song, ton(0.1))) == (409, "export_failed")
