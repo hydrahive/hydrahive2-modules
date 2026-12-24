@@ -47,8 +47,8 @@ gehört zu einem Projekt.
 - Fehlen Dateien, steht da, welche und auf welcher Spur. **Trotzdem exportieren** lässt sie weg.
 - Am Ende stehen Länge, Lautheit und höchste Spitze da. Übersteuert die Datei oder ist der Zielwert verfehlt, sagt ein
   Hinweis, was hilft. **Herunterladen** holt die Datei.
-- Darunter liegen die **Fertigen Dateien dieses Projekts**. Jedes Projektmitglied kann sie herunterladen und löschen. Gelöscht
-  ist endgültig. Kommt ein Song in den Papierkorb, verschwinden seine Dateien aus der Liste, bis du ihn wiederherstellst.
+- Unter **Fertige Dateien dieses Projekts** stehen alle Exporte. Jedes Projektmitglied kann sie herunterladen und löschen.
+  Gelöscht ist endgültig. Kommt ein Song in den Papierkorb, verschwinden seine Dateien aus der Liste, bis du ihn wiederherstellst.
 
 Grenzen: Der Server nimmt höchstens 60 Minuten an. Der Browser rechnet im Arbeitsspeicher, deshalb ist auf vielen Geräten
 früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Minuten auf solchen mit 8 GB. Dann hilft es, den Song in Teilen
