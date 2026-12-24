@@ -55,9 +55,9 @@ def find(project_id: str, export_id: str, *, unfinished: bool) -> Place | None:
     return next(walk(project_id, unfinished=unfinished, only=export_id), None) if storage.is_valid_id(export_id) else None
 
 
-def read[T: BaseModel](folder: Folder, name: str, model: type[T]) -> T | None:
+def read[T: BaseModel](folder: Folder, name: str, model: type[T], limit: int = _MAX_JSON) -> T | None:
     try:
         with folder.file(name) as f:
-            return model.model_validate(json.loads(f.read(_MAX_JSON)))
+            return model.model_validate(json.loads(f.read(limit)))
     except (OSError, ValueError):                   # ValidationError ist auch ein ValueError
         return None

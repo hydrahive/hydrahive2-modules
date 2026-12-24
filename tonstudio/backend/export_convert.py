@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from . import exports, songs
 from ._ffprobe import probe_open, run
@@ -19,23 +20,24 @@ from .nofollow import Folder, reopen, same
 
 MAX_CONVERTING = 2
 _converting = asyncio.Semaphore(MAX_CONVERTING)          # weitere warten
-_running: dict[tuple[str, str, str], asyncio.Task[Entry]] = {}
+_running: dict[tuple, asyncio.Task[Entry]] = {}
 
 
 @dataclass
 class Job:
     order: Order
     folder: Folder
-    source: BinaryIO
     ready: Folder
     target: BinaryIO
+    source: BinaryIO | None = None          # ein Paket öffnet seine Rohdaten der Reihe nach
 
     def deleted(self) -> bool:
         return os.fstat(self.target.fileno()).st_nlink == 0
 
     def close(self) -> None:
         for x in (self.source, self.target, self.ready, self.folder):
-            x.close()
+            if x is not None:
+                x.close()
 
 
 def _command(order: Order, source: BinaryIO, target: BinaryIO) -> list[str]:
@@ -54,7 +56,7 @@ def _command(order: Order, source: BinaryIO, target: BinaryIO) -> list[str]:
             "-f", order.format, f"file:{reopen(target)}"]
 
 
-def _failed() -> ExportError:
+def failed() -> ExportError:
     return ExportError(500, "export_failed", "Die Datei ließ sich nicht umwandeln. Bitte versuch es noch einmal.")
 
 
@@ -77,9 +79,9 @@ def _prepare(project_id: str, export_id: str, user: str) -> Entry | Job:
             ready = folder.make("ready")
             target = ready.new_file(audio_name(order))
         except OSError as e:
-            raise _failed() from e
+            raise failed() from e
         exports.busy.add(export_id)
-        return Job(order, folder, source, ready, target)
+        return Job(order, folder, ready, target, source)
 
 
 def _is(parent: Folder, name: str, folder: Folder) -> bool:
@@ -90,7 +92,7 @@ def _is(parent: Folder, name: str, folder: Folder) -> bool:
         return False
 
 
-def _publish(project_id: str, export_id: str, job: Job) -> Entry:
+def publish(project_id: str, export_id: str, job: Job) -> Entry:
     """Ein Umbenennen macht den Export fertig, vorher sieht ihn niemand. Sichtbar wird nur, was ffmpeg geschrieben hat."""
     order = job.order
     with songs.LOCK:
@@ -103,16 +105,16 @@ def _publish(project_id: str, export_id: str, job: Job) -> Entry:
         try:
             with job.ready.file(audio_name(order)) as written:
                 if not same(written, job.target):
-                    raise _failed()
+                    raise failed()
             job.ready.write("export.json", entry.model_dump_json().encode())
             if not _is(place.folder, "ready", job.ready):
-                raise _failed()
+                raise failed()
             os.rename("ready", export_id, src_dir_fd=place.folder.fileno(), dst_dir_fd=place.shelf.fileno())
             if not _is(place.shelf, export_id, job.ready):          # genau dazwischen vertauscht
                 place.shelf.remove(export_id)
-                raise _failed()
+                raise failed()
         except OSError as e:
-            raise _failed() from e
+            raise failed() from e
         try:
             place.parent.remove(export_id)
         except OSError:
@@ -120,33 +122,45 @@ def _publish(project_id: str, export_id: str, job: Job) -> Entry:
     return entry
 
 
+async def convert(order: Order, source: BinaryIO, target: BinaryIO) -> None:
+    """Wandelt eine Datei um und misst nach, ob sie ganz ist."""
+    try:
+        code, _ = await run(*_command(order, source, target), timeout=60 + order.seconds / 5, files=(source, target))
+    except TimeoutError as e:
+        raise failed() from e
+    info = await probe_open(target, order.format) if code == 0 else None
+    if info is None or abs(info["duration"] - order.seconds) > 0.2:
+        raise failed()
+
+
+def slot() -> asyncio.Semaphore:
+    """Einer der Plätze zum Umwandeln, für einzelne Exporte und Pakete gemeinsam"""
+    return _converting
+
+
 async def _build(project_id: str, export_id: str, user: str) -> Entry:
     job = await asyncio.to_thread(_prepare, project_id, export_id, user)
     if isinstance(job, Entry):
         return job
-    order = job.order
     try:
-        async with _converting:
+        async with slot():
             if job.deleted():
                 raise exports.not_found()
             try:
-                code, _ = await run(*_command(order, job.source, job.target), timeout=60 + order.seconds / 5, files=(job.source, job.target))
-            except TimeoutError as e:
-                raise _failed() from e
-            info = await probe_open(job.target, order.format) if code == 0 else None
-        if info is None or abs(info["duration"] - order.seconds) > 0.2:
-            raise exports.not_found() if job.deleted() else _failed()
-        return await asyncio.to_thread(_publish, project_id, export_id, job)
+                await convert(job.order, job.source, job.target)
+            except ExportError as e:
+                raise (exports.not_found() if job.deleted() else e) from e
+        return await asyncio.to_thread(publish, project_id, export_id, job)
     finally:
         exports.busy.discard(export_id)
         job.close()
 
 
-async def finish(project_id: str, export_id: str, user: str) -> Entry:
-    key = (project_id, export_id, user)
+async def finish(project_id: str, export_id: str, user: str, build: Callable[[str, str, str], Coroutine[Any, Any, Entry]] = _build) -> Entry:
+    key = (build, project_id, export_id, user)
     task = _running.get(key)
     if task is None:
-        task = _running[key] = asyncio.create_task(_build(*key))
+        task = _running[key] = asyncio.create_task(build(project_id, export_id, user))
 
         def forget(done: asyncio.Task[Entry]) -> None:
             _running.pop(key, None)
