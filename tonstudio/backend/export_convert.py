@@ -60,17 +60,19 @@ def failed() -> ExportError:
     return ExportError(500, "export_failed", "Die Datei ließ sich nicht umwandeln. Bitte versuch es noch einmal.")
 
 
-def _prepare(project_id: str, export_id: str, user: str) -> Entry | Job:
+def prepare(project_id: str, export_id: str, user: str, kind: type[Order] = Order) -> Entry | Job:
+    """Alles da? Dann steht danach die leere Zieldatei bereit."""
     with songs.LOCK:
         if done := exports.finished(project_id, export_id):
             done[0].close()
             return done[1]
-        folder, order = exports.opened(project_id, export_id, user)
-        got = exports.received(folder, order)
-        if got != order.total:
-            raise ExportError(409, "parts_missing", "Es fehlen noch Stücke.", next_part=got // exports.PART_BYTES, received_bytes=got)
+        folder, order = exports.opened(project_id, export_id, user, kind)
+        for i, name in enumerate(order.raw_names):
+            got = exports.received(folder, order, name)
+            if got != order.file_bytes:
+                raise ExportError(409, "parts_missing", "Es fehlen noch Stücke.", file=i, next_part=got // exports.PART_BYTES, received_bytes=got)
         try:
-            source = folder.file("mix.pcm", size=order.total)
+            source = folder.file("mix.pcm", size=order.total) if kind is Order else None
         except FileNotFoundError as e:
             raise exports.not_found() from e
         try:
@@ -139,7 +141,7 @@ def slot() -> asyncio.Semaphore:
 
 
 async def _build(project_id: str, export_id: str, user: str) -> Entry:
-    job = await asyncio.to_thread(_prepare, project_id, export_id, user)
+    job = await asyncio.to_thread(prepare, project_id, export_id, user)
     if isinstance(job, Entry):
         return job
     try:

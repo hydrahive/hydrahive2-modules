@@ -1,7 +1,6 @@
 """Mixdown: Der Browser rendert und schickt den Klang in Stücken, hier entsteht die Datei zum Herunterladen."""
 from __future__ import annotations
 
-import re
 import time
 from typing import Annotated
 
@@ -16,11 +15,11 @@ from hydrahive.api.middleware.errors import coded
 
 from . import export_convert, exports
 from ._http import Auth, OpenFileResponse, guard
-from .export_parts import add_part
+from .export_parts import Goal, add_part
 
 router = APIRouter()
 BASE = "/projects/{project_id}/exports"
-MEDIA_TYPES = {"wav": "audio/wav", "flac": "audio/flac", "mp3": "audio/mpeg"}
+MEDIA_TYPES = {"wav": "audio/wav", "flac": "audio/flac", "mp3": "audio/mpeg", "zip": "application/zip"}
 
 
 def rejected(e: exports.ExportError):
@@ -47,7 +46,7 @@ async def put_part(project_id: str, export_id: str, n: Annotated[int, Path(ge=0)
     """Rohdaten: PCM s24le, stereo, verschachtelt, ohne Kopf"""
     guard(auth[0], project_id)
     try:
-        got = await add_part(project_id, export_id, auth[0], n, request.headers.get("content-length", ""), request.stream())
+        got = await add_part(Goal(project_id, export_id, auth[0]), n, request.headers.get("content-length", ""), request.stream())
     except exports.ExportError as e:
         raise rejected(e) from e
     except ClientDisconnect as e:
@@ -72,9 +71,7 @@ def list_exports(project_id: str, auth: Auth) -> list[exports.Entry]:
 
 
 def download_name(entry: exports.Entry) -> str:
-    """Ohne Zeichen, die ein Betriebssystem in Dateinamen nicht mag"""
-    stem = re.sub(r'[\\/:*?"<>|]', "_", exports.clean(entry.name))[:120].strip(" .")
-    return f"{stem or 'Mixdown'}.{entry.format}"
+    return f"{exports.safe_name(entry.name) or 'Mixdown'}.{entry.format}"
 
 
 @router.get(BASE + "/{export_id}/file")

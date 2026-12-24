@@ -16,7 +16,7 @@ import time
 from typing import BinaryIO
 
 from . import songs, storage
-from .export_orders import FRAME_BYTES, Entry, Order, Package, Settings, clean  # noqa: F401 - gehören für Aufrufer hierher
+from .export_orders import FRAME_BYTES, Entry, Order, Package, Settings, clean, safe_name  # noqa: F401 - gehören für Aufrufer hierher
 from .export_places import UNFINISHED, base, find, read, walk
 from .nofollow import Folder, Untrusted
 
@@ -49,8 +49,24 @@ def audio_name(entry: Settings) -> str:
     return "package.zip" if entry.format == "zip" else f"audio.{entry.format}"
 
 
+def _limit(order: Order) -> ExportError | None:
+    """Was an dieser Bestellung zu groß ist"""
+    if order.seconds > MAX_MINUTES * 60:
+        return ExportError(422, "export_too_long", f"Ein Export darf höchstens {MAX_MINUTES} Minuten lang sein.")
+    if isinstance(order, Package) and order.out_bytes > MAX_PACKAGE_BYTES:
+        return ExportError(422, "package_too_large", f"Das Paket kann bis zu {size_text(order.out_bytes)} groß werden, erlaubt sind "
+                           f"{size_text(MAX_PACKAGE_BYTES)}. Bitte nimm weniger Spuren oder 16 Bit.")
+    return None
+
+
+def _read_order[T: Order](folder: Folder, kind: type[T]) -> T | None:
+    """Wer sie im Workspace vergrößert, kommt damit nicht weiter: Die Grenzen gelten auch hier."""
+    order = read(folder, "order.json", kind, _MAX_ORDER)
+    return order if order and _limit(order) is None else None
+
+
 def read_order(folder: Folder) -> Order | None:
-    return read(folder, "order.json", Order) or read(folder, "order.json", Package, _MAX_ORDER)
+    return _read_order(folder, Order) or _read_order(folder, Package)
 
 
 def _open(song_id: str, folder: Folder) -> tuple[BinaryIO, Entry] | None:
@@ -138,11 +154,8 @@ def _written(folder: Folder, order: Order) -> int:
 
 
 def begin(project_id: str, order: Order) -> str:
-    if order.seconds > MAX_MINUTES * 60:
-        raise ExportError(422, "export_too_long", f"Ein Export darf höchstens {MAX_MINUTES} Minuten lang sein.")
-    if isinstance(order, Package) and order.out_bytes > MAX_PACKAGE_BYTES:
-        raise ExportError(422, "package_too_large", f"Das Paket kann bis zu {size_text(order.out_bytes)} groß werden, erlaubt sind "
-                          f"{size_text(MAX_PACKAGE_BYTES)}. Bitte nimm weniger Spuren oder 16 Bit.")
+    if too_big := _limit(order):
+        raise too_big
     with songs.LOCK:
         try:
             song = base(project_id).sub(order.song_id) if storage.is_valid_id(order.song_id) else None
@@ -185,7 +198,7 @@ def received(folder: Folder, order: Order, name: str = "mix.pcm") -> int:
 def opened[T: Order](project_id: str, export_id: str, user: str, kind: type[T] = Order) -> tuple[Folder, T]:
     """Angefangener Export dieser Art. Weiterführen kann ihn nur, wer ihn begonnen hat."""
     place = find(project_id, export_id, unfinished=True)
-    order = read(place.folder, "order.json", kind, _MAX_ORDER) if place else None
+    order = _read_order(place.folder, kind) if place else None
     if place is None or order is None or order.created_by != user or _expired(place.folder, order):
         raise not_found()
     return place.folder, order

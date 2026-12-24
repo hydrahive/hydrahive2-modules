@@ -188,7 +188,7 @@ def test_abgebrochenes_und_uebergrosses_stueck_ohne_laengenangabe(client, auth_h
         raise ConnectionError
 
     def schicken(koerper):
-        return asyncio.run(export_parts.add_part(PROJECT_ID, x, "testuser", 0, "", koerper))
+        return asyncio.run(export_parts.add_part(export_parts.Goal(PROJECT_ID, x, "testuser"), 0, "", koerper))
     with pytest.raises(exports.ExportError, match="zu groß"):
         schicken(endlos())
     assert gelesen == TEIL + 1000, "bricht beim Lesen ab"

@@ -4,6 +4,8 @@ Eine Bestellung liegt als ``order.json`` im Workspace, dort kann sie jedes Proje
 hier und nicht nur in den Routen: Beim Lesen wird genauso geprüft wie beim Annehmen."""
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -22,6 +24,12 @@ _EXTRAS_BYTES = scores.MAX_BYTES + 3_000_000          # MIDI, Texte und Verzeich
 def clean(text: str) -> str:
     """Ohne Steuerzeichen, Schreibrichtungs-Zeichen und halbe Unicode-Zeichen"""
     return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+
+
+def safe_name(text: str, length: int = 120) -> str:
+    """Ohne Zeichen, die ein Betriebssystem in Dateinamen nicht mag, und kurz genug (255 Byte samt Nummer und Endung). Kann leer sein."""
+    name = re.sub(r'[\\/:*?"<>|]', "_", unicodedata.normalize("NFC", clean(text)))[:length]
+    return name.encode()[:200].decode(errors="ignore").strip(" .")
 
 
 def _clean_lines(text: str | None) -> str | None:

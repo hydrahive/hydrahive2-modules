@@ -37,6 +37,7 @@ const de = {
   part_too_small: "Ein Stück kam unvollständig an. Bitte exportier noch einmal.",
   part_unknown: "Der Server hat mehr Klang bekommen als angekündigt. Bitte exportier noch einmal.",
   parts_missing: "Es kam nicht alles auf dem Server an. Bitte exportier noch einmal.",
+  export_busy: "Das Paket wird gerade gepackt und lässt sich nicht mehr ändern.",
 }
 const en = {
   song_not_found: "Song not found",
@@ -72,6 +73,7 @@ const en = {
   part_too_small: "One part arrived incomplete. Please export again.",
   part_unknown: "The server received more sound than announced. Please export again.",
   parts_missing: "Not everything arrived on the server. Please export again.",
+  export_busy: "The package is being built and cannot be changed any more.",
 }
 
 let done = false
