@@ -44,7 +44,7 @@ def _full() -> dict:
              "parts": [{"id": "b1", "pattern_id": "p1", "tick_start": 0, "length": 7680, "offset": 240, "mute": True}],
              "gain_db": -3.0, "pan": 0.5, "mute": False, "solo": True,
              "inserts": [{"type": "eq", "on": True}], "sends": {"hall": -12.0},
-             "automation": [{"param": "gain_db", "points": [[0, -6.0]]}]},
+             "automation": [{"param": "gain_db", "on": True, "points": [{"tick": 0, "value": -6.0}, {"tick": 960, "value": 0.0, "hold": True}]}]},
             {"id": "t9", "kind": "audio", "name": "Produktion 3", "role": "full", "color": None,
              "clips": [{"id": "c1", "source_rel": "tonstudio/clips/a.mp3", "t_start": 1.5, "src_start": 0.0,
                         "src_end": 30.0, "gain_db": 0.0, "fade_in": 0.5, "fade_out": 2.0}],
@@ -497,7 +497,7 @@ def test_route_kaputte_spur_ist_422_statt_absturz(client, auth_headers):
 
 @pytest.mark.parametrize("bauen", [
     lambda t: {"lyrics": {"text": t}}, lambda t: {"score": {"ref": t}}, lambda t: {"tracks": [{"id": "t", "sends": {t: 1}}]},
-    lambda t: {"tracks": [{"id": "t", "inserts": [{"x": t}]}]}, lambda t: {"tracks": [{"id": "t", "automation": [{"x": t}]}]}])
+    lambda t: {"tracks": [{"id": "t", "inserts": [{"x": t}]}]}])
 def test_frei_geformte_teile_haben_eine_gemeinsame_grenze(bauen):
     """Sie landen unverändert in song.json und in jeder Version."""
     _song_in(bauen("x" * 3_900_000))
@@ -558,7 +558,7 @@ def test_doppelte_spur_id_wird_abgelehnt():
 
 
 @pytest.mark.parametrize("ebenen", [60, 300, 2000])
-@pytest.mark.parametrize("feld", ["inserts", "automation", "lyrics", "score"])
+@pytest.mark.parametrize("feld", ["inserts", "lyrics", "score"])
 def test_zu_tief_verschachtelt_ist_422(client, auth_headers, feld, ebenen):
     tief = '{"a":' + "[" * ebenen + "]" * ebenen + "}"
     body = '{"%s":%s}' % (feld, tief) if feld in ("lyrics", "score") else '{"tracks":[{"id":"t","%s":[%s]}]}' % (feld, tief)

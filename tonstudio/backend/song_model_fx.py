@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SerializerFun
 
 EchoNote = Literal["1/1", "1/2", "1/2d", "1/2t", "1/4", "1/4d", "1/4t", "1/8", "1/8d", "1/8t", "1/16", "1/16d", "1/16t"]
 SEND_NAMES = ("reverb", "echo")
+SHARE = (0, 1)
 
 
 def _value(low: float, high: float, default: float) -> Any:
@@ -122,7 +123,7 @@ class Returns(_OnlyChanged):
 def _shares(sends: dict[str, float]) -> dict[str, float]:
     """Anteile für Hall und Echo, 0 bis 1. Eine 0 fehlt. Andere Namen aus älteren Songs bleiben, wie sie sind."""
     for name in SEND_NAMES:
-        if not 0 <= sends.get(name, 0) <= 1:
+        if not SHARE[0] <= sends.get(name, 0) <= SHARE[1]:
             raise ValueError(f"Der Anteil für {name} muss zwischen 0 und 1 liegen")
     return {name: share for name, share in sends.items() if share != 0 or name not in SEND_NAMES}
 

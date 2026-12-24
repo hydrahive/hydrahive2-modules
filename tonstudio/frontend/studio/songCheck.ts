@@ -1,6 +1,7 @@
 // Prüft einen Song, der nicht vom Server kommt, sondern aus dem Browser: Er kann alt oder kaputt sein, und die Oberfläche
 // verlässt sich auf seine Form. Bereiche wie in backend/song_model.py und song_model_midi.py, das letzte Wort hat der
 // Server beim Speichern. Bekommt das Format neue Pflichtfelder, gehören sie auch hierher.
+import { isCurves, isMasterCurves } from "../edit/automationModel"
 import { isLimiter, isSidechain } from "../edit/dynamicsModel"
 import { isEffects, isReturns, isShares } from "../edit/effectModel"
 import { MAX_TICK, SLOTS } from "../edit/limits"
@@ -73,7 +74,7 @@ const instrument = (v: unknown) => bag(v) && text(v.soundfont) && int(v.bank, 0,
 
 function track(t: Bag, patterns: Bag): boolean {
   if (!text(t.id) || !text(t.name) || !text(t.role) || !textOrNull(t.color) || !num(t.gain_db, -60, 24) || !num(t.pan, -1, 1)
-    || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !list(t.automation, bag)
+    || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !isCurves(t.automation)
     || (t.group !== undefined && !text(t.group)) || !isEffects(t.effects) || !isShares(t.sends) || !isSidechain(t.sidechain)) return false
   if (t.kind === "audio") return bags(t.clips, clip) && loops(t.slots)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
@@ -88,7 +89,7 @@ const map = (v: unknown, each: (x: Bag) => boolean) => bags(v, (x) => tick(x.tic
 
 const group = (g: Bag) => text(g.id) && text(g.name) && textOrNull(g.color) && flag(g.mute) && flag(g.solo)
   && (g.gain_db === undefined || num(g.gain_db, -60, 24)) && (g.pan === undefined || num(g.pan, -1, 1))
-  && isEffects(g.effects) && (g.sends === undefined || isShares(g.sends)) && isSidechain(g.sidechain)
+  && isEffects(g.effects) && (g.sends === undefined || isShares(g.sends)) && isSidechain(g.sidechain) && (g.automation === undefined || isCurves(g.automation))
 
 /** Jede Gruppe einer Spur gibt es genau einmal, und ihre Spuren stehen beieinander. */
 function grouped(tracks: Bag[], groups: unknown): boolean {
@@ -111,6 +112,6 @@ export function isSong(v: unknown): v is Song {
     && bags(v.sections, section)
     && bag(patterns) && Object.values(patterns).every(pattern)
     && bags(v.tracks, (t) => track(t, patterns)) && grouped(v.tracks as Bag[], v.groups)
-    && bag(master) && num(master.gain_db, -60, 24) && num(master.loudness_lufs, -40, 0) && isLimiter(master.limiter) && isReturns(v.returns)
+    && bag(master) && num(master.gain_db, -60, 24) && num(master.loudness_lufs, -40, 0) && isLimiter(master.limiter) && (master.automation === undefined || isMasterCurves(master.automation)) && isReturns(v.returns)
     && bag(lyrics) && bag(score) && [score.copyright, score.file_name].every((x) => x === undefined || longText(x))
 }

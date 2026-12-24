@@ -10,7 +10,9 @@ const de = {
   sections: "Mehr als {limit} Abschnitte passen nicht in einen Song. Bitte vorher Abschnitte löschen.",
   clips: "Mehr als {limit} Audio-Clips passen nicht in einen Song. Bitte vorher Clips löschen.",
   points: "Mehr als {limit} Akkorde, Tempo- oder Taktwechsel passen nicht in einen Song.",
-  loose: "Liedtext, Effekte und Automation sind zusammen zu groß für einen Song (höchstens {limit} Byte).",
+  loose: "Liedtext und Effekte sind zusammen zu groß für einen Song (höchstens {limit} Byte).",
+  curve: "Mehr als {limit} Punkte passen nicht in eine Automations-Kurve.",
+  automation: "Mehr als {limit} Automations-Punkte passen nicht in einen Song. Bitte vorher Kurven löschen.",
   ticks: "So lang darf ein Song nicht werden.",
 }
 export type EditCode = keyof typeof de
@@ -28,7 +30,9 @@ const en: Record<EditCode, string> = {
   sections: "A song cannot hold more than {limit} sections. Please delete some sections first.",
   clips: "A song cannot hold more than {limit} audio clips. Please delete some clips first.",
   points: "A song cannot hold more than {limit} chords, tempo changes or time signature changes.",
-  loose: "Lyrics, effects and automation together are too large for a song (at most {limit} bytes).",
+  loose: "Lyrics and effects together are too large for a song (at most {limit} bytes).",
+  curve: "An automation curve cannot hold more than {limit} points.",
+  automation: "A song cannot hold more than {limit} automation points. Please delete some curves first.",
   ticks: "A song cannot be that long.",
 }
 

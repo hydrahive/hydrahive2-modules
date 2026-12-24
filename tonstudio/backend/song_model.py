@@ -13,12 +13,13 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     BaseModel, ConfigDict, Discriminator, Field, SerializerFunctionWrapHandler, Tag, model_serializer, model_validator)
 
+from .song_model_automation import GAIN_DB, MAX_AUTOMATION_POINTS, MasterCurves, count_points
+from .song_model_base import FastDict, FastList, Tick
 from .song_model_dynamics import Limiter
 from .song_model_fx import Returns
 from .song_model_loop import MAX_SLOTS, AudioLoop
 from .song_model_midi import (
-    PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, SlotName, TempoPoint, Tick, TrackBase,
-    TrackGroup)
+    PPQ, Chord, Id, MidiTrack, Pattern, SignaturePoint, SlotName, TempoPoint, TrackBase, TrackGroup)
 from .song_model_pad import MAX_PADS
 
 FORMAT = "hydrahive.song"
@@ -35,7 +36,7 @@ MAX_CLIPS = 5_000
 MAX_POINTS = 20_000                # je Akkorde, Tempo- und Taktwechsel
 MAX_LOOSE_BYTES = 4_000_000        # frei geformte Teile zusammen, sie landen in jeder Version
 OPTIONAL_FIELDS = ("groups", "returns")       # fehlen im Song, wenn sie leer sind
-MAX_DEPTH = 50                     # für frei geformte Teile (Effekte, Automation, Liedtext, Noten)
+MAX_DEPTH = 50                     # für frei geformte Teile (Effekte, Liedtext, Noten)
 
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
 
@@ -112,15 +113,17 @@ class Ref(BaseModel):
 
 class Master(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    gain_db: float = Field(default=0.0, ge=-60, le=24)
+    gain_db: float = Field(default=0.0, ge=GAIN_DB[0], le=GAIN_DB[1])
     loudness_lufs: float = Field(default=-14.0, ge=-40, le=0)
     limiter: Limiter = Field(default_factory=Limiter)
+    automation: MasterCurves = Field(default_factory=list)
 
     @model_serializer(mode="wrap")
     def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         out = handler(self)
-        if not out.get("limiter"):
-            out.pop("limiter", None)
+        for field in ("limiter", "automation"):
+            if not out.get(field):
+                out.pop(field, None)
         return out
 
 
@@ -133,6 +136,7 @@ def _items(value: Any, key: str) -> int:
 def check_limits(data: dict) -> None:
     """Nur zählen: billig, auch bei sehr großen Anfragen."""
     tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
+    groups = data.get("groups") if isinstance(data.get("groups"), list) else []
     patterns = data["patterns"].values() if isinstance(data.get("patterns"), dict) else []
     for label, count, limit in (
         ("Spuren", len(tracks), MAX_TRACKS),
@@ -147,6 +151,7 @@ def check_limits(data: dict) -> None:
         ("Akkorde", _items(data, "chords"), MAX_POINTS),
         ("Tempowechsel", _items(data, "tempo_map"), MAX_POINTS),
         ("Taktwechsel", _items(data, "signature_map"), MAX_POINTS),
+        ("Automations-Punkte", sum(count_points(x) for x in (*tracks, *groups, data.get("master"))), MAX_AUTOMATION_POINTS),
     ):
         if count > limit:
             raise ValueError(f"Zu viele {label}: {count:,} (höchstens {limit:,})".replace(",", "."))
@@ -241,14 +246,14 @@ class SongIn(BaseModel):
             for slot, pattern_id in (t.slots.items() if isinstance(t, MidiTrack) else ()):
                 if pattern_id not in self.patterns:
                     raise ValueError(f"Platz {slot} der Spur {t.id} zeigt auf das Pattern {pattern_id}, das im Song fehlt")
-        _check_depth([dict(self.lyrics), dict(self.score), *([t.inserts, t.automation] for t in self.tracks)])
-        loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.automation, t.sends] for t in self.tracks]]
+        _check_depth([dict(self.lyrics), dict(self.score), *(t.inserts for t in self.tracks)])
+        loose = [self.lyrics.model_dump(), self.score.model_dump(), [[t.inserts, t.sends] for t in self.tracks]]
         try:
             size = len(json.dumps(loose, allow_nan=False, ensure_ascii=False).encode("utf-8"))
         except (TypeError, ValueError) as e:
             raise ValueError("Der Song enthält Werte, die sich nicht speichern lassen (z. B. NaN)") from e
         if size > MAX_LOOSE_BYTES:
-            raise ValueError(f"Effekte, Automation, Liedtext und Noten sind zusammen zu groß "
+            raise ValueError(f"Effekte, Liedtext und Noten sind zusammen zu groß "
                              f"(höchstens {MAX_LOOSE_BYTES // 1_000_000} MB)")
         return self
 

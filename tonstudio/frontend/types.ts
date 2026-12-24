@@ -1,4 +1,5 @@
 // Typen passend zu backend/song_model.py und song_model_midi.py (Format hydrahive.song v2) und backend/providers/_base.py.
+import type { AutomationCurve } from "./edit/automationModel"
 import type { Limiter, Sidechain } from "./edit/dynamicsModel"
 import type { Effects, Returns } from "./edit/effectModel"
 
@@ -93,7 +94,8 @@ interface TrackBase {
   effects?: Effects
   /** Weicht einer anderen Spur aus. Fehlt in Grundstellung. */
   sidechain?: Sidechain
-  automation: Record<string, unknown>[]
+  /** Kurven, die Regler dieser Spur bewegen, je Regler höchstens eine */
+  automation: AutomationCurve[]
   /** ID aus `Song.groups`. Ohne Gruppe fehlt das Feld. */
   group?: string
 }
@@ -114,7 +116,12 @@ export interface TrackGroup {
   effects?: Effects
   sends?: Record<string, number>
   sidechain?: Sidechain
+  /** Wie an der Spur. Ohne Kurven fehlt das Feld. */
+  automation?: AutomationCurve[]
 }
+
+/** An der Summe bewegt sich nur die Lautstärke. */
+export type MasterCurve = AutomationCurve & { param: "gain_db" }
 
 export interface AudioTrack extends TrackBase {
   kind: "audio"
@@ -210,8 +217,8 @@ export interface Song {
   tracks: Track[]
   /** Ohne Gruppen fehlt das Feld. Gruppen ohne Spur gibt es nicht. */
   groups?: TrackGroup[]
-  /** `loudness_lufs` ist ein Zielwert und ändert nichts am Klang. Ohne eingestellten Limiter fehlt das Feld. */
-  master: { gain_db: number; loudness_lufs: number; limiter?: Limiter }
+  /** `loudness_lufs` ist ein Zielwert und ändert nichts am Klang. Ohne eingestellten Limiter und ohne Kurven fehlen die Felder. */
+  master: { gain_db: number; loudness_lufs: number; limiter?: Limiter; automation?: MasterCurve[] }
   /** Einstellungen von Hall und Echo. Was in Grundstellung steht, fehlt. */
   returns?: Returns
   lyrics: { ref: unknown }

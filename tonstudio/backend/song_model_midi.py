@@ -14,38 +14,20 @@ from pydantic import (
     BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
     model_validator)
 
+from .song_model_automation import GAIN_DB, PAN, Curves
+from .song_model_base import MAX_TICK, FastDict, FastList, Tick
 from .song_model_dynamics import Sidechain
 from .song_model_fx import Effects, Shares
 from .song_model_pad import Pad
 
 PPQ = 480
-MAX_TICK = 1_000_000_000          # rund 290 Stunden bei 120 BPM; hält Rechnungen im Browser exakt
 
-Tick = Annotated[int, Field(ge=0, le=MAX_TICK)]
 Length = Annotated[int, Field(ge=1, le=MAX_TICK)]
 Midi7 = Annotated[int, Field(ge=0, le=127)]
 Id = Annotated[str, Field(min_length=1, max_length=64)]
 # Pattern-Plätze einer MIDI-Spur, wie SLOTS in frontend/edit/limits.ts
 SlotName = Literal["A", "B", "C", "D", "E", "F", "G", "H"]
 Role = Literal["full", "vocals", "drums", "bass", "other", "fx", "guide"]
-
-
-def _entry_by_entry(value: Any, handler: Any) -> Any:
-    if not isinstance(value, dict):
-        return handler(value)
-    out: dict = {}
-    for k, v in value.items():
-        out.update(handler({k: v}))
-    return out
-
-
-# Jede Liste und jedes Wörterbuch im Song hört beim ersten kaputten Eintrag auf. Sonst sammelt pydantic alle Fehler:
-# 200.000 kaputte Ereignisse (1,4 MB) kosteten 2,3 GB Speicher. ``FailFast`` gilt für Wörterbücher erst ab
-# pydantic 2.14, ältere brechen damit schon beim Laden ab. Deshalb prüft ``FastDict`` Eintrag für Eintrag.
-T = TypeVar("T")
-K = TypeVar("K")
-FastList = Annotated[list[T], FailFast()]
-FastDict = Annotated[dict[K, T], WrapValidator(_entry_by_entry)]
 
 
 class NoteExtra(TypedDict, total=False):
@@ -159,17 +141,18 @@ class TrackGroup(BaseModel):
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     mute: bool = False
     solo: bool = False
-    gain_db: float = Field(default=0.0, ge=-60, le=24)
-    pan: float = Field(default=0.0, ge=-1.0, le=1.0)
+    gain_db: float = Field(default=0.0, ge=GAIN_DB[0], le=GAIN_DB[1])
+    pan: float = Field(default=0.0, ge=PAN[0], le=PAN[1])
     effects: Effects = Field(default_factory=Effects)
     sends: Annotated[FastDict[str, float], Shares] = Field(default_factory=dict)
     sidechain: Sidechain = Field(default_factory=Sidechain)
+    automation: Curves = Field(default_factory=list)
 
     @model_serializer(mode="wrap")
     def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         """In Grundstellung fehlen die Felder, siehe ``TempoPoint``."""
         out = handler(self)
-        for field in ("gain_db", "pan", "effects", "sends", "sidechain"):
+        for field in ("gain_db", "pan", "effects", "sends", "sidechain", "automation"):
             if not out.get(field):
                 out.pop(field, None)
         return out
@@ -177,21 +160,22 @@ class TrackGroup(BaseModel):
 
 class TrackBase(BaseModel):
     """Kanalzug-Felder, die Audio- und MIDI-Spuren gemeinsam haben. ``effects`` ist die Kette vor dem Fader, ``sends`` nennt die
-    Anteile für Hall und Echo (``reverb``, ``echo``). ``inserts`` und ``automation`` werden unverändert durchgereicht."""
+    Anteile für Hall und Echo (``reverb``, ``echo``). ``automation`` bewegt Regler im Lauf des Songs.
+    ``inserts`` wird unverändert durchgereicht."""
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     id: Id
     name: str = Field(default="Spur", max_length=120)
     role: Role = "full"
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
-    gain_db: float = Field(default=0.0, ge=-60, le=24)
-    pan: float = Field(default=0.0, ge=-1.0, le=1.0)
+    gain_db: float = Field(default=0.0, ge=GAIN_DB[0], le=GAIN_DB[1])
+    pan: float = Field(default=0.0, ge=PAN[0], le=PAN[1])
     mute: bool = False
     solo: bool = False
     inserts: FastList[dict[str, Any]] = Field(default_factory=list, max_length=64)
     effects: Effects = Field(default_factory=Effects)
     sends: Annotated[FastDict[str, float], Shares] = Field(default_factory=dict)
     sidechain: Sidechain = Field(default_factory=Sidechain)
-    automation: FastList[dict[str, Any]] = Field(default_factory=list)
+    automation: Curves = Field(default_factory=list)
     group: Id | None = None            # ID aus ``groups``
 
     @model_serializer(mode="wrap")
