@@ -54,10 +54,10 @@ describe("Worklet und Band", () => {
   })
   it("meldet Nullen nach einem verspäteten Block als Loch, sonst nicht", () => {
     const uhr = vi.spyOn(Date, "now")
-    const lauf = (zuSpaet: number) => {
+    const lauf = (zuSpaet: number, schub = 1) => {
       const w = worklet()
       for (let i = 0; i < 100; i++) {
-        uhr.mockReturnValue(1000 + i * 3 + (i >= 50 ? zuSpaet : 0))
+        uhr.mockReturnValue(1000 + Math.floor(i / schub) * schub * 2.667 + (i >= 50 && i < 55 ? zuSpaet : 0))
         w.block(i * 128, i >= 60 && i < 70 ? 0 : 0.1)
       }
       w.ende()
@@ -65,6 +65,8 @@ describe("Worklet und Band", () => {
     }
     expect(lauf(100)).toEqual([{ from: 60 * 128, frames: 1280 }])
     expect(lauf(0)).toEqual([])
+    // Großer Puffer der Ausgabe: 43 ms Pause nach je 16 Blöcken sind hier normal
+    expect(lauf(0, 16)).toEqual([])
     uhr.mockRestore()
   })
   it("ohne Eingang bleibt es still, die Zeit läuft weiter", () => {

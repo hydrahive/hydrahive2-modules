@@ -4,8 +4,8 @@
 
 /** So viele Samples hat ein Stück, rund 45 ms */
 const CHUNK = 2048
-/** Kam der Audio-Thread so viel zu spät dran, fehlt danach womöglich Klang. */
-const LATE_MS = 40
+/** Kommt der Audio-Thread so viel später dran als sonst, fehlt danach womöglich Klang. */
+const LATE_MS = 30
 /** So lange danach gelten Nullen als Loch */
 const BLAME_S = 1
 /** Kürzere und längere Strecken aus lauter Nullen sind keins */
@@ -23,7 +23,9 @@ class Capture extends AudioWorkletProcessor {
     this.stamp = -1
     /** Zeit, zu der es lückenlos weitergeht. -1: noch kein Anfang */
     this.next = -1
-    this.wall = 0
+    /** Rückstand der Audio-Uhr hinter der Wanduhr in ms: das Übliche der vorigen und der laufenden Sekunde */
+    this.lagBefore = this.lagNow = -Infinity
+    this.lagUntil = -1
     this.blameUntil = -1
     this.zeros = this.zerosAt = 0
     this.sounded = this.blamed = false
@@ -93,10 +95,24 @@ class Capture extends AudioWorkletProcessor {
     this.zeros = 0
   }
 
+  /**
+   * Blöcke kommen in Schüben, je nach Gerät 10 bis über 100 ms auf einmal. Verspätet ist nur, was deutlich über dem
+   * Üblichen liegt. Bleibt es eine Sekunde lang so, etwa nach einer Pause des Kontexts, ist das das neue Übliche.
+   */
+  clock(frame) {
+    const lag = Date.now() - (frame / sampleRate) * 1000
+    if (frame >= this.lagUntil) {
+      this.lagBefore = this.lagNow === -Infinity ? lag : this.lagNow
+      this.lagNow = -Infinity
+      this.lagUntil = frame + sampleRate
+    }
+    if (lag > Math.max(this.lagBefore, this.lagNow) + LATE_MS) this.blameUntil = frame + BLAME_S * sampleRate
+    else this.lagNow = Math.max(this.lagNow, lag)
+  }
+
   process([input]) {
     if (!this.alive) return false
     const frame = currentFrame
-    const now = Date.now()
     if (this.held) {
       const size = this.held[0].length
       // Chromium stempelt selten einen einzelnen Block falsch. Beginnen darf es nur mit zwei Stempeln, die zueinander passen,
@@ -104,8 +120,7 @@ class Capture extends AudioWorkletProcessor {
       if (this.next < 0 && frame - this.stamp === size) this.next = this.stamp
       if (this.next >= 0) this.commit(Math.max(this.next, Math.min(this.stamp, frame - size)))
     }
-    if (this.wall > 0 && now - this.wall > LATE_MS) this.blameUntil = frame + BLAME_S * sampleRate
-    this.wall = now
+    this.clock(frame)
     this.stamp = frame
     this.held ??= Array.from({ length: this.channels }, () => new Float32Array(input[0]?.length ?? 128))
     // Ohne Eingang (abgezogen) ist es still, die Zeit läuft weiter.
