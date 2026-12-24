@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import time
@@ -114,15 +115,20 @@ def test_angefangenes_verfaellt_nach_zwei_stunden(client, auth_headers, ws, wodu
     offen = ordner(ws) / "unfinished" / x
     (ordner(ws) / f"{x}.json").write_text("{}")          # Absturz beim Fertigstellen: Begleitdatei ohne Klang
 
-    def altern(sekunden):
+    def altern(sekunden, stueck=None):
+        """``stueck``: So lange ist das letzte Stück her, ohne Angabe wie der Beginn"""
         order = json.loads((offen / "order.json").read_text())
         (offen / "order.json").write_text(json.dumps({**order, "started": time.time() - sekunden}))
+        os.utime(offen / "raw.pcm", (time.time() - (stueck or sekunden),) * 2)
 
     def anstossen():
         (client.get(f"{R.removesuffix('/recordings')}/library", headers=auth_headers) if wodurch == "bibliothek" else beginnen(client, auth_headers, ton(0.1)))
     altern(7100)
     anstossen()
     assert offen.is_dir()
+    altern(4 * 3600, 60)
+    anstossen()
+    assert offen.is_dir(), "solange Stücke kommen, bleibt sie"
     altern(7300)
     exports.busy.add(x)
     try:
