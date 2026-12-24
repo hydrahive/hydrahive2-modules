@@ -179,7 +179,8 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
   nahtlos aus derselben Datei stammen.
 - **Überblenden:** Schieb zwei Clips einer Spur übereinander und wähle im Rechtsklick-Menü **Clips überblenden**.
 - Das Menü kürzt und blendet auch bis zum Abspielstrich und macht den Clip in Schritten von 1 dB lauter oder leiser.
-- Im **Inspektor** stehen Anfang, Länge, Lautstärke und Blenden als Zahlen. Bei mehreren Clips gilt eine Eingabe für alle.
+- Im **Inspektor** stehen Anfang, Länge, Lautstärke und Blenden als Zahlen. Bei mehreren Clips gilt eine Eingabe für
+  alle, beim Anfang rückt der früheste an die Stelle und die anderen behalten ihren Abstand.
 - Steht im Clip „Wellenform lädt …“, klick einmal irgendwo ins Studio: Vorher gibt der Browser den Ton nicht frei. Bei „Datei
   fehlt“ liegt die Datei nicht mehr im Projekt.
 - Kopierte Clips lassen sich nur im selben Projekt einfügen.

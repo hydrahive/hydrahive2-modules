@@ -6,6 +6,7 @@ vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () =>
 
 import type { AudioTrack, Song } from "../../types"
 import { peakBetween, waveLevels } from "../beat/waveData"
+import { clearNotice, useEditNotice } from "../blockActions"
 import { runChosen } from "../chosenActions"
 import { canClip, runClipAction } from "../clipActions"
 import { position } from "../player"
@@ -110,6 +111,22 @@ describe("Tasten für die ganze Auswahl", () => {
     runChosen("paste", 8 * 960); expect(schritt()[0]).toBe(2); expect(selected().size).toBe(2)
     expect(Math.min(clips(0)[0].t_start, teile()[0].tick_start / 960)).toBeCloseTo(8); expect(clips(0)[0].t_start - teile()[0].tick_start / 960).toBeCloseTo(abstand)
     runChosen("paste", position()); expect([clips(0).length, teile().length]).toEqual([2, 2]); expect(Math.min(clips(0)[1].t_start, teile()[1].tick_start / 960)).toBeCloseTo(clips(0)[0].t_start + 4, 1)
+  })
+  it("eingefrorene Spur dabei: nichts ändert sich, die Meldung bleibt stehen", () => {
+    s().change("x", (x) => ({ ...x, tracks: x.tracks.map((t) => (t.kind === "midi" ? { ...t, frozen: true } : t)) })); const vorher = s().song, n = schritt()[0]
+    for (const befehl of ["delete", "cut", "double", "ghost"] as const) {
+      select(["k1", "b1"]); clearNotice(); runChosen(befehl, 0); expect(s().song, befehl).toBe(vorher)
+      expect(useEditNotice.getState(), befehl).toMatchObject({ hint: "frozen", trackId: "m" }); expect([...selected()].sort()).toEqual(["b1", "k1"])
+    }
+    expect(schritt()[0]).toBe(n); select(["k1"]); runChosen("delete", 0); expect(clips(0)).toEqual([])
+  })
+  it("verdoppeln: Blöcke und Clips behalten ihren Abstand", () => {
+    const vorher = clips(0)[0].t_start - teile()[0].tick_start / 960
+    select(["k1", "b1"]); runChosen("double", 0); expect(clips(0)[1].t_start - teile()[1].tick_start / 960).toBeCloseTo(vorher)
+    expect(Math.min(clips(0)[1].t_start, teile()[1].tick_start / 960)).toBeCloseTo(Math.max(clips(0)[0].t_start + 4, 0))
+  })
+  it("mit Strg senkrecht gezogen: nur was sich bewegt, wird kopiert", () => {
+    select(["k1", "b1"]); ziehen([300, 0], [300, 2], { ctrl: true }); los(); expect([clips(0).length, clips(2).length, teile().length]).toEqual([1, 2, 1])
   })
   it("Clips nur kopiert: Blöcke von vorher sind nicht mehr in der Zwischenablage", () => {
     select(["b1"]); runChosen("copy", 0); select(["k2"]); runChosen("copy", 0); runChosen("paste", 0); expect([clips(2).length, teile().length]).toEqual([2, 1])

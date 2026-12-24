@@ -169,6 +169,9 @@ export function crossfadeClips(song: Song, ids: ClipIds): Song {
       const [a, b] = [now.get(sorted[i].id)!, now.get(id)!]
       const overlap = clipEnd(a) - b.t_start
       if ((!chosen.has(a.id) && !chosen.has(id)) || overlap < LEAST_S || clipEnd(b) <= clipEnd(a) || b.t_start <= a.t_start) return
+      // Blendet der linke selbst gerade aus seinem Vorgänger ein, müssen beide Blenden in ihn passen. Sonst spränge dort der Pegel.
+      const before = i > 0 && clipEnd(now.get(sorted[i - 1].id)!) - a.t_start >= LEAST_S
+      if (before && a.fade_in + overlap > lengthOf(a) + SEAM_S) return
       now.set(a.id, patched(a, { fade_in: Math.min(a.fade_in, lengthOf(a) - overlap), fade_out: overlap }))
       now.set(id, patched(b, { fade_in: overlap }))
     })
