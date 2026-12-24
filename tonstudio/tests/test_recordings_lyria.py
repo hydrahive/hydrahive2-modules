@@ -13,7 +13,7 @@ from test_recordings import aufnahme
 BACKEND = Path(__file__).parents[1] / "backend"
 
 
-def test_regel_ist_dieselbe_wie_im_browser():
+def test_regel_ist_dieselbe_wie_im_frontend():
     from backend import storage
     pfade = json.loads((Path(__file__).parent / "recording_paths.json").read_text())
     assert [p for p in pfade["recording"] if not storage.is_recording(p)] == [] and [p for p in pfade["other"] if storage.is_recording(p)] == []

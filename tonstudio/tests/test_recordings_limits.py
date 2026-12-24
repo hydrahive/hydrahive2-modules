@@ -32,7 +32,7 @@ def test_beide_grenzen_auf_den_wert_genau(client, auth_headers, kanaele, rate, h
     assert code(r) == (422, fehler) and r.json()["detail"]["params"]["max_seconds"] == sekunden
 
 
-def test_grenzen_stehen_im_browser_genauso():
+def test_grenzen_stehen_im_frontend_genauso():
     from backend import recording_parts
     text = (Path(__file__).parents[1] / "frontend" / "core" / "recording.ts").read_text()
     werte = {n: int(v.replace("_", "")) for n, v in re.findall(r"export const (\w+) = ([\d_]+)\n", text)}
