@@ -118,6 +118,14 @@ def test_stumm_schweigen_auch_hall_und_echo(miss):
     assert max(o["live"] + o["render"]) < -100
 
 
+@pytest.mark.parametrize("art", ["sample", "clip"])
+def test_hall_folgt_dem_gruppen_fader(miss, art):
+    laut, leise = miss("gruppenhall", art)
+    assert laut["live"] > -60
+    for weg in laut:
+        assert laut[weg] - leise[weg] == pytest.approx(12, abs=0.4), weg
+
+
 def test_eingefroren_wirken_effekte_genau_einmal(miss):
     offen, eis = miss("eis")
     ungefaehr(eis, offen, 0.5)

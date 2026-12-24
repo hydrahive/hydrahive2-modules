@@ -5,7 +5,7 @@ import type { SendName } from "../edit/effectModel"
 import type { Song } from "../types"
 import type { FrozenSound } from "./freeze"
 import { clipPieces, lanePieces, type LiveAudioTrack } from "./loopPieces"
-import { audibleIds, Strip } from "./strip"
+import { audibleIds, dbToGain, Strip } from "./strip"
 
 const audioTracks = (song: Song) => song.tracks.filter((t): t is LiveAudioTrack => t.kind === "audio")
 
@@ -42,7 +42,7 @@ export class ClipTracks {
       this.strips.set(t.id, strip)
       old?.set(settings)
       old?.route(target)
-      strip.send(t.sends, this.send, !old)
+      strip.send(t.sends, this.send, !old, dbToGain(song.groups?.find((g) => g.id === t.group)?.gain_db ?? 0))
       const { lane } = t
       const loops = lane?.spans.flatMap((s) => (s.loop ? [s.loop] : [])) ?? []
       const inputs = [t.clips, lane, ...(lane ? [song.tempo_map, song.signature_map] : []), ...[...t.clips, ...loops].map((c) => buffer(c.source_rel))]

@@ -79,7 +79,7 @@ class Engine implements StudioEngine {
       if (!settings) { this.remove(id); continue }
       voice.strip.set(settings)
       voice.strip.route(this.buses.input(settings.group))
-      voice.strip.send(settings.sends, this.buses.send)
+      voice.strip.send(settings.sends, this.buses.send, false, this.buses.factor(settings.group))
     }
     const run = this.queue.then(() => this.apply(tracks))
     this.queue = run.catch(() => undefined)
@@ -128,7 +128,7 @@ class Engine implements StudioEngine {
       let voice = this.voices.get(t.id)
       if (!voice) {
         voice = { slot, synth, strip: new Strip(this.ctx, this.buses.input(settings.group), settings) }
-        voice.strip.send(settings.sends, this.buses.send, true)
+        voice.strip.send(settings.sends, this.buses.send, true, this.buses.factor(settings.group))
         synth.connect(slot.channel, voice.strip.input)
       }
       voice.slot = slot

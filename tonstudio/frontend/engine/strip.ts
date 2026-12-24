@@ -78,13 +78,13 @@ export class Strip {
     this.ramp(this.gate.gain, s.audible ? 1 : 0)
   }
 
-  /** Anteile für Hall und Echo. `input` liefert deren Eingang und wird nur gefragt, wenn einer gebraucht wird. `now`: ohne Rampe, für neue Züge */
-  send(shares: Record<string, number> | undefined, input: (name: SendName) => AudioNode, now = false): void {
+  /** Anteile für Hall und Echo. `input` liefert deren Eingang und wird nur gefragt, wenn einer gebraucht wird. `now`: ohne Rampe, für neue Züge. `factor`: Lautstärke der Gruppe, denn die Anteile gehen an ihr vorbei */
+  send(shares: Record<string, number> | undefined, input: (name: SendName) => AudioNode, now = false, factor = 1): void {
     for (const name of SENDS) {
-      const share = shares?.[name] ?? 0
+      const share = (shares?.[name] ?? 0) * factor
       const node = this.sends.get(name)
       if (node) this.ramp(node.gain, share)
-      else if (share > 0) {
+      else if ((shares?.[name] ?? 0) > 0) {
         const fresh = new GainNode(this.ctx, { gain: now ? share : 0 })
         this.gate.connect(fresh).connect(input(name))
         this.sends.set(name, fresh)

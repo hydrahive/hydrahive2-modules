@@ -3,7 +3,7 @@
 import type { Effects, Returns as ReturnSettings, SendName } from "../edit/effectModel"
 import type { Song } from "../types"
 import { Returns } from "./returns"
-import { Strip, type StripSettings } from "./strip"
+import { dbToGain, Strip, type StripSettings } from "./strip"
 
 export interface MixSettings {
   groups: readonly { id: string; gainDb: number; pan: number; effects?: Effects; sends?: Record<string, number> }[]
@@ -28,6 +28,7 @@ export class Buses {
   /** Eingang von Hall oder Echo */
   readonly send = (name: SendName): AudioNode => this.returns.input(name)
   private readonly groups = new Map<string, Strip>()
+  private factors = new Map<string, number>()
   private readonly leaving = new Map<Strip, ReturnType<typeof setTimeout>>()
 
   /** `quarter`: Dauer einer Viertelnote am Anfang, siehe `tempo` */
@@ -42,6 +43,7 @@ export class Buses {
   set({ groups, masterDb, returns }: MixSettings): void {
     this.sum.set(open(masterDb))
     this.returns.set(returns)
+    this.factors = new Map(groups.map((g) => [g.id, dbToGain(g.gainDb)]))
     const ids = new Set(groups.map((g) => g.id))
     for (const [id, strip] of this.groups) {
       if (ids.has(id)) continue
@@ -55,6 +57,11 @@ export class Buses {
       old?.set(open(gainDb, pan, effects))
       strip.send(sends, this.send, !old)
     }
+  }
+
+  /** Lautstärke der Gruppe als Faktor. Leiser gezogen, nimmt sie auch Hall und Echo ihrer Spuren mit. */
+  factor(group?: string): number {
+    return (group === undefined ? undefined : this.factors.get(group)) ?? 1
   }
 
   /** Wohin eine Spur geht: in ihre Gruppe, ohne oder mit unbekannter in die Summe */

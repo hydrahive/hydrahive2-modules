@@ -8,7 +8,7 @@ import { planTempo, quarterAt } from "/frontend/engine/returns"
 import { decoder, SampleStore } from "/frontend/engine/samples"
 import { Strip } from "/frontend/engine/strip"
 import { loadBank, muster, rms, spur, SR, wait } from "/audio_tools.js"
-import { wav } from "/mix_page.js"
+import { audio, wav } from "/mix_page.js"
 import { aufbau, lied, start } from "/transport_page.js"
 
 const db = (x) => +(20 * Math.log10(x || 1e-10)).toFixed(2)
@@ -129,6 +129,20 @@ window.run = {
     const a = await aufbau(s, undefined, kurz); await a.t.loaded(); const at = await start(a, 0); await a.bis(at + 2.2); a.t.stop(); await wait(100)
     const live = schlaege(a.rec.cut(at, 2)[0], 0.01), fehlt = a.rec.missing(); await a.ende()
     return { live, render: schlaege((await renderOffline(s, { from: 0, to: 2, sampleRate: SR }, loadBank, undefined, kurz)).getChannelData(0), 0.01), fehlt }
+  },
+  /** Nur der Nachhall nach einem kurzen Ton, Gruppe auf 0 und −12 dB: Die Anteile ihrer Spur folgen dem Gruppen-Fader. */
+  async gruppenhall(art) {
+    const out = []
+    for (const gain_db of [0, -12]) {
+      const kurz = new SampleStore(async () => wav(0.2, (t) => 0.5 * Math.sin(2 * Math.PI * 500 * t)), decoder(SR)), gleich = { group: "g", sends: { reverb: 1 } }
+      const t = art === "clip" ? audio({ ...gleich, clips: [{ id: "c", source_rel: "ton.wav", t_start: 0, src_start: 0, src_end: 0.2, gain_db: 0, fade_in: 0, fade_out: 0 }] }) : spur("a", "m", {}, { ...gleich, parts: teile, pads: { 69: PAD } })
+      const s = lied([t, spur("z", null)], { m: muster([[0, 100, 69, 110]], [], 5760) }, { groups: [{ id: "g", name: "", color: null, mute: false, solo: false, gain_db }] })
+      const a = await aufbau(s, undefined, kurz); await a.t.loaded(); a.t.setOpenEnd(true); const at = await start(a, 0); await a.bis(at + 1.2); a.t.stop(); await wait(100)
+      const o = { live: pegel(a.rec.cut(at, 1)[0], 0.4, 0.9) }; await a.ende()
+      if (art !== "clip") o.render = pegel((await renderOffline(s, { from: 0, to: 1, sampleRate: SR }, loadBank, undefined, kurz)).getChannelData(0), 0.4, 0.9)
+      out.push(o)
+    }
+    return out
   },
   /** Eingefroren mit Effekten klingt wie nicht eingefroren: Sie wirken genau einmal. */
   async eis() {
