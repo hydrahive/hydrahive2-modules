@@ -1,7 +1,8 @@
 """Tonstudio — Ablage im Projekt-Workspace (SPEC.md §4).
 
     <workspace>/tonstudio/
-      songs/<song_id>/song.json, lyrics.md, versions/<n>.json, versions/labels.json, exports/ (exports.py)
+      songs/<song_id>/song.json, versions/<n>.json, versions/labels.json, exports/ (exports.py)
+      songs/<song_id>/lyrics.md, lyrics/<n>.md    Liedtext und alle seine Versionen (lyrics.py)
       trash/<song_id>/           gelöschte Songs (wiederherstellbar)
       clips/<clip_id>.<ext>      erzeugte oder hochgeladene Quellen (unveränderlich)
       clips/<clip_id>.json       Sidecar (Herkunft, Dauer)
