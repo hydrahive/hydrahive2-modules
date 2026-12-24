@@ -67,7 +67,7 @@ it("Punkte vor dem Umbau bleiben dieselben Objekte, Spuren ohne Kurven auch", ()
   expect([points(n)[0] === points(s)[0], n.tracks[1] === s.tracks[1]]).toEqual([true, true])
 })
 it("zu viele Punkte durch Verdoppeln: Meldung statt halber Kurve", () => {
-  const voll = Array.from({ length: LIMITS.curve }, (_, i) => pt(2 * T + (i % 3840), 0)).map((p, i) => ({ ...p, tick: i }))
+  const voll = Array.from({ length: LIMITS.curve }, (_, i) => pt(i, 0))
   expect(() => duplicateSection(song(voll), "b")).toThrow("10.000 Punkte")
 })
 describe("Spuren und Gruppen", () => {
@@ -81,4 +81,22 @@ describe("Spuren und Gruppen", () => {
     const n = releaseGroup(s, "g1")
     expect(["groups" in n, n.tracks[0].automation === s.tracks[0].automation, n.master === s.master]).toEqual([false, true, true])
   })
+})
+
+it("300 zufällige Kurven: Jeder Umbau behält jeden Verlauf, hin und zurück ist wieder die alte Kurve", () => {
+  let seed = 7
+  const zufall = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n }
+  for (let i = 0; i < 300; i++) {
+    const ticks = [...new Set(Array.from({ length: 1 + zufall(7) }, () => (zufall(3) === 0 ? zufall(8) * T : Math.max(0, zufall(8) * T + zufall(5) - 2))))].sort((a, b) => a - b)
+    const kurve = ticks.map((tick) => pt(tick, zufall(85) - 60, zufall(3) === 0))
+    const s = song(kurve), id = "abc"[zufall(3)], ziel = [0, 2, 4, 6][zufall(4)] * T
+    const n = moveSection(s, id, ziel)
+    for (const x of ["a", "b", "c"]) gleich(s, n, start(s, x), start(n, x))
+    gleich(s, n, 6 * T, 6 * T)
+    const mehr = duplicateSection(s, id)
+    gleich(s, mehr, start(s, id), start(s, id) + 2 * T)
+    const z = moveSection(n, id, start(n, id) > start(s, id) ? start(s, id) : start(s, id) + 2 * T)
+    gleich(s, z, 0, 0, 8 * T)
+    expect(points(z).length, JSON.stringify([kurve, id, ziel])).toBeLessThanOrEqual(kurve.length)
+  }
 })
