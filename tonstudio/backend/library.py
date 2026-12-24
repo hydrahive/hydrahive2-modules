@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import storage
 from ._ffprobe import probe_audio
+from .nofollow import replace_file
 from .sources import LabelError, dedupe, files_in, load_labels, project_audio, set_label
 
 __all__ = ["LabelError", "UploadError", "add_upload", "delete_clip", "files_in", "list_sources", "set_label",
@@ -27,14 +28,12 @@ def _now() -> str:
 
 
 def write_sidecar(clip: Path, meta: dict) -> None:
-    tmp = clip.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(meta, ensure_ascii=False, indent=2), "utf-8")
-    tmp.replace(clip.with_suffix(".json"))
+    replace_file(clip.with_suffix(".json"), json.dumps(meta, ensure_ascii=False, indent=2).encode())
 
 
 def _read_sidecar(clip: Path) -> dict:
     try:
-        return json.loads(clip.with_suffix(".json").read_text("utf-8"))
+        return json.loads(storage.read_own(clip.with_suffix(".json")).decode())
     except (OSError, ValueError):
         return {}
 

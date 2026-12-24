@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from hydrahive.api.middleware.errors import coded
 
 from . import scores
-from ._http import Auth, guard
+from ._http import Auth, OpenFileResponse, guard
 from .uploads import UploadRejected, read_upload
 
 router = APIRouter()
@@ -35,7 +35,7 @@ async def upload_score(project_id: str, request: Request, auth: Auth) -> dict:
 @router.get(BASE + "/{score_id}")
 def get_score(project_id: str, score_id: str, auth: Auth) -> FileResponse:
     guard(auth[0], project_id)
-    path = scores.find(project_id, score_id)
-    if path is None:
+    found = scores.open_file(project_id, score_id)
+    if found is None:
         raise coded(status.HTTP_404_NOT_FOUND, "score_not_found")
-    return FileResponse(path, media_type="audio/midi", filename=path.name)
+    return OpenFileResponse(found[0], media_type="audio/midi", filename=found[1])

@@ -18,7 +18,7 @@ from hydrahive.api.middleware.errors import coded
 from . import generate, library, providers, routes_produce, routes_scores, routes_sound, routes_versions, songs, storage
 from .song_model import check_limits
 from ._http import (
-    Auth, SongBody, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing,
+    Auth, OpenFileResponse, SongBody, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing,
     version_conflict)
 
 router = APIRouter()
@@ -197,9 +197,13 @@ def get_file(
     Nimmt auch ``?token=``, weil <audio> keinen Authorization-Header setzen kann."""
     guard(who.username, project_id)
     path = storage.safe_under(storage.workspace_root(project_id), rel)
-    if path is None or not path.is_file() or not storage.audio_ext(path.name):
+    if path is None or not storage.audio_ext(path.name):
         raise coded(status.HTTP_404_NOT_FOUND, "file_not_found")
-    return FileResponse(path, media_type=mimetypes.guess_type(path.name)[0] or "audio/mpeg")
+    try:
+        file = storage.open_inside(project_id, rel)
+    except FileNotFoundError as e:
+        raise coded(status.HTTP_404_NOT_FOUND, "file_not_found") from e
+    return OpenFileResponse(file, media_type=mimetypes.guess_type(path.name)[0] or "audio/mpeg")
 
 
 # ── Erzeugen ───────────────────────────────────────────────────────────────────

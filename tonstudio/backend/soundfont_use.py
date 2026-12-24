@@ -19,9 +19,12 @@ class SoundfontInUse(RuntimeError):
 def _title(song_dir: Path, soundfont_id: str) -> str | None:
     """Titel, wenn die ID irgendwo in der Datei steht. Bewusst ohne genaue Prüfung: im Zweifel nicht löschen."""
     f = song_dir / "song.json"
-    if not storage.is_valid_id(song_dir.name) or not f.is_file():
+    if not storage.is_valid_id(song_dir.name):
         return None
-    raw = f.read_bytes()
+    try:
+        raw = storage.read_own(f)
+    except FileNotFoundError:
+        return None
     if soundfont_id.encode() not in raw:
         return None
     try:
