@@ -61,7 +61,7 @@ export interface CaptureHook {
   heard(at: LivePlace, tracks: readonly LiveSpot[]): void
   /** Die Wiedergabe springt gleich, aber nicht wegen des Loops. */
   jumping(): void
-  /** Die Wiedergabe steht. Das Ergebnis läuft, sobald Live aufgeräumt ist. */
+  /** Die Wiedergabe steht. Das Ergebnis läuft, sobald Live aufgeräumt ist und alles, was gerade aufnahm, im Song steht. */
   finish(): () => void
 }
 let capture: CaptureHook | null = null

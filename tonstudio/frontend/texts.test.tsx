@@ -60,7 +60,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples", "record_none", "record_full", "live_record"],
+  "edit_hint_${hint}": ["paste", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples", "record_none", "record_full", "live_record", "pads_full"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],

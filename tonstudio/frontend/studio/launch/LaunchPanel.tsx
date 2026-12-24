@@ -120,7 +120,7 @@ function Settings({ song, notes, drums, armed }: { song: Song; notes: boolean; d
       </div>
       <div className="flex flex-col items-start gap-1.5">
         <CockpitButton tone={running ? "danger" : "default"} aria-pressed={running} data-capture={running || undefined} title={t("launch_capture_hint")} onClick={() => (running ? stopCapture() : startCapture())}>{running ? t("launch_capture_stop") : t("launch_capture")}</CockpitButton>
-        <p role="status">{running ? t("launch_capture_on") : outcome === "taken" ? onlyPads ? t("launch_capture_taken_only") : t("launch_capture_taken") : outcome === "none" ? t("launch_capture_none") : ""}</p>
+        <p role="status">{running ? t("launch_capture_on") : outcome === "taken" ? onlyPads ? t("launch_capture_taken_only") : t("launch_capture_taken") : outcome === "none" ? t("launch_capture_none") : outcome === "kept" ? t("launch_capture_kept") : ""}</p>
       </div>
       <div className="flex flex-col items-start gap-1.5">
         {taping !== "off" ? <CockpitButton onClick={cancelPadRecording}>{t("launch_record_cancel")}</CockpitButton> : (

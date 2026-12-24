@@ -189,7 +189,7 @@ describe("Mitschnitt (T8)", () => {
     await oeffne(lied([spur("t", { slots: undefined }), spur("x", { slots: undefined })])); const { tracks } = st().song!
     st().change("launch_fill", (s) => ({ ...s, tracks: s.tracks.map((t) => (t.id === "t" ? { ...t, slots: { A: "a" } } : t)) as Song["tracks"] }))
     startCapture(); await los(() => startPad("t", "A")); lauf(6); st().undo(); lauf(1); stop()
-    expect([st().song!.tracks, useCapture.getState().outcome]).toEqual([tracks, "none"])
+    expect([st().song!.tracks, useCapture.getState().outcome]).toEqual([tracks, "kept"])
   })
 })
 
@@ -212,6 +212,18 @@ describe("Aufnahme während des Mitschnitts", () => {
   it("endet beides mit dem Stopp, bleibt auch beides", async () => {
     await oeffne(lied()); startCapture(); await los(() => startPad("t", "A")); lauf(2.1); await startRecording("x"); lauf(0.5); spiele("x"); lauf(3); stop()
     expect([neunzig("x"), bloecke()[0]]).toEqual([1, "a 0+3"])
+  })
+  it.each([["Stopp der Wiedergabe", () => stop()], ["Mitschnitt zuerst beendet", () => stopCapture()], ["Aufnahme zuerst beendet", () => { stopRecording(); stopCapture() }]] as const)("%s: Im aufgenommenen Takt bleiben auch die alten Noten", async (_, ende) => {
+    await oeffne(lied()); startCapture(); await los(() => startPad("t", "A")); lauf(2.1); await startRecording("x"); lauf(0.5); spiele("x"); lauf(3.2); ende()
+    // Takt 2 ist bespielt: vier alte Viertel und der neue Ton. Takt 1 war still.
+    expect(vor(imSong("x", 99), 8).map((x) => x.split(":")[1]).sort()).toEqual(["34", "35", "36", "37", "90"])
+    expect([schritte(), useCapture.getState().running]).toEqual([["record", "launch_capture"], false])
+  })
+  it("Neues Tempo im Lauf: Die Blöcke liegen trotzdem auf den Taktstrichen", async () => {
+    await oeffne(lied()); startCapture(); await los(() => startPad("t", "A")); lauf(2.5)
+    st().change("tempo", (s) => ({ ...s, tempo_map: [{ tick: 0, bpm: 150 }] })); startPad("t", "B"); lauf(4); stop()
+    const parts = (st().song!.tracks[0] as MidiTrack).parts
+    expect([parts.every((p) => p.tick_start % BAR === 0 && p.length % BAR === 0), new Set(parts.map((p) => p.pattern_id))]).toEqual([true, new Set(["a", "b", "p"])])
   })
   it("Auch von Hand Geändertes überschreibt der Mitschnitt nicht", async () => {
     await oeffne(lied()); startCapture(); await los(() => startPad("t", "A")); lauf(4.1)

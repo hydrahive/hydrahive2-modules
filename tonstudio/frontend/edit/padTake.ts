@@ -46,9 +46,15 @@ export function wholeBars(song: Song, { rounds, early }: PadTake): PadTake {
   return { rounds: rounds.length > 1 ? rounds.slice(0, -1) : [{ ...last, to: next }], early }
 }
 
+/** Es wurde etwas gespielt, aber auf der Spur ist kein Platz mehr frei. */
+export const noRoom = (song: Song, trackId: string, { rounds, early }: PadTake): boolean => {
+  const track = song.tracks.filter(isMidi).find((t) => t.id === trackId)
+  return track !== undefined && SLOTS.every((s) => track.slots?.[s] !== undefined) && (early.length > 0 || rounds.some((r) => r.notes.length > 0))
+}
+
 /**
  * Neues Pattern auf dem Platz, so lang wie alle Runden zusammen. Blöcke ändern sich nicht. Ist der Platz inzwischen belegt,
- * gilt der erste freie. Ohne Noten, ohne freien Platz und auf eingefrorenen Spuren kommt derselbe Song zurück.
+ * gilt der erste freie. Ohne Noten, ohne freien Platz (`noRoom`) und auf eingefrorenen Spuren kommt derselbe Song zurück.
  */
 export function recordToSlot(song: Song, trackId: string, slot: SlotName, { rounds, early }: PadTake, quantize?: RecordGrid): Song {
   const track = song.tracks.filter(isMidi).find((t) => t.id === trackId)

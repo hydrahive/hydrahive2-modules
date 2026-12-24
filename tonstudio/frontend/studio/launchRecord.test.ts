@@ -44,7 +44,7 @@ import { cancelPadRecording, recordPad, stopPadRecording, usePadRecorder } from 
 import { useEditNotice } from "./blockActions"
 import { close, heardAt, seek, setClick, setLoop, stop, usePlayer } from "./player"
 import { playIn } from "./record/playIn"
-import { startRecording, stopRecording } from "./record/recorder"
+import { captureLast, startRecording, stopRecording } from "./record/recorder"
 import { setRecordOptions, useRecorder } from "./record/recorderState"
 import { useStudio } from "./store"
 
@@ -218,6 +218,13 @@ describe("Aufnahme in einen leeren Platz (T12)", () => {
     expect([muster_()?.[0], pad().state]).toEqual([1, "off"]); await alt
     await laufend(lied(undefined, { id: "s3" })); await bis(2.5)
     st().change("weg", (s) => ({ ...s, tracks: s.tracks.slice(1) })); expect([pad().state, usePlayer.getState().error]).toEqual(["off", null])
+  })
+  it("sind inzwischen alle Plätze belegt, sagt es ein Hinweis; „Gespieltes übernehmen“ wartet, bis die Aufnahme vorbei ist", async () => {
+    await laufend(); await ton(80, 2.5, 3); const { song } = st(); captureLast("t"); expect(st().song).toBe(song)
+    st().change("voll", (s) => ({ ...s, tracks: s.tracks.map((t) => (t.id === "t" ? { ...t, slots: Object.fromEntries([..."ABCDEFGH"].map((x) => [x, "a"])) } : t)) as Song["tracks"] }))
+    recordPad("t", "C"); await bis(5)
+    expect([pad().state, useEditNotice.getState().hint, schritte()]).toEqual(["off", "pads_full", ["voll"]])
+    captureLast("t"); expect(schritte()).toEqual(["voll", "record_last"])
   })
   it("passt es nicht in den Song, steht die Meldung da und die Spur schweigt", async () => {
     await laufend(); await ton(80, 2.5, 3)

@@ -8,13 +8,14 @@ import type { Song } from "../types"
 import { editSong } from "./blockActions"
 import { attachCapture, tellCapture, type LiveSpot } from "./live"
 import { activeLoop, isPlace, jumped, segmentAt, type LivePlace, type LivePlan, type LiveSegment } from "./livePlan"
+import { finishRecording } from "./record/recorder"
 import { attachSettle, useStudio } from "./store"
 
 /** `running`: Es wird mitgeschnitten, oder der Mitschnitt wartet im Stillstand auf die Wiedergabe. */
 export const useCapture = create<{
   running: boolean
-  /** Ergebnis des letzten Mitschnitts, `none`: Es gab nichts zu übernehmen. */
-  outcome: "taken" | "none" | null
+  /** Ergebnis des letzten Mitschnitts. `none`: Es lief kein Pad. `kept`: Überall, wo eins lief, hat sich der Song geändert. */
+  outcome: "taken" | "none" | "kept" | null
 }>()(() => ({ running: false, outcome: null }))
 
 interface Pass {
@@ -49,10 +50,11 @@ export function startCapture(): void {
   tellCapture()
 }
 
-/** Beendet den Mitschnitt und legt ihn in den Song. Die Wiedergabe läuft weiter. */
+/** Beendet den Mitschnitt und legt ihn in den Song. Die Wiedergabe läuft weiter, eine Aufnahme endet mit. */
 export function stopCapture(): void {
   if (!useCapture.getState().running) return
   tellCapture()
+  finishRecording()          // zuerst: Was sie in den Song legt, lässt der Mitschnitt stehen
   finish()()
 }
 
@@ -154,10 +156,11 @@ function finish(): () => void {
   attachCapture(null)
   useCapture.setState({ running: false })
   return () => {
+    if (useStudio.getState().song?.id !== id) return
+    finishRecording()
     const before = useStudio.getState().song
-    if (before?.id !== id) return
     if (hasPads(result)) editSong("launch_capture", (song) => captureToSong(song, result, first))
-    useCapture.setState({ outcome: useStudio.getState().song === before ? "none" : "taken" })
+    useCapture.setState({ outcome: useStudio.getState().song !== before ? "taken" : hasPads(result) ? "kept" : "none" })
   }
 }
 

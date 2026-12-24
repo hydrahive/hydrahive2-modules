@@ -2,7 +2,7 @@
 // Song ändert sich erst am Ende, als ein Schritt im Verlauf. Kurz vor dem Ende liegt das Pattern schon für die Wiedergabe
 // über dem Song: Der Ablaufplaner plant voraus, sonst fehlte der Anfang. Gerechnet wird in edit/padTake.ts.
 import { logSpans } from "../core/spanLog"
-import { padTake, recordToSlot, wholeBars, type PadTake } from "../edit/padTake"
+import { noRoom, padTake, recordToSlot, wholeBars, type PadTake } from "../edit/padTake"
 import { LOOKAHEAD_S } from "../engine/scheduler"
 import type { Timeline } from "../engine/timeline"
 import type { MidiTrack, SlotName, Song } from "../types"
@@ -126,7 +126,12 @@ function adopt(take: (mine: Run, track: MidiTrack, song: Song) => PadTake): bool
   const result = take(mine, track, song)
   leave()
   editSong("launch_record", (s) => recordToSlot(s, mine.trackId, mine.slot, result, quantize))
-  if (useStudio.getState().song === song) { resend(); return false }
+  if (useStudio.getState().song === song) {
+    // Das Gespielte bleibt gemerkt, „Gespieltes übernehmen“ holt es in den Song.
+    if (noRoom(song, mine.trackId, result)) useEditNotice.setState({ error: null, hint: "pads_full", trackId: undefined })
+    resend()
+    return false
+  }
   forgetPlayed(mine.trackId)
   return true
 }

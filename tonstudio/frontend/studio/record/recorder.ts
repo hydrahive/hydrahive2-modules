@@ -112,6 +112,9 @@ const takeUntil = ({ events, start, delayMs }: Run, end: number, before = Infini
 
 const hasNotes = (take: Take): boolean => take.rounds.some((r) => r.notes.length + r.events.length > 0)
 
+/** Schließt ab, was gerade aufgenommen wird, ohne die Wiedergabe anzuhalten. */
+export const finishRecording = finish
+
 /** `false`: Der Song ist, wie er war. Was gespielt wurde, bleibt dann gemerkt. `until` wie bei `forgetPlayed` */
 function write(label: "record" | "record_last", trackId: string, take: Take, options: RecordOptions, until?: number): boolean {
   const { song } = useStudio.getState()
@@ -131,7 +134,7 @@ function write(label: "record" | "record_last", trackId: string, take: Take, opt
 export function captureLast(trackId: string): void {
   const { song } = useStudio.getState()
   const track = midiTrack(song, trackId)
-  if (run || !song || !track) return
+  if (run || padRecording() || !song || !track) return
   if (track.frozen) return refuseFrozen(trackId)
   if (kept?.songId === song.id && kept.trackId === trackId) {
     if (write("record_last", trackId, kept.take, kept.options, kept.end)) kept = null
