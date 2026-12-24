@@ -7,14 +7,23 @@ export interface Fade {
   to: number
   fadeIn: number
   fadeOut: number
+  /** Überblendung mit einem anderen Klang: gebogen, damit beide zusammen in der Mitte nicht leiser werden */
+  powerIn?: boolean
+  powerOut?: boolean
 }
+/** So viele gerade Stücke bilden den Bogen nach */
+const BOW = 16
 
 /** Eckpunkte als [Songstelle, Lautstärke], dazwischen gerade */
-export function fadePoints({ from, to, fadeIn, fadeOut }: Fade): [second: number, gain: number][] {
+export function fadePoints({ from, to, fadeIn, fadeOut, powerIn, powerOut }: Fade): [second: number, gain: number][] {
   const top = Math.min(1, (to - from) / (fadeIn + fadeOut))
+  const bow = Array.from({ length: BOW - 1 }, (_, i) => (i + 1) / BOW)
   return [
-    ...(fadeIn > 0 ? [[from, 0] as [number, number]] : []), [from + fadeIn * top, top],
-    ...(fadeOut > 0 ? [[to - fadeOut * top, top], [to, 0]] as [number, number][] : []),
+    ...(fadeIn > 0 ? [[from, 0] as [number, number]] : []),
+    ...(powerIn ? bow.map((x): [number, number] => [from + fadeIn * top * x, Math.sin((x * Math.PI) / 2) * top]) : []), [from + fadeIn * top, top],
+    ...(fadeOut > 0 ? [[to - fadeOut * top, top]] as [number, number][] : []),
+    ...(powerOut ? bow.map((x): [number, number] => [to - fadeOut * top * (1 - x), Math.cos((x * Math.PI) / 2) * top]) : []),
+    ...(fadeOut > 0 ? [[to, 0]] as [number, number][] : []),
   ]
 }
 

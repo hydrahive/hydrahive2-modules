@@ -27,14 +27,46 @@ type Buffers = (source: string) => AudioBuffer | undefined
 type Piece = FrozenPiece & { offset: number; length: number }
 const TINY = 1e-6
 
+/** Zwei Stellen, die so nah beieinander liegen, sind dieselbe (Sekunden). */
+const SEAM_S = 1e-4
+const near = (a: number, b: number) => Math.abs(a - b) <= SEAM_S
+/** Gehören beide Stücke zu derselben Stelle im Klang? */
+const inStep = (a: Piece, b: Piece) => a.buffer === b.buffer && near(a.offset - a.at, b.offset - b.at)
+
+/**
+ * Teile, die sich nahtlos fortsetzen, spielen als ein Stück: Ein geteilter Clip klingt genau wie der ungeteilte. Ist an der Naht
+ * eine Blende oder eine andere Lautstärke, geht das eine kurz in das andere über.
+ */
 export function clipPieces(clips: readonly Clip[], buffer: Buffers): Piece[] {
-  return clips.flatMap((c) => {
+  const out: Piece[] = []
+  for (const c of [...clips].sort((a, b) => a.t_start - b.t_start)) {
     const sound = buffer(c.source_rel)
     const length = Math.min(c.src_end, sound?.duration ?? 0) - c.src_start
-    if (!sound || length <= 0) return []
+    if (!sound || length <= 0) continue
     const fade = (c.fade_in > 0 || c.fade_out > 0) && { from: c.t_start, to: c.t_start + length, fadeIn: c.fade_in, fadeOut: c.fade_out }
-    return [{ at: c.t_start, buffer: sound, offset: c.src_start, length, gain: dbToGain(c.gain_db), ...(fade && { fade }) }]
-  })
+    const piece: Piece = { at: c.t_start, buffer: sound, offset: c.src_start, length, gain: dbToGain(c.gain_db), ...(fade && { fade }) }
+    const left = out.findIndex((p) => inStep(p, piece) && near(p.at + p.length, piece.at))
+    const before = out[left] as Piece | undefined
+    const fadeIn = before?.fade?.fadeIn ?? 0
+    if (before && before.gain === piece.gain && !before.fade?.fadeOut && c.fade_in === 0 && fadeIn <= before.length && c.fade_out <= length) {
+      const whole = before.length + length
+      const both = (fadeIn > 0 || c.fade_out > 0) && { fade: { ...before.fade, from: before.at, to: before.at + whole, fadeIn, fadeOut: c.fade_out } }
+      out[left] = { ...before, length: whole, ...both }
+      continue
+    }
+    out.push(before ? { ...piece, soft: true } : piece)
+    crossfade(out, out.length - 1)
+  }
+  return out
+}
+
+/** Verschiedene Klänge addieren sich anders als derselbe: Nur sie brauchen gebogene Blenden, sonst gäbe es in der Mitte ein Loch. */
+function crossfade(out: Piece[], right: number): void {
+  const b = out[right]
+  const left = out.findIndex((a, i) => i !== right && !inStep(a, b) && near(a.at + a.length - b.at, a.fade?.fadeOut || -1) && near(a.at + a.length - b.at, b.fade?.fadeIn || -1))
+  if (left < 0) return
+  out[left] = { ...out[left], fade: { ...out[left].fade!, powerOut: true } }
+  out[right] = { ...b, fade: { ...b.fade!, powerIn: true } }
 }
 
 export function lanePieces({ spans, window }: AudioLane, song: Song, clock: TempoClock, clips: readonly Clip[], buffer: Buffers): Piece[] {
