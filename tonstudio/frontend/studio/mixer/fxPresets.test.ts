@@ -5,7 +5,7 @@ import type { Song } from "../../types"
 import { applySidechainPreset, setSidechain, sidechainOf } from "../../edit/dynamics"
 import { CHAIN_IDS, chainOf, countOn, effectPreset, presetIds, returnPreset, SIDECHAIN_PRESET_IDS, sidechainPreset } from "./fxPresets"
 
-const song = { tracks: [{ id: "t1", sends: {} }], groups: [{ id: "g1" }] } as unknown as Song
+const song = { tracks: [{ id: "t1", sends: {} }, { id: "t2", sends: {} }], groups: [{ id: "g1" }] } as unknown as Song
 const T: Channel = { kind: "track", id: "t1" }, G: Channel = { kind: "group", id: "g1" }
 const effects = (s: Song, c = T) => channelOf(s, c)?.effects
 
@@ -33,7 +33,8 @@ describe("Eingestellte Voreinstellung erkennen", () => {
       const set = applySidechainPreset(song, c, id)
       expect(sidechainPreset(sidechainOf(setSidechain(set, G, { source: "t1" }), c))).toBe(id)
       expect(sidechainPreset(sidechainOf(setSidechain(set, c, { amount_db: 7 }), c))).toBe("")
-      expect([countOn(channelOf(set, c)!), countOn(channelOf(setSidechain(set, c, { on: false }), c)!), countOn(channelOf(applyChain(set, c, "drums"), c)!)]).toEqual([1, 0, 3])
+      const live = setSidechain(set, c, { source: "t2" })
+      expect([live, set, setSidechain(live, c, { on: false }), applyChain(live, c, "drums")].map((s) => countOn(channelOf(s, c)!))).toEqual([1, 0, 0, 3])          // ohne Auslöser ruht sie
     }
   })
   it("Ketten an Spur und Gruppe; ein anderer Anteil oder ein weiterer Effekt passt nicht mehr", () => {

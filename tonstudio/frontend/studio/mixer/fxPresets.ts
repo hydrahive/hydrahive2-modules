@@ -52,5 +52,5 @@ export function chainOf(effects: Effects | undefined, sends: Record<string, numb
     return stripText(made.effects, made.sends)
   }))
 }
-/** So viele Effekte sind an, die Seitenkette zählt mit. */
-export const countOn = ({ effects, sidechain }: { effects?: Effects; sidechain?: Sidechain }): number => EFFECTS.filter((name) => effects?.[name]?.on).length + (sidechain?.on ? 1 : 0)
+/** So viele Effekte sind an. Die Seitenkette zählt mit, wenn sie einen Auslöser hat, sonst ruht sie. */
+export const countOn = ({ effects, sidechain }: { effects?: Effects; sidechain?: Sidechain }): number => EFFECTS.filter((name) => effects?.[name]?.on).length + (sidechain?.on && sidechain.source !== null ? 1 : 0)

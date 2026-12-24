@@ -12,6 +12,7 @@ import { countOn } from "./fxPresets"
 import { FxWindow, type FxSpot } from "./FxWindow"
 import { LimiterWindow } from "./LimiterWindow"
 import { LoudnessPanel } from "./LoudnessPanel"
+import { NOTHING, runLoudness, type LoudnessFeed } from "./loudnessRun"
 import { MixStrip } from "./MixStrip"
 import { keyOf, runLevels } from "./mixLevels"
 import { ReturnStrip } from "./ReturnStrip"
@@ -30,6 +31,11 @@ function Mixer({ song }: { song: Song }) {
   const chosen = chosenTrack(song, useTrackChoice((s) => s.id))?.id
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
+  const [feed] = useState<LoudnessFeed>(() => ({ last: NOTHING, run: null, onStep: null }))
+  useEffect(() => {
+    const run = feed.run = runLoudness((step) => { feed.last = step; feed.onStep?.() })
+    return () => { run.dispose(); feed.run = null }
+  }, [feed])
   // Neben der Summe ist auf schmalen Fenstern kein Platz: Dort stehen Hall, Echo und Lautheit am Ende der Züge.
   const wide = useWide()
   // Hall, Echo und Limiter haben ein eigenes Feld. Offen ist immer nur eins.
@@ -40,9 +46,10 @@ function Mixer({ song }: { song: Song }) {
     setBack(null)
     setSpot((now) => (now?.button === button ? null : { channel, button, strip: { current: button.closest<HTMLElement>("[data-channel]") } }))
   }, [])
+  // Das Feld des Limiters steht neben dem ganzen festen Teil: Wer ihn einstellt, braucht Lautheit und Summe im Blick.
   const onReturn = useCallback((send: SendName | "limiter", button: HTMLElement) => {
     setSpot(null)
-    setBack((now) => (now?.button === button ? null : { send, wide, button, strip: { current: button.closest<HTMLElement>("[data-return], [data-channel]") } }))
+    setBack((now) => (now?.button === button ? null : { send, wide, button, strip: { current: button.closest<HTMLElement>(send === "limiter" ? "[data-fixed]" : "[data-return]") } }))
   }, [wide])
   const onLimiter = useCallback((button: HTMLElement) => onReturn("limiter", button), [onReturn])
   const returns = SENDS.map((send) => <ReturnStrip key={send} send={send} open={back?.send === send} onOpen={onReturn} />)
@@ -72,11 +79,11 @@ function Mixer({ song }: { song: Song }) {
           )
         })}
         {!wide && returns}
-        {!wide && <LoudnessPanel />}
+        {!wide && <LoudnessPanel feed={feed} />}
       </div>
-      <div className="flex min-h-[200px] shrink-0 gap-1 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
+      <div data-fixed className="flex min-h-[200px] shrink-0 gap-1 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
         {/* Vor Hall und Echo: Sonst klappten deren Felder nach rechts auf und verdeckten die Summe. */}
-        {wide && <LoudnessPanel />}
+        {wide && <LoudnessPanel feed={feed} />}
         {wide && returns}
         <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} limiterOpen={back?.send === "limiter"} onLimiter={onLimiter} />
       </div>

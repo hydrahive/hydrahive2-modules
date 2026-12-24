@@ -11,6 +11,12 @@ export interface LoudnessRun {
   reset(): void
   dispose(): void
 }
+/** Gehört dem Mischpult, nicht der Anzeige: Die zieht auf schmalen Fenstern um, die Messung läuft dabei weiter. */
+export interface LoudnessFeed {
+  last: LoudnessStep
+  run: LoudnessRun | null
+  onStep: (() => void) | null
+}
 /** `onStep` kommt zehnmal je Sekunde und nach jedem Neubeginn. */
 export function runLoudness(onStep: (step: LoudnessStep) => void): LoudnessRun {
   let meter: LoudnessMeter | null = null
