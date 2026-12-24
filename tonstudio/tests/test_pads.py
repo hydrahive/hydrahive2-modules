@@ -137,20 +137,26 @@ def test_quelle_beim_anlegen_und_speichern(client, auth_headers, quelle, code):
             assert r.status_code == 400 and r.json()["detail"]["code"] == code
 
 
-def test_viele_tiefe_quellen_kosten_keine_zeit(client, auth_headers):
+def test_viele_tiefe_quellen_kosten_keine_zeit(client, auth_headers, monkeypatch):
     """64 Spuren mit je 128 Pads: gleiche Quellen prüft der Server einmal, zu tiefe lehnt er ab, ohne sie aufzulösen."""
     def body(rel):
         return {"tracks": [{"id": f"t{i}", "kind": "midi", "pads": {str(k): VORGABE | {"source_rel": rel(i, k)} for k in range(128)}}
                            for i in range(64)]}
+    from backend import storage
+    echt, geprueft = storage.safe_under, []
+    monkeypatch.setattr(storage, "safe_under", lambda root, rel: geprueft.append(rel) or echt(root, rel))
     zeiten = []
-    for rel, code in ((lambda i, k: "a/" * 31 + "x.wav", 200), (lambda i, k: "a/" * 31 + f"{i}-{k}.wav", 200),
-                      (lambda i, k: "a/" * 240 + "x.wav", 422)):
+    for rel, code, anzahl in ((lambda i, k: "a/" * 31 + "x.wav", 200, 1), (lambda i, k: "a/" * 31 + f"{i}-{k}.wav", 200, 64 * 128),
+                              (lambda i, k: "a/" * 240 + "x.wav", 422, 0)):
+        geprueft.clear()
         start = time.perf_counter()
         r = client.post(f"{P}/songs", json=body(rel), headers=auth_headers)
         zeiten.append(round(time.perf_counter() - start, 2))
         assert r.status_code == code, r.text[:300]
+        assert len(geprueft) == anzahl
     print("\nSekunden (gleich, verschieden, zu tief):", zeiten)
-    assert zeiten[0] < 1 and zeiten[1] < 3 and zeiten[2] < 1
+    # Nur gegen grobe Ausreißer: Rechner sind verschieden schnell, die Zahl der Prüfungen oben ist überall gleich.
+    assert max(zeiten) < 15
 
 
 @pytest.mark.parametrize("feld", [{"start_s": 86_401}, {"end_s": 1e308}])

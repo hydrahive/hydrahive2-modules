@@ -6,7 +6,7 @@ import { useLive } from "../live"
 import { recall, remember } from "../memory"
 import { usePlayer } from "../player"
 import { GREEN } from "./deviceModel"
-import { addHit, DARKNESS, EFFECTS, isOver, lightAt, lightOn, rgbOf, rimOn, STRENGTH, type Base, type Effect, type Field, type Hit, type Rgb } from "./lights"
+import { addHit, darkened, DARKNESS, EFFECTS, isOver, lightAt, lightOn, rgbOf, rimOn, STRENGTH, type Base, type Effect, type Field, type Hit, type Rgb } from "./lights"
 
 export type LightChoice = Effect | "off"
 export const LIGHT_CHOICES: readonly LightChoice[] = ["off", ...EFFECTS]
@@ -44,7 +44,7 @@ export function lightUp(next: readonly HTMLElement[]): () => void {
 
 function draw(): void {
   const now = performance.now()
-  if (isCalm()) field = DARKNESS
+  if (isCalm()) field = darkened(field, now)
   spots.forEach((spot, pad) => {
     const light = field[pad].length > 0 ? lightAt(field[pad], now) : null
     if (!light) {
@@ -78,7 +78,7 @@ export function strike(pad: number, color: string | null): void {
 export function chooseEffect(effect: LightChoice): void {
   useLights.setState({ effect })
   remember("launch-light", effect)
-  if (effect === "off") field = DARKNESS
+  if (effect === "off") field = darkened(field, performance.now())
 }
 
 /** Zeile, die am Taktende beginnt */

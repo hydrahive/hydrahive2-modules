@@ -93,14 +93,18 @@ export function addHit(field: Field, hit: Hit): Field {
 
 /** Helligkeit 0 bis 1 und Farbe eines Pads, `null`: dunkel */
 export function lightAt(flashes: readonly Flash[], time: number): { level: number; color: Rgb; start: number } | null {
-  const flash = flashes.find((f) => time > f.start && time < f.start + FLASH_MS)
+  const flash = flashes.find((f) => f.peak > 0 && time > f.start && time < f.start + FLASH_MS)
   if (!flash) return null
   const age = time - flash.start
   const share = age < RISE ? age / RISE : age < RISE + HOLD ? 1 : (FLASH_MS - age) / FALL
   return { level: share * flash.peak, color: flash.color, start: flash.start }
 }
 
-export const isOver = (field: Field, time: number): boolean => field.every((flashes) => flashes.every((f) => time >= f.start + FLASH_MS))
+export const isOver = (field: Field, time: number): boolean => field.every((flashes) => flashes.every((f) => f.peak === 0 || time >= f.start + FLASH_MS))
+
+/** Alles dunkel. Was schon geleuchtet hat, zählt weiter für die Pausen: Aus- und Einschalten darf sie nicht verkürzen. */
+export const darkened = (field: Field, time: number): Field =>
+  field.map((flashes) => flashes.filter((f) => f.start <= time && f.start > time - GAP).map((f) => ({ ...f, peak: 0 })))
 
 const WHITE: Rgb = [255, 255, 255]
 /** Helligkeit einer Farbe für das Auge, 0 bis 1 (WCAG) */

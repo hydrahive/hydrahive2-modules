@@ -18,6 +18,6 @@ export const faderShare = (db: number): number => between(clamp(db, GAIN_MIN, GA
 export const STEP_DB = 0.5
 /** Neuer Wert nach einer Taste (`code`), `null`: keine Taste des Faders */
 export function stepDb(code: string, db: number): number | null {
-  const next = { ArrowUp: db + STEP_DB, ArrowRight: db + STEP_DB, ArrowDown: db - STEP_DB, ArrowLeft: db - STEP_DB, PageUp: db + 3, PageDown: db - 3, Home: GAIN_MAX, End: GAIN_MIN, Digit0: 0, Numpad0: 0 }[code]
+  const next = { ArrowUp: db + STEP_DB, ArrowRight: db + STEP_DB, ArrowDown: db - STEP_DB, ArrowLeft: db - STEP_DB, PageUp: db + 3, PageDown: db - 3, Home: GAIN_MIN, End: GAIN_MAX, Digit0: 0, Numpad0: 0, Delete: 0 }[code]
   return next === undefined ? null : clamp(next, GAIN_MIN, GAIN_MAX)
 }

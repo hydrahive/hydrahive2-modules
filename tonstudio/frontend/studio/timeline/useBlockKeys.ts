@@ -26,7 +26,7 @@ function isTaken(e: KeyboardEvent): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
   if (inside(e.target, "[data-piano], [data-piano-tools], [data-beat], [data-editor-head]")) return true          // dort gelten dieselben Tasten den Noten
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
-    || ((e.key === "Delete" || e.key === "Backspace") && inside(e.target, "input"))
+    || ((e.key === "Delete" || e.key === "Backspace") && inside(e.target, "input, [data-fader]"))
     || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
     || (e.key.toLowerCase() === "g" && inside(e.target, "ul [data-grip]"))          // gruppiert Spuren
 }
