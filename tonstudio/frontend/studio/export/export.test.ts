@@ -82,11 +82,26 @@ describe("Hochladen", () => {
     await aus
     expect(api.deleteExport.mock.calls).toEqual([["p", "e"]])
   })
-  it("reißt beim Umwandeln die Verbindung, findet sich die Datei in der Liste", async () => {
-    api.finishExport.mockRejectedValue(new TypeError("Netz"))
-    api.exports.mockResolvedValueOnce([]).mockResolvedValue([{ export_id: "e", bytes: 7 }])
+  it("reißt beim Umwandeln die Verbindung, fragt es erneut nach derselben Datei, auch über eine Stunde hinweg", async () => {
+    let fragen = 0
+    // Der Weg zum Server gibt jede Minute auf, die Umwandlung läuft weiter.
+    api.finishExport.mockImplementation(() => new Promise((da, weg) => setTimeout(() => (++fragen > 60 ? da({ export_id: "e", bytes: 7 }) : weg(Object.assign(new Error("Zeit"), { status: 504 }))), 60_000)))
     const fertig = los()
     await vi.runAllTimersAsync()
     expect(await fertig).toEqual({ export_id: "e", bytes: 7 })
+    expect([fragen, api.finishExport.mock.calls[0], api.deleteExport.mock.calls.length, api.exports.mock.calls.length]).toEqual([61, ["p", "e"], 0, 0])
+  })
+  it("bleibt die Verbindung weg, ist nach zwei Minuten Schluss, aber der Export bleibt auf dem Server", async () => {
+    api.finishExport.mockRejectedValue(new TypeError("Netz"))
+    const aus = expect(los()).rejects.toThrow("Netz"), seit = Date.now()
+    await vi.runAllTimersAsync()
+    await aus
+    expect(Date.now() - seit).toBeGreaterThan(110_000); expect(Date.now() - seit).toBeLessThan(130_000)
+    expect(api.deleteExport).not.toHaveBeenCalled()
+  })
+  it("scheitert das Umwandeln selbst, wird nicht wiederholt und aufgeräumt", async () => {
+    api.finishExport.mockRejectedValue(Object.assign(new Error("kaputt"), { status: 500, code: "export_failed" }))
+    await expect(los()).rejects.toMatchObject({ code: "export_failed" })
+    expect([api.finishExport.mock.calls.length, api.deleteExport.mock.calls.length]).toEqual([1, 1])
   })
 })

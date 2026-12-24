@@ -223,8 +223,8 @@ def test_jeder_fehlercode_der_routen_hat_einen_text():
     import re
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    codes = {c for f in (root / "backend").glob("*.py") for c in re.findall(r'coded\([^)]*?"([a-z_]+)"', f.read_text())}
+    codes = {c for f in (root / "backend").glob("*.py") for c in re.findall(r'(?:coded|ExportError)\([^)]*?"([a-z_]+)"', f.read_text())}
     texte = (root / "frontend" / "errors.ts").read_text()
-    assert "version_not_found" in codes
+    assert {"version_not_found", "exports_full", "parts_missing"} <= codes
     # project_not_found übersetzt der Kern
     assert [c for c in sorted(codes - {"project_not_found"}) if texte.count(f"  {c}:") != 2] == []

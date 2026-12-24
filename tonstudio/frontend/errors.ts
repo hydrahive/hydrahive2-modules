@@ -25,6 +25,17 @@ const de = {
   generation_failed: "Erzeugen fehlgeschlagen: {{message}}",
   label_rejected: "Umbenennen nicht möglich: {{message}}",
   produce_busy: "Es laufen schon vier Aufträge. Bitte warten, bis einer fertig ist.",
+  disk_full: "Auf dem Server ist zu wenig Platz frei. Bitte lösch ältere Exporte oder sag der Person Bescheid, die ihn betreut.",
+  export_failed: "Der Server konnte die Datei nicht umwandeln. Bitte versuch es noch einmal.",
+  export_not_found: "Diesen Export gibt es nicht (mehr).",
+  export_too_long: "Der Export ist zu lang. Mehr als 60 Minuten nimmt der Server nicht an.",
+  exports_full: "Dieses Projekt hat keinen Platz für einen weiteren Export. Mehr als 100 Dateien oder 10 GB gehen nicht. Bitte lösch zuerst ältere.",
+  exports_open: "Zwei Exporte von dir sind noch nicht fertig. Bitte warte, bis einer fertig ist, oder verwirf sie. Liegen gebliebene verfallen nach 2 Stunden.",
+  part_order: "Beim Hochladen ging etwas durcheinander. Bitte exportier noch einmal.",
+  part_too_large: "Der Server hat den Klang nicht angenommen: Ein Stück ist zu groß. Bitte exportier noch einmal.",
+  part_too_small: "Ein Stück kam unvollständig an. Bitte exportier noch einmal.",
+  part_unknown: "Der Server hat mehr Klang bekommen als angekündigt. Bitte exportier noch einmal.",
+  parts_missing: "Es kam nicht alles auf dem Server an. Bitte exportier noch einmal.",
 }
 const en = {
   song_not_found: "Song not found",
@@ -48,6 +59,17 @@ const en = {
   generation_failed: "Generation failed: {{message}}",
   label_rejected: "Rename not possible: {{message}}",
   produce_busy: "Four orders are already running. Please wait until one is finished.",
+  disk_full: "The server does not have enough free space. Please delete older exports or tell the person who looks after it.",
+  export_failed: "The server could not convert the file. Please try again.",
+  export_not_found: "This export does not exist (any more).",
+  export_too_long: "The export is too long. The server does not accept more than 60 minutes.",
+  exports_full: "This project has no room for another export. The limits are 100 files and 10 GB. Please delete older ones first.",
+  exports_open: "Two of your exports are not finished yet. Please wait until one is done, or discard them. Abandoned ones expire after 2 hours.",
+  part_order: "Something got mixed up during the upload. Please export again.",
+  part_too_large: "The server did not accept the sound: one part is too large. Please export again.",
+  part_too_small: "One part arrived incomplete. Please export again.",
+  part_unknown: "The server received more sound than announced. Please export again.",
+  parts_missing: "Not everything arrived on the server. Please export again.",
 }
 
 let done = false
