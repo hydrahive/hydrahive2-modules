@@ -93,7 +93,8 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
   Gruppe stehen in `tracks` direkt hintereinander, sonst lehnt der Server den Song ab. Gruppen ohne Spur werden nicht
   gespeichert, ohne Gruppen fehlen beide Felder. Stumm: Eine Spur klingt nicht, wenn sie oder ihre Gruppe stumm ist. Solo:
   Steht irgendwo eine Spur oder Gruppe auf Solo, klingen nur Spuren, die selbst oder deren Gruppe auf Solo stehen. Stumm
-  gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
+  gewinnt. Die eigenen Schalter der Spuren ändern sich dabei nie. `gain_db` (−60 bis 24) und `pan` (−1 bis 1) einer Gruppe wirken
+  auf die Summe ihrer Spuren, in Grundstellung (0) fehlen die Felder. Danach kommt `master.gain_db`, in Wiedergabe und Render. Ob eine Gruppe eingeklappt ist, merkt sich nur der Browser.
 - **Pattern-Plätze:** `slots` an einer MIDI-Spur nennt zu den Buchstaben `A` bis `H` je ein Pattern aus `patterns`. Ein Platz
   hält sein Pattern im Song, auch wenn kein Block es benutzt. Verkettet wird mit gewöhnlichen Blöcken, eine zweite
   Ablauf-Ebene gibt es nicht. Ohne Plätze fehlt das Feld.

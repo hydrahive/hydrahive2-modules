@@ -85,6 +85,7 @@ const map = (v: unknown, each: (x: Bag) => boolean) => bags(v, (x) => tick(x.tic
   && (v as { tick: number }[]).every((x, i, all) => i === 0 || x.tick > all[i - 1].tick)
 
 const group = (g: Bag) => text(g.id) && text(g.name) && textOrNull(g.color) && flag(g.mute) && flag(g.solo)
+  && (g.gain_db === undefined || num(g.gain_db, -60, 24)) && (g.pan === undefined || num(g.pan, -1, 1))
 
 /** Jede Gruppe einer Spur gibt es genau einmal, und ihre Spuren stehen beieinander. */
 function grouped(tracks: Bag[], groups: unknown): boolean {

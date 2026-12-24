@@ -149,13 +149,25 @@ class Instrument(BaseModel):
 
 
 class TrackGroup(BaseModel):
-    """Spuren unter einer gemeinsamen Kopfzeile. Welche dazugehören, steht an der Spur (``TrackBase.group``)."""
-    model_config = ConfigDict(extra="ignore")
+    """Spuren unter einer gemeinsamen Kopfzeile. Welche dazugehören, steht an der Spur (``TrackBase.group``). Lautstärke und
+    Panorama wirken auf die Summe ihrer Spuren, mit denselben Grenzen wie an der Spur."""
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     id: Id
     name: str = Field(default="", max_length=120)
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     mute: bool = False
     solo: bool = False
+    gain_db: float = Field(default=0.0, ge=-60, le=24)
+    pan: float = Field(default=0.0, ge=-1.0, le=1.0)
+
+    @model_serializer(mode="wrap")
+    def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """In Grundstellung fehlen die Felder, siehe ``TempoPoint``."""
+        out = handler(self)
+        for field in ("gain_db", "pan"):
+            if not out.get(field):
+                out.pop(field, None)
+        return out
 
 
 class TrackBase(BaseModel):

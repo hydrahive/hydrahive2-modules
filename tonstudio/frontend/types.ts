@@ -100,6 +100,9 @@ export interface TrackGroup {
   /** Wirken zusätzlich zu den Schaltern der Spuren, siehe `audibleIds` */
   mute: boolean
   solo: boolean
+  /** Lautstärke und Panorama der ganzen Gruppe, Grenzen wie bei einer Spur. In Grundstellung (0) fehlt das Feld. */
+  gain_db?: number
+  pan?: number
 }
 
 export interface AudioTrack extends TrackBase {
