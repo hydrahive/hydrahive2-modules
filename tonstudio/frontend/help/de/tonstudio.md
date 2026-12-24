@@ -246,6 +246,24 @@ gehört zu einem Projekt.
   Blöcken. Der Song ändert sich dabei nicht, und nach **Stopp** spielt er wieder wie vorher. In sehr kurzen Loops unter
   einer halben Sekunde klappt das Umschalten nicht zuverlässig.
 
+### Launchpad: Clips starten, spielen und mischen
+Der Reiter **Launchpad** zeigt ein Gerät mit 64 Pads, aufgebaut wie ein Novation Launchpad. Du brauchst dafür keine Hardware.
+Jede Spalte ist eine MIDI-Spur, jede Zeile einer ihrer Plätze A bis H.
+- **Aus dem Song füllen** macht aus jedem Abschnitt eine Zeile, höchstens acht. Ohne Abschnitte sind es je acht Takte.
+  Belegte Pads und die Blöcke im Song bleiben, wie sie sind.
+- **Session:** Ein Pad startet sein Pattern, im Lauf am nächsten Taktende. Es blinkt grün, solange es wartet, und pulsiert,
+  wenn es spielt. Ein leeres Pad stoppt die Spur. **❯** rechts startet die ganze Zeile, **Alle Stopp** beendet alle Pads.
+  Ein Rechtsklick öffnet das Pattern im Editor.
+- **Mixer:** Noch ein Klick auf **Session** schaltet um. Rechts wählst du, was die Pads tun: Lautstärke, Panorama, Stopp, Stumm,
+  Solo oder die Spur zum Spielen. Diese Werte gehören zum Song und werden gespeichert.
+- **Note:** Die Pads spielen die links gewählte Spur, oben im Pad lauter als unten. Schlagzeug-Spuren zeigen ihre Klänge, die
+  anderen eine Tonleiter oder alle Töne. Die Pfeile verschieben das Feld. Der Kreis oben nimmt auf, was du spielst.
+- **Nur Pads:** Eingeschaltet klingt nur, was du startest. Ausgeschaltet läuft der Song auf den übrigen Spuren mit.
+- **Auftritt mitschneiden** oder der Kreis oben in Session und Mixer merkt sich, welche Pads wann laufen. Beim Beenden oder
+  Stoppen liegt alles als Blöcke im Song. War **Nur Pads** an, sind dort auch Noten-Spuren ohne Pad leer. Audiospuren und
+  eingefrorene Spuren bleiben im Song, wie sie sind. Strg+Z nimmt den Mitschnitt zurück.
+- Mehr als acht Spuren schiebst du mit den Pfeilen durch. Ohne Mitschnitt und Mixer ändert das Launchpad den Song nicht.
+
 ### Eigene Samples
 - Wähle im Beatcomputer eine Zeile und klicke auf **Sample**. Dort nimmst du eine Datei aus der Bibliothek oder lädst mit
   **Hochladen** eine neue. Sie ersetzt auf dieser Zeile den Klang der Spur, in allen Patterns.
@@ -337,10 +355,19 @@ Solange die **Pads** offen sind und du dort oder im Raster arbeitest:
 | 1 bis 4, Q bis R, A bis F, Y bis V | die vier Reihen der Pads von oben nach unten, mit Umschalt laut |
 | Esc im Fenster | Pads schließen |
 
+Solange der Reiter **Launchpad** offen ist und die Klaviatur zu:
+
+| Taste | Wirkung |
+|---|---|
+| 1 bis 8, Q bis I, A bis K, Y bis Komma | Session: die oberen vier Zeilen, mit Umschalt die unteren vier |
+| dieselben Tasten | Note: die unteren vier Zeilen, mit Umschalt laut |
+| Pfeile auf einem Pad, dann Eingabe | Pad wählen und drücken |
+
 Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen ist. Liegt der Fokus auf einem
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
+Auf dem Launchpad fehlen Send A und B, mehr als acht Zeilen, Audio-Loops, frei belegbare Pads und Lichteffekte.
 Effekte und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
@@ -423,4 +450,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.10.0, 24.12.2026*
+*Stand: Tonstudio 0.11.0, 24.12.2026*

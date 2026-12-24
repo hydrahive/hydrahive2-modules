@@ -6,6 +6,7 @@ import { SCALE_KINDS, type ScaleKind } from "../../edit/scales"
 import type { Song } from "../../types"
 import { editSong } from "../blockActions"
 import { trackColor } from "../facts"
+import { startCapture, stopCapture, useCapture } from "../launchCapture"
 import { setOnlyPads, useLaunchpad } from "../launchpad"
 import { useHarmony } from "../piano/harmony/harmonyStore"
 import { useKeys } from "../record/keysModel"
@@ -98,6 +99,7 @@ function Settings({ song, notes, drums }: { song: Song; notes: boolean; drums: b
   const { layout } = useDevice()
   const keys = useKeys((s) => s.open)
   const [told, tell] = useState("")
+  const { running, outcome } = useCapture()
   const { root, kind } = playScale(song)
   const empty = !song.tracks.some((x) => x.kind === "midi" && x.slots !== undefined)
   function fill() {
@@ -113,6 +115,10 @@ function Settings({ song, notes, drums }: { song: Song; notes: boolean; drums: b
       <div className="flex flex-col items-start gap-1.5">
         <CockpitButton tone={empty ? "primary" : "default"} title={t("launch_fill_hint")} onClick={fill}>{t("launch_fill")}</CockpitButton>
         <p role="status">{told || (empty ? t("launch_empty_song") : "")}</p>
+      </div>
+      <div className="flex flex-col items-start gap-1.5">
+        <CockpitButton tone={running ? "danger" : "default"} aria-pressed={running} data-capture={running || undefined} title={t("launch_capture_hint")} onClick={() => (running ? stopCapture() : startCapture())}>{running ? t("launch_capture_stop") : t("launch_capture")}</CockpitButton>
+        <p role="status">{running ? t("launch_capture_on") : outcome === "taken" ? onlyPads ? t("launch_capture_taken_only") : t("launch_capture_taken") : outcome === "none" ? t("launch_capture_none") : ""}</p>
       </div>
       <label className="flex items-start gap-2" title={t("launch_only_hint")}>
         <input type="checkbox" checked={onlyPads} onChange={(e) => setOnlyPads(e.target.checked)} className="mt-0.5" />

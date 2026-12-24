@@ -10,7 +10,11 @@ import { activeLoop, isPlace, jumped, segmentAt, type LivePlace, type LivePlan, 
 import { useStudio } from "./store"
 
 /** `running`: Es wird mitgeschnitten, oder der Mitschnitt wartet im Stillstand auf die Wiedergabe. */
-export const useCapture = create<{ running: boolean }>()(() => ({ running: false }))
+export const useCapture = create<{
+  running: boolean
+  /** Ergebnis des letzten Mitschnitts, `none`: Es gab nichts zu übernehmen. */
+  outcome: "taken" | "none" | null
+}>()(() => ({ running: false, outcome: null }))
 
 interface Pass {
   from: number
@@ -36,7 +40,7 @@ export function startCapture(): void {
   if (!song || useCapture.getState().running) return
   songId = song.id
   forget()
-  useCapture.setState({ running: true })
+  useCapture.setState({ running: true, outcome: null })
   attachCapture({ heard: hear, jumping, finish })
   tellCapture()
 }
@@ -146,7 +150,10 @@ function finish(): () => void {
   attachCapture(null)
   useCapture.setState({ running: false })
   return () => {
-    if (hasPads(result) && useStudio.getState().song?.id === id) editSong("launch_capture", (song) => captureToSong(song, result))
+    const before = useStudio.getState().song
+    if (before?.id !== id) return
+    if (hasPads(result)) editSong("launch_capture", (song) => captureToSong(song, result))
+    useCapture.setState({ outcome: useStudio.getState().song === before ? "none" : "taken" })
   }
 }
 
