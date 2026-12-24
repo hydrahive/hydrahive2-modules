@@ -7,6 +7,7 @@ import i18n from "@/i18n"
 import { i18n as startTexte } from "./index"
 import { GROUPS } from "./libraryView"
 import { BLOCK_ACTIONS } from "./studio/blockActions"
+import { CLIP_ACTIONS } from "./studio/clipActions"
 import { GROUP_ACTIONS } from "./studio/groupActions"
 import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
@@ -100,6 +101,9 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_${name}": [...ROLL_TOOLS],
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
+  "clip_do_${action}": [...CLIP_ACTIONS],
+  "clip_${side}": ["fade_in", "fade_out"],
+  "clip_wave_${state}": ["loading", "missing", "large"],
   "fx_chain_${id}": Object.keys(CHAINS),
   "sidechain_preset_${id}": Object.keys(SIDECHAIN_PRESETS),
   "loudness_target_${id}": [...TARGET_IDS],

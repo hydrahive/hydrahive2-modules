@@ -1,6 +1,7 @@
 // Befehle für die ausgewählten Blöcke, gleich für Tasten, Menü und Maus. Gerechnet wird in edit/parts.ts.
 import { create } from "zustand"
 import { clipParts, pasteParts } from "../edit/clipboard"
+import { addedClips } from "../edit/clips"
 import { EditError } from "../edit/errors"
 import { patternUsers } from "../edit/limits"
 import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts, splitParts } from "../edit/parts"
@@ -52,13 +53,16 @@ export function editSong(label: string, fn: (song: Song) => Song, merge?: string
   }
 }
 
-/** Wie `editSong`, für Blöcke. `pickNew`: Neue Blöcke sind danach ausgewählt. */
+/** Blöcke und Clips, die es vorher nicht gab */
+export const addedBlocks = (before: Song, after: Song): string[] => [...addedParts(before, after), ...addedClips(before, after)]
+
+/** Wie `editSong`, für Blöcke und Clips. `pickNew`: Neue Blöcke sind danach ausgewählt. */
 export function editParts(label: string, fn: (song: Song) => Song, pickNew = false): void {
   const { song } = useStudio.getState()
   if (!song) return
   editSong(label, fn)
   const next = useStudio.getState().song
-  if (pickNew && next && next !== song) select(addedParts(song, next))
+  if (pickNew && next && next !== song) select(addedBlocks(song, next))
 }
 
 /** Was mit der Auswahl gerade geht */
@@ -75,7 +79,7 @@ export interface Possible {
 
 export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Possible {
   const users = patternUsers(song)
-  const out: Possible = { any: ids.size > 0, paste: getClip() !== null, split: false, glue: false, release: false, allMuted: true }
+  const out: Possible = { any: false, paste: getClip() !== null, split: false, glue: false, release: false, allMuted: true }
   const all: Part[] = []
   for (const track of song.tracks) {
     if (track.kind !== "midi") continue
@@ -89,6 +93,7 @@ export function possible(song: Song, ids: ReadonlySet<string>, tick: number): Po
     }
     if (count.true > 1 || count.false > 1) out.glue = true
   }
+  out.any = all.length > 0
   out.release = all.some((p) => users.get(p.pattern_id)! > 1)
   return out
 }

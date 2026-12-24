@@ -4,6 +4,8 @@ import type { Loop } from "../../engine/timeline"
 import { recall, remember } from "../memory"
 import { selected } from "../selection"
 import { BlockTool, type Preview } from "./blockTool"
+import { LOADING } from "./clipWaves"
+import type { ClipLook } from "./drawClip"
 import { drawBlocks, drawHead, drawLanes, type Picture } from "./draw"
 import { barBeat, SNAP_MODES, snapCell, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
 import { HEAD_HEIGHT } from "./layout"
@@ -70,6 +72,7 @@ export class TimelineController {
   private follow: Follow = "on"
   private speak: (bar: number, beat: number) => string = (bar, beat) => `${bar}.${beat}`
   private kindName: Picture["kindName"] = (kind) => kind
+  private look: ClipLook = { wave: () => LOADING, text: () => "" }
   private spoken = ""
   private el: TimelineElements | null = null
   private player: TimelinePlayer | null = null
@@ -201,6 +204,15 @@ export class TimelineController {
     this.kindName = kindName
     this.invalidate()
   }
+
+  /** Wellenformen und ihre Meldungen */
+  setLook(look: ClipLook): void {
+    this.look = look
+    this.still = null
+    this.invalidate()
+  }
+  /** Länge einer Datei in Sekunden, sobald sie geladen ist */
+  durationOf = (source: string): number | undefined => { const w = this.look.wave(source); return w.state === "ready" ? w.wave.duration : undefined }
 
   // --- Ausschnitt ---
 
@@ -373,7 +385,7 @@ export class TimelineController {
     const height = Math.ceil(Math.min(total, window.innerHeight + 2 * MARGIN))
     this.slab = { top: Math.round(Math.min(Math.max(0, top - MARGIN), Math.max(0, total - height))), height }
     const loop = this.drag?.moved ? this.drag.loop : this.player?.loop ?? null
-    const picture = { scene: preview?.scene ?? scene, view, colors, loop, selected: preview?.ids ?? selected(), area: this.blocks.area, kindName: this.kindName }
+    const picture = { scene: preview?.scene ?? scene, view, colors, loop, selected: preview?.ids ?? selected(), area: this.blocks.area, look: this.look, kindName: this.kindName }
     const head = surface(el.head, view.width, HEAD_HEIGHT)
     const marks = this.sections.preview
     if (head) drawHead(head, marks ? { ...picture, scene: { ...scene, sections: [...marks] } } : picture)
@@ -411,7 +423,7 @@ export class TimelineController {
     }
     ctx.clearRect(0, 0, view.width, height)
     ctx.drawImage(still.canvas, 0, 0, view.width, height)
-    drawBlocks(ctx, { scene, view, selected: ids }, top, height, ids)
+    drawBlocks(ctx, { scene, view, selected: ids, look: this.look }, top, height, ids)
   }
 
   /** Beim Abspielen je Bild, sonst gemütlich: Auch die Transportleiste kann im Stand springen. */

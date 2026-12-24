@@ -1,10 +1,10 @@
 // Was die Zeitachse vom Song braucht, ohne Regler, Titel und Klänge. Reine Funktionen.
 import { lastCurveTick } from "../../edit/automationMove"
-import { tempoClock } from "../../core/time"
+import { tempoClock, type TempoClock } from "../../core/time"
 import { isStatePart } from "../../edit/seamState"
 import { slotOf } from "../../edit/slots"
 import { audibleIds } from "../../engine/strip"
-import type { Part, Pattern, Section, Song, Track } from "../../types"
+import type { Clip, Part, Pattern, Section, Song, Track } from "../../types"
 import { trackColor } from "../facts"
 import { groupItem, rowsOf } from "../rows"
 import type { StripPoints } from "../strips"
@@ -21,13 +21,16 @@ export interface Block {
   shared: boolean
   /** Fehlt bei Audio-Clips */
   notes?: { part: Part; pattern: Pattern }
+  /** Nur bei Audio-Clips, mit den inneren Enden der Blenden in Ticks */
+  clip?: { clip: Clip; fadeIn: number; fadeOut: number }
 }
 
 export interface Lane {
   id: string
   color: string
   midi: boolean
-  /** Platz unter den MIDI-Spuren des Songs, auch eingeklappte zählen. Sonst -1 */
+  audio?: boolean
+  /** Platz unter den MIDI-Spuren des Songs, bei Audiospuren unter diesen. Auch eingeklappte zählen. Sonst -1 */
   nr: number
   /** Nur in der Kopfzeile einer Gruppe: ihre Spuren für die Übersicht. Eigene Blöcke hat sie nicht. */
   members?: Lane[]
@@ -49,6 +52,8 @@ export interface Scene {
   points: StripPoints
   /** Ende der Zeitachse, immer ein Taktstrich */
   end: number
+  /** Clips stehen in Sekunden. */
+  clock: TempoClock
 }
 
 /** Kürzer wird die Zeitachse nie */
@@ -84,14 +89,16 @@ export function buildScene(song: Song, folded: ReadonlySet<string> = OPEN): Scen
   const users = new Map<string, number>()
   for (const t of song.tracks) if (t.kind === "midi") for (const p of t.parts) users.set(p.pattern_id, (users.get(p.pattern_id) ?? 0) + 1)
   let midi = 0
+  let audio = 0
   const all = song.tracks.map((track, i): Lane => {
     const lane: Lane = {
-      id: track.id, color: trackColor(track, i), midi: track.kind === "midi", nr: track.kind === "midi" ? midi++ : -1, quiet: !audible.has(track.id), transpose: transposeOf(track), low: 127, high: 0, blocks: [],
+      id: track.id, color: trackColor(track, i), midi: track.kind === "midi", audio: track.kind === "audio", nr: track.kind === "midi" ? midi++ : audio++, quiet: !audible.has(track.id), transpose: transposeOf(track), low: 127, high: 0, blocks: [],
     }
     if (track.kind === "audio") {
       lane.blocks = track.clips.map((c) => ({
         id: c.id, start: clock.toTicks(c.t_start), end: clock.toTicks(c.t_start + c.src_end - c.src_start),
         name: track.name || (c.source_rel.split("/").pop() ?? ""), mute: false, shared: false,
+        clip: { clip: c, fadeIn: clock.toTicks(c.t_start + c.fade_in), fadeOut: clock.toTicks(c.t_start + c.src_end - c.src_start - c.fade_out) },
       }))
       return lane
     }
@@ -120,7 +127,7 @@ export function buildScene(song: Song, folded: ReadonlySet<string> = OPEN): Scen
     .reduce((m, n) => Math.max(m, n), 0)
   const { tempo_map, signature_map } = song
   const points = { chords: [...song.chords].sort((a, b) => a.tick - b.tick), tempo_map, signature_map }
-  return { lanes, sections: song.sections, bars, points, end: Math.max(barEnd(bars, last), bars[0].length * MIN_BARS) }
+  return { lanes, sections: song.sections, bars, points, end: Math.max(barEnd(bars, last), bars[0].length * MIN_BARS), clock }
 }
 
 /** Blöcke, die zwischen `from` und `to` zu sehen sind */

@@ -5,7 +5,9 @@ import { getClip } from "../clipboard"
 import { useFolds } from "../folds"
 import { byMenuKey } from "../menuKey"
 import { selected, useSelection } from "../selection"
+import { useStudio } from "../store"
 import { BlockMenu, type MenuPlace } from "./BlockMenu"
+import { clipSources, clipWave, loadWaves, watchWaves } from "./clipWaves"
 import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./controller"
 import { barBeat } from "./grid"
 import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
@@ -56,6 +58,16 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   useEffect(() => controller.setScene(scene), [controller, scene])
   useEffect(() => useSelection.subscribe(() => controller.invalidate()), [controller])
   useBlockKeys(controller)
+  const projectId = useStudio((s) => s.projectId)
+  const sources = useMemo(() => clipSources(song), [song])
+  // Nach dem Start der Wiedergabe noch einmal: Sie versucht fehlende Dateien neu.
+  const playing = player?.state
+  useEffect(() => loadWaves(projectId, sources), [projectId, sources, playing])
+  useEffect(() => {
+    const show = () => controller.setLook({ wave: clipWave, text: (state) => t(`clip_wave_${state}`) })
+    show()
+    return watchWaves(show)
+  }, [controller, t])
   useEffect(() => controller.setPlayer(player), [controller, player])
   useEffect(() => controller.attach({
     head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,

@@ -175,3 +175,16 @@ export function crossfadeClips(song: Song, ids: ClipIds): Song {
     return clips.map((c) => now.get(c.id)!)
   })
 }
+
+export interface PastedClip {
+  clip: Clip
+  trackId: string
+}
+/** Fügt Clips ab einer Songstelle ein, jeden auf seiner alten Spur. Gibt es sie nicht mehr, auf der ersten Audiospur. */
+export function pasteClips(song: Song, items: readonly PastedClip[], second: number): Song {
+  const lanes = song.tracks.filter(isAudio)
+  if (items.length === 0 || lanes.length === 0 || !(second >= 0)) return song
+  const newId = freshClipIds(song), first = Math.min(...items.map((x) => x.clip.t_start))
+  const placed = items.map(({ clip, trackId }) => ({ lane: Math.max(0, lanes.findIndex((t) => t.id === trackId)), clip: { ...clip, id: newId(), t_start: second + clip.t_start - first } }))
+  return withinLimits(withClips(song, (clips, lane) => { const come = placed.filter((p) => p.lane === lane); return come.length === 0 ? clips : [...clips, ...come.map((p) => p.clip)] }))
+}
