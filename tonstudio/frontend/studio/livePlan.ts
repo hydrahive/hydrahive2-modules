@@ -40,7 +40,7 @@ const GUARD_S = LOOKAHEAD_S + 0.1
 /** So lange vor dem Loop-Sprung wird umgelegt */
 const CUT_S = 0.5
 
-const secondsTo = ({ song, tick }: LivePlace, to: number): number => {
+export const secondsTo = ({ song, tick }: LivePlace, to: number): number => {
   const clock = tempoClock(song.tempo_map)
   return clock.toSeconds(to) - clock.toSeconds(tick)
 }
@@ -78,33 +78,6 @@ export const isOver = (plan: LivePlan, tick: number): boolean => goalOf(plan) ==
 /** Der Teil, der noch zählt: das laufende Segment und was danach kommt */
 export const upcoming = (plan: LivePlan, tick: number): LiveSlot[] =>
   [...plan.segments.slice(Math.max(0, plan.segments.findLastIndex((s) => s.from <= tick))).map((s) => s.slot), ...[plan.jump, plan.wish].filter((s) => s !== undefined)]
-
-/** Vergisst Segmente, die vor `from` zu Ende waren. Sonst würde der Plan mit jedem Umschalten länger. */
-export function pruned(plan: LivePlan, from: number): LivePlan {
-  const first = plan.segments.findLastIndex((s) => s.from <= from)
-  return first > 0 ? { ...plan, segments: plan.segments.slice(first) } : plan
-}
-
-/** So viel schreibt das endlose Spielen voraus. Ist die Hälfte verbraucht, geht es weiter. */
-const WINDOW_S = 60
-/** So viel bleibt dahinter stehen, mehr als der größte Zeitversatz einer Spur */
-const BEHIND_S = 4
-
-/** Ausschnitt des Songs, der beim endlosen Spielen ausgeschrieben wird. Ein Loop liegt immer ganz darin. */
-export function windowAt(at: LivePlace): Loop {
-  const { signature_map, tempo_map } = at.song
-  const clock = tempoClock(tempo_map)
-  const now = clock.toSeconds(at.tick)
-  const from = barAt(signature_map, clock.toTicks(Math.max(0, now - BEHIND_S))).start
-  const to = barAt(signature_map, clock.toTicks(now + WINDOW_S)).next
-  const loop = activeLoop(at)
-  return loop ? { from: Math.min(from, loop.from), to: Math.max(to, loop.to) } : { from, to }
-}
-export function windowFits(window: Loop, at: LivePlace): boolean {
-  const loop = activeLoop(at)
-  if (loop) return window.from <= Math.min(loop.from, at.tick) && window.to >= loop.to
-  return window.from <= at.tick && secondsTo(at, window.to) > WINDOW_S / 2
-}
 
 /** Im Stillstand oder nach einem Sprung: gilt sofort, gezählt ab dem Taktstrich davor. */
 export const planAt = ({ song, tick }: LivePlace, slot: LiveSlot): LivePlan => ({ segments: [{ from: barAt(song.signature_map, tick).start, slot }] })

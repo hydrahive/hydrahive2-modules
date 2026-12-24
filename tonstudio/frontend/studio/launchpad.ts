@@ -3,7 +3,7 @@ import { barAt } from "../core/bars"
 import type { SlotName, Song } from "../types"
 import { refuseFrozen } from "./blockActions"
 import { songEnd } from "./facts"
-import { beginPads, clearLive, hush, isLocked, quietOnes, refuseLocked, switchTracks, trackOf } from "./live"
+import { beginPads, hush, isLocked, quietOnes, refuseLocked, switchTracks, trackOf } from "./live"
 import { isPlace, STOP, type LiveSlot } from "./livePlan"
 import { play, position, seek, usePlayer } from "./player"
 import { useStudio } from "./store"
@@ -26,12 +26,7 @@ function launch(song: Song, wishes: Map<string, LiveSlot>): void {
   const quiet = quietOnes(song, wishes)
   switchTracks(song, new Map([...wishes, ...quiet]))
   hush(quiet.keys())
-  if (!still) return
-  void play().then(() => {
-    // Gescheitert oder beim Laden gestoppt: Der Zustand des Spielers hat sich dann nie geändert.
-    const now = usePlayer.getState()
-    if (now.state === "stopped" && !now.loading) clearLive()
-  })
+  if (still) void play()
 }
 
 /**

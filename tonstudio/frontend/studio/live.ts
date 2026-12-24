@@ -6,10 +6,11 @@ import { workerTicker, type Ticker } from "../engine/ticker"
 import type { Loop } from "../engine/timeline"
 import type { SlotName, Song, Track } from "../types"
 import {
-  activeLoop, choose, goalOf, heardTick, isOver, isPlace, jumped, loopChanged, nextOf, nowOf, planAt, prepareJump, pruned, STOP, upcoming, windowAt, windowFits,
+  activeLoop, choose, goalOf, heardTick, isOver, isPlace, jumped, loopChanged, nextOf, nowOf, planAt, prepareJump, STOP, upcoming,
   type LivePlace, type LivePlan, type LiveSlot,
 } from "./livePlan"
 import { liveSong, type LiveCache } from "./liveSong"
+import { pruned, windowAt, windowFits } from "./liveWindow"
 import { useEditNotice } from "./blockActions"
 import { attachLive, playedPosition, position, resend, setOpenEnd, usePlayer } from "./player"
 import { useStudio } from "./store"
@@ -120,8 +121,8 @@ export function setOnlyPads(onlyPads: boolean): void {
   if (onlyPads) hush(wishes.keys())
 }
 
-/** Beendet alles, was live spielt. Scheiterte der Start, ohne dass etwas lief, ruft launchpad.ts es selbst auf. */
-export function clearLive(): void {
+/** Beendet alles, was live spielt. */
+function clearLive(): void {
   plans = new Map()
   for (const all of [last, muted, hushed, freed]) all.clear()
   if (!window) return
@@ -232,7 +233,9 @@ attachLive({
 
 usePlayer.subscribe((now, before) => {
   const { song } = useStudio.getState()
-  if (now.state === "stopped" && before.state !== "stopped" && (plans.size > 0 || window)) {
+  // Scheitert der Start oder stoppt jemand beim Laden, hat sich `state` nie geändert.
+  const failed = window !== null && now.state === "stopped" && before.loading && !now.loading
+  if (failed || (now.state === "stopped" && before.state !== "stopped" && (plans.size > 0 || window))) {
     clearLive()
     resend()
   } else if (now.loop !== before.loop && song && plans.size > 0) {

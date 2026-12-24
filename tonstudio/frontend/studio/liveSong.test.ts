@@ -4,6 +4,7 @@ import { flattenSong } from "../core/flatten"
 import type { MidiEvent, MidiTrack, Note, Pattern, Song } from "../types"
 import { choose, heardTick, isOver, jumped, loopChanged, nextOf, nowOf, planAt, prepareJump, type LivePlan } from "./livePlan"
 import { LIVE_BARS, liveSong, type LiveCache } from "./liveSong"
+import { pruned, windowAt, windowFits } from "./liveWindow"
 
 const BAR = 1920
 const muster = (pitch: number, length = BAR, events: MidiEvent[] = []): Pattern =>
@@ -131,5 +132,38 @@ describe("Noten", () => {
     const lauter = teile({ ...song, tracks: song.tracks.map((t) => ({ ...t, gain_db: 3 })) })
     expect([lauter[0] === parts, lauter[1] === pattern]).toEqual([true, true])
     expect(teile({ ...song, patterns: { ...song.patterns, a: muster(55) } })[1]).not.toBe(pattern)
+  })
+})
+
+describe("Stopp und Ausschnitt", () => {
+  it("Stopp ab dem Taktende: danach keine Note, auch nicht die Blöcke des Songs", () => {
+    const plan = choose(undefined, "stop", an(100))
+    expect([toene(plan, 0, 1e9), nextOf(plan, 100), nowOf(plan, BAR), isOver(plan, 9 * BAR)]).toEqual([["0:30", "1:31", "2:32", "3:33"], "stop", "stop", false])
+  })
+  it("schweigende Audiospur und eingefrorene werden stumm, ihre Blöcke bleiben dieselben Objekte", () => {
+    const s = lied({ frozen: true }), plans = new Map([["a", planAt(an(0), "stop")]])
+    const [still, laut] = [new Set(["a"]), new Set<string>()].map((muted) => liveSong(s, plans, null, new Map(), { window: null, muted }).tracks[0] as MidiTrack)
+    expect([still.mute, still.parts === (s.tracks[0] as MidiTrack).parts, laut === s.tracks[0]]).toEqual([true, true, true])
+  })
+  it("Ausschnitt: Note für Note dasselbe wie das Ganze, mit Wahrscheinlichkeit, langen Tönen und Umschalten", () => {
+    const s = lied()
+    s.patterns.b = { ...muster(60, 2 * BAR), notes: [[100, 5000, 40, 90], ...Array.from({ length: 16 }, (_, i): Note => [i * 240, 100, 60 + (i % 5), 90, { p: 0.5 }])] }
+    const plan = choose(choose(planAt(an(0, null, s), "B"), "A", an(20 * BAR + 5, null, s)), "B", an(23 * BAR + 5, null, s))
+    const noten = (window: { from: number; to: number } | null) => flattenSong(liveSong(s, new Map([["a", plan]]), null, new Map(), { window, muted: new Set() }))[0].events
+      .flatMap((e) => (e.type === "event" ? [] : [`${e.type} ${e.pitch} ${Math.round(e.time * 960)}`]))
+    const ganz = noten(null)
+    for (const tick of [0, 9 * BAR + 77, 19 * BAR, 22 * BAR, 40 * BAR + 1000]) {
+      const w = windowAt(an(tick, null, s)), zeit = (x: string) => Number(x.split(" ")[2])
+      const drin = (x: string) => zeit(x) >= w.from && zeit(x) < w.to
+      expect(noten(w).filter(drin), `${tick}`).toEqual(ganz.filter(drin))
+    }
+  })
+  it("der Ausschnitt wandert rechtzeitig mit und umfasst einen Loop ganz; vergangene Segmente fallen weg", () => {
+    const w = windowAt(an(100 * BAR))
+    expect([w, windowFits(w, an(100 * BAR)), windowFits(w, an(114 * BAR)), windowFits(w, an(116 * BAR)), windowFits(w, an(90 * BAR))]).toEqual([{ from: 98 * BAR, to: 131 * BAR }, true, true, false, false])
+    const loop = { from: BAR, to: 80 * BAR }, l = windowAt(an(5 * BAR, loop))
+    expect([l.from <= BAR, l.to >= 80 * BAR, windowFits(l, an(79 * BAR, loop))]).toEqual([true, true, true])
+    const plan: LivePlan = { segments: [{ from: 0, slot: "A" }, { from: BAR, slot: "B" }, { from: 2 * BAR, slot: "stop" }] }
+    expect([pruned(plan, BAR + 5).segments.length, pruned(plan, 0) === plan]).toEqual([2, true])
   })
 })

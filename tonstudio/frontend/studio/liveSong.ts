@@ -40,7 +40,7 @@ export function liveSong(song: Song, plans: ReadonlyMap<string, LivePlan>, loop:
     let entry = cache.get(track.id)
     if (!entry || entry.inputs.length !== inputs.length || entry.inputs.some((v, i) => v !== inputs[i])) {
       const id = `live:${track.id}`
-      entry = { inputs, parts: [block(id, id, 0, end)], pattern: write(song, track, plan, loop, end, window?.from ?? 0) }
+      entry = { inputs, parts: [block(id, id, 0, end)], pattern: write(song, track, plan, loop, end, window?.from ?? 0, window !== null) }
       cache.set(track.id, entry)
     }
     patterns[entry.parts[0].pattern_id] = entry.pattern
@@ -55,10 +55,10 @@ function barsAfter(song: Song, from: number): number {
   return tick
 }
 
-function write(song: Song, track: MidiTrack, plan: LivePlan, loop: Loop | null, end: number, start: number): Pattern {
+function write(song: Song, track: MidiTrack, plan: LivePlan, loop: Loop | null, end: number, start: number, windowed: boolean): Pattern {
   const own = placeTrack(song.patterns, track, new Budget())
   own.events.sort((a, b) => a.tick - b.tick)
-  let out = lay(song, track, own, plan.segments, end, start)
+  let out = lay(song, track, own, plan.segments, end, start, windowed)
   const { cut } = plan
   if (cut !== undefined && loop) {
     const after = lay(song, track, own, [{ from: loop.from, slot: afterJump(plan) }], cut, start)
@@ -77,7 +77,7 @@ function write(song: Song, track: MidiTrack, plan: LivePlan, loop: Loop | null, 
 const NOTHING: PlacedTrack = { notes: [], events: [] }
 
 /** Schreibt die Segmente ab `start` aus. Vor dem ersten klingt nichts, jedes endet hart am Anfang des nächsten. */
-function lay(song: Song, track: MidiTrack, own: PlacedTrack, segments: readonly LiveSegment[], end: number, start: number): PlacedTrack {
+function lay(song: Song, track: MidiTrack, own: PlacedTrack, segments: readonly LiveSegment[], end: number, start: number, windowed = false): PlacedTrack {
   const patternOf = (segment?: LiveSegment) => (isPlace(segment?.slot) ? song.patterns[track.slots?.[segment.slot] ?? ""] : undefined)
   const stateful = own.events.length > 0 || segments.some((s) => (patternOf(s)?.events.length ?? 0) > 0)
   const out: PlacedTrack = { notes: [], events: [] }
@@ -88,7 +88,8 @@ function lay(song: Song, track: MidiTrack, own: PlacedTrack, segments: readonly 
     if (to <= first) return
     const placed = slot === null ? own : placeSlot(song, track, segment, patternOf(segment), to, start)
     // Lautstärke, Panorama und Instrument der Spur gelten weiter, Pedal und Tonhöhenrad der alten Noten nicht.
-    if (stateful && (i > 0 || first > 0)) {
+    // Ein Ausschnitt beginnt immer so, auch am Songanfang: Sonst sähe der Stand beim Weiterschreiben anders aus.
+    if (stateful && (i > 0 || first > 0 || windowed)) {
       const begin = [...leftovers(patternOf(segments[i - 1])), ...standAt(own, from, slot === null)]
       const now = first === from ? begin : slot === null ? standAt(own, first, true)
         : standAt({ notes: [], events: [...begin.map((event) => ({ tick: from, event })), ...placed.events].sort((a, b) => a.tick - b.tick) }, first, true)
