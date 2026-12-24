@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { createFft } from "./fft"
 import { alignedFeatures, featuresOf, reduce } from "./soundFeatures"
-import { toneScore } from "./similarity"
+import { rhythmScore, toneScore } from "./similarity"
 
 const RATE = 16_000
 const LÄNGE = 16
@@ -68,5 +68,29 @@ describe("Töne", () => {
     expect(Math.abs(value - chance)).toBeLessThan(3)
     expect(toneScore(...paar(stück(), new Float32Array(RATE * LÄNGE)))).toEqual({ value: 0, chance: 0 })
     expect(toneScore(...paar(new Float32Array(0), stück()))).toEqual({ value: 0, chance: 0 })
+  })
+})
+
+describe("Rhythmus", () => {
+  it("dasselbe ergibt 100, ein anderer Klang und andere Töne im selben Takt bleiben weit über dem Zufall", () => {
+    expect(rhythmScore(...paar(stück(), stück())).value).toBeCloseTo(100, 3)
+    for (const andere of [stück({ farbe: [0.6, 0.8, 0.1, 0.3], laut: 0.03 }), stück({ hoch: 1 })]) {
+      const { value, chance } = rhythmScore(...paar(stück(), andere))
+      expect(value).toBeGreaterThan(75)
+      expect(chance).toBeLessThan(25)
+    }
+  })
+  it("Versatz zählt erst, wenn er nicht ausgeglichen ist", () => {
+    const [mit, ohne] = [0.31, 0].map((s) => rhythmScore(...paar(stück(), stück({ spät: 0.31 }), s)).value)
+    expect(mit).toBeGreaterThan(90)
+    expect(ohne).toBeLessThan(40)
+  })
+  it("ein fremdes Stück und Rauschen liegen beim Zufall, Stille ergibt 0", () => {
+    for (const andere of [stück({ lied: 4711 }), rauschen()]) {
+      const { value, chance } = rhythmScore(...paar(stück(), andere))
+      expect(value).toBeLessThan(chance + 20)
+    }
+    expect(rhythmScore(...paar(stück(), new Float32Array(RATE * LÄNGE)))).toEqual({ value: 0, chance: 0 })
+    expect(rhythmScore(...paar(new Float32Array(0), stück()))).toEqual({ value: 0, chance: 0 })
   })
 })

@@ -35,3 +35,24 @@ export function toneScore(template: SoundFeatures, take: SoundFeatures): Score {
   }
   return { value: percent(at(0)), chance: percent(mean(shiftsOf(frames).map(at))) }
 }
+
+/** Rhythmus: Gleichlauf der Anschläge (Korrelation). Schwankt eine Seite gar nicht, etwa bei Stille, ist er 0. */
+export function rhythmScore(template: SoundFeatures, take: SoundFeatures): Score {
+  const frames = Math.min(template.frames, take.frames)
+  const [a, b] = [evened(template.onsets, frames), evened(take.onsets, frames)]
+  const at = (shift: number) => {
+    let sum = 0
+    for (let f = 0; f < frames; f++) sum += a[(f + shift) % frames] * b[f]
+    return percent(sum)
+  }
+  return { value: at(0), chance: mean(shiftsOf(frames).map(at)) }
+}
+
+/** Leicht geglättet, auf Mittelwert 0 und Länge 1: Ein weicher Anschlag kommt einen Zeitschritt später als ein harter. */
+function evened(onsets: Float32Array, frames: number): Float64Array {
+  const at = (f: number) => onsets[Math.min(frames - 1, Math.max(0, f))]
+  const soft = Float64Array.from({ length: frames }, (_, f) => (at(f - 1) + 2 * at(f) + at(f + 1)) / 4)
+  const middle = soft.reduce((x, y) => x + y, 0) / Math.max(1, frames)
+  const length = Math.sqrt(soft.reduce((x, y) => x + (y - middle) ** 2, 0))
+  return soft.map((v) => (length > 1e-6 ? (v - middle) / length : 0))
+}
