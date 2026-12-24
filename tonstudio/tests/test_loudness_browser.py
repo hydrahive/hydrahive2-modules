@@ -57,10 +57,11 @@ def _ffmpeg(ton: bytes) -> dict[str, float]:
 
 
 def test_neustart_vergisst_alles_vorher(seite):  # noqa: F811
+    """1 kHz auf nur einem Kanal: 0,5 Spitze sind −9 LUFS, nach dem Neustart ein Hundertstel davon −49."""
     o = seite(path="loudness").evaluate("run.neustart()")
     print("\n", o)
-    assert o["vorher"]["integrated"] == pytest.approx(-6, abs=0.5) and o["erster"]["peak"] < 0.01
-    assert o["nachher"]["integrated"] == pytest.approx(-46, abs=0.5) and o["nachher"]["peak"] < 0.01
+    assert o["vorher"]["integrated"] == pytest.approx(-9, abs=0.3) and o["erster"]["peak"] < 0.01
+    assert o["nachher"]["integrated"] == pytest.approx(-49, abs=0.3) and o["nachher"]["peak"] < 0.01
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg fehlt")
