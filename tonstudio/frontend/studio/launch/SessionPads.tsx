@@ -76,6 +76,7 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
     const lane = lanes[column]
     if (!lane) return { color: null, name: t("launch_no_track"), off: true }
     const { track } = lane
+    if (what === "arm" && track.kind === "audio") return { color: null, name: t("launch_arm_audio", { track: nameOf(lane) }), off: true }
     const now = live[track.id]?.now
     const on = what === "stop" ? now !== undefined && now !== null && now !== "stop" : what === "mute" ? track.mute : what === "solo" ? track.solo : arm === track.id
     return { pressed: on, color: ROW_COLORS[what]!, dim: !on, name: `${t(`launch_mix_${what}`)}: ${nameOf(lane)}`, text: t(`launch_mix_${what}`) }
@@ -97,7 +98,6 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
     if (mix === "pan") return change("pan", (s) => setPan(s, id, PANS[column]), `pan ${id}`)
     if (bottom && row === SIDE - 1) {
       if (bottom === "stop") return stopPad(id)
-      if (bottom === "arm" && track.kind === "audio") return
       if (bottom === "arm") {
         chooseTrack(id)
         return useDevice.setState({ arm: arm === id ? null : id })

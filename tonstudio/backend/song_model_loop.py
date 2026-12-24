@@ -1,6 +1,6 @@
 """Song-Format v2, Teil Loops: Audio-Loop auf einem Launchpad-Platz einer Audiospur (SPEC-STUDIO.md §4).
 
-Ob die Quelle im Projekt liegt und eine Audiodatei ist, prüfen die Routen (``routes._check_sources``), wie bei Pads.
+Ob die Quelle im Projekt liegt und eine Audiodatei ist, prüft ``source_check.check_sources``, wie bei Pads.
 """
 from __future__ import annotations
 
