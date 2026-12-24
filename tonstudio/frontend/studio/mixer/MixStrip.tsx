@@ -55,7 +55,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
   }
   return (
     <div
-      role="group" aria-label={kind === "group" ? t("group_label", { name }) : name} data-strip={key} data-levels={key}
+      role="group" aria-label={kind === "group" ? t("group_label", { name }) : name} data-channel={key} data-levels={key}
       // Regler und Knöpfe wirken, ohne die Wahl zu ändern, wie in der Spurliste.
       onPointerDown={(e) => { if (kind === "track" && !(e.target as Element).closest("input, button, [role=slider]")) pickTrack(id) }}
       className={`flex w-[84px] shrink-0 flex-col items-center gap-1 rounded-[4px] border px-1.5 pb-1.5 ${chosen ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} ${kind === "track" ? "bg-[rgb(var(--hh-s-innen,17_24_39))]" : "bg-[rgb(var(--hh-s-kopf,31_42_61))]"}`}

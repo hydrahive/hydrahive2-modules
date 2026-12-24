@@ -31,14 +31,14 @@ def test_gruppe_und_summe_wirken_genau_einmal(seite, art):  # noqa: F811
 
 @pytest.mark.parametrize("art", ["clip", "loop", "sample", "eis", "midi"])
 def test_gruppenwechsel_im_lauf(seite, art):  # noqa: F811
-    o = seite(path="mix").evaluate(f"run.wechsel('{art}')")
-    print("\n", art, o)
-    if o["fehlt"]:
+    p = seite(path="mix")
+    o, ruhe = p.evaluate(f"run.wechsel('{art}')"), p.evaluate(f"run.wechsel('{art}', true)")
+    print("\n", art, o, "ohne Wechsel:", ruhe)
+    if o["fehlt"] or ruhe["fehlt"]:
         pytest.skip("Die Aufnahme hat Lücken, der Rechner war zu langsam")
-    if art in ("clip", "loop", "sample"):          # reiner Ton
-        assert o["max"] - o["min"] < 0.6 and o["sprung"] < 0.003
-    else:
-        assert o["max"] - o["min"] < 6
+    # Verglichen wird mit demselben Lauf ohne Wechsel: Schwebung der Orgel und Naht des Loops gehören zum Klang selbst.
+    assert abs(o["max"] - ruhe["max"]) < 0.3 and abs(o["min"] - ruhe["min"]) < 0.3, "keine Lücke, nichts doppelt"
+    assert o["sprung"] < max(1.3 * ruhe["sprung"], 0.0005), "kein Knacken"
 
 
 def test_klick_geht_nie_durch_die_summe(seite):  # noqa: F811

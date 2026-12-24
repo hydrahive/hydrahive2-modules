@@ -67,10 +67,10 @@ window.run = {
   },
 
   /** Wechselt im Lauf mehrmals die Gruppe. Ein reiner Ton verrät jeden Sprung, Pegel in 5-ms-Fenstern jedes Doppel und jede Lücke. */
-  async wechsel(art) {
+  async wechsel(art, ruhe = false) {
     const g = { gruppe: 0 }, staende = [song(art, { ...g, drin: false }), song(art, g), song(art, {}), song(art, g)]
     const { ton: [l], fehlt } = await live(song(art, g), lager(), 3, async (a, at) => {
-      for (const [i, s] of staende.entries()) { await a.bis(at + 0.6 + i * 0.5); a.t.setSong(s) }
+      for (const [i, s] of (ruhe ? [] : staende).entries()) { await a.bis(at + 0.6 + i * 0.5); a.t.setSong(s) }
     })
     const n = Math.round(0.005 * SR), fenster = [], c = 2 * Math.cos((2 * Math.PI * HZ) / SR)
     for (let i = Math.round(0.4 * SR); i + n < 2.9 * SR; i += n) fenster.push(rms(l, i, i + n))
