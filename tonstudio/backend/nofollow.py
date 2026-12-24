@@ -102,12 +102,30 @@ class Folder:
         """Neue Datei. Liegt dort schon etwas, auch eine Verknüpfung ins Leere: ``Untrusted``."""
         return open(_open(name, _NEW | os.O_RDWR, self.fd), "w+b")
 
+    def write(self, name: str, data: bytes) -> None:
+        """Neue Datei mit diesem Inhalt"""
+        with self.new_file(name) as out:
+            out.write(data)
+
+    def scratch(self) -> BinaryIO:
+        """Zwischenablage ohne Namen. Sie verschwindet beim Schließen."""
+        name = uuid.uuid4().hex
+        file = self.new_file(name)
+        os.unlink(name, dir_fd=self.fd)
+        return file
+
     def remove(self, name: str) -> None:
         """Ordner samt Inhalt oder Datei. Von einer Verknüpfung verschwindet nur sie selbst, nie ihr Ziel."""
         try:
             os.unlink(name, dir_fd=self.fd)
         except (IsADirectoryError, PermissionError):
             shutil.rmtree(name, dir_fd=self.fd)
+
+
+def reopen(file: BinaryIO) -> str:
+    """Adresse dieser geöffneten Datei, für ein Programm, das sie mit ``pass_fds`` erbt, und für diesen Prozess.
+    Anders als ihr Name lässt sie sich nicht vertauschen. Das gibt es unter Linux und macOS."""
+    return f"/dev/fd/{file.fileno()}"
 
 
 def replace_file(path: Path, data: bytes) -> None:

@@ -3,6 +3,7 @@ Die „fremde“ Datei darf sich nie ändern, und ihr Inhalt darf nirgends im Do
 # ruff: noqa: F811 - Fixtures kommen aus _links.py
 from __future__ import annotations
 
+import gc
 import os
 import shutil
 
@@ -11,8 +12,8 @@ from _links import aufraeumen, fremd, verknuepfen, vor_dem_oeffnen  # noqa: F401
 from test_exports import P, TEIL, anlegen, code, ganz, kleine_stuecke, lied, stueck, teile, ton  # noqa: F401 - Fixture
 
 PCM = ton(0.5)
-# Die Exporte arbeiten noch mit Pfaden. Mit dem Umbau auf nofollow.Folder muss diese Zeile weg.
-pytestmark = pytest.mark.xfail(reason="Umbau der Exporte auf Deskriptoren steht aus", strict=False)
+
+
 @pytest.fixture
 def song(client, auth_headers):
     return lied(client, auth_headers)
@@ -88,7 +89,8 @@ def test_2_quelle_ist_schon_vorher_eine_verknuepfung(client, auth_headers, song,
 def test_3_ready_ist_schon_eine_verknuepfung(client, auth_headers, song, exporte, fremd, tmp_path, wohin):
     x = angefangen(client, auth_headers, song)
     (exporte / "unfinished" / x / "ready").symlink_to({"ordner": tmp_path, "datei": fremd, "nirgends": tmp_path / "weg"}[wohin])
-    assert code(fertigstellen(client, auth_headers, x)) == (500, "export_failed")
+    assert fertigstellen(client, auth_headers, x).status_code == 200, "nur die Verknüpfung selbst verschwindet"
+    nichts_fremdes(herunterladen(client, auth_headers, x), fremd)
     assert [d.name for d in tmp_path.iterdir()] == ["fremd"]
 
 
@@ -205,6 +207,52 @@ def test_ordner_wird_beim_herunterladen_ausgetauscht(client, auth_headers, song,
     vor_dem_oeffnen("audio.wav", lambda _: _fremder_ordner(ordner, tmp_path, fremd))
     nichts_fremdes(herunterladen(client, auth_headers, x), fremd)
     ordner.unlink()
+
+
+@pytest.mark.parametrize("fremdes", ["ordner", "verknuepfung"])
+def test_ready_wird_kurz_vor_dem_umbenennen_ausgetauscht(client, auth_headers, monkeypatch, song, exporte, fremd, tmp_path, fremdes):
+    """Das letzte Fenster: Der Inhalt ist geprüft, unter dem Namen liegt beim Umbenennen aber etwas anderes."""
+    x, echt = angefangen(client, auth_headers, song), os.rename
+
+    def dazwischen(a, b, **mehr):
+        if a == "ready" and b == x:
+            ready = exporte / "unfinished" / x / "ready"
+            echt(ready, tmp_path / "beiseite")
+            if fremdes == "ordner":
+                shutil.copytree(tmp_path / "beiseite", ready)
+                (ready / "audio.wav").write_bytes(fremd.read_bytes())
+            else:
+                ready.symlink_to(tmp_path)
+        return echt(a, b, **mehr)
+    monkeypatch.setattr(os, "rename", dazwischen)
+    assert code(fertigstellen(client, auth_headers, x)) == (500, "export_failed")
+    monkeypatch.setattr(os, "rename", echt)
+    assert not os.path.lexists(exporte / x) and client.get(f"{P}/exports", headers=auth_headers).json() == []
+    nichts_fremdes(herunterladen(client, auth_headers, x), fremd)
+    assert (tmp_path / "beiseite").is_dir()
+
+
+def test_nichts_bleibt_offen(client, auth_headers, song, exporte, fremd, vor_ffmpeg):
+    """Gelungene, gescheiterte und gelöschte Exporte, Downloads ganz und in Teilen: Danach sind so viele Dateien offen wie vorher."""
+    def runde():
+        x = angefangen(client, auth_headers, song)
+        assert code(stueck(client, auth_headers, x, 0, b"zu kurz")) == (422, "part_too_small")
+        assert fertigstellen(client, auth_headers, x).status_code == 200
+        for kopf in ({}, {"Range": "bytes=0-9"}, {"Range": "bytes=999999999-"}):
+            herunterladen(client, auth_headers, x, **kopf)
+        client.get(f"{P}/exports", headers=auth_headers)
+        client.delete(f"{P}/exports/{x}", headers=auth_headers)
+        y = angefangen(client, auth_headers, song)
+        verknuepfen("symlink", fremd, exporte / "unfinished" / y / "mix.pcm")
+        assert fertigstellen(client, auth_headers, y).status_code == 404
+        client.delete(f"{P}/exports/{y}", headers=auth_headers)
+    runde()
+    gc.collect()
+    vorher = len(os.listdir("/dev/fd"))
+    for _ in range(8):
+        runde()
+    gc.collect()
+    assert len(os.listdir("/dev/fd")) <= vorher
 
 
 def test_benannte_roehre_haelt_nichts_an(client, auth_headers, song, exporte):
