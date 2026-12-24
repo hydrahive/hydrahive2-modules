@@ -26,9 +26,11 @@ function Mixer({ song }: { song: Song }) {
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
   const [spot, setSpot] = useState<FxSpot | null>(null)
   // Noch ein Klick schließt das Feld, ein anderer Zug übernimmt es.
-  const onFx = useCallback((channel: Channel, button: HTMLElement) => setSpot((now) => (now?.anchor.current === button ? null : { channel, anchor: { current: button } })), [])
+  const onFx = useCallback((channel: Channel, button: HTMLElement) => setSpot((now) => (now?.button === button ? null : { channel, button, strip: { current: button.closest<HTMLElement>("[data-channel]") } })), [])
   const open = spot && keyOf(spot.channel.kind, spot.channel.id)
   const named = spot && (spot.channel.kind === "track" ? tracks : groups ?? []).find((x) => x.id === spot.channel.id)
+  // Der Zug ist weg, etwa gelöscht: Mit ihm geht sein Feld.
+  if (spot && !named) setSpot(null)
   return (
     // Rechts bleibt Platz für den schwebenden Hilfe-Knopf, sonst verdeckte er Wert und Namen der Summe.
     <div ref={root} data-mixer className="flex min-h-0 flex-1 overflow-y-auto py-1 pl-2 pr-16">
@@ -54,7 +56,7 @@ function Mixer({ song }: { song: Song }) {
       {spot && named && (
         <FxWindow
           key={open} spot={spot} name={named.name || (spot.channel.kind === "track" ? t("track_unnamed") : t("group_unnamed"))}
-          onClose={() => { setSpot(null); spot.anchor.current?.focus() }}
+          onClose={() => { setSpot(null); spot.button.focus() }}
         />
       )}
     </div>

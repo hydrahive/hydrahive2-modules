@@ -18,7 +18,8 @@ import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
-import { CHAINS } from "./edit/effectPresets"
+import { BANDS, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
+import { CHAINS, PRESETS } from "./edit/effectPresets"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
@@ -90,6 +91,12 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
   "fx_chain_${id}": Object.keys(CHAINS),
+  "fx_${name}": [...FX_NAMES],
+  "fx_${send}": [...SENDS],
+  "fx_band_${band}": [...BANDS],
+  "fx_filter_${type}": [...FILTER_TYPES],
+  "fx_field_${field}": [...new Set(Object.values(RANGES).flatMap((part) => Object.keys(part)))],
+  "fx_preset_${of}_${id}": Object.entries(PRESETS).flatMap(([of, all]) => Object.keys(all).map((id) => `${of}_${id}`)),
   "launch_mix_${what}": [...MIX_FUNCTIONS],
   "launch_note_${move}": ["up", "down", "left", "right"],
   "launch_layout_${x}": ["scale", "chromatic"],
@@ -106,7 +113,7 @@ function benutzt(): string[] {
     if (m[1]) return [m[1]]
     const werte = m[2] ? VORLAGEN[m[2]] : undefined
     if (!werte) throw new Error(`${n}: Schlüssel nicht prüfbar: ${m[0]}`)
-    return werte.map((w) => m[2].replace(/\$\{[^}]+\}/, w))
+    return werte.map((w) => m[2].replace(/\$\{[^}]+\}(_\$\{[^}]+\})?/, w))
   }))
 }
 

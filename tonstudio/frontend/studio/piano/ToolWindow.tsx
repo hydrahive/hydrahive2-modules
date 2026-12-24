@@ -44,8 +44,8 @@ export function ToolWindow({ label, hint, icon, named, open, onOpen, title, widt
   )
 }
 
-/** Schwebendes Fenster über seinem Knopf (`anchor`), ganz oben auf der Seite darunter */
-export function Frame({ label, title, width, anchor, onClose, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; onClose: () => void }) {
+/** Schwebendes Fenster über seinem Knopf (`anchor`), ganz oben auf der Seite darunter. `beside`: daneben, damit `anchor` frei bleibt */
+export function Frame({ label, title, width, anchor, beside = false, onClose, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; beside?: boolean; onClose: () => void }) {
   const { t } = useTranslation("tonstudio")
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState({ left: 0, top: 0 })
@@ -53,9 +53,13 @@ export function Frame({ label, title, width, anchor, onClose, children }: Pick<P
   // Über dem Knopf, damit die Noten frei bleiben. Reicht der Platz nicht, rückt das Fenster ins Bild.
   useLayoutEffect(() => {
     const place = () => {
-      const { left, top, bottom } = anchor.current!.getBoundingClientRect()
+      const { left, right, top, bottom } = anchor.current!.getBoundingClientRect()
       const { offsetWidth, offsetHeight } = box.current!
       const fit = (value: number, most: number) => Math.max(GAP, Math.min(value, most - GAP))
+      if (beside) {
+        const next = right + GAP + offsetWidth <= window.innerWidth - GAP ? right + GAP : left - GAP - offsetWidth
+        return setAt({ left: fit(next, window.innerWidth - offsetWidth), top: fit(bottom - offsetHeight, window.innerHeight - offsetHeight) })
+      }
       setAt({ left: fit(left, window.innerWidth - offsetWidth), top: fit(top < window.innerHeight / 3 ? bottom + GAP : top - offsetHeight - GAP, window.innerHeight - offsetHeight) })
     }
     place()
@@ -63,7 +67,7 @@ export function Frame({ label, title, width, anchor, onClose, children }: Pick<P
     size.observe(box.current!)
     size.observe(document.body)
     return () => size.disconnect()
-  }, [anchor])
+  }, [anchor, beside])
   useEffect(() => box.current!.focus(), [])
 
   return createPortal(
