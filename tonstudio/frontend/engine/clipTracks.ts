@@ -59,6 +59,14 @@ export class ClipTracks {
     return this.strips.get(trackId)?.input ?? null
   }
 
+  duck(trackId: string): AudioParam | null {
+    return this.strips.get(trackId)?.duck ?? null
+  }
+
+  tap(trackId: string): AudioNode | null {
+    return this.strips.get(trackId)?.tap ?? null
+  }
+
   level(trackId: string): number | undefined {
     return this.strips.get(trackId)?.peak()
   }

@@ -10,6 +10,7 @@ import { Buses, mixOf } from "./buses"
 import { assignChannels } from "./channelMap"
 import { EngineError } from "./errors"
 import { addWorklet, loadLibrary, type SpessaCore, type SpessaLib } from "./library"
+import { planDucks } from "./offlineDucks"
 import { planPads } from "./offlinePads"
 import { PadPlayer } from "./padPlayer"
 import { keepPads, type SampleStore } from "./samples"
@@ -68,7 +69,7 @@ async function render(
 
   const buses = new Buses(ctx, ctx.destination, mixOf(song), quarterAt(song.tempo_map, Math.floor(tempoClock(song.tempo_map).toTicks(range.from) + 1e-3)))
   const synths: Synth[] = []
-  const inputs = new Map<string, AudioNode>()
+  const strips = new Map<string, Strip>()
   const timer = progress && setInterval(() => progress(Math.min(1, (ctx.currentTime * range.sampleRate) / length)), PROGRESS_MS)
   try {
     for (const instance of new Set([...slots.values()].map((s) => s.instance))) {
@@ -83,13 +84,14 @@ async function render(
         const strip = new Strip(ctx, buses.input(track.group), { gainDb: track.gainDb, pan: track.pan, audible: !track.mute, effects: track.effects })
         strip.send(track.sends, buses.send, true, buses.factor(track.group))
         synth.connectChannel(strip.input, channel)
-        inputs.set(track.id, strip.input)
+        strips.set(track.id, strip)
         return { track, channel, offset: banks.get(track.soundfont)!.bankOffset, events: events.get(track.id) ?? [] }
       })
       await start(synth, sequence(core, lanes, range), [...banks.values()])
     }
     planTempo(buses, song.tempo_map, range.from, length / range.sampleRate)
-    const pads = new PadPlayer(ctx, (id) => inputs.get(id) ?? null, (source) => samples?.get(source))
+    planDucks(ctx, song, events, ({ kind, id }) => (kind === "group" ? buses.duck(id) : strips.get(id)?.duck ?? null), (source) => samples?.get(source), { from: range.from, length: length / range.sampleRate })
+    const pads = new PadPlayer(ctx, (id) => strips.get(id)?.input ?? null, (source) => samples?.get(source))
     pads.setSong(song)
     planPads(ctx, pads, events, range.from, length / range.sampleRate)
     return ownCopy(await ctx.startRendering())

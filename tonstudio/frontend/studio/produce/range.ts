@@ -1,6 +1,7 @@
 // Was als Vorlage hinausgeht: die hörbaren MIDI-Spuren im Loop-Bereich, sonst der ganze Song. Fassungen gehören nie dazu.
 import { tempoClock } from "../../core/time"
 import { tailSeconds } from "../../engine/returns"
+import { activeChains } from "../../engine/sidechain"
 import { audibleIds } from "../../engine/strip"
 import type { Loop } from "../../engine/timeline"
 import type { MidiTrack, Song } from "../../types"
@@ -32,7 +33,11 @@ export function templateOf(song: Song, loop: Loop | null): Template {
   // Stumm und Solo der Gruppen sind schon angewandt, Lautstärke und Panorama gehören in die Vorlage. Die Summe nicht: Durch
   // sie läuft auch die fertige Fassung noch.
   const groups = song.groups?.map((g) => ({ ...g, mute: false, solo: false }))
-  return { song: { ...song, groups, tracks, master: { ...song.master, gain_db: 0 } }, from, to, tracks: tracks.length, notes }
+  // Stumme Auslöser einer Seitenkette gehen lautlos mit, sonst fehlte das Ausweichen in der Vorlage. Der Limiter bleibt draußen.
+  const sources = new Set(activeChains(song).map((x) => x.source.id))
+  const kept = song.tracks.flatMap((t) => tracks.find((x) => x.id === t.id) ?? (sources.has(t.id) ? [{ ...t, mute: true, solo: false }] : []))
+  const { limiter: _, ...master } = song.master
+  return { song: { ...song, groups, tracks: kept, master: { ...master, gain_db: 0 } }, from, to, tracks: tracks.length, notes }
 }
 
 export type Problem = "empty" | "short" | "long"

@@ -69,6 +69,11 @@ export class Buses {
     return (group === undefined ? undefined : this.groups.get(group)?.input) ?? this.sum.input
   }
 
+  /** Absenkung einer Gruppe durch ihre Seitenkette */
+  duck(group: string): AudioParam | null {
+    return this.groups.get(group)?.duck ?? null
+  }
+
   /** Spitzenpegel einer Gruppe, ohne Angabe der Summe */
   level(group?: string): number {
     return group === undefined ? this.sum.peak() : this.groups.get(group)?.peak() ?? 0

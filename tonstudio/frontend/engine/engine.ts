@@ -2,6 +2,7 @@
 import type { FlatEvent, TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
 import type { SendName } from "../edit/effectModel"
+import type { Channel } from "../edit/effects"
 import { Buses, NEUTRAL, type MixSettings } from "./buses"
 import { assignChannels, type ChannelSlot } from "./channelMap"
 import { EngineError } from "./errors"
@@ -183,6 +184,10 @@ class Engine implements StudioEngine {
 
   send(name: SendName): AudioNode {
     return this.buses.send(name)
+  }
+
+  duck({ kind, id }: Channel): AudioParam | null {
+    return kind === "group" ? this.buses.duck(id) : this.voices.get(id)?.strip.duck ?? null
   }
 
   tempo(quarter: number, at?: number): void {

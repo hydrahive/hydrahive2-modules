@@ -1,6 +1,7 @@
 import type { TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
 import type { Effects, SendName } from "../edit/effectModel"
+import type { Channel } from "../edit/effects"
 import type { MixSettings } from "./buses"
 
 export interface EngineTrack {
@@ -40,6 +41,8 @@ export interface StudioEngine {
   bus(group?: string): AudioNode
   /** Eingang von Hall oder Echo, für dieselben Kanalzüge */
   send(name: SendName): AudioNode
+  /** Regler, den eine Seitenkette bewegt: 1 ist volle Lautstärke. `null`, solange der Motor Spur oder Gruppe nicht kennt. */
+  duck(channel: Channel): AudioParam | null
   /** Dauer einer Viertelnote in Sekunden. Danach richtet sich das Echo. `at`: Uhrzeit, ab der sie gilt, sonst sofort */
   tempo(quarter: number, at?: number): void
   /** Spitzenpegel wie `level`: einer Gruppe, ohne Angabe der Summe */

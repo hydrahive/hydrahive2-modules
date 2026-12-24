@@ -1,4 +1,4 @@
-// Kanalzug einer Spur, einer Gruppe oder der Summe: Eingang → Effekte → Lautstärke → Panorama → Stumm/Solo → Messpunkt → Ziel.
+// Kanalzug einer Spur, einer Gruppe oder der Summe: Eingang → Effekte → Seitenkette → Lautstärke → Panorama → Stumm/Solo → Messpunkt → Ziel.
 // Nach Stumm/Solo zweigen die Anteile für Hall und Echo ab.
 // Nutzt nur BaseAudioContext, läuft also live und offline gleich.
 
@@ -38,6 +38,9 @@ export function audibleIds(tracks: readonly (Switches & { group?: string })[], g
 
 export class Strip {
   readonly input: AudioNode
+  /** Klang nach den Effekten, vor Seitenkette, Fader und Stumm. Daraus lösen Audiospuren andere Seitenketten aus. */
+  readonly tap: GainNode
+  private readonly ducker: GainNode
   private readonly chain: EffectChain
   private readonly level: GainNode
   private readonly sends = new Map<SendName, GainNode>()
@@ -54,7 +57,10 @@ export class Strip {
   constructor(ctx: BaseAudioContext, output: AudioNode, s: StripSettings) {
     this.ctx = ctx
     this.level = new GainNode(ctx, { gain: dbToGain(s.gainDb) })
-    this.chain = new EffectChain(ctx, this.level, s.effects)
+    this.tap = new GainNode(ctx)
+    this.ducker = new GainNode(ctx)
+    this.tap.connect(this.ducker).connect(this.level)
+    this.chain = new EffectChain(ctx, this.tap, s.effects)
     this.input = this.chain.input
     this.pan = new StereoPannerNode(ctx, { pan: s.pan })
     this.gate = new GainNode(ctx, { gain: s.audible ? 1 : 0 })
@@ -69,6 +75,11 @@ export class Strip {
       this.split.connect(meter, side)
       return meter
     })
+  }
+
+  /** Absenkung durch die Seitenkette, 1 ohne */
+  get duck(): AudioParam {
+    return this.ducker.gain
   }
 
   set(s: StripSettings): void {
@@ -130,7 +141,7 @@ export class Strip {
   dispose(): void {
     for (const timer of this.fading.values()) clearTimeout(timer)
     this.chain.dispose()
-    for (const node of [this.level, ...this.sends.values(), this.pan, this.gate, this.link.node, ...this.fading.keys(), this.split, ...this.meters]) node.disconnect()
+    for (const node of [this.tap, this.ducker, this.level, ...this.sends.values(), this.pan, this.gate, this.link.node, ...this.fading.keys(), this.split, ...this.meters]) node.disconnect()
     this.fading.clear()
     this.sends.clear()
   }
