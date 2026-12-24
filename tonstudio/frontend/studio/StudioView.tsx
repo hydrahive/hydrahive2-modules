@@ -72,6 +72,8 @@ export function StudioView(props: StudioProps) {
   const big = useLower((s) => s.open && s.big) && wide
   /** Das große Launchpad braucht die Höhe für seine 64 Pads. */
   const pads = useLower((s) => s.tab === "launch") && big
+  /** In niedrigen Fenstern fehlt der offenen Pianorolle sonst die Höhe für die Noten. */
+  const notes = useLower((s) => s.open && s.tab === "piano") && wide
   /** Die Kurven hängen an der Zeitachse: Groß lässt sie stehen, auf niedrigen Fenstern nur Lineal und Leisten. */
   const curves = useLower((s) => s.tab === "automation") && big
   // Gehört dem Song und nicht der Zeitachse: Macht der Editor sich groß, bleiben Zoom und Stelle erhalten.
@@ -164,10 +166,15 @@ export function StudioView(props: StudioProps) {
       {song ? (
         <>
           <TransportBar song={song} />
-          {!pads && !curves && <SongFacts key={`facts-${song.id}`} song={song} />}
-          {!pads && !curves && <SectionFlow key={`flow-${song.id}`} sections={song.sections} />}
+          {/* Die Abschnitte stehen auch über der Zeitachse. */}
+          {!pads && !curves && (
+            <div data-song-rows className={notes ? "contents [@media(max-height:999px)]:hidden" : "contents"}>
+              <SongFacts key={`facts-${song.id}`} song={song} />
+              <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
+            </div>
+          )}
           {(!big || curves) && (
-            <div key={song.id} className={`flex gap-[10px] ${curves ? "h-[180px] shrink-0 [@media(min-height:850px)]:h-[250px]" : !wide ? "shrink-0" : lower || keys ? "min-h-[240px] flex-1" : "min-h-[370px] flex-1"}`}>
+            <div key={song.id} className={`flex gap-[10px] ${curves ? "h-[180px] shrink-0 [@media(min-height:850px)]:h-[250px]" : !wide ? "shrink-0" : lower || keys ? `${notes ? "min-h-[180px] [@media(min-height:850px)]:min-h-[240px]" : "min-h-[240px]"} flex-1` : "min-h-[370px] flex-1"}`}>
               <Arrange song={song} controller={timeline.controller} onSave={save} player={player} />
               {wide && <Inspector song={song} />}
             </div>

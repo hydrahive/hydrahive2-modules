@@ -235,6 +235,8 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
 - Kopierte Clips lassen sich nur im selben Projekt einfügen.
 
 ### Songablauf
+- In niedrigen Fenstern (unter 1000 Pixel) machen **Angaben zum Stück** und **Songablauf** Platz, solange unten die Pianorolle offen ist.
+  Klapp sie mit dem Pfeil rechts oben im Feld ein, dann sind beide wieder da.
 - Die Reihe **Songablauf** zeigt die Abschnitte der Reihe nach. **+ Abschnitt** legt einen an der Abspielstelle an, oder aus
   dem Loop-Bereich, wenn du einen gezogen hast.
 - Ziehst du einen Abschnitt, wandern alle Noten, Akkorde und Tempowechsel mit. **Mit Inhalt verdoppeln** wiederholt ihn.
@@ -638,4 +640,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.24.0, 24.12.2026*
+*Stand: Tonstudio 0.24.1, 24.12.2026*
