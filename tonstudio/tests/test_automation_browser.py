@@ -56,3 +56,8 @@ def test_einfrieren_nimmt_keine_kurven_in_den_klang(miss):
 def test_last_mit_50000_punkten(miss):
     o = miss("last")
     assert o["mit"] < 60 and o["planen"] < 20
+
+
+def test_kurve_ruht_bei_ausgeschaltetem_effekt_und_greift_beim_einschalten(miss):
+    o = miss("effekt")
+    assert o["ist"] == pytest.approx(o["soll"], abs=0.6) and min(o["soll"]) < -3

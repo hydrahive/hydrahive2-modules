@@ -84,6 +84,13 @@ function voll(frozen, ton = 0, karte = [{ tick: 0, bpm: 120 }, { tick: 960, bpm:
     { tempo_map: karte, groups: [{ id: "g", name: "", color: null, mute: false, solo: false, automation: [kurve("gain_db", [0, 0], [1920, -9])] }], master: { gain_db: 0, loudness_lufs: -14, automation: [kurve("gain_db", [0, -6], [1200, 0, true], [2000, -3])] } })
 }
 Object.assign(window.run, {
+  /** Filterkurve bei ausgeschaltetem Filter, der erst im Lauf angeht und wieder ausgeht */
+  async effekt() {
+    const c = kurve("effects.filter.freq", [0, 200], [1920, 2000]), mit = (on) => lang([spurMit([c], { effects: { filter: { ...DEFAULTS.filter, on } } })]), a = await buehne(mit(false)), jetzt = () => a.ctx.currentTime - a.at
+    await a.bis(a.at + 0.5); a.t.setSong(mit(true)); const an = jetzt(); await a.bis(a.at + an + 0.8); a.t.setSong(mit(false)); const aus = jetzt(); await a.bis(a.at + aus + 0.4); a.t.stop(); await wait(100)
+    const wo = [0.2, 0.45, an + 0.1, an + 0.4, an + 0.75, aus + 0.1, aus + 0.3], [d] = a.schnitt(0, aus + 0.4), soll = (t) => (t > an && t < aus ? tiefpass(valueAt(c.points, t * 960, c.param)) : 0)
+    const o = { t: wo.map(rund), soll: wo.map((t) => rund(soll(t))), ist: wo.map((t) => rund(mitte(d, t))), fehlt: a.rec.missing() }; await a.ende(); return o
+  },
   /** Wiedergabe gegen Render, auch mitten im Song und mit eingefrorener Spur */
   async wege(von, eis) {
     const ton = eis ? 0 : von
