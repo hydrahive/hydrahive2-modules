@@ -19,3 +19,16 @@ it.each([[{}, true], [{ source: null, pitch: null }, true], [{ source: "" }, fal
   })
 it.each([[{ on: true, ceiling_db: -24, release_ms: 1000 }, true], [{ on: true, ceiling_db: 0.1, release_ms: 100 }, false], [{ on: true, ceiling_db: -1 }, false], [null, false]])(
   "Limiter %o: %s", (limiter, gut) => expect(isSong({ ...lied({}), master: { gain_db: 0, loudness_lufs: -14, limiter } })).toBe(gut))
+
+const KURVE = { param: "gain_db", on: true, points: [{ tick: 0, value: 0 }] }
+const STAND = { id: "m1", name: "Laut", created_at: "2026-12-24T08:00:00.123Z", tracks: { g: { gain_db: -6, automation: [KURVE] }, weg: {} }, groups: {}, master: { gain_db: 0, loudness_lufs: -14 } }
+it.each<[object, boolean]>([
+  [{}, true], [{ groups: { g: { mute: true, solo: false, sends: { echo: 1 }, sidechain: KETTE } } }, true], [{ returns: {} }, true], [{ name: "🎚".repeat(120) }, true], [{ name: "x".repeat(121) }, false], [{ id: "" }, false],
+  [{ created_at: "gestern" }, false], [{ created_at: undefined }, false], [{ tracks: undefined }, false], [{ groups: [] }, false], [{ tracks: { "": {} } }, false], [{ tracks: { a: null } }, false], [{ tracks: { a: { gain_db: 25 } } }, false],
+  [{ tracks: { a: { pan: -2 } } }, false], [{ tracks: { a: { mute: 1 } } }, false], [{ tracks: { a: { sends: { echo: 2 } } } }, false], [{ tracks: { a: { automation: [KURVE, KURVE] } } }, false], [{ master: undefined }, false],
+  [{ master: { gain_db: 0, loudness_lufs: 1 } }, false], [{ master: { ...STAND.master, automation: [{ ...KURVE, param: "pan" }] } }, false], [{ returns: { echo: {} } }, false],
+])("Mix-Stand mit %o: %s", (teil, gut) => expect(isSong({ ...lied({}), mixes: [{ ...STAND, ...teil }] })).toBe(gut))
+it("Mix-Stände sind eine Liste ohne doppelte ID", () => {
+  expect(isSong({ ...lied({}), mixes: [STAND, { ...STAND, id: "m2" }] })).toBe(true)
+  for (const mixes of [null, {}, [null], [STAND, STAND]]) expect(isSong({ ...lied({}), mixes })).toBe(false)
+})

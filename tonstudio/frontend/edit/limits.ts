@@ -7,6 +7,7 @@ export const MAX_TICK = 1_000_000_000
 export const LIMITS: Record<EditLimit, number> = {
   parts: 2_000, patterns: 5_000, notes: 100_000, events: 200_000,
   tracks: 64, sections: 200, clips: 5_000, points: 20_000, loose: 4_000_000, ticks: MAX_TICK, curve: 10_000, automation: 50_000,
+  mixes: 32, mix_points: 100_000,
 }
 
 /** Pattern-Plätze einer MIDI-Spur (SlotName in backend/song_model_midi.py) */
@@ -19,7 +20,9 @@ const partsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "midi" ? 
 
 function exceeded(song: Song): EditLimit | undefined {
   const patterns = Object.values(song.patterns)
-  const curves = [...song.tracks, ...(song.groups ?? []), song.master].flatMap((x) => (x?.automation ?? []).map((c) => c.points.length))
+  const lengths = (all: readonly { automation?: { points: unknown[] }[] }[]) => all.flatMap((x) => (x?.automation ?? []).map((c) => c.points.length))
+  const curves = lengths([...song.tracks, ...(song.groups ?? []), song.master])
+  const mixed = lengths((song.mixes ?? []).flatMap((m) => [...Object.values(m.tracks), ...Object.values(m.groups), m.master]))
   const count: Record<Counted, number> = {
     parts: partsOf(song).length,
     patterns: patterns.length,
@@ -28,8 +31,10 @@ function exceeded(song: Song): EditLimit | undefined {
     tracks: song.tracks.length,
     sections: song.sections.length,
     clips: song.tracks.reduce((n, t) => n + (t.kind === "audio" ? t.clips.length : 0), 0),
-    curve: Math.max(0, ...curves),
+    curve: [...curves, ...mixed].reduce((n, points) => Math.max(n, points), 0),
     automation: curves.reduce((n, points) => n + points, 0),
+    mixes: song.mixes?.length ?? 0,
+    mix_points: mixed.reduce((n, points) => n + points, 0),
     points: Math.max(song.chords.length, song.tempo_map.length, song.signature_map.length),
   }
   return (Object.keys(count) as Counted[]).find((k) => count[k] > LIMITS[k])
@@ -69,7 +74,8 @@ export function withinLimits(song: Song): Song {
 
 /** Frei geformte Teile (Liedtext, Texte, Effekte) so gezählt wie im Backend: als JSON in UTF-8 */
 export function withinLooseLimit(song: Song): Song {
-  const loose = [song.lyrics, song.score, song.tracks.map((t) => [t.inserts, t.sends])]
+  const loose = [song.lyrics, song.score, song.tracks.map((t) => [t.inserts, t.sends]),
+    ...(song.mixes ?? []).flatMap((m) => [...Object.values(m.tracks), ...Object.values(m.groups)].map((c) => c.sends ?? {}))]
   if (new TextEncoder().encode(JSON.stringify(loose)).length > LIMITS.loose) throw new EditError("loose", LIMITS.loose)
   return song
 }

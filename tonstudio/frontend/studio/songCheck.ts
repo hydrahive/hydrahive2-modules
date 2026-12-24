@@ -1,10 +1,11 @@
 // Prüft einen Song, der nicht vom Server kommt, sondern aus dem Browser: Er kann alt oder kaputt sein, und die Oberfläche
 // verlässt sich auf seine Form. Bereiche wie in backend/song_model.py und song_model_midi.py, das letzte Wort hat der
 // Server beim Speichern. Bekommt das Format neue Pflichtfelder, gehören sie auch hierher.
-import { isCurves, isMasterCurves } from "../edit/automationModel"
-import { isLimiter, isSidechain } from "../edit/dynamicsModel"
+import { isCurves } from "../edit/automationModel"
+import { isSidechain } from "../edit/dynamicsModel"
 import { isEffects, isReturns, isShares } from "../edit/effectModel"
 import { MAX_TICK, SLOTS } from "../edit/limits"
+import { isChannelMix, isMaster, isMixes } from "../edit/mixModel"
 import type { Song } from "../types"
 
 type Bag = Record<string, unknown>
@@ -87,9 +88,7 @@ const map = (v: unknown, each: (x: Bag) => boolean) => bags(v, (x) => tick(x.tic
   && (v as { tick: number }[])[0]?.tick === 0
   && (v as { tick: number }[]).every((x, i, all) => i === 0 || x.tick > all[i - 1].tick)
 
-const group = (g: Bag) => text(g.id) && text(g.name) && textOrNull(g.color) && flag(g.mute) && flag(g.solo)
-  && (g.gain_db === undefined || num(g.gain_db, -60, 24)) && (g.pan === undefined || num(g.pan, -1, 1))
-  && isEffects(g.effects) && (g.sends === undefined || isShares(g.sends)) && isSidechain(g.sidechain) && (g.automation === undefined || isCurves(g.automation))
+const group = (g: Bag) => text(g.id) && text(g.name) && textOrNull(g.color) && flag(g.mute) && flag(g.solo) && isChannelMix(g)
 
 /** Jede Gruppe einer Spur gibt es genau einmal, und ihre Spuren stehen beieinander. */
 function grouped(tracks: Bag[], groups: unknown): boolean {
@@ -112,6 +111,6 @@ export function isSong(v: unknown): v is Song {
     && bags(v.sections, section)
     && bag(patterns) && Object.values(patterns).every(pattern)
     && bags(v.tracks, (t) => track(t, patterns)) && grouped(v.tracks as Bag[], v.groups)
-    && bag(master) && num(master.gain_db, -60, 24) && num(master.loudness_lufs, -40, 0) && isLimiter(master.limiter) && (master.automation === undefined || isMasterCurves(master.automation)) && isReturns(v.returns)
+    && isMaster(master) && isReturns(v.returns) && isMixes(v.mixes)
     && bag(lyrics) && bag(score) && [score.copyright, score.file_name].every((x) => x === undefined || longText(x))
 }

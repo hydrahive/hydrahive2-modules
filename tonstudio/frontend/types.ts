@@ -2,6 +2,7 @@
 import type { AutomationCurve } from "./edit/automationModel"
 import type { Limiter, Sidechain } from "./edit/dynamicsModel"
 import type { Effects, Returns } from "./edit/effectModel"
+import type { Mix } from "./edit/mixModel"
 
 export interface SongSummary {
   id: string
@@ -221,6 +222,8 @@ export interface Song {
   master: { gain_db: number; loudness_lufs: number; limiter?: Limiter; automation?: MasterCurve[] }
   /** Einstellungen von Hall und Echo. Was in Grundstellung steht, fehlt. */
   returns?: Returns
+  /** Mix-Stände. Ohne Stände fehlt das Feld. */
+  mixes?: Mix[]
   lyrics: { ref: unknown }
   score: Score
   created_at: string
