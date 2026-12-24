@@ -57,7 +57,7 @@ describe("Inspektor", () => {
   })
   it("Schritte behalten den Abstand verschiedener Tempi und halten an der Grenze", () => {
     const x = setClipTempo(s().song!, ["k2"], 1.95), t = (y: Song) => chosenClips(y, ["k1", "k2"]).map(tempoOf)
-    expect(t(stepClipTempo(x, ["k1", "k2"], 0.01))).toEqual([1.01, 1.96]); expect(t(stepClipTempo(x, ["k1", "k2"], 0.1))).toEqual([1.1, 2])
+    expect(t(stepClipTempo(x, ["k1", "k2"], 0.01))).toEqual([1.01, 1.96]); expect(t(stepClipTempo(x, ["k1", "k2"], 0.1))).toEqual([1.05, 2]); expect(t(stepClipTempo(stepClipTempo(x, ["k1", "k2"], 0.1), ["k1", "k2"], -0.05))).toEqual([1, 1.95])
     expect(stepClipTempo(setClipTempo(x, ["k1", "k2"], 2), ["k1", "k2"], 0.1)).toEqual(setClipTempo(x, ["k1", "k2"], 2))
   })
 })
@@ -92,6 +92,11 @@ describe("Rechten Rand mit Umschalt+Alt ziehen", () => {
     select(["k1", "k2"]); ziehen(574, 762); z.blocks.up(); expect([tempoOf(c("k1")), tempoOf(c("k2"))].map((x) => x.toFixed(4))).toEqual(["0.6667", "0.6667"])
     s().undo(); select(["k1"]); runClipAction("split", 4 * 960); const [a, b] = (s().song!.tracks[0] as unknown as { clips: { id: string }[] }).clips.map((x) => x.id)
     z.scene = buildScene(s().song!); select([a, b]); ziehen(574, 762); z.blocks.up(); expect(clipEnd(c(b))).toBeCloseTo(8); expect(c(b).t_start).toBeCloseTo(clipEnd(c(a)))
+  })
+  it("bleibt beim Dehnen, wenn die Tasten vor der Maus losgehen, der nächste Zug beginnt neu", () => {
+    ziehen(574, 670); z.blocks.hold({ ctrl: false, shift: false, alt: false }); z.blocks.up(); expect(c("k1").tempo).toBeLessThan(1); expect(c("k1").src_end).toBe(4); expect(schritte().at(-1)).toBe("clip_tempo")
+    z.scene = buildScene(s().song!); const tempo = c("k1").tempo, ende = 96 * clipEnd(c("k1")); ziehen(ende - 2, ende - 98, { ctrl: false, shift: false, alt: true }); z.blocks.up()
+    expect(c("k1").tempo).toBe(tempo); expect(c("k1").src_end).toBeLessThan(4)
   })
   it("Alt allein kürzt wie bisher, ohne Raster", () => {
     ziehen(574, 500, { ctrl: false, shift: false, alt: true }); z.blocks.up(); expect(tempoOf(c("k1"))).toBe(1); expect(clipEnd(c("k1"))).toBeCloseTo(6 - 74 / 96, 2); expect(schritte()).toEqual(["clip_trim"])

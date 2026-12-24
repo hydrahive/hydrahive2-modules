@@ -76,7 +76,8 @@ export async function order(prompt: string, name: string, count: number): Promis
   try {
     const rate = sampleRate() || 48_000
     const { from, to } = template
-    const sound = await renderOffline(template.song, { from, to, sampleRate: rate }, bankLoader(projectId), (share) => set({ share }), samplesFor(projectId, rate))
+    // Eigener Vorrat: Wer währenddessen weiterarbeitet, nimmt der Vorlage sonst Klänge weg.
+    const sound = await renderOffline(template.song, { from, to, sampleRate: rate }, bankLoader(projectId), (share) => set({ share }), samplesFor(projectId, rate).fork(template.song))
     if (isSilent(sound)) throw new ProduceError("silent")
     set({ step: "upload" })
     const { source_rel } = await tonstudioApi.produceTemplate(projectId, new File([toWav(sound)], `${song.title.slice(0, 80) || "Song"}.wav`, { type: "audio/wav" }))

@@ -120,6 +120,13 @@ describe("Tasten für die ganze Auswahl", () => {
     }
     expect(schritt()[0]).toBe(n); select(["k1"]); runChosen("delete", 0); expect(clips(0)).toEqual([])
   })
+  it("einfügen ganz oder gar nicht: ohne Audiospur oder mit zu vielen Clips kommt nichts, und es steht da", async () => {
+    select(["k1", "b1"]); runChosen("copy", 0); const voll = clips(0)[0]
+    s().change("x", (x) => ({ ...x, tracks: x.tracks.map((t) => (t.id === "a" ? { ...t, clips: Array.from({ length: 4999 }, (_, i) => ({ ...voll, id: `v${i}` })) } : t)) as Song["tracks"] })); let vorher = s().song
+    clearNotice(); runChosen("paste", 0); expect(s().song).toBe(vorher); expect(useEditNotice.getState().error).toMatchObject({ code: "clips" })
+    useStudio.setState({ status: "saved", song: null }); await s().adopt("p1", { ...lied(), id: "s2", tracks: lied().tracks.filter((t) => t.kind === "midi") } as Song); vorher = s().song; expect(vorher!.id).toBe("s2")
+    clearNotice(); runChosen("paste", 0); expect(s().song).toBe(vorher); expect(useEditNotice.getState().hint).toBe("paste_audio")
+  })
   it("verdoppeln: Blöcke und Clips behalten ihren Abstand", () => {
     const vorher = clips(0)[0].t_start - teile()[0].tick_start / 960
     select(["k1", "b1"]); runChosen("double", 0); expect(clips(0)[1].t_start - teile()[1].tick_start / 960).toBeCloseTo(vorher)
