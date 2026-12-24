@@ -4,7 +4,7 @@ import { SongEventCache } from "../engine/songEvents"
 import type { MidiTrack, Pattern, Song } from "../types"
 import {
   addedGroups, deleteGroup, duplicateGroup, groupTracks, joinGroup, leaveGroup, moveGroup, releaseGroup, renameGroup, setGroupColor, stepGroup, stepTrack,
-  toggleGroupMute, toggleGroupSolo,
+  setGroupGain, setGroupPan, setMasterGain, toggleGroupMute, toggleGroupSolo,
 } from "./groups"
 import { LIMITS } from "./limits"
 import { addTrack, deleteTrack, duplicateTrack, moveTrack } from "./tracks"
@@ -122,5 +122,20 @@ describe("Gruppen", () => {
     let s = lied("(a b) c")
     while (s.tracks.length < LIMITS.tracks - 1) s = addTrack(s, { kind: "midi" })
     expect(() => duplicateGroup(s, "g1")).toThrow("64 Spuren")
+  })
+})
+
+describe("Mischen", () => {
+  it("Lautstärke und Panorama der Gruppe: begrenzt, gerundet, in Grundstellung fehlt das Feld; Spuren bleiben dieselben", () => {
+    const s = lied("(a b) c"), n = setGroupPan(setGroupGain(s, "g1", -7.04), "g1", 0.333)
+    expect([n.groups![0].gain_db, n.groups![0].pan, n.tracks === s.tracks]).toEqual([-7, 0.33, true])
+    expect([setGroupGain(s, "g1", 99).groups![0].gain_db, setGroupPan(s, "g1", -9).groups![0].pan]).toEqual([24, -1])
+    expect(setGroupPan(setGroupGain(n, "g1", 0), "g1", -0.001).groups).toEqual(s.groups)
+    for (const x of [setGroupGain(s, "g1", 0), setGroupGain(s, "g9", 3), setGroupGain(s, "g1", NaN), setGroupPan(s, "g1", NaN)]) expect(x).toBe(s)
+  })
+  it("Summe", () => {
+    const s = { ...lied("a"), master: { gain_db: 0, loudness_lufs: -14 } }
+    expect(setMasterGain(s, -6.26).master).toEqual({ gain_db: -6.3, loudness_lufs: -14 })
+    for (const x of [setMasterGain(s, 0), setMasterGain(s, NaN)]) expect(x).toBe(s)
   })
 })

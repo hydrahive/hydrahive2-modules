@@ -6,6 +6,7 @@ import { fitLower, LOWER_DEFAULT, LOWER_MIN, lowerMax, parseLower } from "./lowe
 import { CAN_BE_BIG, EDITORS, LOWER_TABS, pickLower, setBig, showLower, useLower, type LowerTab } from "./lowerStore"
 import { LaunchPanel } from "./launch/LaunchPanel"
 import { recall, remember } from "./memory"
+import { MixerPanel } from "./mixer/MixerPanel"
 import { PianoRoll } from "./piano/PianoRoll"
 import { ProducePanel } from "./produce/ProducePanel"
 import { useWide } from "./wide"
@@ -17,7 +18,7 @@ const KEY_STEP = 20
 const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff]"
 
 /**
- * Unteres Feld mit den Reitern der Editoren. Fertig sind Pianorolle, Beatcomputer, Launchpad und Produzieren, die übrigen Reiter sagen, was dort hinkommt.
+ * Unteres Feld mit den Reitern der Editoren. Fertig sind Pianorolle, Beatcomputer, Launchpad, Mischpult und Produzieren, die übrigen Reiter sagen, was dort hinkommt.
  * Das Feld beginnt eingeklappt, ein Doppelklick auf einen Block öffnet es.
  */
 export function LowerPanel() {
@@ -132,7 +133,8 @@ export function LowerPanel() {
       )}
       {open && tab === "produce" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-produce" className="flex min-h-0 flex-1 flex-col"><ProducePanel /></div>}
       {open && tab === "launch" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-launch" className="flex min-h-0 flex-1 flex-col"><LaunchPanel /></div>}
-      {open && !(ready && wide) && tab !== "produce" && tab !== "launch" && (
+      {open && tab === "mixer" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-mixer" className="flex min-h-0 flex-1 flex-col"><MixerPanel /></div>}
+      {open && !(ready && wide) && tab !== "produce" && tab !== "launch" && tab !== "mixer" && (
         <div id="lower-content" role="tabpanel" aria-labelledby={`lower-tab-${tab}`} className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">
           <div className="max-w-xl">
             <p className="text-sm font-black text-[#e8eef8]">{ready ? t(`lower_${tab}`) : t("lower_later", { name: t(`lower_${tab}`) })}</p>

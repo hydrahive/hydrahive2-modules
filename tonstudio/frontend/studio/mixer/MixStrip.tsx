@@ -1,0 +1,92 @@
+import { memo } from "react"
+import { useTranslation } from "react-i18next"
+import { setGroupGain, setGroupPan, setMasterGain, toggleGroupMute, toggleGroupSolo } from "../../edit/groups"
+import { off, toggle } from "../rowStyle"
+import { Slider } from "../Slider"
+import { pickTrack } from "../slotView"
+import { useStudio } from "../store"
+import { GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "../trackEdits"
+import { Fader } from "./Fader"
+import { keyOf, resetPeak, useClipped, type StripKind } from "./mixLevels"
+
+interface Props {
+  kind: StripKind
+  /** Leer bei der Summe */
+  id: string
+  name: string
+  color: string
+  gain: number
+  /** Fehlt bei der Summe, ebenso `mute` und `solo` */
+  pan?: number
+  mute?: boolean
+  solo?: boolean
+  /** Hier klingt gerade nichts: stumm, oder etwas anderes steht auf Solo */
+  quiet: boolean
+  chosen?: boolean
+}
+
+/** Ein Kanalzug: Panorama, Stumm, Solo, Fader und Pegel. Zeichnet nur neu, wenn er sich selbst ändert. */
+export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pan, mute, solo, quiet, chosen = false }: Props) {
+  const { t, i18n } = useTranslation("tonstudio")
+  const change = useStudio((s) => s.change)
+  const key = keyOf(kind, id)
+  const clipped = useClipped((s) => s.keys.has(key))
+  const db = gain <= GAIN_MIN ? t("gain_off") : gain.toLocaleString(i18n.language, { maximumFractionDigits: 1, signDisplay: "exceptZero" })
+  const side = Math.round(Math.abs(pan ?? 0) * 100)
+  const place = side === 0 ? t("pan_center") : pan! < 0 ? t("pan_left", { value: side }) : t("pan_right", { value: side })
+  const peakName = clipped ? t("mixer_clipped", { name }) : t("mixer_peak", { name })
+
+  function setDb(value: number) {
+    if (kind === "track") change("gain", (s) => setGain(s, id, value), `gain ${id}`)
+    else if (kind === "group") change("group_gain", (s) => setGroupGain(s, id, value), `group_gain ${id}`)
+    else change("master_gain", (s) => setMasterGain(s, value), "master_gain")
+  }
+  function setSide(value: number) {
+    if (kind === "track") change("pan", (s) => setPan(s, id, value), `pan ${id}`)
+    else change("group_pan", (s) => setGroupPan(s, id, value), `group_pan ${id}`)
+  }
+  function switchMute() {
+    if (kind === "track") change("mute", (s) => toggleMute(s, id))
+    else change("group_mute", (s) => toggleGroupMute(s, id))
+  }
+  function switchSolo() {
+    if (kind === "track") change("solo", (s) => toggleSolo(s, id))
+    else change("group_solo", (s) => toggleGroupSolo(s, id))
+  }
+  return (
+    <div
+      role="group" aria-label={kind === "group" ? t("group_label", { name }) : name} data-strip={key} data-levels={key}
+      // Regler und Knöpfe wirken, ohne die Wahl zu ändern, wie in der Spurliste.
+      onPointerDown={(e) => { if (kind === "track" && !(e.target as Element).closest("input, button, [role=slider]")) pickTrack(id) }}
+      className={`flex w-[84px] shrink-0 flex-col items-center gap-1 rounded-[4px] border px-1.5 pb-1.5 ${chosen ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} ${kind === "track" ? "bg-[rgb(var(--hh-s-innen,17_24_39))]" : "bg-[rgb(var(--hh-s-kopf,31_42_61))]"}`}
+    >
+      <span aria-hidden className={`h-1 w-full rounded-b-[4px] ${quiet ? "opacity-30" : ""}`} style={{ backgroundColor: color }} />
+      {pan === undefined ? <span aria-hidden className="h-4" /> : (
+        <Slider label={kind === "group" ? t("mixer_group_pan", { name }) : t("pan", { name })} value={pan} min={-1} max={1} step={0.05} reset={0} spoken={place} hint={t("pan_hint")} className="w-[68px]" onChange={setSide} />
+      )}
+      {mute === undefined ? <span aria-hidden className="h-6" /> : (
+        <span className="flex gap-1">
+          <button type="button" aria-pressed={mute} aria-label={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} title={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} onClick={switchMute}
+            className={`${toggle} ${mute ? "border-amber-300/60 bg-amber-300/20 text-amber-200" : off}`}>M</button>
+          <button type="button" aria-pressed={solo} aria-label={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} title={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} onClick={switchSolo}
+            className={`${toggle} ${solo ? "border-emerald-300/60 bg-emerald-300/20 text-emerald-200" : off}`}>S</button>
+        </span>
+      )}
+      <button
+        type="button" data-clipped={clipped || undefined} aria-label={peakName} title={peakName} onClick={() => resetPeak(key)}
+        className={`h-5 w-full rounded-[4px] text-[11px] font-bold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff] ${clipped ? "bg-rose-600 text-white" : "bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#9aa7bc]"}`}
+      ><span data-peak /></button>
+      <div className={`flex min-h-[80px] flex-1 gap-2 ${quiet ? "opacity-55" : ""}`}>
+        <Fader label={kind === "group" ? t("mixer_group_gain", { name }) : t("gain", { name })} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} onChange={setDb} />
+        <span aria-hidden className="relative my-[11px] w-2.5 overflow-hidden rounded-[2px] bg-[rgb(var(--hh-s-tief,13_20_32))]">
+          <span data-bar className="absolute inset-0 origin-bottom scale-y-0 bg-[linear-gradient(to_top,#34d399_70%,#fbbf24_80%,#fb7185_90%)]" />
+          <span data-hold className="absolute inset-0 border-b-2 border-white opacity-0" />
+        </span>
+      </div>
+      <span className="text-[11px] tabular-nums text-[#e8eef8]">{db}</span>
+      {kind === "track"
+        ? <button type="button" aria-pressed={chosen} title={name} onClick={() => pickTrack(id)} className="w-full truncate rounded-[4px] text-center text-xs font-bold text-[#e8eef8] outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]">{name}</button>
+        : <b className="w-full truncate text-center text-xs text-[#e8eef8]" title={name}>{name}</b>}
+    </div>
+  )
+})

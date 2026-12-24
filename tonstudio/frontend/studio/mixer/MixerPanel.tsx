@@ -1,0 +1,46 @@
+import { useEffect, useMemo, useRef } from "react"
+import { useTranslation } from "react-i18next"
+import { audibleIds } from "../../engine/strip"
+import type { Song } from "../../types"
+import { trackColor } from "../facts"
+import { useStudio } from "../store"
+import { chosenTrack, useTrackChoice } from "../trackChoice"
+import { MixStrip } from "./MixStrip"
+import { runLevels } from "./mixLevels"
+
+/** Mischpult: je Spur ein Kanalzug, dahinter die Gruppen. Die Summe steht rechts fest, der Rest lässt sich schieben. */
+export function MixerPanel() {
+  const song = useStudio((s) => s.song)
+  return song ? <Mixer key={song.id} song={song} /> : null
+}
+
+function Mixer({ song }: { song: Song }) {
+  const { t, i18n } = useTranslation("tonstudio")
+  const { tracks, groups } = song
+  const audible = useMemo(() => audibleIds(tracks, groups), [tracks, groups])
+  const chosen = chosenTrack(song, useTrackChoice((s) => s.id))?.id
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
+  return (
+    <div ref={root} data-mixer className="flex min-h-0 flex-1 overflow-y-auto p-2">
+      <div role="group" aria-label={t("mixer_strips")} className="flex min-h-[260px] min-w-0 flex-1 gap-1 overflow-x-auto pr-2">
+        {tracks.length === 0 && <p className="m-auto text-sm text-[#9aa7bc]">{t("tracks_empty")}</p>}
+        {tracks.map((x, i) => (
+          <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} />
+        ))}
+        {groups?.map((g) => {
+          const first = tracks.findIndex((x) => x.group === g.id)
+          return (
+            <MixStrip
+              key={`g ${g.id}`} kind="group" id={g.id} name={g.name || t("group_unnamed")} color={g.color ?? (first < 0 ? "#9aa7bc" : trackColor(tracks[first], first))}
+              gain={g.gain_db ?? 0} pan={g.pan ?? 0} mute={g.mute} solo={g.solo} quiet={!tracks.some((x) => x.group === g.id && audible.has(x.id))}
+            />
+          )
+        })}
+      </div>
+      <div className="flex min-h-[260px] shrink-0 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
+        <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} />
+      </div>
+    </div>
+  )
+}

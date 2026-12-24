@@ -7,7 +7,7 @@ export type LowerTab = (typeof LOWER_TABS)[number]
 /** Editoren für einen Block */
 export const EDITORS: readonly LowerTab[] = ["piano", "beat"]
 /** Diese lassen sich groß zeigen. */
-export const CAN_BE_BIG: readonly LowerTab[] = [...EDITORS, "launch"]
+export const CAN_BE_BIG: readonly LowerTab[] = [...EDITORS, "launch", "mixer"]
 
 /**
  * `focus`: Der Editor soll beim nächsten Zeichnen den Fokus nehmen. `big`: Er nimmt den Platz der Zeitachse mit, das merkt

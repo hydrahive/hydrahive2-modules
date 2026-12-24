@@ -4,6 +4,7 @@ import type { Song, Track, TrackGroup } from "../types"
 import { inGroup, outside, withTracks } from "./groupList"
 import { withinLimits, withinLooseLimit } from "./limits"
 import { clamp, freshIds } from "./parts"
+import { GAIN_MAX, GAIN_MIN } from "../studio/trackEdits"
 import { COLOR, copyName, copyTracks, insert, moveTrack, shortName } from "./tracks"
 
 /** Platz weiter oben oder unten */
@@ -36,6 +37,21 @@ export const setGroupColor = (song: Song, id: string, color: string | null): Son
   color === null || COLOR.test(color) ? patchGroup(song, id, { color }) : song
 export const toggleGroupMute = (song: Song, id: string): Song => patchGroup(song, id, { mute: !find(song, id)?.mute })
 export const toggleGroupSolo = (song: Song, id: string): Song => patchGroup(song, id, { solo: !find(song, id)?.solo })
+
+const tenths = (db: number) => Math.round(clamp(db, GAIN_MIN, GAIN_MAX) * 10) / 10 || 0      // nie −0
+/** Lautstärke der ganzen Gruppe. In Grundstellung fehlt das Feld, so schreibt es auch der Server. */
+export const setGroupGain = (song: Song, id: string, db: number): Song => (Number.isFinite(db) ? mixGroup(song, id, "gain_db", tenths(db)) : song)
+export const setGroupPan = (song: Song, id: string, pan: number): Song =>
+  Number.isFinite(pan) ? mixGroup(song, id, "pan", Math.round(clamp(pan, -1, 1) * 100) / 100 || 0) : song
+function mixGroup(song: Song, id: string, field: "gain_db" | "pan", value: number): Song {
+  const group = find(song, id)
+  if (!group || (group[field] ?? 0) === value) return song
+  const { [field]: _, ...rest } = group
+  return { ...song, groups: song.groups!.map((g) => (g === group ? (value === 0 ? rest : { ...rest, [field]: value }) : g)) }
+}
+/** Lautstärke der Summe */
+export const setMasterGain = (song: Song, db: number): Song =>
+  !Number.isFinite(db) || song.master.gain_db === tenths(db) ? song : { ...song, master: { ...song.master, gain_db: tenths(db) } }
 
 /** Löst eine Gruppe auf. Ihre Spuren bleiben, wo sie sind. */
 export const releaseGroup = (song: Song, id: string): Song =>
