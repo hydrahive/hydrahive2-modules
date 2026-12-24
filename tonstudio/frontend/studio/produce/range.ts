@@ -35,9 +35,8 @@ export function templateOf(song: Song, loop: Loop | null): Template {
   const groups = song.groups?.map((g) => ({ ...g, mute: false, solo: false }))
   // Stumme Auslöser einer Seitenkette gehen lautlos mit, sonst fehlte das Ausweichen in der Vorlage. Der Limiter bleibt draußen.
   const sources = new Set(activeChains(song).map((x) => x.source.id))
-  const kept = song.tracks.flatMap((t) => tracks.find((x) => x.id === t.id) ?? (sources.has(t.id) ? [{ ...t, mute: true, solo: false }] : []))
-  const { limiter: _, ...master } = song.master
-  return { song: { ...song, groups, tracks: kept, master: { ...master, gain_db: 0 } }, from, to, tracks: tracks.length, notes }
+  const kept = sources.size === 0 ? tracks : song.tracks.flatMap((t) => tracks.find((x) => x.id === t.id) ?? (sources.has(t.id) ? [{ ...t, mute: true, solo: false }] : []))
+  return { song: { ...song, groups, tracks: kept, master: { ...song.master, gain_db: 0, limiter: undefined } }, from, to, tracks: tracks.length, notes }
 }
 
 export type Problem = "empty" | "short" | "long"
