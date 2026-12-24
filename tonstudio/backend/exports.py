@@ -135,8 +135,9 @@ def listing(project_id: str) -> list[Entry]:
 
 
 def finished(project_id: str, export_id: str) -> tuple[Path, Entry] | None:
-    folder = _dir(project_id, export_id, unfinished=False)
-    entry = _entry(folder) if folder else None
+    with songs.LOCK:
+        folder = _dir(project_id, export_id, unfinished=False)
+        entry = _entry(folder) if folder else None
     return (folder, entry) if folder and entry else None
 
 

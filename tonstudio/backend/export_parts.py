@@ -18,11 +18,12 @@ _WRITE_BYTES = 1024 * 1024
 
 def _expected(project_id: str, export_id: str, user: str, n: int) -> tuple[int, int, str]:
     """Größe dieses Stücks, bisher empfangene Bytes und Ordner. Schon bekannte Stücke sind erlaubt."""
-    folder, order = opened(project_id, export_id, user)
+    with songs.LOCK:
+        folder, order = opened(project_id, export_id, user)
+        done = received(folder, order)
     parts = -(-order.total // PART_BYTES)
     if n >= parts:
         raise ExportError(422, "part_unknown", f"Dieser Export hat nur {parts} Stücke.", parts=parts)
-    done = received(folder, order)
     if n * PART_BYTES > done:
         raise ExportError(409, "part_order", "Es fehlt ein früheres Stück.", next_part=done // PART_BYTES)
     return min(PART_BYTES, order.total - n * PART_BYTES), done, str(folder)
