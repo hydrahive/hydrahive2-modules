@@ -40,10 +40,10 @@ def _content(path: str) -> tuple[str, bytes] | None:
     if path == "/":
         return "text/html", b'<!doctype html><meta charset="utf-8"><button>Ton an</button>' \
                             b'<script type="module" src="/engine_page.js"></script>'
-    if path in ("/playback", "/transport", "/live", "/load", "/click", "/freeze", "/pads", "/mix", "/effects", "/dynamics"):
+    if path in ("/playback", "/transport", "/live", "/load", "/click", "/freeze", "/pads", "/mix", "/effects", "/dynamics", "/loudness"):
         return "text/html", _content("/")[1].replace(b"engine_page", path[1:].encode() + b"_page")
     if path in ("/engine_page.js", "/playback_page.js", "/transport_page.js", "/live_page.js",
-                "/load_page.js", "/click_page.js", "/freeze_page.js", "/pads_page.js", "/mix_page.js", "/effects_page.js", "/dynamics_page.js", "/audio_tools.js", "/recorder.js"):
+                "/load_page.js", "/click_page.js", "/freeze_page.js", "/pads_page.js", "/mix_page.js", "/effects_page.js", "/dynamics_page.js", "/loudness_page.js", "/audio_tools.js", "/recorder.js"):
         return "text/javascript", (MODULE / "tests" / path[1:]).read_bytes()
     if path == "/gm.sf3":
         return "application/octet-stream", (MODULE / "backend" / "assets" / "FluidR3Mono_GM.sf3").read_bytes()

@@ -198,6 +198,10 @@ class Engine implements StudioEngine {
     return this.buses.level(group)
   }
 
+  reduction(): number {
+    return this.buses.reduction
+  }
+
   noteOn(trackId: string, pitch: number, velocity: number, time = 0): void {
     const v = this.voices.get(trackId)
     v?.synth.noteOn(v.slot.channel, pitch, velocity, time)

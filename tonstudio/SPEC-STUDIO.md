@@ -103,6 +103,12 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
   und `echo`, abgegriffen hinter Fader, Stumm und Solo. Sie gehen an
   den Effekten der Gruppe vorbei, folgen aber ihrem Fader. `returns` am Song stellt Hall und Echo ein, samt Pegel des Rückwegs. Beide
   gehen in die Summe. Was in Grundstellung steht, fehlt. Grenzen: `backend/song_model_fx.py`. Einfrieren rechnet Effekte nicht ein.
+- **Seitenkette:** `sidechain` an einer Spur oder Gruppe senkt sie ab, wenn `source` spielt: `{ "on": true, "source": "<Spur>",
+  "pitch": 36, "amount_db": 12, "attack_ms": 5, "release_ms": 200 }`. `pitch` ist die Tonhöhe im Pattern, `null` heißt jede Note.
+  MIDI-Spuren lösen mit ihren Noten aus, Audiospuren mit ihrem Pegel, beide auch stumm. Zeigt `source` ins Leere, ruht sie.
+- **Limiter:** `master.limiter` (`on`, `ceiling_db`, `release_ms`) wirkt nach dem Regler der Summe. Kein Wert liegt danach über
+  `ceiling_db`, Spitzen zwischen zwei Werten zählt er nicht. Er verzögert die Summe um 5 ms. Der Klick geht nicht hindurch.
+  `loudness_lufs` bleibt ein Zielwert für die Anzeige. Grenzen beider: `backend/song_model_dynamics.py`.
 - **Audio-Loops:** `slots` an einer Audiospur nennt zu den Buchstaben `A` bis `H` je einen Loop aus der Bibliothek:
   `{ "source_rel": "tonstudio/clips/….wav", "start_s": 0, "end_s": null, "bars": 4, "gain_db": 0 }`. `bars` (1 bis 256) sind die
   ganzen Takte, die ein Durchlauf füllt. Passt die Länge des Ausschnitts nicht dazu, spielt er schneller oder langsamer, die

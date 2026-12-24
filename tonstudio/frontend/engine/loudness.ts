@@ -1,0 +1,145 @@
+// Lautheit nach ITU-R BS.1770-4 und EBU R128 in LUFS. Der Klang wird bewertet und in Schritte von 100 ms geteilt, alles
+// Weitere rechnet `Loudness`: gleich für fertigen Klang und für die laufende Messung.
+
+/** Schritte je Fenster: 400 ms und 3 s */
+const [MOMENTARY, SHORT] = [4, 30]
+/** Leiser zählt nie zur Gesamtlautheit */
+const FLOOR = -70
+/** So viel leiser als der Schnitt darf ein Stück sein, um noch zu zählen */
+const GATE = 10
+/** Fächer der Verteilung in LU: Auch nach Stunden bleibt der Speicher gleich groß. */
+const BIN = 0.05
+const BINS = Math.round((20 - FLOOR) / BIN)
+
+const lufs = (power: number): number => (power > 0 ? -0.691 + 10 * Math.log10(power) : -Infinity)
+
+/** Bewertungsfilter für eine Abtastrate: Anhebung der Höhen, dann Hochpass. Je Stufe b0, b1, b2, a1, a2 */
+export function stages(sampleRate: number): number[][] {
+  const shelf = () => {
+    const k = Math.tan((Math.PI * 1681.974450955533) / sampleRate), q = 0.7071752369554196
+    const high = 10 ** (3.999843853973347 / 20), mid = high ** 0.4996667741545416, a0 = 1 + k / q + k * k
+    return [(high + (mid * k) / q + k * k) / a0, (2 * (k * k - high)) / a0, (high - (mid * k) / q + k * k) / a0, (2 * (k * k - 1)) / a0, (1 - k / q + k * k) / a0]
+  }
+  const pass = () => {
+    const k = Math.tan((Math.PI * 38.13547087602444) / sampleRate), q = 0.5003270373238773, a0 = 1 + k / q + k * k
+    return [1, -2, 1, (2 * (k * k - 1)) / a0, (1 - k / q + k * k) / a0]
+  }
+  return [shelf(), pass()]
+}
+
+export interface LoudnessValues {
+  /** Die letzten 400 ms und 3 s, −∞ bei Stille */
+  momentary: number
+  short: number
+  /** Gesamt seit dem Anfang, −∞ solange nichts laut genug war */
+  integrated: number
+}
+
+export class Loudness {
+  private recent: number[] = []
+  private readonly counts = new Uint32Array(BINS)
+  private readonly powers = new Float64Array(BINS)
+
+  /** Mittlere Leistung der nächsten 100 ms, alle Kanäle zusammen */
+  add(power: number): void {
+    this.recent.push(power)
+    if (this.recent.length > SHORT) this.recent.shift()
+    if (this.recent.length < MOMENTARY) return
+    const block = this.mean(MOMENTARY)
+    const level = lufs(block)
+    if (level < FLOOR) return
+    const bin = Math.min(BINS - 1, Math.floor((level - FLOOR) / BIN))
+    this.counts[bin]++
+    this.powers[bin] += block
+  }
+
+  get values(): LoudnessValues {
+    return { momentary: this.over(MOMENTARY), short: this.over(SHORT), integrated: this.integrated() }
+  }
+
+  /** Vor dem ersten vollen Fenster zählt, was schon da ist, als wäre es davor still gewesen. */
+  private over(steps: number): number {
+    return lufs(this.mean(steps))
+  }
+
+  private mean(steps: number): number {
+    return this.recent.slice(-steps).reduce((a, b) => a + b, 0) / steps
+  }
+
+  private integrated(): number {
+    const from = (first: number) => {
+      let [power, count] = [0, 0]
+      for (let i = first; i < BINS; i++) { power += this.powers[i]; count += this.counts[i] }
+      return count > 0 ? lufs(power / count) : -Infinity
+    }
+    const all = from(0)
+    return all === -Infinity ? all : from(Math.max(0, Math.floor((all - GATE - FLOOR) / BIN)))
+  }
+}
+
+/** Lautheit eines fertigen Klangs, je Kanal ein Feld. `each`: Werte nach jedem Schritt von 100 ms */
+export function loudnessOf(sides: readonly Float32Array[], sampleRate: number, each?: (values: LoudnessValues) => void): LoudnessValues {
+  const filters = stages(sampleRate)
+  const state = sides.map(() => filters.map(() => [0, 0]))
+  const length = Math.round(sampleRate / 10)
+  const meter = new Loudness()
+  let power = 0
+  for (let i = 0; i < (sides[0]?.length ?? 0); i++) {
+    for (let side = 0; side < sides.length; side++) {
+      let v = sides[side][i]
+      for (let n = 0; n < filters.length; n++) {
+        const [b0, b1, b2, a1, a2] = filters[n]
+        const z = state[side][n]
+        const y = b0 * v + z[0]
+        z[0] = b1 * v - a1 * y + z[1]
+        z[1] = b2 * v - a2 * y
+        v = y
+      }
+      power += v * v
+    }
+    if ((i + 1) % length !== 0) continue
+    meter.add(power / length)
+    power = 0
+    each?.(meter.values)
+  }
+  return meter.values
+}
+
+export interface LoudnessStep extends LoudnessValues {
+  /** Höchster Wert seit dem Anfang, 1 ist 0 dB */
+  peak: number
+}
+
+/** Laufende Messung an einem Knoten, am besten am Ausgang des Motors: nach Summe und Limiter, ohne Klick. */
+export class LoudnessMeter {
+  private readonly source: AudioNode
+  private readonly node: AudioWorkletNode
+  private meter = new Loudness()
+  private peak = 0
+
+  /** Der Kontext braucht die eigenen Worklets, `createEngine` lädt sie. `onStep` kommt zehnmal je Sekunde. */
+  constructor(ctx: BaseAudioContext, source: AudioNode, onStep: (step: LoudnessStep) => void) {
+    this.source = source
+    this.node = new AudioWorkletNode(ctx, "hh-loudness", { numberOfInputs: 1, numberOfOutputs: 1, processorOptions: { stages: stages(ctx.sampleRate) } })
+    this.node.port.onmessage = ({ data: [power, peak] }: MessageEvent<[number, number]>) => {
+      this.meter.add(power)
+      this.peak = Math.max(this.peak, peak)
+      onStep({ ...this.meter.values, peak: this.peak })
+    }
+    // Der Ausgang bleibt stumm. Ohne Weg zum Lautsprecher rechnete der Browser den Knoten nicht.
+    source.connect(this.node).connect(ctx.destination)
+  }
+
+  /** Beginnt neu, etwa beim Start der Wiedergabe. */
+  reset(): void {
+    this.meter = new Loudness()
+    this.peak = 0
+  }
+
+  dispose(): void {
+    this.node.port.onmessage = null
+    this.node.port.postMessage("end")
+    this.source.disconnect(this.node)
+    this.node.disconnect()
+  }
+}

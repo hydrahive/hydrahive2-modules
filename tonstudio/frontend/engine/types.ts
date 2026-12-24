@@ -47,6 +47,8 @@ export interface StudioEngine {
   tempo(quarter: number, at?: number): void
   /** Spitzenpegel wie `level`: einer Gruppe, ohne Angabe der Summe */
   busLevel(group?: string): number
+  /** So viel macht der Limiter der Summe gerade leiser, in dB: 0 oder negativ */
+  reduction(): number
   /** Eingang des Kanalzugs, für fertigen Klang statt Noten. `null`, solange der Motor die Spur nicht kennt. */
   input(trackId: string): AudioNode | null
   noteOn(trackId: string, pitch: number, velocity: number, time?: number): void
