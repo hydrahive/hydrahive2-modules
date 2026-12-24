@@ -31,8 +31,9 @@ gehört zu einem Projekt.
   spielen dann ihren eigenen Klang.
 
 ### Exportieren
-**Exportieren** oben rechts macht aus dem Song eine Audiodatei zum Herunterladen.
+**Exportieren** oben rechts macht aus dem Song eine Audiodatei oder ein Paket mit Einzelspuren zum Herunterladen.
 
+- **Was du bekommst**: **Eine Datei** ist der fertige Mix. **Paket (ZIP)** enthält dazu jede Spur einzeln, siehe unten.
 - **Name der Datei** ist der Songtitel, bis du ihn änderst. Unter **Umfang** nimmst du den ganzen Song samt Ausklang oder
   **Nur der Loop**. Dafür muss im Taktlineal ein Loop stehen.
 - **Format**: **WAV** ist unverändert und groß, **FLAC** klingt genauso und ist meist kleiner, beide mit 16 oder 24 Bit.
@@ -40,8 +41,8 @@ gehört zu einem Projekt.
 - **Lautheit**: **Wie im Mischpult** lässt die Lautstärke, wie sie ist. **Auf Zielwert bringen** macht den ganzen Song lauter
   oder leiser, bis er den Zielwert hat. Es ist derselbe Wert wie im Mischpult, du kannst ihn hier ändern. Sehr laute Stellen
   fängt ein Limiter ab.
-- Format, Auflösung, Abtastrate und Lautheit merkt sich der Browser fürs nächste Mal.
-- **Export starten** zeigt fünf Schritte mit einem Balken. Mit **Im Hintergrund weiter** arbeitest du am Song weiter, der Knopf
+- Datei oder Paket, Format, Auflösung, Abtastrate und Lautheit merkt sich der Browser fürs nächste Mal.
+- **Export starten** zeigt fünf Schritte mit einem Balken, beim Paket sechs. Mit **Im Hintergrund weiter** arbeitest du am Song weiter, der Knopf
   oben zeigt dann, wie weit der Export ist. Die Seite muss offen bleiben: Verlässt du sie, fragt der Browser nach.
   **Abbrechen** geht jederzeit.
 - Fehlen Dateien, steht da, welche und auf welcher Spur. **Trotzdem exportieren** lässt sie weg.
@@ -49,6 +50,21 @@ gehört zu einem Projekt.
   Hinweis, was hilft. Bei MP3 gelten die Werte vor dem Umwandeln, die Datei kann etwas leiser sein. **Herunterladen** holt sie.
 - Unter **Fertige Dateien dieses Projekts** stehen alle Exporte. Jedes Projektmitglied kann sie herunterladen und löschen.
   Gelöscht ist endgültig. Kommt ein Song in den Papierkorb, verschwinden seine Dateien aus der Liste, bis du ihn wiederherstellst.
+
+**Das Paket** ist eine ZIP-Datei für andere Musikprogramme und den Videoschnitt. Darin liegen:
+
+- `mix`: der fertige Mix, so wie als einzelne Datei. Die gewählte **Lautheit** gilt nur für ihn.
+- `stems`: jede hörbare Spur einzeln, in der Reihenfolge der Spuren, mit ihren Effekten, ihrer Gruppe und ihrem eigenen Hall
+  und Echo. Alle sind genau so lang wie der Mix: Leg sie in einem anderen Programm auf den Anfang, und sie passen zusammen.
+  Summen-Regler und Limiter fehlen darin, zusammen ergeben sie also den Mix, bevor beides wirkt. Stumme Spuren haben keine Datei.
+  Hat eine Gruppe einen Kompressor oder eine Verzerrung, kommen ihre Spuren zusammen als eine Datei.
+- `score.mid`: die Noten aller MIDI-Spuren im gewählten Umfang, auch der stummen. Ohne MIDI-Spuren fehlt sie.
+- `lyrics.md`: der ganze Liedtext, wenn der Song aus einer MIDI-Datei mit Text stammt.
+- `markers.json` und `manifest.json`: die Abschnitte mit ihren Zeiten und die Eckdaten des Songs, für andere Programme.
+
+Ein Paket gibt es als WAV oder FLAC, nicht als MP3. Es dauert länger als eine einzelne Datei, weil jede Spur für sich gerechnet
+und hochgeladen wird. Der Fortschritt nennt die Spur. Geht eine Einzelspur über 0 dB, ist sie dort abgeschnitten, und
+das Ergebnis nennt sie. Größer als 6 GB darf ein Paket nicht werden.
 
 Grenzen: Der Server nimmt höchstens 60 Minuten an. Der Browser rechnet im Arbeitsspeicher, deshalb ist auf vielen Geräten
 früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Minuten auf solchen mit 8 GB. Dann hilft es, den Song in Teilen
@@ -465,8 +481,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Was noch nicht geht
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Beim Exportieren entsteht eine Datei mit dem fertigen Mix, einzelne Spuren gehen noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
-entstehen beim Produzieren und als Loop-Spur auf dem Launchpad. Das Tempo eines Clips lässt sich noch nicht anpassen.
+Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren entstehen beim Produzieren und als Loop-Spur auf dem Launchpad. Das Tempo eines Clips lässt sich noch nicht anpassen.
 
 ## Die Bibliothek
 

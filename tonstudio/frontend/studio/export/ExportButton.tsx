@@ -14,7 +14,7 @@ if (typeof window !== "undefined") guardExport()
 export function ExportButton() {
   const { t } = useTranslation("tonstudio")
   const hasSong = useStudio((s) => s.song !== null)
-  const { step, share, error } = useExport()
+  const { step, share, error, asked } = useExport()
   const [open, setOpen] = useState(false)
   const close = useCallback(() => {
     setOpen(false)
@@ -22,7 +22,7 @@ export function ExportButton() {
     if (!isRunning(useExport.getState().step)) cancelExport()
   }, [])
   const running = isRunning(step)
-  const text = running ? t("export_button_running", { percent: percent(step, share) }) : step === "done" ? t("export_button_done") : error !== null ? t("export_button_failed") : t("export_button")
+  const text = running ? t("export_button_running", { percent: percent(step, share, asked?.options.kind) }) : step === "done" ? t("export_button_done") : error !== null ? t("export_button_failed") : t("export_button")
   return (
     <>
       <CockpitButton

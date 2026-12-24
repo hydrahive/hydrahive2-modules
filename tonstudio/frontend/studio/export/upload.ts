@@ -1,4 +1,4 @@
-// Schickt fertigen Klang in Stücken zum Server und lässt ihn dort umwandeln. Umgerechnet wird jedes Stück erst, wenn es dran ist.
+// Schickt fertigen Klang in Stücken zum Server und lässt ihn dort umwandeln, einzeln oder als Teil eines Pakets. Umgerechnet wird jedes Stück erst, wenn es dran ist.
 import { putExportPart, tonstudioApi } from "../../api"
 import { unlessAborted } from "../../engine/offlineFrame"
 import { FRAME_BYTES, pcm24 } from "../../engine/pcm24"
@@ -17,10 +17,13 @@ const WORKED_MS = 10_000
 export class HttpError extends Error {
   readonly status: number
   readonly code?: string
-  constructor(status: number, code?: string) {
+  /** Angaben zum Fehler, sie stehen im Satz dazu */
+  readonly params?: object
+  constructor(status: number, code?: string, params?: object) {
     super(code ?? `HTTP ${status}`)
     this.status = status
     this.code = code
+    this.params = params
   }
 }
 
@@ -33,49 +36,72 @@ export const pause = (ms: number, signal: AbortSignal): Promise<void> => {
   return unlessAborted(new Promise<void>((go) => { timer = setTimeout(go, ms) }), signal).finally(() => clearTimeout(timer))
 }
 
-export interface Upload {
-  projectId: string
-  order: ExportOrder
+/** Klang, der in Stücken zum Server geht */
+export interface Sound {
+  partBytes: number
+  /** Werte je Kanal */
+  frames: number
   sides: readonly Float32Array[]
   factor: number
   signal: AbortSignal
   /** Anteil, der angekommen ist */
   onShare: (share: number) => void
+}
+
+export interface Upload extends Pick<Sound, "sides" | "factor" | "signal" | "onShare"> {
+  projectId: string
+  order: ExportOrder
   /** Alles ist oben, der Server wandelt um */
   onConvert: () => void
 }
 
-/** Bei Abbruch und Fehlern verschwindet der angefangene Export auch auf dem Server. Ist beim Umwandeln nur die Verbindung weg, bleibt er: Die Datei steht dann später in der Liste. */
-export async function upload({ projectId, order, sides, factor, signal, onShare, onConvert }: Upload): Promise<ExportFile> {
+/** Ein einzelner Export, vom Anlegen bis zur fertigen Datei */
+export async function upload({ projectId, order, onConvert, ...sound }: Upload): Promise<ExportFile> {
+  const { signal } = sound
   signal.throwIfAborted()
   // Nicht abbrechen: Ohne die Kennung bliebe der Export dort liegen.
   const { export_id, part_bytes } = await tonstudioApi.createExport(projectId, order)
-  let converting = false
-  try {
-    if (!(part_bytes > 0)) throw new Error("part_bytes")
-    const total = order.frames * FRAME_BYTES
-    for (let n = 0; n * part_bytes < total; n++) {
-      const to = Math.min(total, (n + 1) * part_bytes)
-      await sendPart(projectId, export_id, n, pcm24(sides, n * part_bytes, to, factor), signal)
-      onShare(to / total)
-    }
-    converting = true
+  return discardOnFailure(projectId, export_id, async (finishing) => {
+    await sendSound((n, data) => putExportPart(projectId, export_id, n, data, signal), { ...sound, partBytes: part_bytes, frames: order.frames })
+    finishing()
     onConvert()
-    return await unlessAborted(finish(projectId, export_id, signal), signal)
+    return finish(() => tonstudioApi.finishExport(projectId, export_id), signal)
+  })
+}
+
+/**
+ * Bei Abbruch und Fehlern verschwindet der angefangene Export auch auf dem Server. Ist nach `finishing` nur die Verbindung weg,
+ * bleibt er: Die Datei steht dann später in der Liste.
+ */
+export async function discardOnFailure<T>(projectId: string, id: string, work: (finishing: () => void) => Promise<T>): Promise<T> {
+  let done = false
+  try {
+    return await work(() => { done = true })
   } catch (e) {
-    if (!converting || !passing(e)) void tonstudioApi.deleteExport(projectId, export_id).catch(() => undefined)
+    if (!done || !passing(e)) void tonstudioApi.deleteExport(projectId, id).catch(() => undefined)
     throw e
   }
 }
 
-async function sendPart(projectId: string, id: string, n: number, data: Uint8Array<ArrayBuffer>, signal: AbortSignal): Promise<void> {
+export async function sendSound(put: (n: number, data: Uint8Array<ArrayBuffer>) => Promise<Response>, { partBytes, frames, sides, factor, signal, onShare }: Sound): Promise<void> {
+  if (!(partBytes > 0)) throw new Error("part_bytes")
+  const total = frames * FRAME_BYTES
+  for (let n = 0; n * partBytes < total; n++) {
+    const to = Math.min(total, (n + 1) * partBytes), data = pcm24(sides, n * partBytes, to, factor)
+    await send(() => put(n, data), signal)
+    onShare(to / total)
+  }
+}
+
+/** Eine Anfrage, die bei kurzen Störungen noch dreimal losgeht */
+export async function send(put: () => Promise<Response>, signal: AbortSignal): Promise<void> {
   for (let tries = 0; ; tries++) {
     signal.throwIfAborted()
     try {
-      const res = await putExportPart(projectId, id, n, data, signal)
+      const res = await put()
       if (res.ok) return
-      const { detail } = await res.json().catch(() => ({})) as { detail?: { code?: string } }
-      throw new HttpError(res.status, detail?.code)
+      const { detail } = await res.json().catch(() => ({})) as { detail?: { code?: string; params?: object } }
+      throw new HttpError(res.status, detail?.code, detail?.params)
     } catch (e) {
       signal.throwIfAborted()
       if (!passing(e) || tries >= RETRY_MS.length) throw e
@@ -85,11 +111,16 @@ async function sendPart(projectId: string, id: string, n: number, data: Uint8Arr
 }
 
 /** Umwandeln dauert. Reißt dabei die Verbindung, arbeitet der Server weiter, und dieselbe Frage wartet wieder auf dieselbe Umwandlung. */
-async function finish(projectId: string, id: string, signal: AbortSignal): Promise<ExportFile> {
+export async function finish(ask: () => Promise<ExportFile>, signal: AbortSignal): Promise<ExportFile> {
+  signal.throwIfAborted()          // sonst finge der Server nach einem Abbruch noch an
+  return unlessAborted(askAgain(ask, signal), signal)
+}
+
+async function askAgain(ask: () => Promise<ExportFile>, signal: AbortSignal): Promise<ExportFile> {
   for (let failed = 0; ;) {
     const asked = Date.now()
     try {
-      return await tonstudioApi.finishExport(projectId, id)
+      return await ask()
     } catch (e) {
       failed = Date.now() - asked > WORKED_MS ? 0 : failed + 1
       if (!passing(e) || failed >= LOST) throw e

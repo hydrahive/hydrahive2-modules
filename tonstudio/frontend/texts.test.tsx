@@ -20,7 +20,7 @@ import { TARGET_IDS } from "./studio/mixer/loudnessModel"
 import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
-import { CHOICES, RUN_STEPS } from "./studio/export/exportModel"
+import { CHOICES, stepsOf } from "./studio/export/exportModel"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
 import { CHAINS, PRESETS } from "./edit/effectPresets"
@@ -52,7 +52,9 @@ const VORLAGEN: Record<string, string[]> = {
   "produce_style_${id}": STYLE_IDS,
   "export_about_${value.format}": [...CHOICES.format],
   "export_loudness_about_${value.loudness}": [...CHOICES.loudness],
-  "export_step_${step}": RUN_STEPS,
+  "export_step_${step}": stepsOf("package"),
+  "export_kind_${x}": [...CHOICES.kind],
+  "export_kind_about_${value.kind}": [...CHOICES.kind],
   "export_over_${report.over}": ["clipped", "between"],
   "export_problem_${error.code}": ["no_song", "empty", "no_loop", "missing", "too_long", "silent"],
   "produce_faith_${f}": ["close", "free"],

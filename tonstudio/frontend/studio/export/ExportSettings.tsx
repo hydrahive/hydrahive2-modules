@@ -2,8 +2,8 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { LoudnessTarget } from "../mixer/LoudnessTarget"
 import { levelText } from "../mixer/loudnessModel"
-import { CHOICES, type Choice } from "./exportModel"
-import type { ExportOptions } from "./exportStore"
+import { CHOICES, formatsOf, type Choice } from "./exportModel"
+import type { ExportOptions } from "./job"
 
 export type Settings = Choice & Pick<ExportOptions, "name" | "range">
 const box = "w-full rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-2 py-1.5 text-sm text-[#e8eef8] outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
@@ -43,11 +43,16 @@ export function ExportSettings({ value, target, loop, onChange }: { value: Setti
       <label className="flex flex-col gap-1 text-xs font-black text-[#e8eef8] min-[560px]:col-span-2">{t("export_name")}
         <input value={value.name} maxLength={200} className={`${box} font-normal`} onChange={(e) => onChange({ name: e.target.value })} />
       </label>
+      <div className="min-[560px]:col-span-2">
+        <Pick name="export-kind" label={t("export_kind")} value={value.kind} onPick={(kind) => onChange({ kind })} options={CHOICES.kind.map((x) => ({ value: x, text: t(`export_kind_${x}`) }))}>
+          <p className="mt-1 text-[11px]">{t(`export_kind_about_${value.kind}`)}</p>
+        </Pick>
+      </div>
       <Pick
         name="export-range" label={t("export_range")} value={value.range} onPick={(range) => onChange({ range })}
         options={[{ value: "song", text: t("export_range_song") }, { value: "loop", text: t("export_range_loop"), disabled: !loop }]}
       >{!loop && <p className="mt-1 text-[11px]">{t("export_range_no_loop")}</p>}</Pick>
-      <Pick name="export-format" label={t("export_format")} value={value.format} onPick={(format) => onChange({ format })} options={CHOICES.format.map((x) => ({ value: x, text: x.toUpperCase() }))}>
+      <Pick name="export-format" label={t("export_format")} value={value.format} onPick={(format) => onChange({ format })} options={formatsOf(value.kind).map((x) => ({ value: x, text: x.toUpperCase() }))}>
         <p className="mt-1 text-[11px]">{t(`export_about_${value.format}`)}</p>
       </Pick>
       {value.format === "mp3"
@@ -59,7 +64,7 @@ export function ExportSettings({ value, target, loop, onChange }: { value: Setti
           name="export-loudness" label={t("export_loudness")} value={value.loudness} onPick={(loudness) => onChange({ loudness })}
           options={[{ value: "mixer", text: t("export_loudness_mixer") }, { value: "target", text: t("export_loudness_target", { lufs: levelText(target, i18n.language) }) }]}
         >
-          <p className="mt-1 text-[11px]">{t(`export_loudness_about_${value.loudness}`)}</p>
+          <p className="mt-1 text-[11px]">{t(`export_loudness_about_${value.loudness}`)}{value.kind === "package" && ` ${t("export_loudness_package")}`}</p>
           {value.loudness === "target" && <div className="mt-2 grid max-w-sm items-center gap-2 min-[560px]:grid-cols-2"><LoudnessTarget /></div>}
         </Pick>
       </div>

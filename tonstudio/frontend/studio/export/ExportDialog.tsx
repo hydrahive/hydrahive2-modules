@@ -6,7 +6,7 @@ import { usePlayer } from "../player"
 import { StudioDialog } from "../StudioDialog"
 import { useStudio } from "../store"
 import { ExportList } from "./ExportList"
-import { isMissing, isRunning, keepChoice, readChoice } from "./exportModel"
+import { formatFor, isMissing, isRunning, keepChoice, readChoice } from "./exportModel"
 import { ExportSettings, type Settings } from "./ExportSettings"
 import { ExportFailure, ExportMissing, ExportProgress, ExportResult } from "./ExportStatus"
 import { cancelExport, exportAnyway, openExport, removeExport, startExport, useExport } from "./exportStore"
@@ -19,7 +19,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("tonstudio")
   const song = useStudio((s) => s.song)
   const loop = usePlayer((s) => s.loop) !== null
-  const { step, share, error, missing, report, file, files } = useExport()
+  const { step, share, stem, asked, error, missing, report, file, files } = useExport()
   const [settings, setSettings] = useState<Settings>(() => {
     // Beim Wiederöffnen steht da, was bestellt ist, nicht die Vorgabe.
     const { asked } = useExport.getState()
@@ -45,12 +45,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     if (!document.activeElement || document.activeElement === document.body) stage.current?.focus()
   }, [phase])
 
-  const range = loop ? settings.range : "song"
+  const range = loop ? settings.range : "song", format = formatFor(settings)
   const calm = (act: () => void) => () => { if (performance.now() - since.current > CALM_MS) act() }
   const go = () => {
     const { name, range: _, ...choice } = settings
     keepChoice(choice)
-    void startExport({ ...choice, name: name.trim() || song?.title || t("export_name_start"), range })
+    void startExport({ ...choice, format, name: name.trim() || song?.title || t("export_name_start"), range })
   }
   const discard = async (ids: string[]) => {
     try {
@@ -68,8 +68,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
       <div className="text-sm text-[#9aa7bc]">
         <div ref={stage} tabIndex={-1} className="outline-none">
           {phase === "failed" && <ExportFailure error={error} missing={missing} song={song} onList={() => head.current?.focus()} onDiscard={(ids) => void discard(ids)} />}
-          {(phase === "set" || phase === "failed") && <ExportSettings value={{ ...settings, range }} target={song?.master.loudness_lufs ?? TARGET_START} loop={loop} onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} />}
-          {isRunning(step) && <ExportProgress step={step} share={share} />}
+          {(phase === "set" || phase === "failed") && <ExportSettings value={{ ...settings, range, format }} target={song?.master.loudness_lufs ?? TARGET_START} loop={loop} onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} />}
+          {isRunning(step) && <ExportProgress step={step} share={share} kind={asked?.options.kind} stem={stem} />}
           {phase === "missing" && <ExportMissing missing={missing} song={song} />}
           {phase === "done" && file && <ExportResult file={file} report={report} missing={missing} song={song} />}
         </div>

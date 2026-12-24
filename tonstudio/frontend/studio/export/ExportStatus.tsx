@@ -6,19 +6,21 @@ import { fmtDuration } from "../../api"
 import type { MissingSource } from "../../engine/samples"
 import type { ExportFile, Song } from "../../types"
 import { levelText } from "../mixer/loudnessModel"
-import { exportErrorText, isOff, isTooLarge, kindText, missingNames, openIds, percent, RUN_STEPS, serverCode, sizeText } from "./exportModel"
-import { downloadUrl, ExportError, type ExportReport } from "./exportStore"
+import { exportErrorText, isOff, isTooLarge, kindText, missingNames, openIds, percent, serverCode, sizeText, stepsOf, type Choice, type RunStep } from "./exportModel"
+import { downloadUrl } from "./exportStore"
+import { ExportError, type ExportReport, type StemAt } from "./job"
 
 export const linkStyle = "inline-flex items-center gap-1.5 rounded-[4px] border border-[#69d7ff]/45 bg-[#163248] px-3 py-1.5 text-xs font-bold text-[#c8f2ff] outline-none hover:border-[#69d7ff]/70 focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
 
-export function ExportProgress({ step, share }: { step: (typeof RUN_STEPS)[number]; share: number }) {
+/** `stem`: Einzelspur, die gerade dran ist, nur im Paket */
+export function ExportProgress({ step, share, kind = "file", stem }: { step: RunStep; share: number; kind?: Choice["kind"]; stem: StemAt | null }) {
   const { t } = useTranslation("tonstudio")
-  const done = percent(step, share)
+  const done = percent(step, share, kind), steps = stepsOf(kind)
   return (
     <div data-export-progress={step}>
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         {/* Nur der Schritt meldet sich, die Prozente läse ein Vorleser sonst pausenlos vor. */}
-        <p role="status" className="font-bold text-[#e8eef8]">{t("export_step", { n: RUN_STEPS.indexOf(step) + 1, of: RUN_STEPS.length })} {t(`export_step_${step}`)}</p>
+        <p role="status" className="min-w-0 break-words font-bold text-[#e8eef8]">{t("export_step", { n: steps.indexOf(step) + 1, of: steps.length })} {t(`export_step_${step}`)}{stem && ` ${stem.name ? t("export_stem", { ...stem }) : t("export_stem_unnamed", { ...stem })}`}</p>
         <span aria-hidden className="tabular-nums">{done} %</span>
       </div>
       <div role="progressbar" aria-label={t("export_progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-2 overflow-hidden rounded-full bg-[rgb(var(--hh-s-tief,13_20_32))]">
@@ -61,9 +63,11 @@ export function ExportResult({ file, report, missing, song }: { file: ExportFile
         {report && row(t("export_result_loudness"), `${level(report.loudness)} LUFS`)}
         {report && row(t("export_result_peak"), `${level(report.truePeakDb)} dB`)}
       </dl>
+      {report?.stems && <p className="mb-2">{t("export_package_values", { count: report.stems.count })}</p>}
       {report && <p>{report.target === null ? t("export_as_mixed") : report.offBy === null ? t("export_not_measurable") : report.limited ? t("export_limited") : t("export_not_limited")}</p>}
       {report && isOff(report) && <Hint>{report.offBy! < 0 ? t("export_off_quiet", off) : t("export_off_loud", off)}</Hint>}
       {report?.over && <Hint>{t(`export_over_${report.over}`)}</Hint>}
+      {report?.stems && report.stems.clipped.length > 0 && <Hint>{t("export_stems_clipped", { names: report.stems.clipped.map((s) => s.name || t("export_stem_number", { n: s.n })).join(", ") })}</Hint>}
       {missing.length > 0 && <Hint>{t("export_without", { files: missingNames(missing, song).join(", ") })}</Hint>}
       <a href={downloadUrl(file.export_id)} download className={`${linkStyle} mt-3`} title={kindText(file, i18n.language)}><Download size={14} aria-hidden />{t("export_download")}</a>
     </div>
