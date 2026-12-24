@@ -100,8 +100,9 @@ export class FrozenPlayer {
     }
   }
 
-  /** Sofort still, auch was erst geplant ist */
+  /** Sofort still, auch was erst geplant ist. Danach beginnt alles mit der Wiedergabe, nicht erst nach der alten Vorausschau. */
   stop(): void {
+    this.sounds = new Map([...this.sounds].map(([id, { sound }]) => [id, { sound, since: 0 }]))
     for (const v of this.voices) this.end(v, this.ctx.currentTime)
     this.voices.clear()
   }
