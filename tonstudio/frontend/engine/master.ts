@@ -16,8 +16,10 @@ const NEAR_LU = 0.1
 const MAX_PASSES = 4
 /** Der Limiter schluckt einen Teil der Verstärkung, deshalb etwas mehr nachlegen, als fehlt. */
 const STEP = 1.3
-/** Vorausblick des Limiters, siehe dynamics.worklet.js. Um einen Wert weniger kommt der Klang später heraus. */
+/** Vorausblick des Limiters, siehe dynamics.worklet.js */
 const LOOK_S = 0.005
+/** Um so viele Werte kommt der Klang aus dem Limiter später heraus */
+export const limiterDelay = (sampleRate: number): number => Math.max(2, Math.round(LOOK_S * sampleRate)) - 1
 
 const db = (v: number): number => 20 * Math.log10(v)
 const factorOf = (gainDb: number): number => 10 ** (gainDb / 20)
@@ -104,7 +106,7 @@ export async function toTarget(
 function limit(sides: readonly Float32Array[], sampleRate: number, gainDb: number, ceiling: number, release: number, signal?: AbortSignal): Promise<Float32Array[]> {
   return inOwnFrame(async (realm) => {
     const frames = sides[0].length
-    const late = Math.max(2, Math.round(LOOK_S * sampleRate)) - 1
+    const late = limiterDelay(sampleRate)
     const ctx = new realm.OfflineAudioContext({ numberOfChannels: 2, sampleRate, length: frames + late })
     await addWorklet(ctx)
     const buffer = new realm.AudioBuffer({ numberOfChannels: 2, sampleRate, length: frames })

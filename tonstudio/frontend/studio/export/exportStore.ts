@@ -4,7 +4,7 @@ import { create } from "zustand"
 import { exportUrl, tonstudioApi } from "../../api"
 import { DYNAMICS } from "../../edit/dynamicsModel"
 import { EngineError } from "../../engine/errors"
-import { asMixed, toTarget, type Levels, type Mastered } from "../../engine/master"
+import { asMixed, limiterDelay, toTarget, type Levels, type Mastered } from "../../engine/master"
 import { renderOffline } from "../../engine/offline"
 import { decodedLimit, decoder, type MissingSource } from "../../engine/samples"
 import type { ExportFile, ExportOrder, Song } from "../../types"
@@ -127,23 +127,10 @@ async function run(song: Song, projectId: string, options: ExportOptions, signal
   const range = exportRange(song, options.range === "loop" ? loop : null)
   if (!range) throw new ExportError("empty")
   const target = options.loudness === "target" ? song.master.loudness_lufs : null
-  if (tooLong(range, rate, target !== null)) throw new ExportError("too_long")
+  if (tooLong(range, rate)) throw new ExportError("too_long")
 
-  const lean = leanSong(song, range)
-  const live = sampleRate() || 48_000
-  const samples = samplesFor(projectId, live).fork(lean, rate === live ? undefined : decoder(rate))
-  const missing = await samples.missing(lean)
-  signal.throwIfAborted()
-  tell({ missing })
-  const large = missing.find((m) => m.error instanceof EngineError && m.error.code === "sample_too_large")
-  if (large) throw large.error
-  if (missing.length > 0 && !options.despiteMissing) throw new ExportError("missing")
-
-  tell({ step: "render", share: 0 })
-  const sound = await renderOffline(lean, { from: range.from, to: range.to, sampleRate: rate }, bankLoader(projectId), (share) => tell({ share }), samples, signal)
-  const all = [sound.getChannelData(0), sound.getChannelData(1)]
-  const frames = framesOf(all, range, rate)
-  const sides = all.map((side) => side.subarray(0, frames))
+  const sides = await play(song, projectId, range, options, signal, tell)
+  const frames = sides[0].length
 
   tell({ step: "adjust", share: 0 })
   const master = target === null ? await asMixed(sides, rate, signal)
@@ -157,8 +144,34 @@ async function run(song: Song, projectId: string, options: ExportOptions, signal
   })
 }
 
-/** Rendern hält den Klang (8 Byte je Wert in Stereo) kurz doppelt, der Limiter vierfach. Mehr als zweimal die Grenze für Dateien soll das nie sein. */
-export const tooLong = ({ from, to }: ExportRange, rate: number, target: boolean, limit = decodedLimit()): boolean => (to - from) * rate * 8 * (target ? 4 : 2) > 2 * limit
+/** Dateien laden und rendern. Eigene Funktion, damit der Vorrat an Dateien danach frei wird. */
+async function play(
+  song: Song, projectId: string, range: ExportRange, { sample_rate: rate, despiteMissing }: ExportOptions, signal: AbortSignal, tell: (state: Partial<ExportState>) => void,
+): Promise<Float32Array[]> {
+  const lean = leanSong(song, range)
+  const live = sampleRate() || 48_000
+  const samples = samplesFor(projectId, live).fork(lean, rate === live ? undefined : decoder(rate))
+  const missing = await samples.missing(lean)
+  signal.throwIfAborted()
+  tell({ missing })
+  const large = missing.find((m) => m.error instanceof EngineError && m.error.code === "sample_too_large")
+  if (large) throw large.error
+  if (missing.length > 0 && !despiteMissing) throw new ExportError("missing")
+
+  tell({ step: "render", share: 0 })
+  // Der Limiter der Summe gibt alles etwas später aus. Ein Loop begänne sonst mit einer Lücke und verlöre sein Ende.
+  const late = song.master.limiter?.on ? limiterDelay(rate) : 0
+  const sound = await renderOffline(lean, { from: range.from, to: range.to + late / rate, sampleRate: rate }, bankLoader(projectId), (share) => tell({ share }), samples, signal)
+  const sides = [0, 1].map((side) => sound.getChannelData(side).subarray(late))
+  const frames = framesOf(sides, range, rate)
+  return sides.map((side) => side.subarray(0, frames))
+}
+
+/**
+ * Stereo braucht 8 Byte je Wert, Rendern hält das kurz doppelt, der Limiter vierfach. Mit dieser Regel bleibt ein Export samt
+ * Dateien unter dem Dreifachen der Grenze, also unter drei Achteln des Speichers: 5:49 Minuten auf dem schwächsten Gerät, 23 ab 8 GB.
+ */
+export const tooLong = ({ from, to }: ExportRange, rate: number, limit = decodedLimit()): boolean => (to - from) * rate * 8 * 2 > limit
 
 export function reportOf({ levels, gainDb, limited }: Mastered, target: number | null, duration: number): ExportReport {
   const offBy = target !== null && Number.isFinite(levels.loudness) ? levels.loudness - target : null
