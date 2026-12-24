@@ -1,5 +1,6 @@
 import type { TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
+import type { MixSettings } from "./buses"
 
 export interface EngineTrack {
   id: string
@@ -14,20 +15,27 @@ export interface EngineTrack {
   pan: number
   mute: boolean
   solo: boolean
+  /** Gruppe aus `MixSettings`, sonst geht die Spur direkt in die Summe */
+  group?: string
 }
 
 /** Zeiten sind Sekunden auf der Uhr des AudioContext, ohne Angabe sofort. Unbekannte Spuren werden übergangen. */
 export interface StudioEngine {
-  /** Summe aller Spuren. Hängt bereits am Ausgang des Kontexts. */
+  /** Ende der Summe, nach ihrem Regler. Hängt bereits am Ausgang des Kontexts. */
   readonly output: AudioNode
   /**
    * Lautstärke, Panorama, Stumm und Solo wirken sofort, auch wenn noch eine Klangbank lädt. Bei mehreren Aufrufen
    * hintereinander gilt der letzte, überholte werden übersprungen. Fehlt eine Klangbank, werden trotzdem alle Spuren
    * gesetzt (mit Ersatzklang) und danach der Fehler gemeldet.
    * Mit `events` sind danach auch alle Klänge entpackt, die diese Noten brauchen. Ohne gelten die zuletzt genannten.
+   * `mix`: Gruppen und Summe, wirken ebenfalls sofort. Ohne Angabe gibt es keine Gruppen, und die Summe steht auf 0 dB.
    * `true`: Klänge wurden neu gesetzt. Wer gerade spielt, muss den Reglerstand der Spuren neu senden.
    */
-  setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[]): Promise<boolean>
+  setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[], mix?: MixSettings): Promise<boolean>
+  /** Eingang einer Gruppe, ohne Angabe der Summe. Für Kanalzüge, die der Motor nicht kennt (Audiospuren). */
+  bus(group?: string): AudioNode
+  /** Spitzenpegel wie `level`: einer Gruppe, ohne Angabe der Summe */
+  busLevel(group?: string): number
   /** Eingang des Kanalzugs, für fertigen Klang statt Noten. `null`, solange der Motor die Spur nicht kennt. */
   input(trackId: string): AudioNode | null
   noteOn(trackId: string, pitch: number, velocity: number, time?: number): void

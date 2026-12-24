@@ -1,4 +1,4 @@
-// Audiospuren: eigener Kanalzug je Spur vor der Summe des Motors, der sie nicht kennt. Die Clips spielt derselbe Spieler
+// Audiospuren: eigener Kanalzug je Spur vor Gruppe und Summe des Motors, der die Spuren selbst nicht kennt. Die Clips spielt derselbe Spieler
 // wie eingefrorene Spuren. Ein Clip oder Loop, dessen Datei noch lädt oder fehlt, bleibt still.
 import { tempoClock } from "../core/time"
 import type { Song } from "../types"
@@ -12,9 +12,10 @@ export class ClipTracks {
   private readonly strips = new Map<string, Strip>()
   private readonly made = new Map<string, FrozenSound>()
   private readonly ctx: BaseAudioContext
-  private readonly output: () => AudioNode
+  private readonly output: (group?: string) => AudioNode
 
-  constructor(ctx: BaseAudioContext, output: () => AudioNode) {
+  /** `output`: wohin eine Spur dieser Gruppe geht */
+  constructor(ctx: BaseAudioContext, output: (group?: string) => AudioNode) {
     this.ctx = ctx
     this.output = output
   }
@@ -33,8 +34,10 @@ export class ClipTracks {
     return tracks.map((t) => {
       const settings = { gainDb: t.gain_db, pan: t.pan, audible: audible.has(t.id) }
       const strip = this.strips.get(t.id)
-      if (strip) strip.set(settings)
-      else this.strips.set(t.id, new Strip(this.ctx, this.output(), settings))
+      const target = this.output(t.group)
+      strip?.set(settings)
+      strip?.route(target)
+      if (!strip) this.strips.set(t.id, new Strip(this.ctx, target, settings))
       const { lane } = t
       const loops = lane?.spans.flatMap((s) => (s.loop ? [s.loop] : [])) ?? []
       const inputs = [t.clips, lane, ...(lane ? [song.tempo_map, song.signature_map] : []), ...[...t.clips, ...loops].map((c) => buffer(c.source_rel))]

@@ -1,0 +1,64 @@
+// Mischweg hinter den Spuren: Spur → Gruppe → Summe → Ausgang. Gleich für Wiedergabe und Render. Stumm und Solo einer Gruppe
+// stecken schon in den Zügen ihrer Spuren (`audibleIds`), hier wirken nur Lautstärke und Panorama.
+import type { Song } from "../types"
+import { Strip, type StripSettings } from "./strip"
+
+export interface MixSettings {
+  groups: readonly { id: string; gainDb: number; pan: number }[]
+  masterDb: number
+}
+export const NEUTRAL: MixSettings = { groups: [], masterDb: 0 }
+
+export const mixOf = ({ groups, master }: Pick<Song, "groups"> & { master?: Song["master"] }): MixSettings => ({
+  groups: (groups ?? []).map((g) => ({ id: g.id, gainDb: g.gain_db ?? 0, pan: g.pan ?? 0 })), masterDb: master?.gain_db ?? 0,
+})
+
+/** So lange bleibt der Zug einer aufgelösten Gruppe stehen: Ihre Spuren blenden noch von ihm weg. */
+const LINGER_MS = 200
+const open = (gainDb: number, pan = 0): StripSettings => ({ gainDb, pan, audible: true })
+
+export class Buses {
+  private readonly ctx: BaseAudioContext
+  private readonly sum: Strip
+  private readonly groups = new Map<string, Strip>()
+  private readonly leaving = new Map<Strip, ReturnType<typeof setTimeout>>()
+
+  constructor(ctx: BaseAudioContext, output: AudioNode, mix: MixSettings = NEUTRAL) {
+    this.ctx = ctx
+    this.sum = new Strip(ctx, output, open(mix.masterDb))
+    this.set(mix)
+  }
+
+  /** Danach alle Spuren neu zuordnen (`Strip.route`), sonst hingen sie noch an einer aufgelösten Gruppe. */
+  set({ groups, masterDb }: MixSettings): void {
+    this.sum.set(open(masterDb))
+    const ids = new Set(groups.map((g) => g.id))
+    for (const [id, strip] of this.groups) {
+      if (ids.has(id)) continue
+      this.groups.delete(id)
+      this.leaving.set(strip, setTimeout(() => { this.leaving.delete(strip); strip.dispose() }, LINGER_MS))
+    }
+    for (const { id, gainDb, pan } of groups) {
+      const strip = this.groups.get(id)
+      if (strip) strip.set(open(gainDb, pan))
+      else this.groups.set(id, new Strip(this.ctx, this.sum.input, open(gainDb, pan)))
+    }
+  }
+
+  /** Wohin eine Spur geht: in ihre Gruppe, ohne oder mit unbekannter in die Summe */
+  input(group?: string): AudioNode {
+    return (group === undefined ? undefined : this.groups.get(group)?.input) ?? this.sum.input
+  }
+
+  /** Spitzenpegel einer Gruppe, ohne Angabe der Summe */
+  level(group?: string): number {
+    return group === undefined ? this.sum.peak() : this.groups.get(group)?.peak() ?? 0
+  }
+
+  dispose(): void {
+    for (const timer of this.leaving.values()) clearTimeout(timer)
+    for (const strip of [...this.leaving.keys(), ...this.groups.values(), this.sum]) strip.dispose()
+    this.leaving.clear()
+    this.groups.clear()
+  }
+}

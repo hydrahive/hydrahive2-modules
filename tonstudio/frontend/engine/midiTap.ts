@@ -29,7 +29,9 @@ export interface MidiTap {
 export function tapped(engine: StudioEngine, tap: MidiTap): StudioEngine {
   return {
     get output() { return engine.output },
-    setTracks: (tracks, events) => engine.setTracks(tracks, events),
+    setTracks: (tracks, events, mix) => engine.setTracks(tracks, events, mix),
+    bus: (group) => engine.bus(group),
+    busLevel: (group) => engine.busLevel(group),
     input: (trackId) => engine.input(trackId),
     level: (trackId) => engine.level(trackId),
     dispose: () => engine.dispose(),

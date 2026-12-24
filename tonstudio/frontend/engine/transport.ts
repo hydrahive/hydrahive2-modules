@@ -1,6 +1,7 @@
 // Transport: Start, Stopp, Springen und Loop für die Oberfläche. Rechnet in Ticks, die Position kommt aus der Audio-Uhr.
 import { countInBeats } from "../core/meter"
 import type { MidiEvent, Song } from "../types"
+import { mixOf } from "./buses"
 import { Click, type ClickSettings } from "./click"
 import { ClipTracks } from "./clipTracks"
 import { isCurrent, type FrozenSound } from "./freeze"
@@ -67,7 +68,7 @@ export class Transport {
     this.engine = engine
     this.click = new Click(ctx, clickTo)
     this.frozen = new FrozenPlayer(ctx, engine)
-    this.audio = new ClipTracks(ctx, () => engine.output)
+    this.audio = new ClipTracks(ctx, (group) => engine.bus(group))
     this.clips = new FrozenPlayer(ctx, this.audio)
     this.samples = samples
     this.tap = tap
@@ -123,16 +124,17 @@ export class Transport {
     this.click.map = song.signature_map
     this.tap?.setSong(song)
     this.frozen.set(this.sounds.filter((s) => isCurrent(s, song)), this.scheduler.horizon)
-    this.clips.set(this.audio.read(song, (source) => this.samples?.get(source)), this.scheduler.horizon)
     const ids = new Set(events.tracks.map((t) => t.trackId))
     for (const id of this.live) if (!ids.has(id)) this.live.delete(id)
-    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks.map((t) => (this.frozen.has(t.trackId) ? { ...t, events: [] } : t))).then(
+    const ready: Promise<void> = this.engine.setTracks(songTracks(song), events.tracks.map((t) => (this.frozen.has(t.trackId) ? { ...t, events: [] } : t)), mixOf(song)).then(
       (switched) => this.settled(ready, ids, switched),
       (error: unknown) => {
         this.settled(ready, ids, true)
         if (ready === this.ready) this.emit({ type: "error", error })
       })
     this.ready = ready
+    // Danach: Erst jetzt gibt es im Motor die Gruppen, an denen Audiospuren hängen.
+    this.clips.set(this.audio.read(song, (source) => this.samples?.get(source)), this.scheduler.horizon)
     this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
   }
 

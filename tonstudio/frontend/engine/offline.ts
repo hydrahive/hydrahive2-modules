@@ -1,10 +1,11 @@
-// Rendert einen Song ohne Wiedergabe, mit demselben Ablauf, denselben Kanälen und Kanalzügen wie live.
+// Rendert einen Song ohne Wiedergabe, mit demselben Ablauf, denselben Kanälen, Kanalzügen, Gruppen und Summe wie live.
 // Im OfflineAudioContext kommen Nachrichten an den Worklet nicht zuverlässig an. Alles, auch Instrument und Schlagzeug,
 // steht deshalb in der MIDI-Folge, und je Instanz gibt es genau einen Aufruf: `startOfflineRender`.
 import { eventsFrom } from "../core/chase"
 import { flattenSong, type FlatEvent } from "../core/flatten"
 import type { MidiEvent, Song } from "../types"
 import { freeOffset, patchOf, shiftBank } from "./banks"
+import { Buses, mixOf } from "./buses"
 import { assignChannels } from "./channelMap"
 import { EngineError } from "./errors"
 import { addWorklet, loadLibrary, type SpessaCore, type SpessaLib } from "./library"
@@ -63,6 +64,7 @@ async function render(
   await addWorklet(ctx)
   const { lib, core } = await loadLibrary()
 
+  const buses = new Buses(ctx, ctx.destination, mixOf(song))
   const synths: Synth[] = []
   const inputs = new Map<string, AudioNode>()
   const timer = progress && setInterval(() => progress(Math.min(1, (ctx.currentTime * range.sampleRate) / length)), PROGRESS_MS)
@@ -76,7 +78,7 @@ async function render(
       synths.push(synth)
       const lanes = group.map((track): Lane => {
         const { channel } = slots.get(track.id)!
-        const strip = new Strip(ctx, ctx.destination, { gainDb: track.gainDb, pan: track.pan, audible: !track.mute })
+        const strip = new Strip(ctx, buses.input(track.group), { gainDb: track.gainDb, pan: track.pan, audible: !track.mute })
         synth.connectChannel(strip.input, channel)
         inputs.set(track.id, strip.input)
         return { track, channel, offset: banks.get(track.soundfont)!.bankOffset, events: events.get(track.id) ?? [] }

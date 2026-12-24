@@ -27,7 +27,9 @@ export function templateOf(song: Song, loop: Loop | null): Template {
   const end = clock.toSeconds(last)
   const [from, to] = loop ? [clock.toSeconds(loop.from), clock.toSeconds(loop.to)] : [0, end > MAX_S ? end : Math.min(MAX_S, end + TAIL_S)]
   const notes = tracks.some((t) => t.parts.some((p) => !p.mute && (song.patterns[p.pattern_id]?.notes.length ?? 0) > 0))
-  return { song: { ...song, groups: undefined, tracks: tracks.map(({ group: _, ...t }) => t) }, from, to, tracks: tracks.length, notes }
+  // Stumm und Solo der Gruppen sind schon angewandt, Lautstärke und Panorama gehören in die Vorlage.
+  const groups = song.groups?.map((g) => ({ ...g, mute: false, solo: false }))
+  return { song: { ...song, groups, tracks }, from, to, tracks: tracks.length, notes }
 }
 
 export type Problem = "empty" | "short" | "long"

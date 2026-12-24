@@ -62,9 +62,9 @@ export function isCurrent(sound: FrozenSound, song: Song): boolean {
   return track?.kind === "midi" && track.frozen === true && sameInputs(sound.inputs, frozenInputs(song, track))
 }
 
-/** Die Spur allein. Auch Stumm und Solo ihrer Gruppe dürfen nicht in den Klang, sie wirken im Kanalzug. */
+/** Die Spur allein. Gruppe und Summe dürfen nicht in den Klang, sie wirken beim Abspielen. */
 const soloSong = (song: Song, track: MidiTrack): Song =>
-  ({ ...song, groups: undefined, tracks: [{ ...track, gain_db: 0, pan: 0, mute: false, solo: false }] })
+  ({ ...song, groups: undefined, master: { ...song.master, gain_db: 0 }, tracks: [{ ...track, gain_db: 0, pan: 0, mute: false, solo: false }] })
 
 /** Sekunden bis zum Ende des Ausklangs, 0 für eine Spur ohne Noten */
 function renderSeconds(alone: Song, samples?: SampleStore): number {

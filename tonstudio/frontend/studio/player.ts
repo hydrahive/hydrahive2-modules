@@ -64,6 +64,9 @@ export const position = (): number => target ?? session?.transport?.position() ?
 /** Spitzenpegel einer Spur, 0 solange es keinen Motor gibt */
 export const level = (trackId: string): number => session?.transport?.level(trackId) ?? session?.engine?.level(trackId) ?? 0
 
+/** Spitzenpegel einer Gruppe, ohne Angabe der Summe */
+export const busLevel = (group?: string): number => session?.engine?.busLevel(group) ?? 0
+
 /** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
 export function seek(tick: number): void {
   const { song } = useStudio.getState()
