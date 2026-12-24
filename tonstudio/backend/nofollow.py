@@ -89,6 +89,14 @@ class Folder:
             return None
         return info.st_size if stat.S_ISREG(info.st_mode) else None
 
+    def changed(self, name: str) -> float | None:
+        """Wann eine normale Datei zuletzt geändert wurde (Unix-Zeit), ohne sie zu öffnen"""
+        try:
+            info = os.stat(name, dir_fd=self.fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return None
+        return info.st_mtime if stat.S_ISREG(info.st_mode) else None
+
     def file(self, name: str, *, write: bool = False, size: int | None = None, linked: bool = False) -> BinaryIO:
         """Vorhandene normale Datei, auf Wunsch nur in dieser Größe. Weitere Namen (harte Links) nur mit ``linked``: zum Lesen
         unbedenklich, denn anlegen kann sie nur, wer die Datei ohnehin lesen darf, und manche Sicherungen arbeiten damit."""

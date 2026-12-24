@@ -69,6 +69,7 @@ export async function renderDesks({ realm, ctx, song, range, loadBank, progress,
     for (const instance of new Set(tracks.map((t) => slots.get(t.id)!.instance))) {
       const group = tracks.filter((t) => slots.get(t.id)!.instance === instance)
       const banks = await loadBanks(group, loadBank)
+      signal?.throwIfAborted()
       const synth = new lib.WorkletSynthesizer(ctx, {
         eventsEnabled: false, audioNodeCreators: { worklet: (context, name, options) => new realm.AudioWorkletNode(context, name, options) },
       })
@@ -100,6 +101,7 @@ export async function renderDesks({ realm, ctx, song, range, loadBank, progress,
     const pads = new PadPlayer(ctx, (id) => strips.get(id)?.input ?? null, (source) => samples?.get(source))
     pads.setSong(song)
     planPads(ctx, pads, new Map([...events].filter(([id]) => strips.has(id))), span.from, span.length, range.end)
+    signal?.throwIfAborted()
     return await unlessAborted(ctx.startRendering(), signal)
   } finally {
     clearInterval(timer)

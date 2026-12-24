@@ -111,7 +111,8 @@ export class Stretches {
   }
 
   /** Fertige gehen vor, damit nichts neu gerechnet wird, was in einem längeren Klang schon steckt. */
-  private find = (run: Run): Entry | undefined => this.ready(run) ?? [...this.entries].find((e) => covers(e, run))
+  // Gescheitertes gilt nur für genau diesen Ausschnitt: Ein kürzerer passt vielleicht in den Speicher.
+  private find = (run: Run): Entry | undefined => this.ready(run) ?? [...this.entries].find((e) => covers(e, run) && (e.error === undefined || covers(run, e)))
   private ready = (run: Run): Entry | undefined => [...this.entries].find((e) => e.sound && covers(e, run))
 
   private begin(run: Run): Entry {

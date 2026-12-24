@@ -52,7 +52,7 @@ vi.mock("../engine/transport", () => ({
 }))
 
 import type { Song } from "../types"
-import { audition, close, play, position, seek, setLoop, stop, toggle, usePlayer } from "./player"
+import { audition, bankLoader, close, play, position, seek, setLoop, stop, toggle, usePlayer } from "./player"
 import { useSounds } from "./soundStore"
 import { useStudio } from "./store"
 
@@ -225,6 +225,13 @@ describe("Spieler", () => {
     await fake.loadBank("weg")
     expect(fake.load.mock.calls).toEqual([["builtin"], ["x", { projectId: "p1", sha256: "abc" }], ["weg", undefined]])
     expect(fake.banks).toHaveBeenCalledTimes(1)
+  })
+  it("ein Export des vorigen Projekts stellt die Liste der Klangbänke nicht zurück", async () => {
+    await useStudio.getState().adopt("p2", lied("neu")); useSounds.setState({ projectId: "p2", banks: [{ id: "y", sha256: "neu" }] as never })
+    fake.banks.mockResolvedValue([{ id: "x", sha256: "alt" }]); fake.load.mockReset()
+    await bankLoader("p1")("x"); expect(fake.load).toHaveBeenLastCalledWith("x", { projectId: "p1", sha256: "alt" })
+    expect(useSounds.getState()).toMatchObject({ projectId: "p2", banks: [{ id: "y" }] })
+    fake.banks.mockClear(); await bankLoader("p2")("y"); expect(fake.load).toHaveBeenLastCalledWith("y", { projectId: "p2", sha256: "neu" }); expect(fake.banks).not.toHaveBeenCalled()
   })
   it("Fehler einer Klangbank bleibt bei Regler-Zügen stehen und geht mit einem anderen Klang", async () => {
     await play()
