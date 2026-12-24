@@ -284,7 +284,8 @@ export interface ScoreFile extends StoredFile {
 
 export interface LibraryItem {
   source_rel: string
-  origin: "generated" | "upload" | "project" | "template"
+  /** `recording`: vom Mikrofon, siehe core/recording.ts */
+  origin: "generated" | "upload" | "project" | "template" | "recording"
   /** Herkunft für die Gliederung: eigene Tonstudio-Clips, Atelier, Agenten (generated/), Musicplayer-Upload */
   group: "tonstudio" | "atelier" | "generated" | "media"
   name: string
@@ -386,6 +387,16 @@ export interface PackageOrder extends Omit<ExportOrder, "format" | "bitrate"> {
   sections: { name: string; kind: Section["kind"]; t_start: number; t_end: number }[]
   lyrics: string | null
   files: PackageFile[]
+}
+
+/** Aufnahme vom Mikrofon, immer 24 Bit */
+export interface RecordingOrder {
+  name: string
+  channels: 1 | 2
+  /** Echte Rate des Geräts, 8000 bis 96000 */
+  sample_rate: number
+  /** Werte je Kanal */
+  frames: number
 }
 
 /** Fertige Datei auf dem Server */

@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, MusicModel, MusicRequest, PackageOrder, ProduceJob, ProduceOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
+import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, MusicModel, MusicRequest, PackageOrder, ProduceJob, ProduceOrder, RecordingOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -79,6 +79,13 @@ export const tonstudioApi = {
   createPackage: (pid: string, order: PackageOrder): Promise<{ export_id: string; part_bytes: number; paths: string[] }> =>
     api.post<{ export_id: string; part_bytes: number; paths: string[] }>(`${P(pid)}/packages`, order),
   finishPackage: (pid: string, id: string): Promise<ExportFile> => api.post<ExportFile>(`${P(pid)}/packages/${id}/finish`, {}),
+  /** Aufnahme vom Mikrofon: anlegen, Stücke der Reihe nach mit `putRecordingPart`, dann `finishRecording` (wiederholbar). Danach steht sie in der Bibliothek. */
+  createRecording: (pid: string, order: RecordingOrder): Promise<{ recording_id: string; part_bytes: number }> =>
+    api.post<{ recording_id: string; part_bytes: number }>(`${P(pid)}/recordings`, order),
+  finishRecording: (pid: string, id: string): Promise<{ source_rel: string; name: string; duration: number }> =>
+    api.post<{ source_rel: string; name: string; duration: number }>(`${P(pid)}/recordings/${id}/finish`, {}),
+  /** Bricht eine angefangene Aufnahme ab. Fertige löscht `deleteClip`. */
+  cancelRecording: (pid: string, id: string): Promise<unknown> => api.delete<unknown>(`${P(pid)}/recordings/${id}`),
   exports: (pid: string): Promise<ExportFile[]> => api.get<ExportFile[]>(`${P(pid)}/exports`),
   deleteExport: (pid: string, id: string): Promise<unknown> => api.delete<unknown>(`${P(pid)}/exports/${id}`),
 }
@@ -101,6 +108,9 @@ export const putExportPart = (pid: string, id: string, n: number, data: Uint8Arr
 /** Dasselbe für die Datei `file` eines Pakets */
 export const putPackagePart = (pid: string, id: string, file: number, n: number, data: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<Response> =>
   putRaw(`${P(pid)}/packages/${id}/files/${file}/parts/${n}`, data, signal)
+/** Ein Stück einer Aufnahme (PCM, 24 Bit, ohne Kopf, bei zwei Kanälen verschachtelt) */
+export const putRecordingPart = (pid: string, id: string, n: number, data: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<Response> =>
+  putRaw(`${P(pid)}/recordings/${id}/parts/${n}`, data, signal)
 /** Der Song als MIDI-Datei für das Paket */
 export const putPackageScore = (pid: string, id: string, midi: ArrayBuffer, signal?: AbortSignal): Promise<Response> => putRaw(`${P(pid)}/packages/${id}/score`, midi, signal)
 

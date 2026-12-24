@@ -13,7 +13,7 @@ interface Props {
   onRename: () => void
 }
 
-const ORIGIN_ICON: Record<LibraryItem["origin"], string> = { generated: "✨", upload: "⬆️", project: "📁", template: "🎼" }
+const ORIGIN_ICON: Record<LibraryItem["origin"], string> = { generated: "✨", upload: "⬆️", project: "📁", template: "🎼", recording: "🎤" }
 
 /** Kompakte Kachel: Play-Knopf, Name (aus Prompt/Titel statt UUID), Dauer, Modell, schmaler Fortschrittsbalken. */
 export function LibraryCard({ item, playing, progress, onToggle, onSeek, onDelete, onRename }: Props) {

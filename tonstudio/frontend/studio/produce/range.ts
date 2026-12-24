@@ -1,10 +1,12 @@
-// Was als Vorlage hinausgeht: die hörbaren MIDI-Spuren im Loop-Bereich, sonst der ganze Song. Fassungen gehören nie dazu.
+// Was als Vorlage hinausgeht: die hörbaren MIDI-Spuren im Loop-Bereich, sonst der ganze Song. Fassungen gehören nie dazu,
+// Aufnahmen vom Mikrofon auch nicht: weder als Klang eines Pads noch als Auslöser einer Seitenkette.
+import { isRecording } from "../../core/recording"
 import { tempoClock } from "../../core/time"
 import { tailSeconds } from "../../engine/returns"
 import { activeChains } from "../../engine/sidechain"
 import { audibleIds } from "../../engine/strip"
 import type { Loop } from "../../engine/timeline"
-import type { MidiTrack, Song } from "../../types"
+import type { MidiTrack, Song, Track } from "../../types"
 
 /** Vorgaben des Anbieters in Sekunden */
 export const MIN_S = 3
@@ -19,6 +21,18 @@ export interface Template {
   to: number
   tracks: number
   notes: boolean
+  /** Es fehlen Aufnahmen vom Mikrofon, die sonst mitgegangen wären. */
+  withoutRecordings: boolean
+}
+
+const without = <T extends { source_rel: string }>(places: Partial<Record<string, T>> | undefined) =>
+  places && Object.fromEntries(Object.entries(places).filter(([, x]) => x && !isRecording(x.source_rel)))
+/** Dieselbe Spur, wenn nichts darin vom Mikrofon stammt. Statt eines weggelassenen Pads klingt das Instrument der Spur. */
+function withoutRecordings<T extends Track>(track: T): T {
+  const files = track.kind === "midi" ? Object.values(track.pads ?? {}) : [...track.clips, ...Object.values(track.slots ?? {})]
+  if (!files.some((x) => x && isRecording(x.source_rel))) return track
+  return track.kind === "midi" ? { ...track, pads: without(track.pads) }
+    : { ...track, clips: track.clips.filter((c) => !isRecording(c.source_rel)), slots: without(track.slots) }
 }
 
 export function templateOf(song: Song, loop: Loop | null): Template {
@@ -36,7 +50,8 @@ export function templateOf(song: Song, loop: Loop | null): Template {
   // Stumme Auslöser einer Seitenkette gehen lautlos mit, sonst fehlte das Ausweichen in der Vorlage. Der Limiter bleibt draußen.
   const sources = new Set(activeChains(song).map((x) => x.source.id))
   const kept = sources.size === 0 ? tracks : song.tracks.flatMap((t) => tracks.find((x) => x.id === t.id) ?? (sources.has(t.id) ? [{ ...t, mute: true, solo: false }] : []))
-  return { song: { ...song, groups, tracks: kept, master: { ...song.master, gain_db: 0, limiter: undefined, automation: undefined } }, from, to, tracks: tracks.length, notes }
+  const clean = kept.map((t) => withoutRecordings(t))
+  return { song: { ...song, groups, tracks: clean, master: { ...song.master, gain_db: 0, limiter: undefined, automation: undefined } }, from, to, tracks: tracks.length, notes, withoutRecordings: clean.some((t, i) => t !== kept[i]) }
 }
 
 export type Problem = "empty" | "short" | "long"

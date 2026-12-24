@@ -47,7 +47,7 @@ const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("stu
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
   "group_${g}": GROUPS,
-  "origin_${item.origin}": ["generated", "upload", "project", "template"],
+  "origin_${item.origin}": ["generated", "upload", "project", "template", "recording"],
   "produce_style_${wish.style}": STYLE_IDS,
   "produce_style_${id}": STYLE_IDS,
   "export_about_${value.format}": [...CHOICES.format],
