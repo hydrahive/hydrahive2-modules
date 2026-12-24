@@ -2,7 +2,7 @@
 // Wert, der dort galt, und einen Tick vor seinem Ende der letzte, sonst liefe die Kurve auf das zu, was dahinter folgt.
 import type { Song } from "../types"
 import { indexAt, nearly, valueAt } from "./automationLine"
-import { AUTOMATION, type AutomationCurve, type AutomationPoint } from "./automationModel"
+import { AUTOMATION, type AutomationCurve, type AutomationParam, type AutomationPoint } from "./automationModel"
 import { clamp } from "./parts"
 
 /** Ausschnitt der alten Zeitachse und seine neue Stelle, siehe `arrange.ts` */
@@ -14,7 +14,7 @@ interface Placed {
 
 function moveCurve(curve: AutomationCurve, placed: readonly Placed[]): AutomationCurve {
   const { points, param } = curve
-  const cut = (tick: number) => clamp(valueAt(points, tick), ...AUTOMATION[param])
+  const cut = (tick: number) => clamp(valueAt(points, tick, param), ...AUTOMATION[param])
   let out: AutomationPoint[] = []
   for (const { from, to, at } of placed) {
     const inside = points.filter((p) => p.tick >= from && p.tick < to)
@@ -25,19 +25,20 @@ function moveCurve(curve: AutomationCurve, placed: readonly Placed[]): Automatio
   }
   for (const { from, at } of placed) {
     // Der eigene Anfangspunkt der Kurve bleibt, auch wenn er nichts ändert.
-    if (at > 0 || from > 0 || points[0].tick > 0) out = heal(out, at, nearly(param))
+    if (at > 0 || from > 0 || points[0].tick > 0) out = heal(out, at, param)
   }
   return out.length === points.length && out.every((p, i) => p === points[i]) ? curve : { ...curve, points: out }
 }
 
 /** Nimmt die Punkte an einer Naht weg, wenn die Kurve ohne sie genauso läuft: So wächst eine geschnittene Schräge wieder zusammen. */
-function heal(points: AutomationPoint[], seam: number, same: (a: number, b: number) => boolean): AutomationPoint[] {
+function heal(points: AutomationPoint[], seam: number, param: AutomationParam): AutomationPoint[] {
+  const same = nearly(param)
   const next = points.find((p) => p.tick > seam)
-  // Dazwischen ist alles gerade: Stimmen diese Stellen, stimmt der ganze Verlauf.
+  // Dazwischen ist auf dem Reglerweg alles gerade: Stimmen diese Stellen, stimmt der ganze Verlauf.
   const checks = [seam - 1, seam, (next?.tick ?? seam + 2) - 1].filter((tick) => tick >= 0)
   for (const gone of [[seam - 1, seam], [seam], [seam - 1]]) {
     const left = points.filter((p) => !gone.includes(p.tick))
-    if (left.length < points.length && checks.every((tick) => same(valueAt(left, tick), valueAt(points, tick)))) return left
+    if (left.length < points.length && checks.every((tick) => same(valueAt(left, tick, param), valueAt(points, tick, param)))) return left
   }
   return points
 }

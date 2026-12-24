@@ -14,7 +14,7 @@ export type AutomationParam = "gain_db" | "pan" | `sends.${SendName}`
 export interface AutomationPoint {
   tick: number
   value: number
-  /** Der Wert bleibt bis zum nächsten Punkt stehen, sonst läuft er gerade dorthin. */
+  /** Der Wert bleibt bis zum nächsten Punkt stehen, sonst läuft er gerade dorthin, bei Frequenzen, Zeiten und Verhältnissen logarithmisch wie der Regler. */
   hold?: true
 }
 /** Vor dem ersten Punkt gilt der erste Wert, nach dem letzten der letzte. */

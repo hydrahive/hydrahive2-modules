@@ -2,8 +2,9 @@
 
     Kurve  {"param": "gain_db", "on": true, "points": [{"tick": 0, "value": -6}, {"tick": 1920, "value": 0, "hold": true}]}
 
-Zwischen zwei Punkten läuft der Wert gerade, mit ``hold`` bleibt er bis zum nächsten stehen. Vor dem ersten Punkt gilt der
-erste Wert, nach dem letzten der letzte. Ist ``on`` aus, gilt der Regler. Namen und Grenzen folgen den Reglern selbst und
+Zwischen zwei Punkten läuft der Wert gerade, bei Reglern mit einer Grenze über 0 (Frequenzen, Zeiten, Verhältnisse)
+logarithmisch, wie der Regler selbst. Mit ``hold`` bleibt er bis zum nächsten Punkt stehen. Vor dem ersten gilt der erste Wert,
+nach dem letzten der letzte. Ist ``on`` aus, gilt der Regler. Namen und Grenzen folgen den Reglern selbst und
 stehen gleich in ``frontend/edit/automationModel.ts``; beide Seiten vergleichen sich mit ``automationParams.fixture.json``.
 """
 from __future__ import annotations

@@ -18,8 +18,14 @@ const KURVE = [pt(0, -10), pt(100, 0, true), pt(200, -20), pt(300, -20)]
 describe("Wert an einer Stelle", () => {
   it("davor der erste, dazwischen gerade, gehalten bis zum nächsten, danach der letzte", () => {
     const k = [pt(100, -10), pt(200, 0, true), pt(300, -20), pt(400, -30)]
-    expect([0, 100, 150, 200, 299, 299.9, 300, 350, 400, 9999].map((t) => valueAt(k, t))).toEqual([-10, -10, -5, 0, 0, 0, -20, -25, -30, -30])
-    expect(valueAt([], 5)).toBeNaN()
+    expect([0, 100, 150, 200, 299, 299.9, 300, 350, 400, 9999].map((t) => valueAt(k, t, GAIN))).toEqual([-10, -10, -5, 0, 0, 0, -20, -25, -30, -30])
+    expect(valueAt([], 5, GAIN)).toBeNaN()
+  })
+  it("Frequenzen, Zeiten und Verhältnisse laufen wie ihr Regler: je Strecke gleich viele Oktaven", () => {
+    const k = [pt(0, 100), pt(200, 10000), pt(300, 100, true), pt(400, 400)]
+    for (const [tick, hz] of [[0, 100], [50, 316.228], [100, 1000], [200, 10000], [250, 1000], [399, 100], [400, 400]]) expect(valueAt(k, tick, "effects.filter.freq")).toBeCloseTo(hz, 2)
+    expect(valueAt([pt(0, 1), pt(100, 16)], 50, "effects.compressor.ratio")).toBeCloseTo(4, 9)
+    expect(valueAt([pt(0, 0), pt(100, 1)], 50, "sends.echo")).toBe(0.5)
   })
 })
 
@@ -76,8 +82,8 @@ describe("Punkte", () => {
 })
 
 /** Außerhalb von `from` bis `to` gilt derselbe Wert wie vorher. */
-function aussenGleich(vorher: Song, nachher: Song, from: number, to: number) {
-  for (let t = 0; t < 420; t++) if (t < from || t >= to) expect(valueAt(points(nachher)!, t), `Tick ${t}`).toBeCloseTo(valueAt(points(vorher)!, t), 4)
+function aussenGleich(vorher: Song, nachher: Song, from: number, to: number, param: AutomationParam = GAIN) {
+  for (let t = 0; t < 420; t++) if (t < from || t >= to) expect(valueAt(points(nachher, T, param)!, t, param), `Tick ${t}`).toBeCloseTo(valueAt(points(vorher, T, param)!, t, param), 4)
 }
 describe("Bereiche", () => {
   it("leeren ändert nur den Bereich, überall geschnitten", () => {
@@ -90,6 +96,15 @@ describe("Bereiche", () => {
     expect(clearRange(s, T, GAIN, 0, Infinity)).toEqual(song())
     expect(clearRange(s, T, GAIN, 110, 190)).toBe(s)
   })
+  it("auch bei einer Filterfahrt ändert ein Strich oder eine Lücke außerhalb nichts", () => {
+    const FREQ = "effects.filter.freq" as const
+    const s = drawStroke(drawStroke(song(), T, FREQ, [{ tick: 0, value: 80 }]), T, FREQ, [{ tick: 400, value: 12000 }])
+    expect(valueAt(points(s, T, FREQ)!, 400, FREQ)).toBe(12000)
+    const fahrt = movePoints(setPoint(setPoint(song(), T, FREQ, 0, 80), T, FREQ, 400, 12000), T, FREQ, [], {})
+    aussenGleich(fahrt, drawStroke(fahrt, T, FREQ, [{ tick: 120, value: 5000 }, { tick: 180, value: 200 }]), 120, 181, FREQ)
+    const mitte = setPoint(fahrt, T, FREQ, 200, 300)
+    aussenGleich(mitte, clearRange(mitte, T, FREQ, 150, 250), 150, 250, FREQ)
+  })
   it("ein Strich ersetzt nur, was unter ihm liegt, wird ausgedünnt und ist beim zweiten Mal wirkungslos", () => {
     const s = song(KURVE)
     for (const [from, to] of [[0, 60], [30, 130], [120, 180], [150, 260], [250, 400]]) {
@@ -97,7 +112,7 @@ describe("Bereiche", () => {
       const n = drawStroke(s, T, GAIN, strich.toReversed())
       aussenGleich(s, n, from, to + 1)
       expect(points(n)!.filter((p) => p.tick >= from && p.tick <= to)).toHaveLength(2)
-      for (const { tick, value } of strich) expect(valueAt(points(n)!, tick)).toBeCloseTo(value, 2)
+      for (const { tick, value } of strich) expect(valueAt(points(n)!, tick, GAIN)).toBeCloseTo(value, 2)
       expect(drawStroke(n, T, GAIN, strich)).toBe(n)
     }
     expect(drawStroke(s, T, GAIN, [{ tick: NaN, value: 1 }])).toBe(s)
@@ -106,7 +121,7 @@ describe("Bereiche", () => {
     const strich = Array.from({ length: 2000 }, (_, tick) => ({ tick, value: -18 + 40 * Math.sin(tick / 200) }))
     const n = points(drawStroke(song(), T, GAIN, strich))!
     expect(n.length).toBeLessThan(120)
-    for (const { tick, value } of strich) expect(Math.abs(valueAt(n, tick) - Math.min(24, Math.max(-60, value)))).toBeLessThan(0.35)
+    for (const { tick, value } of strich) expect(Math.abs(valueAt(n, tick, GAIN) - Math.min(24, Math.max(-60, value)))).toBeLessThan(0.35)
   })
   it("mehr Punkte als erlaubt gehen mit einer Meldung nicht hinein", () => {
     const voll = Array.from({ length: LIMITS.curve }, (_, i) => pt(i * 2, 0))
