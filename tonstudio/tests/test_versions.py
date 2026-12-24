@@ -183,6 +183,21 @@ def test_v1_stand_zurueckholen(client, auth_headers, song, ws):
     assert json.loads(f.read_text())["format_version"] == 1
 
 
+@pytest.mark.parametrize("spur, code", [
+    ({"kind": "audio", "clips": [{"id": "c", "source_rel": "../../x.wav", "src_end": 1}]}, "source_outside_project"),
+    ({"kind": "audio", "slots": {"A": {"source_rel": "../../x.wav", "bars": 1}}}, "source_outside_project"),
+    ({"kind": "audio", "slots": {"A": {"source_rel": "tonstudio/geheim.txt", "bars": 1}}}, "source_not_audio"),
+    ({"kind": "midi", "pads": {"36": {"source_rel": "/etc/x.wav"}}}, "source_outside_project"),
+])
+def test_zurueckholen_prueft_die_quellen(client, auth_headers, song, ws, spur, code):
+    """Ein von Hand geänderter Stand bringt keinen Verweis in den Song, den Speichern ablehnen würde."""
+    f = ws / "tonstudio" / "songs" / song["id"] / "versions" / "1.json"
+    f.write_text(json.dumps(json.loads(f.read_text()) | {"tracks": [{"id": "t", "name": "", **spur}]}))
+    r = client.post(f"{P}/songs/{song['id']}/versions/1/restore", json={"expected_version": 3}, headers=auth_headers)
+    assert r.status_code == 400 and r.json()["detail"]["code"] == code, r.text
+    assert client.get(f"{P}/songs/{song['id']}", headers=auth_headers).json()["version"] == 3
+
+
 def test_unbekannte_version_oder_song_ist_404(client, auth_headers, song):
     url = f"{P}/songs/{song['id']}/versions"
     for n in ("99", "0", "-1"):

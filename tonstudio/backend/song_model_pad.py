@@ -1,6 +1,6 @@
 """Song-Format v2, Teil Pads: eigenes Sample aus der Bibliothek statt des Klangs einer Tonhöhe (SPEC-STUDIO.md §4, §6.5).
 
-Ob die Quelle im Projekt liegt und eine Audiodatei ist, prüfen die Routen (``routes._check_sources``), wie bei Clips.
+Ob die Quelle im Projekt liegt und eine Audiodatei ist, prüft ``source_check.check_sources``, wie bei Clips.
 """
 from __future__ import annotations
 
