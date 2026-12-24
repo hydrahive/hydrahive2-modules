@@ -4,7 +4,7 @@ import { create } from "zustand"
 import { applyMix, applySnapshot, deleteMix, matchingMix, mixNow, overwriteMix, renameMix, saveMix } from "../../edit/mixes"
 import type { Mix } from "../../edit/mixModel"
 import type { Song } from "../../types"
-import { editSong } from "../blockActions"
+import { editSong, useEditNotice } from "../blockActions"
 import { resend, setOtherMix } from "../player"
 import { useStudio } from "../store"
 
@@ -17,8 +17,8 @@ interface MixState {
   /** Auf jedem Platz `NOW` oder die ID eines Stands */
   a: string
   b: string
-  /** Diese Seite ist zu hören. */
-  side: Side
+  /** Diese Seite ist zu hören. `null`: Keine davon, sondern der jetzige Mix. */
+  side: Side | null
 }
 const START: MixState = { loaded: null, a: NOW, b: NOW, side: "a" }
 export const useMixes = create<MixState>()(() => START)
@@ -26,7 +26,7 @@ const set = useMixes.setState
 
 const mixOf = (song: Song | null, id: string | null): Mix | undefined => song?.mixes?.find((m) => m.id === id)
 /** Der Stand, der gerade statt des jetzigen Mix zu hören ist */
-export const heardMix = (song: Song | null, state: MixState): Mix | undefined => mixOf(song, state[state.side])
+export const heardMix = (song: Song | null, state: MixState): Mix | undefined => mixOf(song, state.side && state[state.side])
 
 /** Der eingestellte Stand, bei mehreren gleichen der zuletzt geladene. `changed`: Seit dem Laden wurde etwas verstellt. */
 export function currentMix(song: Song, loaded: string | null): { mix: Mix; changed: boolean } | null {
@@ -65,6 +65,13 @@ let playing: Mix | undefined
 function hear(): void {
   const mix = heardMix(useStudio.getState().song, useMixes.getState())
   if (mix === playing) return
+  const { song } = useStudio.getState()
+  if (song && mix) {
+    try { applySnapshot(song, mix) } catch (error) {          // passt nicht in die Grenzen: sagen, statt still den jetzigen Mix zu spielen
+      useEditNotice.setState({ error })
+      return hearNow()
+    }
+  }
   playing = mix
   setOtherMix(mix ? (song) => apply(song, mix) : null)
   resend()
@@ -73,10 +80,10 @@ useMixes.subscribe(hear)
 
 export const hearSide = (side: Side): void => set({ side })
 export const pickSide = (side: Side, choice: string): void => set({ [side]: choice })
-/** Zurück zum jetzigen Mix */
+/** Zurück zum jetzigen Mix. Die Wahl auf beiden Plätzen bleibt. */
 export function hearNow(): void {
   const { a, b } = useMixes.getState()
-  set(a === NOW ? { side: "a" } : b === NOW ? { side: "b" } : { a: NOW, side: "a" })
+  set({ side: a === NOW ? "a" : b === NOW ? "b" : null })
 }
 /** Das Feld geht auf: links der jetzige Mix, rechts der zuletzt geladene Stand oder sonst der neueste. */
 export function beginCompare(): void {

@@ -1,7 +1,7 @@
 // Fenster der Werkzeugzeile: gemeinsamer Rahmen und Bausteine. Es bleibt offen, damit sich dabei Noten wählen und Werte
 // ausprobieren lassen.
 import { X } from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
@@ -47,7 +47,7 @@ export function ToolWindow({ label, hint, icon, named, open, onOpen, title, widt
 }
 
 /** Schwebendes Fenster über seinem Knopf (`anchor`), ganz oben auf der Seite darunter. `beside`: daneben und unter der Transportleiste, damit `anchor`, Start und Stopp frei bleiben */
-export function Frame({ label, title, width, anchor, beside = false, onClose, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; beside?: boolean; onClose: () => void }) {
+export function Frame({ label, title, width, anchor, beside = false, onClose, onKey, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; beside?: boolean; onClose: () => void; onKey?: (e: KeyboardEvent) => void }) {
   const { t } = useTranslation("tonstudio")
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ left: number; top: number; maxHeight?: number }>({ left: 0, top: 0 })
@@ -81,7 +81,7 @@ export function Frame({ label, title, width, anchor, beside = false, onClose, ch
     <div
       ref={box} data-piano-tools role="dialog" aria-label={label} tabIndex={-1} style={{ ...at, width }}
       onKeyDown={(e) => {
-        if (e.key !== "Escape") return
+        if (e.key !== "Escape") return onKey?.(e)
         e.preventDefault()
         e.stopPropagation()           // hebt sonst auch die Auswahl der Noten auf
         onClose()
