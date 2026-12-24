@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 import time
 from collections import namedtuple
 
 import pytest
+from _hh_isolation import remove_test_tree
 from test_exports import P, anlegen, code, ganz, kleine_stuecke, lied, roh, stueck, ton  # noqa: F401 - Fixture
 
 from conftest import PROJECT_ID
@@ -209,7 +209,7 @@ def test_verknuepfungen_fuehren_nicht_hinaus(client, auth_headers, ws, song, tmp
     (ordner / e["export_id"] / "audio.wav").unlink()
     (ordner / e["export_id"] / "audio.wav").symlink_to(geheim)
     assert client.get(f"{P}/exports/{e['export_id']}/file", headers=auth_headers).status_code == 404
-    shutil.rmtree(ordner)
+    remove_test_tree(ordner)
     ordner.symlink_to(tmp_path)
     assert client.get(f"{P}/exports", headers=auth_headers).json() == []
     assert code(anlegen(client, auth_headers, song, ton(0.1))) == (409, "export_failed")
