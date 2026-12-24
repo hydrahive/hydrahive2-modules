@@ -19,16 +19,19 @@ interface AutomationState {
   tool: CurveToolName
   /** Stellen der gewählten Punkte, eine je Tick ist ihr Schlüssel */
   chosen: ReadonlySet<number>
+  /** Zählt jede neue Auswahl. Verschobene Punkte bleiben dieselbe, auch wenn ihre Stelle eine andere ist. */
+  turn: number
 }
 const NONE: ReadonlySet<number> = new Set()
-export const useAutomation = create<AutomationState>()(() => ({ owner: null, param: "gain_db", tool: "points", chosen: NONE }))
+export const useAutomation = create<AutomationState>()(() => ({ owner: null, param: "gain_db", tool: "points", chosen: NONE, turn: 0 }))
 const set = useAutomation.setState
 
-/** Punkte und Blöcke sind nie zugleich ausgewählt: So ist immer klar, wen Entf meint. */
-export const choosePoints = (ticks: Iterable<number>): void => {
+/** Punkte und Blöcke sind nie zugleich ausgewählt: So ist immer klar, wen Entf meint. `moved`: Es sind dieselben an neuer Stelle. */
+export const choosePoints = (ticks: Iterable<number>, moved = false): void => {
   const chosen = new Set(ticks)
   if (chosen.size > 0) select([])
-  if (chosen.size > 0 || useAutomation.getState().chosen.size > 0) set({ chosen })
+  const { chosen: before, turn } = useAutomation.getState()
+  if (chosen.size > 0 || before.size > 0) set({ chosen, turn: moved ? turn : turn + 1 })
 }
 export const pickTool = (tool: CurveToolName): void => set({ tool })
 export const pickParam = (param: AutomationParam): void => set({ param, chosen: NONE })
@@ -62,6 +65,14 @@ export function openCurve(owner: AutomationOwner, param: AutomationParam): void 
 }
 
 useSelection.subscribe(({ ids }) => { if (ids.size > 0) choosePoints([]) })
-// Eine andere Spur gewählt: Der Reiter geht mit.
-useTrackChoice.subscribe(({ id }, { id: before }) => { if (id !== before) set({ owner: null, chosen: NONE }) })
-useStudio.subscribe(({ song }, { song: before }) => { if (song?.id !== before?.id) set({ owner: null, param: "gain_db", chosen: NONE }) })
+// Eine Spur gewählt: Der Reiter geht mit, auch von Gruppe oder Summe zurück zu der, die schon gewählt war.
+useTrackChoice.subscribe(({ id }, { id: before }) => { if (id !== before || useAutomation.getState().owner) set({ owner: null, chosen: NONE }) })
+useStudio.subscribe(({ song }, { song: before }) => {
+  if (song === before) return
+  if (song?.id !== before?.id) return set({ owner: null, param: "gain_db", chosen: NONE })
+  const { owner, chosen } = useAutomation.getState()
+  if (!song || !before || chosen.size === 0) return
+  // Verschwindet der gezeigte Kanalzug, steht hier die Kurve eines anderen: Die Auswahl gilt nicht für sie.
+  const { id } = useTrackChoice.getState()
+  if (ownerKey(targetOf(song, owner, id)) !== ownerKey(targetOf(before, owner, id))) choosePoints([])
+})

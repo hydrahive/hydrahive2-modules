@@ -76,7 +76,7 @@ export function putOnCurve(spot: CurveSpot, tick: number, knob: number): void {
 export function movePointsBy(spot: CurveSpot, points: readonly AutomationPoint[], shift: Shift, merge = false): void {
   if (points.length === 0) return
   editSong("automation_move", (s) => shiftPoints(s, spot, points, shift), merge ? mergeOf("move", spot) : undefined)
-  choosePoints(points.map((p) => p.tick + shift.ticks))
+  choosePoints(points.map((p) => p.tick + shift.ticks), true)
 }
 export function setValues(spot: CurveSpot, points: readonly AutomationPoint[], value: number): void {
   editSong("automation_move", (s) => withValues(s, spot, new Map(points.map((p) => [p.tick, value]))))
@@ -114,7 +114,7 @@ export function chooseNeighbour(spot: CurveSpot, direction: 1 | -1, from: number
 }
 
 /**
- * Pfeiltaste nach links oder rechts. Stellen anderer Punkte überspringt die Auswahl, sonst löschte sie unterwegs welche.
+ * Schritt nach links oder rechts, mit Pfeiltaste oder im Feld „Stelle“. Stellen anderer Punkte überspringt die Auswahl, sonst löschte sie unterwegs welche.
  * `next`: nächste Rasterstelle, `null` am Ende
  */
 export function nudgeTime(spot: CurveSpot, next: (tick: number) => number | null): void {

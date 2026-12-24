@@ -156,7 +156,7 @@ function Panel({ song, controller, tools }: { song: Song; controller: TimelineCo
           {curve && !curve.on && <p data-off>{t("automation_is_off", { value: text.value(param, knob) })}</p>}
           <p role="status" className="text-[#c8f2ff]">{chosen.length === 1 ? say(chosen[0]) : chosen.length > 1 ? t("automation_chosen", { count: chosen.length }) : ""}</p>
           {chosen.length > 0
-            ? <PointFields spot={spot} points={chosen} map={map} end={() => controller.scene?.end ?? 0} onLeave={toArea} />
+            ? <PointFields key={state.turn} spot={spot} points={chosen} map={map} end={() => controller.scene?.end ?? 0} onLeave={toArea} />
             : <p id="automation-help">{t("automation_help")}</p>}
         </div>
         <div aria-hidden data-marks className="absolute inset-y-0 right-0 w-16 border-r border-[rgb(var(--hh-s-rand-hover,70_97_127))] bg-[rgb(var(--hh-s-kopf,31_42_61))] text-right text-[10px] tabular-nums text-[#9aa7bc]">
@@ -176,7 +176,7 @@ function Panel({ song, controller, tools }: { song: Song; controller: TimelineCo
         }}
         onPointerMove={(e) => { if (e.isPrimary) tool.move(...pointOf(e), held(e)) }}
         onPointerUp={(e) => { if (e.button === 0 && e.isPrimary) tool.up() }} onPointerCancel={() => tool.cancel()} onPointerLeave={() => tool.leave()}
-        onDoubleClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) tool.double(...pointOf(e), (e.nativeEvent as globalThis.PointerEvent).pointerType === "touch" ? FINGER_PX : undefined) }}
+        onDoubleClick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) tool.double(...pointOf(e)) }}
         onContextMenu={openMenu}
       >
         <canvas ref={canvas} aria-hidden className="absolute left-0 top-0 block" />
