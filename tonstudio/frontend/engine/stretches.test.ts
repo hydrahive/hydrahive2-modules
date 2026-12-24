@@ -45,6 +45,11 @@ describe("Gedehnte Klänge", () => {
     const { store, stretch } = vorrat(100 * MB, MB), s = lied(clip("c", { tempo: 0.5 }))          // Datei 40 MB, gedehnt 64 MB
     expect(code(await store.load(s))).toBe("sample_too_large"); expect(stretch).not.toHaveBeenCalled(); expect((await store.missing(s)).map((m) => [m.source, code(m.error)])).toEqual([["a.wav", "sample_too_large"]])
   })
+  it("zu groß gilt nur für diesen Ausschnitt: Gekürzt wird neu gerechnet, unverändert nicht", async () => {
+    const { store, stretch } = vorrat(100 * MB, MB), s = lied(clip("c", { tempo: 0.5 })); await store.load(s); expect(store.settled(s)).toBe(true)
+    const kurz = trimEnd(s, ["c"], -8, () => 10); store.prune(kurz); expect(store.settled(kurz)).toBe(false)
+    expect(await store.load(kurz)).toBeNull(); expect(stretch).toHaveBeenCalledOnce(); expect(klaenge(store, kurz)[0]?.buffer.duration).toBe(8)
+  })
   it("Export: übernimmt Fertiges, wartet sonst und nennt, was fehlt", async () => {
     const { store, stretch } = vorrat(), s = lied(clip("c")); await store.load(s)
     const eigen = store.fork(s); store.prune(lied()); expect(await eigen.missing(s)).toEqual([]); expect(stretch).toHaveBeenCalledTimes(1)

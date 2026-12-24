@@ -23,7 +23,8 @@ from .nofollow import Folder, Untrusted
 PART_BYTES = 16 * 1024 * 1024          # passt durch jeden nginx des Kerns und hält den Speicher klein
 MAX_MINUTES = 60
 MAX_OPEN = 2                           # je Nutzer und Projekt
-EXPIRES_S = 2 * 60 * 60
+EXPIRES_S = 2 * 60 * 60                # ohne neues Stück …
+LONGEST_S = 24 * 60 * 60               # … und insgesamt
 MAX_STORED = 100                       # fertige Exporte je Projekt …
 MAX_STORED_BYTES = 10 * 1000 ** 3      # … und ihre Größe zusammen. Eine Stunde WAV in 24 Bit braucht 1 GB.
 MAX_PACKAGE_BYTES = 6 * 1000 ** 3
@@ -105,7 +106,12 @@ def expired(folder: Folder, order: Order | None) -> bool:
     """Seit zwei Stunden angefangen und nicht in Arbeit"""
     if folder.name in busy:
         return False
-    return time.time() - (order.started if order else os.fstat(folder.fileno()).st_mtime) > EXPIRES_S
+    now = time.time()
+    if order is None:
+        return now - os.fstat(folder.fileno()).st_mtime > EXPIRES_S
+    # Ein großes Paket braucht über eine langsame Leitung Stunden. Solange Stücke kommen, bleibt es.
+    latest = max([order.started, *(t for name in order.raw_names if (t := folder.changed(name)))])
+    return now - order.started > LONGEST_S or now - latest > EXPIRES_S
 
 
 def _drop_expired(project_id: str) -> None:

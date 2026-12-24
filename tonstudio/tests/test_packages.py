@@ -4,8 +4,10 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import os
 import re
 import struct
+import time
 import zipfile
 from pathlib import Path
 
@@ -228,6 +230,29 @@ def test_vergroesserte_bestellung_gilt_nicht(client, auth_headers, song, ws):
     datei = ws / "tonstudio" / "songs" / song / "exports" / "unfinished" / x / "order.json"
     datei.write_text(json.dumps({**json.loads(datei.read_text()), "frames": 3601 * 48000}))
     assert code(client.put(f"{P}/packages/{x}/files/0/parts/0", content=b"x", headers=auth_headers)) == (404, "export_not_found")
+
+
+def test_solange_stuecke_kommen_verfaellt_nichts(client, auth_headers, song, ws):
+    """Ein großes Paket braucht über eine langsame Leitung länger als zwei Stunden. Nach einem Tag ist trotzdem Schluss."""
+    x = bestellen(client, auth_headers, song, 2400).json()["export_id"]
+    ordner = ws / "tonstudio" / "songs" / song / "exports" / "unfinished" / x
+
+    def altern(bestellt, stueck):
+        order = json.loads((ordner / "order.json").read_text())
+        (ordner / "order.json").write_text(json.dumps({**order, "started": time.time() - bestellt}))
+        for datei in ordner.glob("*.pcm"):
+            os.utime(datei, (time.time() - stueck,) * 2)
+        client.get(f"{P}/exports", headers=auth_headers)
+        return ordner.is_dir()
+    schicken(client, auth_headers, x, 0, ton(0.05))
+    assert altern(4 * 3600, 7100)
+    schicken(client, auth_headers, x, 1, ton(0.05))
+    assert altern(23 * 3600, 60)
+    assert not altern(25 * 3600, 60)
+    x = bestellen(client, auth_headers, song, 2400).json()["export_id"]
+    ordner = ordner.with_name(x)
+    schicken(client, auth_headers, x, 0, ton(0.05))
+    assert not altern(4 * 3600, 7300)
 
 
 def test_platz_auf_der_platte(client, auth_headers, song, monkeypatch):

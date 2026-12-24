@@ -17,12 +17,12 @@ export async function loadLibrary(): Promise<{ lib: SpessaLib; core: SpessaCore 
   }
 }
 
-/** Lädt den Klang-Worklet und die eigenen Worklets in einen Kontext. Ohne HTTPS gibt es `audioWorklet` nicht. */
-export async function addWorklet(ctx: BaseAudioContext): Promise<void> {
+/** Lädt Worklets in einen Kontext, ohne Angabe die des Klangmotors. Ohne HTTPS gibt es `audioWorklet` nicht. */
+export async function addWorklet(ctx: BaseAudioContext, urls: readonly string[] = [workletUrl, dynamicsUrl]): Promise<void> {
   if (!globalThis.isSecureContext) throw new EngineError("insecure_context")
   if (!ctx.audioWorklet) throw new EngineError("no_audio_worklet")
   try {
-    await Promise.all([workletUrl, dynamicsUrl].map((url) => ctx.audioWorklet.addModule(url)))
+    await Promise.all(urls.map((url) => ctx.audioWorklet.addModule(url)))
   } catch (e) {
     throw new EngineError("library_unavailable", e)
   }

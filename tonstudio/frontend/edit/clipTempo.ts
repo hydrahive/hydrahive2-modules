@@ -1,13 +1,15 @@
 // Tempo von Audio-Clips für die Bedienung: Schritte im Inspektor und Ziehen am Rand. Gedehnt wird in clips.ts.
 import type { Song } from "../types"
-import { chosenClips, isAudio, setClipTempo, type ClipIds } from "./clips"
+import { chosenClips, CLIP_TEMPO, isAudio, setClipTempo, type ClipIds } from "./clips"
 import { continues, tempoOf } from "./clipTime"
 
-/** Ändert das Tempo um `by` (0,01 ist ein Prozentpunkt). Verschiedene Tempi behalten ihren Abstand. */
+/** Ändert das Tempo um `by` (0,01 ist ein Prozentpunkt). Verschiedene Tempi behalten ihren Abstand, auch an der Grenze: Der erste hält alle an. */
 export function stepClipTempo(song: Song, ids: ClipIds, by: number): Song {
   const groups = new Map<number, string[]>()
   for (const c of chosenClips(song, ids)) groups.set(tempoOf(c), [...(groups.get(tempoOf(c)) ?? []), c.id])
-  return [...groups].reduce((s, [tempo, same]) => setClipTempo(s, same, tempo + by), song)
+  const all = [...groups.keys()], [least, most] = CLIP_TEMPO
+  const step = by > 0 ? Math.min(by, most - Math.max(...all)) : Math.max(by, least - Math.min(...all))
+  return [...groups].reduce((s, [tempo, same]) => setClipTempo(s, same, tempo + step), song)
 }
 
 /**

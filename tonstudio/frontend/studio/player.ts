@@ -9,7 +9,8 @@ import type { FrozenSound } from "../engine/freeze"
 import type { Loop, Timeline } from "../engine/timeline"
 import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
-import type { Song } from "../types"
+import { tonstudioApi } from "../api"
+import type { Song, Soundfont } from "../types"
 import { playEnd } from "./facts"
 import { audioTime } from "./midi/clock"
 import { MidiOut } from "./midi/out"
@@ -338,13 +339,21 @@ function open(projectId: string): Session {
   return s
 }
 
+/**
+ * Klangbänke eines Projekts. Rechnet ein Export noch für das vorige Projekt, fragt er selbst nach: Stellte er die gemeinsame Liste
+ * zurück, wirkten Hochladen und Löschen im Klang-Dialog auf das falsche Projekt.
+ */
+async function banksOf(projectId: string): Promise<Soundfont[]> {
+  const shared = () => { const { projectId: now, banks } = useSounds.getState(); return now === projectId ? banks : null }
+  if (!shared() && useStudio.getState().projectId === projectId) await useSounds.getState().load(projectId)
+  return shared() ?? tonstudioApi.soundfonts(projectId)
+}
+
 /** Eigene Klangbänke brauchen ihre Prüfsumme aus der Liste des Projekts. Fehlt die Bank dort, meldet es das Laden. */
 export function bankLoader(projectId: string): LoadBank {
   return async (id) => {
     if (id === BUILTIN) return loadSoundfont(id)
-    const known = useSounds.getState()
-    if (known.projectId !== projectId || !known.banks) await known.load(projectId)
-    const bank = useSounds.getState().banks?.find((b) => b.id === id)
+    const bank = (await banksOf(projectId)).find((b) => b.id === id)
     return loadSoundfont(id, bank && { projectId, sha256: bank.sha256 })
   }
 }
