@@ -14,6 +14,7 @@ from pydantic import (
     BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
     model_validator)
 
+from .song_model_dynamics import Sidechain
 from .song_model_fx import Effects, Shares
 from .song_model_pad import Pad
 
@@ -162,12 +163,13 @@ class TrackGroup(BaseModel):
     pan: float = Field(default=0.0, ge=-1.0, le=1.0)
     effects: Effects = Field(default_factory=Effects)
     sends: Annotated[FastDict[str, float], Shares] = Field(default_factory=dict)
+    sidechain: Sidechain = Field(default_factory=Sidechain)
 
     @model_serializer(mode="wrap")
     def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         """In Grundstellung fehlen die Felder, siehe ``TempoPoint``."""
         out = handler(self)
-        for field in ("gain_db", "pan", "effects", "sends"):
+        for field in ("gain_db", "pan", "effects", "sends", "sidechain"):
             if not out.get(field):
                 out.pop(field, None)
         return out
@@ -188,6 +190,7 @@ class TrackBase(BaseModel):
     inserts: FastList[dict[str, Any]] = Field(default_factory=list, max_length=64)
     effects: Effects = Field(default_factory=Effects)
     sends: Annotated[FastDict[str, float], Shares] = Field(default_factory=dict)
+    sidechain: Sidechain = Field(default_factory=Sidechain)
     automation: FastList[dict[str, Any]] = Field(default_factory=list)
     group: Id | None = None            # ID aus ``groups``
 
@@ -196,7 +199,7 @@ class TrackBase(BaseModel):
         """Diese Felder fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen solchen
         Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
         out = handler(self)
-        for field in ("group", "frozen", "slots", "pads", "effects"):
+        for field in ("group", "frozen", "slots", "pads", "effects", "sidechain"):
             if not out.get(field):
                 out.pop(field, None)
         return out

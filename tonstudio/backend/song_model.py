@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     BaseModel, ConfigDict, Discriminator, Field, SerializerFunctionWrapHandler, Tag, model_serializer, model_validator)
 
+from .song_model_dynamics import Limiter
 from .song_model_fx import Returns
 from .song_model_loop import MAX_SLOTS, AudioLoop
 from .song_model_midi import (
@@ -113,6 +114,14 @@ class Master(BaseModel):
     model_config = ConfigDict(extra="ignore")
     gain_db: float = Field(default=0.0, ge=-60, le=24)
     loudness_lufs: float = Field(default=-14.0, ge=-40, le=0)
+    limiter: Limiter = Field(default_factory=Limiter)
+
+    @model_serializer(mode="wrap")
+    def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        out = handler(self)
+        if not out.get("limiter"):
+            out.pop("limiter", None)
+        return out
 
 
 def _items(value: Any, key: str) -> int:

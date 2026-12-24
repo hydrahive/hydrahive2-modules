@@ -1,4 +1,5 @@
 // Typen passend zu backend/song_model.py und song_model_midi.py (Format hydrahive.song v2) und backend/providers/_base.py.
+import type { Limiter, Sidechain } from "./edit/dynamicsModel"
 import type { Effects, Returns } from "./edit/effectModel"
 
 export interface SongSummary {
@@ -90,6 +91,8 @@ interface TrackBase {
   sends: Record<string, number>
   /** Kette vor dem Fader. Was in Grundstellung steht, fehlt. */
   effects?: Effects
+  /** Weicht einer anderen Spur aus. Fehlt in Grundstellung. */
+  sidechain?: Sidechain
   automation: Record<string, unknown>[]
   /** ID aus `Song.groups`. Ohne Gruppe fehlt das Feld. */
   group?: string
@@ -110,6 +113,7 @@ export interface TrackGroup {
   /** Wie an der Spur, wirkt auf die ganze Gruppe. Fehlt in Grundstellung. */
   effects?: Effects
   sends?: Record<string, number>
+  sidechain?: Sidechain
 }
 
 export interface AudioTrack extends TrackBase {
@@ -206,7 +210,8 @@ export interface Song {
   tracks: Track[]
   /** Ohne Gruppen fehlt das Feld. Gruppen ohne Spur gibt es nicht. */
   groups?: TrackGroup[]
-  master: { gain_db: number; loudness_lufs: number }
+  /** `loudness_lufs` ist ein Zielwert und ändert nichts am Klang. Ohne eingestellten Limiter fehlt das Feld. */
+  master: { gain_db: number; loudness_lufs: number; limiter?: Limiter }
   /** Einstellungen von Hall und Echo. Was in Grundstellung steht, fehlt. */
   returns?: Returns
   lyrics: { ref: unknown }
