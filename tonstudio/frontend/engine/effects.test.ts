@@ -61,6 +61,12 @@ describe("Hall und Echo", () => {
     const stufe = (a: number) => Math.sqrt(energie(l.slice(a * 44100, (a + 0.05) * 44100)))
     expect(20 * Math.log10(stufe(0) / stufe(0.95))).toBeCloseTo(57, -0.5)
   })
+  it("Raum: bei jeder Abtastrate derselbe, tiefe und mittlere Töne kommen gleich laut heraus", () => {
+    const wert = { length_s: 0.3, damping_hz: 6000 }, laut = (rate: number, hz: number) => room(wert, rate).map((d) => {
+      let x = 0, y = 0; d.forEach((v, i) => { x += v * Math.cos((2 * Math.PI * hz * i) / rate); y += v * Math.sin((2 * Math.PI * hz * i) / rate) }); return 20 * Math.log10(Math.hypot(x, y))
+    })
+    for (const hz of [110, 205, 440, 1000, 3000, 9000]) for (const rate of [44100, 96000]) laut(rate, hz).forEach((v, i) => expect(Math.abs(v - laut(48000, hz)[i]), `${hz} Hz bei ${rate}`).toBeLessThan(0.2))
+  })
   it("Abstand im Takt, zu lange werden halbiert; Ausklang bis −60 dB", () => {
     expect([echoSeconds("1/8", 0.5), echoSeconds("1/4d", 0.5), echoSeconds("1/8t", 0.6), echoSeconds("1/1", 60 / 5)]).toEqual([0.25, 0.75, expect.closeTo(0.2), 12])
     expect([echoTail(0, 0.5), echoTail(0.5, 1)]).toEqual([0.5, expect.closeTo(10.97, 1)])

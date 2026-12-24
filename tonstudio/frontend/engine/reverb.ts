@@ -9,14 +9,19 @@ type Values = AllReturns["reverb"]
 const REST_MS = 120
 /** Nach `length_s` ist der Hall um 60 dB leiser. */
 const FALL = Math.log(1000)
+/** Mit dieser Rate entsteht der Raum immer. Rauschen mit einem Wert je Abtastwert ergäbe sonst bei jeder Rate einen anderen: Ein
+ * Export mit 48 kHz klänge anders als die Wiedergabe mit 44,1. */
+const ROOM_RATE = 48_000
+/** So viele Nachbarn auf jeder Seite zählen beim Umrechnen */
+const REACH = 16
 
 /**
  * Raumantwort je Seite: abklingendes Rauschen, dumpfer durch `damping_hz`. Ohne Dämpfung hätte jede Seite Energie 1: Jede
  * Länge ist gleich laut, und die Dämpfung nimmt nur Höhen weg.
  */
 export function room({ length_s, damping_hz }: Pick<Values, "length_s" | "damping_hz">, sampleRate: number): Float32Array<ArrayBuffer>[] {
-  const length = Math.max(1, Math.round(length_s * sampleRate))
-  const soft = 1 - Math.exp((-2 * Math.PI * damping_hz) / sampleRate)
+  const length = Math.max(1, Math.round(length_s * ROOM_RATE))
+  const soft = 1 - Math.exp((-2 * Math.PI * damping_hz) / ROOM_RATE)
   return [1, 2].map((seed) => {
     const random = seededRandom(seed)
     const out = new Float32Array(length)
@@ -29,7 +34,22 @@ export function room({ length_s, damping_hz }: Pick<Values, "length_s" | "dampin
       energy += (noise * fall) ** 2
     }
     const scale = 1 / Math.sqrt(energy || 1)
-    return out.map((v) => v * scale)
+    return atRate(out.map((v) => v * scale), sampleRate)
+  })
+}
+
+/** Derselbe Raum mit einer anderen Rate, gleich laut nach der Faltung */
+function atRate(side: Float32Array<ArrayBuffer>, sampleRate: number): Float32Array<ArrayBuffer> {
+  if (sampleRate === ROOM_RATE) return side
+  const step = ROOM_RATE / sampleRate, band = Math.min(1, 1 / step), reach = REACH / band
+  return Float32Array.from({ length: Math.max(1, Math.round(side.length / step)) }, (_, i) => {
+    const at = i * step
+    let sum = 0
+    for (let k = Math.max(0, Math.ceil(at - reach)); k <= Math.min(side.length - 1, at + reach); k++) {
+      const x = Math.PI * band * (at - k)
+      sum += side[k] * (x === 0 ? 1 : Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * (at - k)) / reach))
+    }
+    return sum * band * step
   })
 }
 
