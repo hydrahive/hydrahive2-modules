@@ -56,6 +56,14 @@ def _ffmpeg(ton: bytes) -> dict[str, float]:
     return {"integrated": float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1]), "momentary": float(zeile[0]), "short": float(zeile[1])}
 
 
+def test_neustart_vergisst_alles_vorher(seite):  # noqa: F811
+    """1 kHz auf nur einem Kanal: 0,5 Spitze sind −9 LUFS, nach dem Neustart ein Hundertstel davon −49."""
+    o = seite(path="loudness").evaluate("run.neustart()")
+    print("\n", o)
+    assert o["vorher"]["integrated"] == pytest.approx(-9, abs=0.3) and o["erster"]["peak"] < 0.01
+    assert o["nachher"]["integrated"] == pytest.approx(-49, abs=0.3) and o["nachher"]["peak"] < 0.01
+
+
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg fehlt")
 @pytest.mark.parametrize("name", ["sinus", "tief", "rauschen", "wechselnd", "pausen", "links"])
 def test_lautheit_wie_ffmpeg(seite, monkeypatch, name):  # noqa: F811

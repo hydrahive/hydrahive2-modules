@@ -98,7 +98,8 @@ class Limiter extends Ending {
   }
 
   process([input], [out], { ceiling, release }) {
-    const top = 10 ** (ceiling[0] / 20)
+    // Einen Hauch darunter: Die Ausgabe rundet auf 32 Bit und läge sonst manchmal knapp darüber.
+    const top = 10 ** (ceiling[0] / 20) * (1 - 1e-7)
     const rise = 1 - Math.exp(-1000 / (release[0] * sampleRate))
     const { size, sound, factors } = this
     const [left, right = left] = input
@@ -136,8 +137,19 @@ class Loudness extends Ending {
   constructor({ processorOptions: { stages } }) {
     super()
     this.stages = stages
-    this.state = [0, 1].map(() => stages.map(() => [0, 0]))
     this.length = Math.round(sampleRate / 10)
+    this.start(0)
+    // Eine Zahl beginnt neu, alles andere beendet ihn.
+    this.port.onmessage = ({ data }) => {
+      if (typeof data === "number") this.start(data)
+      else this.alive = false
+    }
+  }
+
+  /** `run` kommt mit jeder Meldung zurück: So lassen sich alte erkennen, die noch unterwegs waren. */
+  start(run) {
+    this.run = run
+    this.state = [0, 1].map(() => this.stages.map(() => [0, 0]))
     this.clear()
   }
 
@@ -161,7 +173,7 @@ class Loudness extends Ending {
         this.power += v * v
       }
       if (++this.count === this.length) {
-        this.port.postMessage([this.power / this.length, this.peak])
+        this.port.postMessage([this.power / this.length, this.peak, this.run])
         this.clear()
       }
     }
