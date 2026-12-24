@@ -17,6 +17,10 @@ export const RED = "#ff4d4d"
 /** Unbeleuchtet. Das Gerät ist in jedem Farbschema schwarz. */
 export const DARK = "#2a2b30"
 
+/** Farbe, in der ein Pad gerade leuchtet: Was spielt, ist grün, was aufnimmt, rot. */
+export const shownColor = ({ color, glow, records }: { color: string | null; glow?: "waits" | "plays"; records?: boolean }): string | null =>
+  (glow === "plays" ? (records ? RED : GREEN) : color)
+
 /** Spur mit ihrer Stelle im Song, danach richtet sich ihre Farbe */
 export interface Lane {
   track: Track

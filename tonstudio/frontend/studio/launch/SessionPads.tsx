@@ -12,11 +12,11 @@ import { openSlot } from "../slots/slotActions"
 import { useStudio } from "../store"
 import { chooseTrack } from "../trackChoice"
 import { GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "../trackEdits"
-import { GREEN, litLevels, litPan, LEVELS, PADS, padState, PANS, RED, SIDE, spotOf, type Lane } from "./deviceModel"
+import { GREEN, litLevels, litPan, LEVELS, PADS, padState, PANS, RED, shownColor, SIDE, spotOf, type Lane } from "./deviceModel"
 import { useDevice, type MixFunction } from "./deviceStore"
 import { showLoop, useLoopSpot } from "./loopActions"
 import { strike } from "./lightShow"
-import { PadGrid, shownColor, type PadLook } from "./PadGrid"
+import { PadGrid, type PadLook } from "./PadGrid"
 
 const nothing = () => undefined
 const FULL: readonly (MixFunction | null)[] = ["volume", "pan"]

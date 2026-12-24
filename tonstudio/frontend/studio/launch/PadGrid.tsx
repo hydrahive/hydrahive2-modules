@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { useTranslation } from "react-i18next"
 import { useKeyLabels } from "../pads/useKeyLabels"
 import { useKeys } from "../record/keysModel"
-import { DARK, GREEN, RED, keyOfPad, PADS, rowOf, SIDE } from "./deviceModel"
+import { DARK, GREEN, RED, keyOfPad, PADS, rowOf, shownColor, SIDE } from "./deviceModel"
 import { lightUp } from "./lightShow"
 import { freeFocus, usePadKeys, type PadHands } from "./usePadKeys"
 
@@ -24,8 +24,6 @@ export interface PadLook {
 }
 
 const light = (color: string): string => `radial-gradient(circle at 50% 42%, color-mix(in srgb, ${color} 62%, white), ${color} 72%)`
-/** Farbe, in der das Pad gerade leuchtet */
-export const shownColor = ({ color, glow, records }: PadLook): string | null => (glow === "plays" ? (records ? RED : GREEN) : color)
 function paint(look: PadLook): CSSProperties {
   const { dim } = look
   const shown = shownColor(look)
@@ -102,8 +100,8 @@ export function PadGrid({ label, looks, notes = false, hit, lift, onEdit, onTouc
             className={`relative flex min-h-0 min-w-0 flex-col justify-between overflow-hidden rounded-[12%] p-[6%] text-left leading-none outline-none transition-[filter] active:brightness-125 focus-visible:ring-2 focus-visible:ring-white ${look.glow === "plays" ? "hh-pad-plays" : ""}`}
           >
             {look.glow === "waits" && <span aria-hidden className="hh-pad-waits absolute inset-0" style={{ background: light(look.records ? RED : GREEN) }} />}
-            {/* Lichteffekte: Farbe und Deckkraft setzt lightShow.ts. Pads mit heller Schrift leuchten schwächer, blinkende gar nicht. */}
-            <span aria-hidden data-light={look.glow === "waits" ? "none" : look.dim || shownColor(look) === null ? "weak" : "full"} className="pointer-events-none absolute inset-0 opacity-0" />
+            {/* Lichteffekte: Farbe und Deckkraft setzt lightShow.ts. Was blinkt oder pulsiert, bleibt frei davon. */}
+            <span aria-hidden data-light={look.glow ? "none" : look.dim || shownColor(look) === null ? "weak" : "full"} className="pointer-events-none absolute inset-0 opacity-0" />
             <span className="relative flex w-full items-start justify-between gap-0.5">
               <span lang={i18n.language} className="line-clamp-2 min-w-0 hyphens-auto break-words text-[clamp(8px,1.5cqmin,12px)] font-bold leading-[1.15]">{look.text}</span>
               {look.glow && <span aria-hidden className="text-[clamp(8px,1.4cqmin,11px)]">{look.glow === "waits" ? "…" : look.records ? "●" : "▶"}</span>}

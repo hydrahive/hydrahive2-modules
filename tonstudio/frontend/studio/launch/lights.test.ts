@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { seededRandom } from "../../core/random"
 import { TRACK_COLORS } from "../facts"
 import { DARK, GREEN, PADS, RED, rowOf } from "./deviceModel"
-import { addHit, DARKNESS, EFFECT_MS, EFFECTS, FLASH_MS, isOver, lightAt, lightColor, STRENGTH, type Field, type Hit, type Rgb } from "./lights"
+import { addHit, DARKNESS, EFFECT_MS, EFFECTS, FLASH_MS, isOver, lightAt, lightOn, luminance, rgbOf, STRENGTH, type Field, type Hit, type Rgb } from "./lights"
 
 const ROT: Rgb = [255, 0, 0], BLAU: Rgb = [0, 0, 255]
 const schlag = (effect: Hit["effect"], pad = 27, more: Partial<Hit> = {}): Hit => ({ effect, pad, color: ROT, time: 0, seed: 1, ...more })
@@ -93,25 +93,27 @@ describe("Sicherheit", () => {
 })
 
 describe("Lesbarkeit", () => {
-  const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb
   const ueber = (oben: Rgb, unten: Rgb, a: number) => oben.map((v, i) => v * a + unten[i] * (1 - a)) as unknown as Rgb
-  const leucht = (c: Rgb) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
-  const kontrast = (a: Rgb, b: Rgb) => { const [x, y] = [leucht(a), leucht(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  const kontrast = (a: Rgb, b: Rgb) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
   const FARBEN = [...TRACK_COLORS, GREEN, RED, "#3f7dff", "#b45cff", "#ffd23f"]
-  it("die Schrift behält auf jedem Pad bei vollem Licht genug Kontrast", () => {
-    let [dunkel, hellstes] = [99, 99]
-    for (const licht of [...FARBEN, null].map(lightColor)) {
-      dunkel = Math.min(dunkel, kontrast(rgb("#e3e7ee"), ueber(licht, rgb(DARK), STRENGTH.weak)))
-      for (const farbe of FARBEN) {
-        dunkel = Math.min(dunkel, kontrast(rgb("#eef2f8"), ueber(licht, ueber(rgb(farbe), rgb(DARK), 0.32), STRENGTH.weak)))
-        hellstes = Math.min(hellstes, kontrast(rgb("#0b0c0e"), ueber(licht, rgb(farbe), STRENGTH.full)))
+  const LICHTER = [...FARBEN, null].map(rgbOf)
+  const STUFEN = [0.1, 0.25, 0.5, 0.75, 1]
+  it("die Schrift behält auf jedem Pad mindestens 4,5 : 1, oder so viel wie ohne Licht", () => {
+    let [hell, dunkel] = [99, 99]
+    for (const licht of LICHTER) for (const stufe of STUFEN) {
+      const auf = (base: "full" | "weak", grund: Rgb) => ueber(lightOn(base, licht), grund, STRENGTH[base] * stufe)
+      for (const [schrift, grund] of [["#e3e7ee", rgbOf(DARK)], ...FARBEN.map((f) => ["#eef2f8", ueber(rgbOf(f), rgbOf(DARK), 0.32)])] as [string, Rgb][]) {
+        const mit = kontrast(rgbOf(schrift), auf("weak", grund))
+        expect(mit).toBeGreaterThanOrEqual(Math.min(4.5, kontrast(rgbOf(schrift), grund)) - 0.01)
+        hell = Math.min(hell, mit)
       }
+      for (const farbe of FARBEN) dunkel = Math.min(dunkel, kontrast(rgbOf("#0b0c0e"), auf("full", rgbOf(farbe))))
     }
-    console.log("Kontrast helle Schrift", dunkel.toFixed(2), "dunkle Schrift", hellstes.toFixed(2))
-    expect(dunkel).toBeGreaterThan(4)
-    expect(hellstes).toBeGreaterThan(4.5)
+    console.log("Kontrast helle Schrift", hell.toFixed(2), "dunkle Schrift", dunkel.toFixed(2))
+    expect(dunkel).toBeGreaterThan(4.5)
   })
-  it("das Licht ist auch auf einem Pad derselben Farbe zu sehen", () => {
-    for (const farbe of FARBEN) expect(kontrast(ueber(lightColor(farbe), rgb(farbe), STRENGTH.full), rgb(farbe)), farbe).toBeGreaterThan(1.1)
+  it("das Licht ist auf dunklen Pads deutlich zu sehen, auf hellen auch in derselben Farbe", () => {
+    for (const licht of LICHTER) expect(kontrast(ueber(lightOn("weak", licht), rgbOf(DARK), STRENGTH.weak), rgbOf(DARK))).toBeGreaterThan(1.8)
+    for (const farbe of FARBEN) expect(kontrast(ueber(lightOn("full", rgbOf(farbe)), rgbOf(farbe), STRENGTH.full), rgbOf(farbe)), farbe).toBeGreaterThan(1.1)
   })
 })

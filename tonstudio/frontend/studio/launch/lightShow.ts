@@ -6,7 +6,7 @@ import { useLive } from "../live"
 import { recall, remember } from "../memory"
 import { usePlayer } from "../player"
 import { GREEN } from "./deviceModel"
-import { addHit, DARKNESS, EFFECTS, isOver, lightAt, lightColor, STRENGTH, type Effect, type Field, type Hit } from "./lights"
+import { addHit, DARKNESS, EFFECTS, isOver, lightAt, lightOn, rgbOf, STRENGTH, type Base, type Effect, type Field, type Hit } from "./lights"
 
 export type LightChoice = Effect | "off"
 export const LIGHT_CHOICES: readonly LightChoice[] = ["off", ...EFFECTS]
@@ -45,15 +45,16 @@ function draw(): void {
       return
     }
     lit.add(pad)
-    spot.style.backgroundColor = `rgb(${light.color.map(Math.round).join(" ")})`
-    spot.style.opacity = (light.level * STRENGTH[spot.dataset.light as keyof typeof STRENGTH]).toFixed(3)
+    const base = spot.dataset.light as Base
+    spot.style.backgroundColor = `rgb(${lightOn(base, light.color).map(Math.round).join(" ")})`
+    spot.style.opacity = (light.level * STRENGTH[base]).toFixed(3)
   })
   frame = spots.length > 0 && !isOver(field, now) ? requestAnimationFrame(draw) : 0
 }
 
 function add(effect: Hit["effect"], pad: number, color: string | null): void {
   if (spots.length === 0 || isCalm()) return
-  field = addHit(field, { effect, pad, color: lightColor(color), time: performance.now(), seed: ++count })
+  field = addHit(field, { effect, pad, color: rgbOf(color), time: performance.now(), seed: ++count })
   if (frame === 0) frame = requestAnimationFrame(draw)
 }
 

@@ -101,11 +101,28 @@ export function lightAt(flashes: readonly Flash[], time: number): { level: numbe
 export const isOver = (field: Field, time: number): boolean => field.every((flashes) => flashes.every((f) => time >= f.start + FLASH_MS))
 
 const WHITE: Rgb = [255, 255, 255]
-/** Lichtfarbe zu einer Padfarbe („#rrggbb“, `null`: aus). Aufgehellt, sonst sähe man blaues Licht auf blauen Pads nicht. */
-export function lightColor(hex: string | null): Rgb {
-  const found = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? "")
-  return found ? mixed([parseInt(found[1], 16), parseInt(found[2], 16), parseInt(found[3], 16)], WHITE) : WHITE
+/** Helligkeit einer Farbe für das Auge, 0 bis 1 (WCAG) */
+export function luminance(color: Rgb): number {
+  const [r, g, b] = color.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+/** Heller darf Licht hinter heller Schrift nicht sein, sonst fiele ihr Kontrast unter 4,5. */
+const BEHIND_TEXT = 0.13
+
+/** `full`: helles Pad mit dunkler Schrift. `weak`: dunkles mit heller. `none`: blinkt oder pulsiert schon selbst. */
+export type Base = "full" | "weak" | "none"
+/** Größte Deckkraft des Lichts */
+export const STRENGTH: Record<Base, number> = { full: 0.7, weak: 0.85, none: 0 }
+
+/** Lichtfarbe auf einem Pad. Auf hellen wird sie aufgehellt, sonst sähe man blaues Licht auf Blau nicht, auf dunklen gedämpft. */
+export function lightOn(base: Base, color: Rgb): Rgb {
+  if (base !== "weak") return mixed(color, WHITE)
+  const share = Math.min(1, (BEHIND_TEXT / luminance(color)) ** (1 / 2.4))
+  return [color[0] * share, color[1] * share, color[2] * share]
 }
 
-/** Größte Deckkraft des Lichts. Pads mit heller Schrift bekommen weniger, damit sie lesbar bleibt. Blinkende bekommen keines. */
-export const STRENGTH = { full: 0.7, weak: 0.18, none: 0 } as const
+/** Farbe eines Pads („#rrggbb“) als Licht, `null` (unbeleuchtet): weiß */
+export function rgbOf(hex: string | null): Rgb {
+  const found = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? "")
+  return found ? [parseInt(found[1], 16), parseInt(found[2], 16), parseInt(found[3], 16)] : WHITE
+}

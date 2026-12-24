@@ -12,6 +12,8 @@ const h = vi.hoisted(() => {
 vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
 
+vi.mock("../live", async () => ({ useLive: (await import("zustand")).create(() => ({ tracks: {} })) }))
+
 import { useLive } from "../live"
 import { usePlayer } from "../player"
 import { chooseEffect, lightUp, pulseWith, strike, useLights } from "./lightShow"
