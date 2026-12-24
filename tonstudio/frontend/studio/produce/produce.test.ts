@@ -52,3 +52,14 @@ describe("Auftrag", () => {
     expect(buildPrompt(s, 0, wunsch({ style: null, extra: "with bagpipes", faith: "free" }))).toMatch(/inspiration.*with bagpipes/)
   })
 })
+
+it("Vorlage: Ein stummer Auslöser geht lautlos mit, zählt aber nicht als Spur; der Limiter bleibt draußen", () => {
+  const kette = { on: true, source: "k", pitch: 36, amount_db: 12, attack_ms: 5, release_ms: 200 }
+  const mit = (on: boolean) => {
+    const s = lied(spur("a", { sidechain: { ...kette, on } }), spur("k", { mute: true }), spur("x", { mute: true }))
+    return templateOf({ ...s, master: { gain_db: 3, loudness_lufs: -14, limiter: { on: true, ceiling_db: -1, release_ms: 100 } } }, null)
+  }
+  const an = mit(true); expect(an.song.tracks.map((t) => [t.id, t.mute])).toEqual([["a", false], ["k", true]])
+  expect([an.tracks, an.song.master.gain_db, an.song.master.limiter]).toEqual([1, 0, undefined])
+  expect(mit(false).song.tracks.map((t) => t.id)).toEqual(["a"])
+})
