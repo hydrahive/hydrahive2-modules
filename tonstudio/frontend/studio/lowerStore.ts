@@ -5,7 +5,7 @@ import { recall, remember } from "./memory"
 export const LOWER_TABS = ["piano", "beat", "launch", "list", "score", "mixer", "automation", "produce"] as const
 export type LowerTab = (typeof LOWER_TABS)[number]
 /** Editoren für einen Block */
-export const EDITORS: readonly LowerTab[] = ["piano", "beat"]
+export const EDITORS: readonly LowerTab[] = ["piano", "beat", "list"]
 /** Diese lassen sich groß zeigen. */
 export const CAN_BE_BIG: readonly LowerTab[] = [...EDITORS, "launch", "mixer", "automation"]
 
