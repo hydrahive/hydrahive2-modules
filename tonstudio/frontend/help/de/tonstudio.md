@@ -170,6 +170,20 @@ früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Min
   einfügen. Eingefügt wird an der Abspielstelle, auch in einem anderen Song.
 - Der Stift (**Malen**, Taste B) malt leere Blöcke. Ein Doppelklick auf eine freie Stelle legt einen leeren Takt an.
 
+### Audio-Clips
+Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die Datei selbst bleibt immer unverändert.
+- **Verschieben:** Ziehen, auch auf eine andere Audiospur. Mit Strg entsteht eine Kopie, mit Alt rastet nichts ein, Esc bricht ab.
+- **Kürzen:** Am linken oder rechten Rand ziehen. Du kannst den Clip jederzeit wieder aufziehen, höchstens bis zum Ende der Datei.
+- **Blenden:** Zieh die kleinen Griffe oben an den Ecken nach innen. Die schräge Linie zeigt, wie lange der Clip ein- oder ausblendet.
+- **Teilen, kleben, verdoppeln, löschen:** mit denselben Tasten wie bei Blöcken (S, G, D, Entf). Kleben geht, wenn zwei Teile
+  nahtlos aus derselben Datei stammen.
+- **Überblenden:** Schieb zwei Clips einer Spur übereinander und wähle im Rechtsklick-Menü **Clips überblenden**.
+- Das Menü kürzt und blendet auch bis zum Abspielstrich und macht den Clip in Schritten von 1 dB lauter oder leiser.
+- Im **Inspektor** stehen Anfang, Länge, Lautstärke und Blenden als Zahlen. Bei mehreren Clips gilt eine Eingabe für alle.
+- Steht im Clip „Wellenform lädt …“, klick einmal irgendwo ins Studio: Vorher gibt der Browser den Ton nicht frei. Bei „Datei
+  fehlt“ liegt die Datei nicht mehr im Projekt.
+- Kopierte Clips lassen sich nur im selben Projekt einfügen.
+
 ### Songablauf
 - Die Reihe **Songablauf** zeigt die Abschnitte der Reihe nach. **+ Abschnitt** legt einen an der Abspielstelle an, oder aus
   dem Loop-Bereich, wenn du einen gezogen hast.
@@ -451,7 +465,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 ### Was noch nicht geht
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
 Beim Exportieren entsteht eine Datei mit dem fertigen Mix, einzelne Spuren gehen noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
-entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
+entstehen beim Produzieren und als Loop-Spur auf dem Launchpad. Das Tempo eines Clips lässt sich noch nicht anpassen.
 
 ## Die Bibliothek
 
@@ -532,4 +546,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.18.0, 24.12.2026*
+*Stand: Tonstudio 0.19.0, 24.12.2026*
