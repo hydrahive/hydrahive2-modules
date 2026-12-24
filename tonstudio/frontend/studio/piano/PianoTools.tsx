@@ -12,6 +12,7 @@ import { useNoteSelection } from "./noteSelection"
 import type { PianoController } from "./pianoController"
 import { QuantizePanel } from "./QuantizePanel"
 import type { Roll } from "./roll"
+import { LogicalWindow } from "../logical/LogicalWindow"
 import { SlotWindow } from "../slots/SlotWindow"
 import { ROLL_TOOLS, type RollToolName } from "./rollTool"
 import { openWindow, useToolWindow, type ToolWindowName } from "./toolWindows"
@@ -55,6 +56,8 @@ export function PianoTools({ controller, roll }: { controller: PianoController; 
       </div>
       <ToolWindow label={t("quantize")} hint={t("quantize_hint")} icon={<Magnet size={13} aria-hidden />} named title={<NoteScope roll={roll} />} width={640} {...window("quantize")}><QuantizePanel roll={roll} /></ToolWindow>
       <TransformMenu roll={roll} />
+      {/* Gehört zur Liste. Offen kommt es mit, damit die Treffer auch hier zu sehen sind. */}
+      {open === "logical" && <LogicalWindow roll={roll} />}
       <div className="mr-2 flex gap-0.5">
         <ToolWindow label={t("harmony")} hint={t("harmony_hint")} icon={<Piano size={13} aria-hidden />} title={<NoteScope roll={roll} />} width={640} {...window("harmony")}><HarmonyPanel roll={roll} /></ToolWindow>
         <ToolWindow label={t("arpeggio")} hint={t("arp_hint")} icon={<TrendingUp size={13} aria-hidden />} title={<NoteScope roll={roll} />} width={330} {...window("arpeggio")}><ArpeggioPanel roll={roll} /></ToolWindow>

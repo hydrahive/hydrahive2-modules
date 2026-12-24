@@ -324,6 +324,31 @@ Der Reiter **Liste** zeigt alle Noten und Regler des gewählten Blocks als Tabel
 - Gewählte Noten sind auch in der Pianorolle gewählt und umgekehrt.
 - Beim Abspielen ist die laufende Zeile grün markiert. **Mitlaufen** hält sie im Bild.
 
+### Logical: Regeln „wenn … dann …“
+Der Knopf **Logical** im Reiter **Liste** öffnet ein Fenster, in dem eine Regel viele Ereignisse auf einmal ändert. Links baust du die
+Regel, rechts siehst du sofort, was sie täte. Am Song ändert sich erst etwas, wenn du **Anwenden** drückst.
+
+- **Regel:** Oben wählst du eine von 13 mitgelieferten, eine eigene oder **Neue Regel**. Auch mitgelieferte lassen sich vor dem Anwenden ändern.
+- **Wenn:** Jede Bedingung kann zutreffen (**ist**) oder nicht zutreffen (**ist nicht**). Mehrere Bedingungen stehen in einer Gruppe und gelten
+  zusammen (UND) oder wahlweise (ODER). Mehrere Gruppen verknüpfst du genauso.
+- **Dann:** Die Handlungen laufen von oben nach unten. Nach **Verdoppeln** gelten die folgenden nur noch den Kopien.
+- **Zufällig** würfelt mit einer **Startzahl**: Dieselbe Zahl ergibt immer dasselbe, eine andere etwas Neues.
+- **Gilt für:** die Auswahl, diesen Block oder alle Blöcke der Spur. Benutzen andere Blöcke dieselben Noten, steht das gelb dabei.
+- **Vorschau:** Dort stehen die Zahl der Treffer und die ersten Änderungen als „vorher → nachher“. Treffer sind in der Liste und in der Pianorolle
+  gelb markiert. Das Fenster bleibt offen, wenn du zwischen beiden wechselst.
+- **Anwenden** ist ein Schritt für **Rückgängig** und heißt wie die Regel. Danach sind die Treffer ausgewählt.
+- **Eigene Regeln** gehören zum Projekt, alle Mitglieder sehen sie. **Neu speichern** legt eine an, **Überschreiben** ersetzt ihren Inhalt,
+  **Umbenennen** ändert nur den Namen. Vor dem Löschen kommt eine Rückfrage. Hat jemand die Regeln inzwischen geändert, wird nichts
+  überschrieben: Du bekommst eine Meldung und den neuen Stand.
+
+**Beispiel: leise Noten lauter machen, aber nicht auf Schlag 1**
+1. Klick einen Block an, öffne den Reiter **Liste** und drück **Logical**. Wähl **Neue Regel**. Die Bedingung **ist**, **Art**, **Note** steht schon da.
+2. Drück **Bedingung**. In der neuen Zeile steht **Wert im Bereich**, **Wert / Anschlag**, bis 64. Schreib bei **bis** eine 70.
+3. Drück noch einmal **Bedingung**, wähl **Auf Schlag** mit Schlag 1 und stell vorn **ist nicht** ein.
+4. Stell unter **Dann** die Handlung auf **Dazuzählen** und schreib in das Zahlenfeld 20.
+5. Prüf rechts die Vorschau und drück **Anwenden**. Gefällt es dir nicht, nimmt Strg+Z alles in einem Schritt zurück.
+6. Schreib bei **Name** zum Beispiel „Leises anheben“ und drück **Neu speichern**. Ab jetzt steht die Regel oben unter **Eigene Regeln**.
+
 ### Beatcomputer: Schlagzeug Schritt für Schritt
 - Jede Zeile ist ein Klang, jedes Feld ein Schritt. Ein Klick setzt oder leert ein Feld, Ziehen malt mehrere. Läuft der
   Song, hörst du die Änderung sofort.

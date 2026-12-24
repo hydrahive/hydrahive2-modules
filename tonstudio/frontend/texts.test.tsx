@@ -15,6 +15,10 @@ import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { EVENT_KINDS } from "./edit/eventFields"
 import { COLUMNS } from "./studio/list/listText"
+import { ACTION_FIELDS, ACTION_NAMES, CHORD_ROLES, EDGES, MATCHES, TEST_NAMES } from "./edit/logicalRule"
+import { PRESET_IDS } from "./edit/logicalPresets"
+import { SCOPES } from "./studio/logical/logicalStore"
+import { ACTION_FORM, TEST_FORM } from "./studio/logical/ruleForm"
 import { CURVE_TOOLS } from "./studio/automation/automationStore"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
@@ -38,7 +42,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/list/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/list/", "studio/logical/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -129,6 +133,15 @@ const VORLAGEN: Record<string, string[]> = {
   "launch_light_${x}": ["off", ...EFFECTS],
   "scale_kind_${k}": [...SCALE_KINDS],
   "list_col_${c}": [...COLUMNS],
+  "list_col_${p.column}": [...COLUMNS],
+  "logical_test_${name}": TEST_NAMES,
+  "logical_do_${name}": ACTION_NAMES,
+  "logical_slot_${slot.name}": [...new Set(Object.values({ ...TEST_FORM, ...ACTION_FORM }).flatMap((slots) => slots.map((x) => x.name)))],
+  "logical_pick_${x}": [...EVENT_KINDS, ...ACTION_FIELDS, ...CHORD_ROLES, ...EDGES],
+  "logical_match_${m}": [...MATCHES],
+  "logical_scope_${s}": [...SCOPES],
+  "logical_how_${c.how}": ["deleted", "added"],
+  "logical_preset_${id}": [...PRESET_IDS],
   "list_kind_${kind}": [...EVENT_KINDS],
   "list_kinds_${kind}": [...EVENT_KINDS],
   "lane_name_cc${n}": NAMED_LANES.flatMap((id) => (id.startsWith("cc") ? [id.slice(2)] : [])),

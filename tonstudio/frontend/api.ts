@@ -1,5 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
+import type { Rule } from "./edit/logicalRule"
 import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, MusicModel, MusicRequest, PackageOrder, ProduceJob, ProduceOrder, RecordingOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
 
 const BASE = "/modules/tonstudio"
@@ -40,6 +41,11 @@ export const tonstudioApi = {
     api.post<{ ok: boolean }>(`${P(pid)}/library/label`, { source_rel, name }),
   deleteClip: (pid: string, source_rel: string): Promise<{ ok: boolean }> =>
     api.post<{ ok: boolean }>(`${P(pid)}/library/delete`, { source_rel }),
+
+  /** Eigene Regeln des Logical-Editors, ohne gespeicherte ist `version` 0. Hat sie jemand anders geändert, antwortet der Server mit 409. */
+  getRules: (pid: string): Promise<{ version: number; rules: Rule[] }> => api.get<{ version: number; rules: Rule[] }>(`${P(pid)}/rules`),
+  putRules: (pid: string, expected_version: number, rules: Rule[]): Promise<{ version: number; rules: Rule[] }> =>
+    api.put<{ version: number; rules: Rule[] }>(`${P(pid)}/rules`, { expected_version, rules }),
 
   scores: (pid: string): Promise<ScoreFile[]> => api.get<ScoreFile[]>(`${P(pid)}/scores`),
   uploadScore: (pid: string, file: File): Promise<ScoreFile> => {

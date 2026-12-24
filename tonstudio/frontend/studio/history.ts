@@ -68,3 +68,6 @@ export function keepSame<T>(old: T, fresh: T): T {
   }
   return same ? old : fresh
 }
+
+/** Beginn der Bezeichnung, wenn eine Regel den Schritt gemacht hat. Danach folgt ihr Name, wie er ist. */
+export const RULE_STEP = "logical:"

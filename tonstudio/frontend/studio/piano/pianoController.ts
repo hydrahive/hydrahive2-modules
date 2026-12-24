@@ -8,6 +8,7 @@ import { clampView, contentWidth, fitView, followView, tickToX, xToTick, zoomAt,
 import { drawRoll, KEYS_WIDTH, RULER } from "./drawRoll"
 import type { GhostLayer } from "./harmony/ghosts"
 import { NO_HARMONY, type Harmony } from "./harmony/harmonyStore"
+import { useRuleMarks } from "../logical/logicalStore"
 import { chosenNotes, clearNotes, useNoteSelection } from "./noteSelection"
 import { noteOrder, PITCHES, type Roll } from "./roll"
 import { RollTool, type RollHost, type RollToolName } from "./rollTool"
@@ -302,7 +303,7 @@ export class PianoController implements RollHost {
     const { el, roll, colors, view, row, top, height } = this
     if (!el || !roll || !colors || view.width < 1 || height < 1) return
     const ctx = surface(el.canvas, KEYS_WIDTH + view.width, RULER + height)
-    if (ctx) drawRoll(ctx, { roll, view, row, top, height, colors, chosen: chosenNotes(), area: this.tool.area, draft: this.tool.draft, preview: this.tool.preview, cut: this.tool.cut, hover: this.hoverPitch, scale: this.harmony.shown, ghosts: this.ghosts, write: this.write })
+    if (ctx) drawRoll(ctx, { roll, view, row, top, height, colors, chosen: chosenNotes(), marks: useRuleMarks.getState().marks, area: this.tool.area, draft: this.tool.draft, preview: this.tool.preview, cut: this.tool.cut, hover: this.hoverPitch, scale: this.harmony.shown, ghosts: this.ghosts, write: this.write })
     const inner = (bar: HTMLElement) => (bar.firstElementChild as HTMLElement).style
     const [wide, tall] = [`${contentWidth(view, roll.end)}px`, `${PITCHES * row + RULER}px`]
     if (inner(el.across).width !== wide) inner(el.across).width = wide

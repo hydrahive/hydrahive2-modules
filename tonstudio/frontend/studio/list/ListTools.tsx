@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { EVENT_KINDS, type EventKind } from "../../edit/eventFields"
 import { controllersIn, isFiltering, NO_FILTER, type KindFilter } from "../../edit/eventFilter"
+import { LogicalWindow } from "../logical/LogicalWindow"
 import type { Roll } from "../piano/roll"
 import { PICK } from "../piano/ToolWindow"
 import { addHere, chosenEvents, setFilter, useEventList } from "./listStore"
@@ -53,6 +54,7 @@ export function ListTools({ roll, shown, all, chosen, look }: { roll: Roll; show
           onClick={() => { if (addHere(roll)) requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-event-list] [role=grid]")?.focus({ preventScroll: true })) }}
         ><ListPlus size={13} aria-hidden /></CockpitButton>
       </div>
+      <LogicalWindow roll={roll} />
     </div>
   )
 }

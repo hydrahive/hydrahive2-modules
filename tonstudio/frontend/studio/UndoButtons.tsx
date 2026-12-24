@@ -2,6 +2,7 @@ import { Redo2, Undo2 } from "lucide-react"
 import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
+import { RULE_STEP } from "./history"
 import { useStudio } from "./store"
 
 /** Textfelder haben ihr eigenes Rückgängig, ein offener Dialog verdeckt den Song. */
@@ -31,7 +32,7 @@ export function UndoButtons() {
     return () => document.removeEventListener("keydown", onKey)
   }, [undo, redo])
 
-  const named = (name: string, label?: string) => (label ? `${name}: ${t(`step_${label}`)}` : name)
+  const named = (name: string, label?: string) => (label ? `${name}: ${label.startsWith(RULE_STEP) ? label.slice(RULE_STEP.length) : t(`step_${label}`)}` : name)
   const undoName = named(t("undo"), undoStep)
   const redoName = named(t("redo"), redoStep)
   return (

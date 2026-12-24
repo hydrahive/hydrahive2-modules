@@ -14,7 +14,7 @@ import { useListLamp } from "./useListLamp"
 const SPARE = 8
 
 /** Tabelle der Ereignisse. Im Dokument stehen nur die sichtbaren Zeilen. */
-export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: readonly SongEvent[]; chosen: EventChoice; look: ListLook }) {
+export function EventGrid({ roll, list, chosen, marks, look }: { roll: Roll; list: readonly SongEvent[]; chosen: EventChoice; marks: EventChoice | null; look: ListLook }) {
   const { t } = useTranslation("tonstudio")
   const id = roll.part.pattern_id
   const box = useRef<HTMLDivElement>(null), lamp = useRef<HTMLDivElement>(null)
@@ -135,7 +135,7 @@ export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: read
   const from = Math.max(0, first - SPARE), rows = useMemo(() => list.slice(from, first + fits + SPARE), [list, from, first, fits])
   // Der Cursor bleibt im Dokument, auch wenn er aus dem Bild gerollt ist: Sonst verlöre das offene Feld seinen Text.
   const away = editing && (spot.row < from || spot.row >= from + rows.length)
-  const row = (x: SongEvent, i: number) => <ListRow key={i} x={x} row={i} chosen={chosen.has(x)} col={i === spot.row ? spot.col : -1} editing={editing && i === spot.row} look={look} onLeave={onLeave} />
+  const row = (x: SongEvent, i: number) => <ListRow key={i} x={x} row={i} chosen={chosen.has(x)} marked={marks?.has(x) ?? false} col={i === spot.row ? spot.col : -1} editing={editing && i === spot.row} look={look} onLeave={onLeave} />
   return (
     <div
       ref={box} role="grid" tabIndex={0} aria-label={t("list_grid", { name: roll.pattern.name || t("piano_unnamed") })} aria-rowcount={list.length + 1} aria-colcount={COLUMNS.length} aria-multiselectable
