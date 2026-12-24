@@ -13,11 +13,11 @@ export class ClipTracks {
   private readonly strips = new Map<string, Strip>()
   private readonly made = new Map<string, FrozenSound>()
   private readonly ctx: BaseAudioContext
-  private readonly output: (group?: string) => AudioNode
-  private readonly send: (name: SendName) => AudioNode
+  private readonly output: (group: string | undefined, trackId: string) => AudioNode
+  private readonly send: (name: SendName, trackId: string) => AudioNode
 
   /** `output`: wohin eine Spur dieser Gruppe geht, `send`: Eingang von Hall oder Echo */
-  constructor(ctx: BaseAudioContext, output: (group?: string) => AudioNode, send: (name: SendName) => AudioNode) {
+  constructor(ctx: BaseAudioContext, output: (group: string | undefined, trackId: string) => AudioNode, send: (name: SendName, trackId: string) => AudioNode) {
     this.ctx = ctx
     this.output = output
     this.send = send
@@ -37,12 +37,12 @@ export class ClipTracks {
     return tracks.map((t) => {
       const settings = { gainDb: t.gain_db, pan: t.pan, audible: audible.has(t.id), effects: t.effects }
       const old = this.strips.get(t.id)
-      const target = this.output(t.group)
+      const target = this.output(t.group, t.id)
       const strip = old ?? new Strip(this.ctx, target, settings)
       this.strips.set(t.id, strip)
       old?.set(settings)
       old?.route(target)
-      strip.send(t.sends, this.send, !old, song.groups?.find((g) => g.id === t.group)?.gain_db ?? 0)
+      strip.send(t.sends, (name) => this.send(name, t.id), !old, song.groups?.find((g) => g.id === t.group)?.gain_db ?? 0)
       const { lane } = t
       const loops = lane?.spans.flatMap((s) => (s.loop ? [s.loop] : [])) ?? []
       const inputs = [t.clips, lane, ...(lane ? [song.tempo_map, song.signature_map] : []), ...[...t.clips, ...loops].map((c) => buffer(c.source_rel))]

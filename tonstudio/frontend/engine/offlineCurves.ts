@@ -12,9 +12,11 @@ const FIRST_S = 1
 /** Der Render hält erst am nächsten Block an, bis dahin muss alles geplant sein. */
 const SPARE_S = 0.1
 
-/** Vor `startRendering` aufrufen. `from`: Songstelle in Sekunden am Anfang des Renders, `length`: seine Dauer */
-export function planCurves(ctx: OfflineAudioContext, song: Song, stripOf: (owner: AutomationOwner) => Strip | null, from: number, length: number): void {
-  const lanes = curvedControls(song, stripOf).map((curved) => new CurveLane(curved))
+export type StripOf = (owner: AutomationOwner) => Strip | null
+
+/** Vor `startRendering` genau einmal aufrufen, sonst träfen sich die Halte. Mehrere `stripOf`: Jede Kurve wirkt auf alle Züge, die sie finden. `from`: Songstelle in Sekunden am Anfang des Renders, `length`: seine Dauer */
+export function planCurves(ctx: OfflineAudioContext, song: Song, stripOf: StripOf | readonly StripOf[], from: number, length: number): void {
+  const lanes = [stripOf].flat().flatMap((find) => curvedControls(song, find)).map((curved) => new CurveLane(curved))
   if (lanes.length === 0) return
   const clock = tempoClock(song.tempo_map)
   const locate: Locate = (time) => ({ tick: clock.toTicks(from + time), timeOf: (tick) => clock.toSeconds(tick) - from, until: Infinity })
