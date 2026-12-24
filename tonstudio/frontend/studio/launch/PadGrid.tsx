@@ -101,7 +101,7 @@ export function PadGrid({ label, looks, notes = false, hit, lift, onEdit, onTouc
           >
             {look.glow === "waits" && <span aria-hidden className="hh-pad-waits absolute inset-0" style={{ background: light(look.records ? RED : GREEN) }} />}
             {/* Lichteffekte: Farbe und Deckkraft setzt lightShow.ts. Was blinkt oder pulsiert, bleibt frei davon. */}
-            <span aria-hidden data-light={look.glow ? "none" : look.dim || shownColor(look) === null ? "weak" : "full"} className="pointer-events-none absolute inset-0 opacity-0" />
+            <span aria-hidden data-light={look.glow ? "none" : look.dim || shownColor(look) === null ? "weak" : "full"} className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0" />
             <span className="relative flex w-full items-start justify-between gap-0.5">
               <span lang={i18n.language} className="line-clamp-2 min-w-0 hyphens-auto break-words text-[clamp(8px,1.5cqmin,12px)] font-bold leading-[1.15]">{look.text}</span>
               {look.glow && <span aria-hidden className="text-[clamp(8px,1.4cqmin,11px)]">{look.glow === "waits" ? "…" : look.records ? "●" : "▶"}</span>}

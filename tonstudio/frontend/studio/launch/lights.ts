@@ -33,7 +33,9 @@ export type Field = readonly (readonly Flash[])[]
 export const DARKNESS: Field = PADS.map(() => [])
 
 /** Heller werden, hell bleiben, dunkler werden */
-const [RISE, HOLD, FALL] = [60, 90, 250]
+const [RISE, HOLD, FALL] = [60, 40, 180]
+/** So lange braucht das Licht von einem Pad zum nächsten. Kürzer, und die Welle wäre ein Fleck statt eines Rings. */
+const STEP = 70
 export const FLASH_MS = RISE + HOLD + FALL
 /** Länger dauert kein Anschlag. */
 export const EFFECT_MS = 1000
@@ -60,12 +62,12 @@ function reach({ effect, pad, seed }: Hit): (target: number) => { delay: number;
     const [down, across] = [rowOf(target) - row, Math.abs(columnOf(target) - column)]
     if (effect === "wave") {
       const far = Math.hypot(down, across)
-      return { delay: far * 55, peak: fading(far) }
+      return { delay: far * STEP, peak: fading(far) }
     }
-    if (effect === "cross") return down === 0 || across === 0 ? { delay: (Math.abs(down) + across) * 55, peak: fading(Math.abs(down) + across) } : null
+    if (effect === "cross") return down === 0 || across === 0 ? { delay: (Math.abs(down) + across) * STEP, peak: fading(Math.abs(down) + across) } : null
     // Unter dem Pad fällt der Tropfen weiter, daneben fallen schwächere von ganz oben: Auch unten gespielt sieht man Regen.
-    if (across === 0) return down < 0 ? null : { delay: down * 55, peak: fading(down) }
-    return across > 2 ? null : { delay: across * 90 + rowOf(target) * 55, peak: 0.85 - across * 0.15 }
+    if (across === 0) return down < 0 ? null : { delay: down * STEP, peak: fading(down) }
+    return across > 2 ? null : { delay: across * 90 + rowOf(target) * STEP, peak: 0.85 - across * 0.15 }
   }
 }
 
@@ -112,14 +114,17 @@ const BEHIND_TEXT = 0.13
 /** `full`: helles Pad mit dunkler Schrift. `weak`: dunkles mit heller. `none`: blinkt oder pulsiert schon selbst. */
 export type Base = "full" | "weak" | "none"
 /** Größte Deckkraft des Lichts */
-export const STRENGTH: Record<Base, number> = { full: 0.7, weak: 0.85, none: 0 }
+export const STRENGTH: Record<Base, number> = { full: 0.95, weak: 0.85, none: 0 }
 
-/** Lichtfarbe auf einem Pad. Auf hellen wird sie aufgehellt, sonst sähe man blaues Licht auf Blau nicht, auf dunklen gedämpft. */
+/** Lichtfarbe auf einem Pad. Helle leuchten fast weiß auf, sonst sähe man gelbes Licht auf Gelb nicht, auf dunklen ist es gedämpft. */
 export function lightOn(base: Base, color: Rgb): Rgb {
-  if (base !== "weak") return mixed(color, WHITE)
+  if (base !== "weak") return mixed(mixed(mixed(color, WHITE), WHITE), WHITE)
   const share = Math.min(1, (BEHIND_TEXT / luminance(color)) ** (1 / 2.4))
   return [color[0] * share, color[1] * share, color[2] * share]
 }
+
+/** Farbe des Lichtrands. Er liegt neben der Schrift und darf darum auch auf dunklen Pads hell sein. */
+export const rimOn = (color: Rgb): Rgb => mixed(color, WHITE)
 
 /** Farbe eines Pads („#rrggbb“) als Licht, `null` (unbeleuchtet): weiß */
 export function rgbOf(hex: string | null): Rgb {

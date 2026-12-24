@@ -6,7 +6,7 @@ import { useLive } from "../live"
 import { recall, remember } from "../memory"
 import { usePlayer } from "../player"
 import { GREEN } from "./deviceModel"
-import { addHit, DARKNESS, EFFECTS, isOver, lightAt, lightOn, rgbOf, STRENGTH, type Base, type Effect, type Field, type Hit } from "./lights"
+import { addHit, DARKNESS, EFFECTS, isOver, lightAt, lightOn, rgbOf, rimOn, STRENGTH, type Base, type Effect, type Field, type Hit, type Rgb } from "./lights"
 
 export type LightChoice = Effect | "off"
 export const LIGHT_CHOICES: readonly LightChoice[] = ["off", ...EFFECTS]
@@ -20,6 +20,10 @@ export function watchCalm(changed: () => void): () => void {
   motion?.addEventListener("change", changed)
   return () => motion?.removeEventListener("change", changed)
 }
+
+/** Breite des Lichtrands: der Abstand der Schrift vom Rand des Pads (`p-[6%]` in PadGrid.tsx), am Gerät gemessen */
+const RIM = "0.6cqmin"
+const css = (color: Rgb): string => `rgb(${color.map(Math.round).join(" ")})`
 
 let field: Field = DARKNESS
 let spots: readonly HTMLElement[] = []
@@ -51,7 +55,8 @@ function draw(): void {
     if (held?.start !== light.start) lit.set(pad, held = { start: light.start, base: spot.dataset.light as Base })
     if (held.base !== spot.dataset.light) held.base = "none"
     const { base } = held
-    spot.style.backgroundColor = `rgb(${lightOn(base, light.color).map(Math.round).join(" ")})`
+    spot.style.backgroundColor = css(lightOn(base, light.color))
+    spot.style.boxShadow = `inset 0 0 0 ${RIM} ${css(rimOn(light.color))}`
     spot.style.opacity = (light.level * STRENGTH[base]).toFixed(3)
   })
   frame = spots.length > 0 && !isOver(field, now) ? requestAnimationFrame(draw) : 0

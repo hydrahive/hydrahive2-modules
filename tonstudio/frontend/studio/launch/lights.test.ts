@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { seededRandom } from "../../core/random"
 import { TRACK_COLORS } from "../facts"
 import { DARK, GREEN, PADS, RED, rowOf } from "./deviceModel"
-import { addHit, DARKNESS, EFFECT_MS, EFFECTS, FLASH_MS, isOver, lightAt, lightOn, luminance, rgbOf, STRENGTH, type Field, type Hit, type Rgb } from "./lights"
+import { addHit, DARKNESS, EFFECT_MS, EFFECTS, FLASH_MS, isOver, lightAt, lightOn, luminance, rgbOf, rimOn, STRENGTH, type Field, type Hit, type Rgb } from "./lights"
 
 const ROT: Rgb = [255, 0, 0], BLAU: Rgb = [0, 0, 255]
 const schlag = (effect: Hit["effect"], pad = 27, more: Partial<Hit> = {}): Hit => ({ effect, pad, color: ROT, time: 0, seed: 1, ...more })
@@ -16,7 +16,7 @@ describe("Effekte", () => {
   it("Welle: ein Ring vom Pad nach außen, er wird schwächer und trifft jedes Pad", () => {
     const f = feld(schlag("wave"))
     expect(hell(f, 30)).toEqual([27])
-    expect([26, 28, 19, 35].map((pad) => beginn(f, pad))).toEqual([55, 55, 55, 55])
+    expect([26, 28, 19, 35].map((pad) => beginn(f, pad))).toEqual([70, 70, 70, 70])
     expect(hell(f, 600)).not.toContain(27)
     expect(PADS.every((pad) => f[pad].length === 1)).toBe(true)
     expect(f[63][0].peak).toBeLessThan(f[28][0].peak)
@@ -27,7 +27,7 @@ describe("Effekte", () => {
   })
   it("Regen: fällt nach unten, auch vom untersten Pad aus ist er zu sehen", () => {
     const f = feld(schlag("rain", 11))
-    expect([3, 11, 19, 27, 59].map((pad) => beginn(f, pad))).toEqual([null, 0, 55, 110, 330])
+    expect([3, 11, 19, 27, 59].map((pad) => beginn(f, pad))).toEqual([null, 0, 70, 140, 420])
     for (const spalte of [1, 2, 4, 5]) for (let zeile = 1; zeile < 8; zeile++) expect(beginn(f, zeile * 8 + spalte)! > beginn(f, zeile * 8 - 8 + spalte)!).toBe(true)
     expect(feld(schlag("rain", 59)).filter((x) => x.length > 0).length).toBeGreaterThan(20)
   })
@@ -49,7 +49,7 @@ describe("Effekte", () => {
   })
   it("zwei Anschläge überlagern sich: Beide Ringe laufen, wo sie sich treffen, mischt sich die Farbe", () => {
     const f = feld(schlag("wave", 0), schlag("wave", 63, { color: BLAU }))
-    expect([lightAt(f[1], 120)!.color, lightAt(f[62], 120)!.color, lightAt(f[7], 480)!.color]).toEqual([ROT, BLAU, [127.5, 0, 127.5]])
+    expect([lightAt(f[1], 120)!.color, lightAt(f[62], 120)!.color, lightAt(f[7], 590)!.color]).toEqual([ROT, BLAU, [127.5, 0, 127.5]])
   })
 })
 
@@ -114,6 +114,16 @@ describe("Lesbarkeit", () => {
   })
   it("das Licht ist auf dunklen Pads deutlich zu sehen, auf hellen auch in derselben Farbe", () => {
     for (const licht of LICHTER) expect(kontrast(ueber(lightOn("weak", licht), rgbOf(DARK), STRENGTH.weak), rgbOf(DARK))).toBeGreaterThan(1.8)
-    for (const farbe of FARBEN) expect(kontrast(ueber(lightOn("full", rgbOf(farbe)), rgbOf(farbe), STRENGTH.full), rgbOf(farbe)), farbe).toBeGreaterThan(1.1)
+    for (const farbe of FARBEN) expect(kontrast(ueber(lightOn("full", rgbOf(farbe)), rgbOf(farbe), STRENGTH.full), rgbOf(farbe)), farbe).toBeGreaterThan(1.25)
+  })
+})
+
+describe("Lichtrand und Ring", () => {
+  it("die Welle ist ein Ring: Ist sie drei Pads weiter, ist das gedrückte wieder dunkel", () => {
+    const f = addHit(DARKNESS, { effect: "wave", pad: 27, color: [255, 0, 0], time: 0, seed: 1 })
+    expect([27, 30].map((pad) => (lightAt(f[pad], 285)?.level ?? 0) > 0.5)).toEqual([false, true])
+  })
+  it("der Rand ist auf dunklen Pads in jeder Farbe deutlich heller als die Fläche", () => {
+    for (const farbe of [...TRACK_COLORS, GREEN, RED, "#3f7dff", "#b45cff"]) expect(luminance(rimOn(rgbOf(farbe))), farbe).toBeGreaterThan(0.25)
   })
 })

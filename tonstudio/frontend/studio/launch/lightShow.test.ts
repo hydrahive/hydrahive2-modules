@@ -37,7 +37,7 @@ describe("lightShow", () => {
   it("zeichnet, solange etwas leuchtet, danach ruht es und alle Flächen sind durchsichtig", () => {
     expect(h.frames).toHaveLength(0)
     strike(27, "#ff0000"); strike(28, "#ff0000"); expect(h.frames).toHaveLength(1)
-    bild(80); expect(helle()).toContain(27); expect(pads[27].style.backgroundColor).toBe("rgb(255 128 128)")
+    bild(80); expect(helle()).toContain(27); expect(pads[27].style.backgroundColor).toBe("rgb(255 223 223)")
     let bilder = 0
     while (h.frames.length > 0 && bilder < 200) { bild(); bilder++ }
     expect([bilder > 10 && bilder < 65, helle(), h.frames.length]).toEqual([true, [], 0])
