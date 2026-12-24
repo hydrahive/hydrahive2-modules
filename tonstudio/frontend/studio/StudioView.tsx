@@ -18,6 +18,7 @@ import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
 import { KeysPanel } from "./record/KeysPanel"
 import { useKeys } from "./record/keysModel"
+import { MicNotice } from "./record/MicNotice"
 import { useInputTrack } from "./record/RecordGroup"
 import { SectionFlow } from "./SectionFlow"
 import { SongFacts } from "./SongFacts"
@@ -158,6 +159,7 @@ export function StudioView(props: StudioProps) {
     >
       <StudioHeader {...props} busy={busy} onSong={openSong} onFile={openFile} onSave={() => save()} />
       <ImportStatus />
+      <MicNotice />
       {error && <p role="alert" className="rounded-[4px] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
       {song ? (
         <>

@@ -48,6 +48,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   const headCursor = useRef<HTMLDivElement>(null)
   const laneCursor = useRef<HTMLDivElement>(null)
   const stripCursor = useRef<HTMLDivElement>(null)
+  const recording = useRef<HTMLDivElement>(null)
   const touch = useRef<{ x: number; from: number } | null>(null)
   const { blocks } = controller
   const [menu, setMenu] = useState<MenuPlace | null>(null)
@@ -72,7 +73,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   useEffect(() => controller.setPlayer(player), [controller, player])
   useEffect(() => controller.attach({
     head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,
-    bar: bar.current!, barContent: barContent.current!, cursors: [headCursor.current!, laneCursor.current!, stripCursor.current!],
+    bar: bar.current!, barContent: barContent.current!, cursors: [headCursor.current!, laneCursor.current!, stripCursor.current!], recording: recording.current!,
   }), [controller])
   useEffect(() => controller.setSpeak((b, beat) => t("timeline_at", { bar: b, beat })), [controller, t])
 
@@ -191,6 +192,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
         onContextMenu={openMenu}
       >
         <canvas ref={lanes} role="img" aria-label={names ? `${about} ${t("timeline_sections", { names })}` : about} className="absolute left-0 top-0 block" />
+        <div ref={recording} data-recording-area aria-hidden className="pointer-events-none absolute rounded-[3px] border border-rose-400 bg-rose-500/35" style={{ visibility: "hidden" }} />
         <div ref={laneCursor} aria-hidden className={line} style={{ visibility: "hidden" }}>
           <div className="absolute -left-px h-full w-0.5 bg-white/80" />
         </div>

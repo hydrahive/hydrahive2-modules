@@ -10,6 +10,7 @@ import { drawBlocks, drawHead, drawLanes, type Picture } from "./draw"
 import { barBeat, SNAP_MODES, snapCell, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
 import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
+import { RecordingArea } from "./recordingArea"
 import type { Scene } from "./scene"
 import { SectionTool } from "./sectionTool"
 import { StripTool } from "./stripTool"
@@ -36,6 +37,8 @@ export interface TimelineElements {
   barContent: HTMLElement
   /** Abspielstrich im Lineal und in den Zeilen */
   cursors: HTMLElement[]
+  /** Roter Bereich der Mikrofon-Aufnahme */
+  recording: HTMLElement
 }
 
 /** Zeichenfläche unter der Zeitachse mit demselben Ausschnitt und Abspielstrich (Automation) */
@@ -66,6 +69,7 @@ export class TimelineController {
   readonly sections = new SectionTool(this)
   /** Bedienung der Leisten für Akkorde, Tempo und Takt */
   readonly strips = new StripTool(this)
+  private readonly recording = new RecordingArea()
   private follower: Follower | null = null
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
   private penOn = false
@@ -459,6 +463,7 @@ export class TimelineController {
       cursor.style.visibility = player ? "visible" : "hidden"
       cursor.style.transform = `translateX(${tickToX(view, tick).toFixed(2)}px)`
     }
+    this.recording.place(el.recording, scene, view, tick)
     // Vorleser: im Lauf nicht jede Zählzeit ansagen
     if (player?.state === "playing") return
     const { bar, beat } = barBeat(scene.bars, tick)

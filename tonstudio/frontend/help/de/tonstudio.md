@@ -101,7 +101,8 @@ früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Min
 - Wechselst du in die Bibliothek oder auf eine andere Seite, stoppt die Wiedergabe.
 
 ### Einspielen
-- Gespielt und aufgenommen wird immer auf der Spur, die du in der Spurliste gewählt hast.
+- Gespielt und aufgenommen wird immer auf der Spur, die du in der Spurliste gewählt hast. Auf einer MIDI-Spur sind es Noten,
+  auf einer Audiospur das Mikrofon, siehe unten.
 - **Klaviatur:** Der Knopf mit den Tasten öffnet sie ganz unten. Du spielst mit Maus, Finger oder den Buchstaben der
   PC-Tastatur, die passende Taste steht jeweils auf der Klaviatur. **−** und **+** wechseln die Oktave. Solange sie offen
   ist, gehören ihr diese Buchstaben, auch die Tasten zum Teilen oder Verdoppeln von Blöcken.
@@ -122,6 +123,29 @@ früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Min
   - **Verzögerung ausgleichen** brauchst du, wenn Eingespieltes hörbar zu spät oder zu früh liegt, zum Beispiel mit
     Bluetooth-Kopfhörern.
 - Im Loop hörst du beim Überlagern und Ersetzen jede Runde ab der nächsten mit.
+
+### Mit dem Mikrofon aufnehmen
+1. **+ Audio** über der Spurliste legt eine leere Audiospur an und wählt sie. Eine vorhandene Audiospur geht genauso.
+2. Setz **Kopfhörer** auf. Über Lautsprecher nimmt das Mikrofon den Song mit auf.
+3. **Aufnahme einstellen** (Regler) zeigt bei einer Audiospur das Mikrofon: Gerät, Mono oder Stereo und drei Filter des Browsers.
+   Lass die Filter für Musik aus. **Mikrofon testen** zeigt den Pegel. Wird er rot, übersteuert es: Dreh leiser.
+4. **Aufnehmen** (oder die Taste R) öffnet das Mikrofon, zählt vor und startet den Song. Beim ersten Mal fragt der Browser, ob
+   er das Mikrofon benutzen darf. Während der Aufnahme wächst auf der Spur ein roter Bereich mit.
+5. Ein weiterer Klick beendet sie, das Mikrofon geht von selbst zu. Die Aufnahme liegt dann als Clip auf der Spur, als ein
+   Schritt zum Rückgängigmachen.
+
+- Was schon auf der Spur lag, bleibt liegen, und beides klingt zusammen. Lösch oder kürz den alten Clip, wenn du ihn nicht mehr willst.
+- Im Loop kommt jeder Durchlauf in eine eigene Datei. Auf der Spur liegt der letzte, die früheren findest du in der Bibliothek.
+- **Ein- und Ausstieg** gilt auch hier.
+- **Verzögerung ausgleichen:** Liegt die Aufnahme neben dem Takt, nimm zur Probe ein Klatschen zum **Klick** auf und stell den Wert
+  so ein, dass beides zusammenfällt. Liegt es zu spät, höher, zu früh, niedriger. Das hängt vom Gerät ab, mit Bluetooth ist es viel.
+- **Mithören** gibt dein Mikrofon auf die Kopfhörer, leicht verzögert. Es ist jedes Mal wieder aus, wenn du die Seite neu lädst.
+- Lässt sich eine Aufnahme nicht speichern, bleibt sie in diesem Fenster, bis **Noch einmal versuchen** klappt oder du sie
+  verwirfst. Lass die Seite so lange offen.
+- Alle Aufnahmen liegen in der **Bibliothek** des Projekts, auch wenn du den Clip löschst oder die Aufnahme rückgängig machst.
+- **Aufnahmen vom Mikrofon gehen nie an ein Musikmodell.** Unter **Produzieren** fehlen sie in der Vorlage, dort steht dann ein Hinweis.
+
+Aufnehmen geht nur über HTTPS. Lange Aufnahmen werden in mehrere Dateien geteilt, die nahtlos aneinander liegen.
 
 ### MIDI-Geräte
 - Der Knopf mit dem Kabel öffnet **MIDI-Geräte**. Klicke auf **Geräte suchen** und erlaube den Zugriff im Browser. Das geht in
@@ -488,7 +512,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Was noch nicht geht
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren entstehen beim Produzieren und als Loop-Spur auf dem Launchpad.
+Vom Mikrofon lässt sich nicht direkt in ein Pad aufnehmen, und frühere Durchläufe im Loop lassen sich noch nicht auf der Spur durchschalten.
 
 ## Die Bibliothek
 

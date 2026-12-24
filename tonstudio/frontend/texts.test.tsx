@@ -53,6 +53,8 @@ const VORLAGEN: Record<string, string[]> = {
   "export_about_${value.format}": [...CHOICES.format],
   "export_loudness_about_${value.loudness}": [...CHOICES.loudness],
   "export_step_${step}": stepsOf("package"),
+  "mic_${name}": ["echoCancellation", "noiseSuppression", "autoGainControl"],
+  "mic_done_${place}": ["track", "library", "empty"],
   "export_kind_${x}": [...CHOICES.kind],
   "export_kind_about_${value.kind}": [...CHOICES.kind],
   "export_over_${report.over}": ["clipped", "between"],
