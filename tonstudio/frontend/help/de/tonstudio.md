@@ -292,8 +292,17 @@ Der Reiter **Mischpult** zeigt je Spur einen Kanalzug, dahinter die Gruppen und 
   hineingeht. Neben der Summe (auf schmalen Fenstern am Ende der Züge) regelst du, wie laut beide zurückkommen. Der Knopf
   darüber öffnet Länge, Abstand und weitere Werte. Das Echo läuft im Takt und folgt dem Tempo.
 - Die Anteile einer Spur folgen dem Fader ihrer Gruppe, aber nicht den Effekten der Gruppe.
+- **Seitenkette:** Eine Spur oder Gruppe wird kurz leiser, sobald eine andere Spur spielt, zum Beispiel der Bass bei jeder
+  Bassdrum. Sie steht unten im Effektfeld. Wähle den **Auslöser** und bei MIDI-Spuren unter **Löst aus**, ob jede Note zählt oder
+  nur ein Klang. **Stärke** sagt, wie viel leiser es wird, **Loslassen**, wie schnell der Ton zurückkommt. Fertige Ketten
+  lassen die Seitenkette, wie sie ist.
+- **Limiter:** **LIM** an der Summe öffnet ihn. Lauter als die **Obergrenze** wird die Ausgabe damit nicht. Der Balken zeigt, wie viel
+  er gerade wegnimmt. Der Taktklick läuft daran vorbei.
+- **Lautheit** steht neben der Summe, auf schmalen Fenstern am Ende der Züge. **Jetzt** gilt für die letzten 3 Sekunden, **Gesamt**
+  seit dem Start der Wiedergabe. Darunter steht, wie weit du vom **Zielwert** weg bist, zum Beispiel -14 für Streaming. Der
+  Zielwert ändert nichts am Klang. Gemessen wird nur, solange das Mischpult offen ist: Lass es für den ganzen Song offen.
 - Viele Spuren schiebst du seitlich durch. Ist das Feld zu niedrig, gibt dir **Editor groß** rechts oben mehr Platz.
-- Beim Produzieren zählen die Regler von Spuren und Gruppen mit, der Regler der Summe nicht.
+- Beim Produzieren zählen die Regler von Spuren und Gruppen mit, Regler und Limiter der Summe nicht.
 
 ### Eigene Samples
 - Wähle im Beatcomputer eine Zeile und klicke auf **Sample**. Dort nimmst du eine Datei aus der Bibliothek oder lädst mit
@@ -399,7 +408,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Was noch nicht geht
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Das Mischpult hat noch keine Automation, keinen Limiter und keine Lautheits-Anzeige. Als Audiodatei sichern geht noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
+Das Mischpult hat noch keine Automation. Als Audiodatei sichern geht noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
 ## Die Bibliothek
@@ -481,4 +490,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.15.0, 24.12.2026*
+*Stand: Tonstudio 0.16.0, 24.12.2026*
