@@ -58,30 +58,32 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
       role="group" aria-label={kind === "group" ? t("group_label", { name }) : name} data-channel={key} data-levels={key}
       // Regler und Knöpfe wirken, ohne die Wahl zu ändern, wie in der Spurliste.
       onPointerDown={(e) => { if (kind === "track" && !(e.target as Element).closest("input, button, [role=slider]")) pickTrack(id) }}
-      className={`flex w-[84px] shrink-0 flex-col items-center gap-1 rounded-[4px] border px-1.5 pb-1.5 ${chosen ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} ${kind === "track" ? "bg-[rgb(var(--hh-s-innen,17_24_39))]" : "bg-[rgb(var(--hh-s-kopf,31_42_61))]"}`}
+      className={`flex w-[96px] shrink-0 flex-col items-center gap-1 rounded-[4px] border px-1.5 pb-1.5 ${chosen ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} ${kind === "track" ? "bg-[rgb(var(--hh-s-innen,17_24_39))]" : "bg-[rgb(var(--hh-s-kopf,31_42_61))]"}`}
     >
       <span aria-hidden className={`h-1 w-full rounded-b-[4px] ${quiet ? "opacity-30" : ""}`} style={{ backgroundColor: color }} />
       {pan === undefined ? <span aria-hidden className="h-4" /> : (
-        <Slider label={kind === "group" ? t("mixer_group_pan", { name }) : t("pan", { name })} value={pan} min={-1} max={1} step={0.05} reset={0} spoken={place} hint={t("pan_hint")} className="w-[68px]" onChange={setSide} />
-      )}
-      {mute === undefined ? <span aria-hidden className="h-6" /> : (
-        <span className="flex gap-1">
-          <button type="button" aria-pressed={mute} aria-label={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} title={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} onClick={switchMute}
-            className={`${toggle} ${mute ? "border-amber-300/60 bg-amber-300/20 text-amber-200" : off}`}>M</button>
-          <button type="button" aria-pressed={solo} aria-label={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} title={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} onClick={switchSolo}
-            className={`${toggle} ${solo ? "border-emerald-300/60 bg-emerald-300/20 text-emerald-200" : off}`}>S</button>
-        </span>
+        <Slider label={kind === "group" ? t("mixer_group_pan", { name }) : t("pan", { name })} value={pan} min={-1} max={1} step={0.05} reset={0} spoken={place} hint={t("pan_hint")} className="w-20" onChange={setSide} />
       )}
       <button
         type="button" data-clipped={clipped || undefined} aria-label={peakName} title={peakName} onClick={() => resetPeak(key)}
         className={`h-5 w-full rounded-[4px] text-[11px] font-bold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff] ${clipped ? "bg-rose-600 text-white" : "bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#9aa7bc]"}`}
       ><span data-peak /></button>
-      <div className={`flex min-h-[64px] flex-1 gap-2 ${quiet ? "opacity-55" : ""}`}>
-        <Fader label={kind === "group" ? t("mixer_group_gain", { name }) : t("gain", { name })} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} onChange={setDb} />
-        <span aria-hidden className="relative my-[11px] w-2.5 overflow-hidden rounded-[2px] bg-[rgb(var(--hh-s-tief,13_20_32))]">
-          <span data-bar className="absolute inset-0 origin-bottom scale-y-0 bg-[linear-gradient(to_top,#34d399_70%,#fbbf24_80%,#fb7185_90%)]" />
-          <span data-hold className="absolute inset-0 border-b-2 border-white opacity-0" />
-        </span>
+      <div className="flex min-h-[64px] flex-1 gap-1.5">
+        <div className={`flex gap-1.5 ${quiet ? "opacity-55" : ""}`}>
+          <Fader label={kind === "group" ? t("mixer_group_gain", { name }) : t("gain", { name })} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} onChange={setDb} />
+          <span aria-hidden className="relative my-[11px] w-2.5 overflow-hidden rounded-[2px] bg-[rgb(var(--hh-s-tief,13_20_32))]">
+            <span data-bar className="absolute inset-0 origin-bottom scale-y-0 bg-[linear-gradient(to_top,#34d399_70%,#fbbf24_80%,#fb7185_90%)]" />
+            <span data-hold className="absolute inset-0 border-b-2 border-white opacity-0" />
+          </span>
+        </div>
+        {mute !== undefined && (
+          <span className="flex flex-col gap-1 self-center">
+            <button type="button" aria-pressed={mute} aria-label={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} title={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} onClick={switchMute}
+              className={`${toggle} ${mute ? "border-amber-300/60 bg-amber-300/20 text-amber-200" : off}`}>M</button>
+            <button type="button" aria-pressed={solo} aria-label={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} title={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} onClick={switchSolo}
+              className={`${toggle} ${solo ? "border-emerald-300/60 bg-emerald-300/20 text-emerald-200" : off}`}>S</button>
+          </span>
+        )}
       </div>
       <span className="text-[11px] tabular-nums text-[#e8eef8]">{db}</span>
       {kind === "track"

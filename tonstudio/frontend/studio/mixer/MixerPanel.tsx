@@ -22,8 +22,9 @@ function Mixer({ song }: { song: Song }) {
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
   return (
-    <div ref={root} data-mixer className="flex min-h-0 flex-1 overflow-y-auto px-2 py-1">
-      <div role="group" aria-label={t("mixer_strips")} className="flex min-h-[212px] min-w-0 flex-1 gap-1 overflow-x-auto pr-2">
+    // Rechts bleibt Platz für den schwebenden Hilfe-Knopf, sonst verdeckte er Wert und Namen der Summe.
+    <div ref={root} data-mixer className="flex min-h-0 flex-1 overflow-y-auto py-1 pl-2 pr-16">
+      <div role="group" aria-label={t("mixer_strips")} className="flex min-h-[200px] min-w-0 flex-1 gap-1 overflow-x-auto pr-2">
         {tracks.length === 0 && <p className="m-auto text-sm text-[#9aa7bc]">{t("tracks_empty")}</p>}
         {tracks.map((x, i) => (
           <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} />
@@ -38,7 +39,7 @@ function Mixer({ song }: { song: Song }) {
           )
         })}
       </div>
-      <div className="flex min-h-[212px] shrink-0 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
+      <div className="flex min-h-[200px] shrink-0 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
         <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} />
       </div>
     </div>

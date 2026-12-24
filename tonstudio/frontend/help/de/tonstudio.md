@@ -165,7 +165,7 @@ gehört zu einem Projekt.
 - Der **Inspektor** rechts zeigt die gewählte Spur: Name, Farbe, Klang, **Transponieren**, **Anschlag** und
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
-- Das Feld **Editoren** unten hat Reiter für Pianorolle, Beatcomputer, Liste, Noten, Mischpult und Produzieren.
+- Das Feld **Editoren** unten hat Reiter für Pianorolle, Beatcomputer, Launchpad, Liste, Noten, Mischpult und Produzieren.
   Bisher gibt es davon Pianorolle, Beatcomputer und Produzieren.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
@@ -276,6 +276,17 @@ Jede Spalte ist eine Spur, jede Zeile einer ihrer Plätze A bis H.
   Wahl. Jedes Pad leuchtet höchstens einmal je Sekunde auf. Ist in deinem System Bewegung reduziert, bleiben die Effekte aus.
 - Mehr als acht Spuren schiebst du mit den Pfeilen durch. Ohne Mitschnitt und Mixer ändert das Launchpad den Song nicht.
 
+### Mischpult
+Der Reiter **Mischpult** zeigt je Spur einen Kanalzug, dahinter die Gruppen und rechts fest die **Summe**.
+- **Fader:** Ziehen, Mausrad oder Pfeiltasten ändern die Lautstärke, mit Umschalt ziehst du feiner. Ein Doppelklick oder die
+  Taste 0 stellt 0 dB ein. Der Regler darüber ist das Panorama, **M** und **S** schalten stumm und solo.
+- **Gruppen** haben eigene Regler für Lautstärke und Panorama. Sie wirken auf alle ihre Spuren zusammen, deren eigene
+  Einstellungen bleiben dabei stehen.
+- **Pegel:** Der weiße Strich hält die Spitze kurz fest, die Zahl oben zeigt den höchsten Wert. Wird sie rot, war es dort zu
+  laut (über 0 dB). Sie bleibt rot, bis du sie anklickst.
+- Viele Spuren schiebst du seitlich durch. Ist das Feld zu niedrig, gibt dir **Editor groß** rechts oben mehr Platz.
+- Beim Produzieren zählen die Regler von Spuren und Gruppen mit, der Regler der Summe nicht.
+
 ### Eigene Samples
 - Wähle im Beatcomputer eine Zeile und klicke auf **Sample**. Dort nimmst du eine Datei aus der Bibliothek oder lädst mit
   **Hochladen** eine neue. Sie ersetzt auf dieser Zeile den Klang der Spur, in allen Patterns.
@@ -380,7 +391,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Was noch nicht geht
 Auf dem Launchpad fehlen Send A und B, mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Effekte und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
+Effekte im Mischpult und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
 ## Die Bibliothek
@@ -462,4 +473,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.13.0, 24.12.2026*
+*Stand: Tonstudio 0.14.0, 24.12.2026*
