@@ -34,7 +34,7 @@ export async function runPackage(job: Job): Promise<ExportFile> {
     const clipped = await sendStems(job, range, files, plans, { id, partBytes, frames })
     if (score) await send(() => putPackageScore(projectId, id, score, signal), signal)
     finishing()
-    tell({ step: "convert", stem: null, report: { ...report, stems: { count: plans.length, clipped } } })
+    tell({ step: "convert", share: 0, stem: null, report: { ...report, stems: { count: plans.length, clipped } } })
     return finish(() => tonstudioApi.finishPackage(projectId, id), signal)
   })
 }

@@ -98,7 +98,7 @@ async function runFile(job: Job): Promise<ExportFile> {
   tell({ step: "upload", share: 0, report })
   return upload({
     projectId, order: { song_id: song.id, name, format, bits, bitrate, sample_rate, frames: master.sides[0].length }, sides: master.sides, factor: master.factor, signal,
-    onShare: (share) => tell({ share }), onConvert: () => tell({ step: "convert" }),
+    onShare: (share) => tell({ share }), onConvert: () => tell({ step: "convert", share: 0 }),
   })
 }
 

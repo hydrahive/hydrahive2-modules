@@ -84,6 +84,7 @@ describe("Export-Paket", () => {
     expect([...new Set(stand.map((x) => x.step))]).toEqual(["check", "render", "adjust", "upload", "stems", "convert", "done"])
     expect([...new Set(stand.filter((x) => x.step === "stems").map((x) => x.stem))]).toEqual(["Bass|1|3", "Orgel|2|3", "|3|3"])
     expect(stand.filter((x) => x.step !== "stems").every((x) => x.stem === null)).toBe(true)
+    expect(stand.filter((x) => x.step === "convert").map((x) => x.prozent), "beim Packen ist noch nicht fast alles fertig").toEqual([90])
   })
   it("der Mix ist aus dem Speicher, bevor die Einzelspuren rechnen", async () => {
     setFlagsFromString("--expose-gc")
