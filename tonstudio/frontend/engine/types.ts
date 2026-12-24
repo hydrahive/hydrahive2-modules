@@ -1,8 +1,10 @@
 import type { TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
 import type { Effects, SendName } from "../edit/effectModel"
+import type { AutomationOwner } from "../edit/automation"
 import type { Channel } from "../edit/effects"
 import type { MixSettings } from "./buses"
+import type { Strip } from "./strip"
 
 export interface EngineTrack {
   id: string
@@ -43,6 +45,8 @@ export interface StudioEngine {
   send(name: SendName): AudioNode
   /** Regler, den eine Seitenkette bewegt: 1 ist volle Lautstärke. `null`, solange der Motor Spur oder Gruppe nicht kennt. */
   duck(channel: Channel): AudioParam | null
+  /** Kanalzug mit den Reglern, die Automations-Kurven bewegen. `null` wie bei `duck` */
+  strip(owner: AutomationOwner): Strip | null
   /** Dauer einer Viertelnote in Sekunden. Danach richtet sich das Echo. `at`: Uhrzeit, ab der sie gilt, sonst sofort */
   tempo(quarter: number, at?: number): void
   /** Spitzenpegel wie `level`: einer Gruppe, ohne Angabe der Summe */

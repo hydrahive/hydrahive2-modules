@@ -2,6 +2,7 @@
 import { countInBeats } from "../core/meter"
 import { tempoIndex } from "../core/time"
 import type { MidiEvent, Song } from "../types"
+import { Automation } from "./automation"
 import { mixOf } from "./buses"
 import { Click, type ClickSettings } from "./click"
 import { ClipTracks } from "./clipTracks"
@@ -40,6 +41,7 @@ export class Transport {
   private readonly audio: ClipTracks
   private readonly clips: FrozenPlayer
   private readonly sidechains: Sidechains
+  private readonly automation: Automation
   private readonly samples: SampleStore | null
   private readonly tap: MidiTap | null
   /** Eigene Samples des zuletzt gesetzten Songs sind geladen oder gescheitert */
@@ -78,6 +80,7 @@ export class Transport {
     this.audio = new ClipTracks(ctx, (group) => engine.bus(group), (name) => engine.send(name))
     this.clips = new FrozenPlayer(ctx, this.audio)
     this.sidechains = new Sidechains(ctx, { duck: (c) => (c.kind === "track" ? this.audio.duck(c.id) : null) ?? engine.duck(c), tap: (id) => this.audio.tap(id) })
+    this.automation = new Automation(ctx, (owner) => (owner.kind === "track" ? this.audio.strip(owner.id) : null) ?? engine.strip(owner))
     this.samples = samples
     this.tap = tap
     this.pads = new PadPlayer(ctx, (id) => engine.input(id), (source) => samples?.get(source))
@@ -89,6 +92,7 @@ export class Transport {
         this.frozen.plan(line, limit)
         this.clips.plan(line, limit)
         this.sidechains.plan(line, limit)
+        this.automation.plan(line, limit)
         this.tap?.plan(line, limit)
         this.pace()
         if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
@@ -145,14 +149,16 @@ export class Transport {
     this.ready = ready
     // Danach: Erst jetzt gibt es im Motor die Gruppen, an denen Audiospuren hängen.
     this.clips.set(this.audio.read(song, (source) => this.samples?.get(source)), this.scheduler.horizon)
-    this.duck()
+    this.follow()
     this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
     this.pace()
   }
 
-  /** Seitenketten, auch wenn Kanalzüge erst jetzt entstanden sind */
-  private duck(): void {
-    if (this.song && this.events) this.sidechains.set(this.song, this.events, this.scheduler.timeline, this.scheduler.horizon)
+  /** Seitenketten und Automation, auch wenn Kanalzüge erst jetzt entstanden sind */
+  private follow(): void {
+    if (!this.song || !this.events) return
+    this.sidechains.set(this.song, this.events, this.scheduler.timeline, this.scheduler.horizon)
+    this.automation.set(this.song, this.scheduler.timeline)
   }
 
   /** Das Echo folgt dem Tempo. Ein Wechsel kommt etwas voraus beim Motor an und gilt dann genau an seiner Stelle. */
@@ -184,7 +190,7 @@ export class Transport {
   private settled(ready: Promise<void>, ids: Set<string>, switched: boolean): void {
     if (switched) this.scheduler.resync()
     if (ready !== this.ready) return
-    this.duck()
+    this.follow()
     const fresh = ids.size > this.live.size
     this.live = ids
     if (fresh) this.scheduler.update(this.arrangement(this.events!), false)
@@ -243,6 +249,7 @@ export class Transport {
     this.clips.stop()
     this.pads.stop()
     this.sidechains.stop()
+    this.automation.stop()
     this.click.stop()
     this.trace?.(null)
     this.notify()
@@ -309,6 +316,7 @@ export class Transport {
     this.stop()
     this.pads.dispose()
     this.sidechains.dispose()
+    this.automation.dispose()
     this.audio.dispose()
     this.scheduler.dispose()
     this.tap?.dispose()
@@ -342,6 +350,8 @@ export class Transport {
     const limit = Math.min(this.ctx.currentTime + LOOKAHEAD_S, line.reaches(song.end))
     this.sidechains.begin(line)
     this.sidechains.plan(line, limit)
+    this.automation.begin(line)
+    this.automation.plan(line, limit)
     this.click.plan(line, limit)
     this.tap?.plan(line, limit)
     this.notify()
@@ -355,6 +365,7 @@ export class Transport {
     this.restTick = this.events?.endTick ?? 0
     this.pads.finish()
     this.sidechains.ended()
+    this.automation.ended()
     this.trace?.(null)
     this.tap?.ended()
     this.notify()

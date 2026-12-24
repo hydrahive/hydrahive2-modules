@@ -5,7 +5,7 @@ import type { Limiter } from "../edit/dynamicsModel"
 import type { Song } from "../types"
 import { MasterLimiter } from "./limiter"
 import { Returns } from "./returns"
-import { dbToGain, Strip, type StripSettings } from "./strip"
+import { Strip, type StripSettings } from "./strip"
 
 export interface MixSettings {
   groups: readonly { id: string; gainDb: number; pan: number; effects?: Effects; sends?: Record<string, number> }[]
@@ -34,7 +34,7 @@ export class Buses {
   /** Eingang von Hall oder Echo */
   readonly send = (name: SendName): AudioNode => this.returns.input(name)
   private readonly groups = new Map<string, Strip>()
-  private factors = new Map<string, number>()
+  private faders = new Map<string, number>()
   private readonly leaving = new Map<{ dispose(): void }, ReturnType<typeof setTimeout>>()
 
   /** `quarter`: Dauer einer Viertelnote am Anfang, siehe `tempo` */
@@ -52,7 +52,7 @@ export class Buses {
     this.sum.set(open(masterDb))
     this.limit(limiter)
     this.returns.set(returns)
-    this.factors = new Map(groups.map((g) => [g.id, dbToGain(g.gainDb)]))
+    this.faders = new Map(groups.map((g) => [g.id, g.gainDb]))
     const ids = new Set(groups.map((g) => g.id))
     for (const [id, strip] of this.groups) {
       if (ids.has(id)) continue
@@ -86,9 +86,14 @@ export class Buses {
     return this.limiter?.reduction ?? 0
   }
 
-  /** Lautstärke der Gruppe als Faktor. Leiser gezogen, nimmt sie auch Hall und Echo ihrer Spuren mit. */
-  factor(group?: string): number {
-    return (group === undefined ? undefined : this.factors.get(group)) ?? 1
+  /** Fader der Gruppe in dB. Leiser gezogen, nimmt sie auch Hall und Echo ihrer Spuren mit. */
+  gainDb(group?: string): number {
+    return (group === undefined ? undefined : this.faders.get(group)) ?? 0
+  }
+
+  /** Kanalzug einer Gruppe, ohne Angabe der Summe */
+  strip(group?: string): Strip | null {
+    return group === undefined ? this.sum : this.groups.get(group) ?? null
   }
 
   /** Wohin eine Spur geht: in ihre Gruppe, ohne oder mit unbekannter in die Summe */

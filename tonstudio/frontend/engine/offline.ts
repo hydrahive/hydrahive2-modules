@@ -82,7 +82,7 @@ async function render(
       const lanes = group.map((track): Lane => {
         const { channel } = slots.get(track.id)!
         const strip = new Strip(ctx, buses.input(track.group), { gainDb: track.gainDb, pan: track.pan, audible: !track.mute, effects: track.effects })
-        strip.send(track.sends, buses.send, true, buses.factor(track.group))
+        strip.send(track.sends, buses.send, true, buses.gainDb(track.group))
         synth.connectChannel(strip.input, channel)
         strips.set(track.id, strip)
         return { track, channel, offset: banks.get(track.soundfont)!.bankOffset, events: events.get(track.id) ?? [] }
