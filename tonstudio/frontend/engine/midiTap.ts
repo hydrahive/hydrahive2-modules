@@ -32,7 +32,7 @@ export function tapped(engine: StudioEngine, tap: MidiTap): StudioEngine {
     setTracks: (tracks, events, mix) => engine.setTracks(tracks, events, mix),
     bus: (group) => engine.bus(group),
     send: (name) => engine.send(name),
-    tempo: (quarter) => engine.tempo(quarter),
+    tempo: (quarter, at) => engine.tempo(quarter, at),
     busLevel: (group) => engine.busLevel(group),
     input: (trackId) => engine.input(trackId),
     level: (trackId) => engine.level(trackId),

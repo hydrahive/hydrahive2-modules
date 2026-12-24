@@ -81,6 +81,7 @@ def test_echo_ping_pong_beginnt_links_und_wechselt(miss):
 def test_echo_folgt_dem_tempo(miss):
     """Ab 2 s halbes Tempo: Was davor klang, hallt im alten Abstand, danach gilt der neue. Ein kleiner Wechsel gleitet."""
     ungefaehr(miss("echo", {"note": "1/4", "feedback": 0}, [{"tick": 0, "bpm": 120}, {"tick": 1920, "bpm": 60}], 4.5, [1.8, 2.5])["l"], [1.8, 2.3, 2.5, 3.5], 0.002)
+    ungefaehr(miss("echo", {"note": "1/4", "feedback": 0}, [{"tick": 0, "bpm": 120}, {"tick": 1920, "bpm": 60}], 4.5, [2])["l"], [2, 3], 0.002)
     ungefaehr(miss("echo", {"note": "1/4", "feedback": 0}, [{"tick": 0, "bpm": 120}, {"tick": 1920, "bpm": 122}], 4, [1, 3])["l"], [1, 1.5, 3, 3.4918], 0.002)
 
 
@@ -95,13 +96,21 @@ def test_hall_daempft_die_hoehen(miss):
     assert hell["hoehen"] - dumpf["hoehen"] > 8
 
 
-@pytest.mark.parametrize("fall", ["filter", "eq", "compressor", "distortion", "hall", "echo", "gruppe", "alle", "chorus"])
+@pytest.mark.parametrize("fall", ["filter", "eq", "compressor", "distortion", "hall", "echo", "tempo", "gruppe", "alle", "chorus"])
 def test_wiedergabe_wie_render(miss, fall):
     o = miss("wege", fall)
     if o["fehlt"]:
         pytest.skip("Die Aufnahme hat Lücken, der Rechner war zu langsam")
     # Der Chorus schwingt frei, seine Welle steht live bei jedem Start woanders.
     ungefaehr(o["live"], o["render"], 3 if fall == "chorus" else 0.3)
+
+
+def test_ton_genau_auf_dem_tempowechsel_hallt_im_neuen_abstand(miss):
+    o = miss("wechsel")
+    if o["fehlt"]:
+        pytest.skip("Die Aufnahme hat Lücken, der Rechner war zu langsam")
+    ungefaehr(o["render"], [0, 0.25, 1, 1.5], 0.004)
+    ungefaehr(o["live"], o["render"], 0.004)
 
 
 def test_stumm_schweigen_auch_hall_und_echo(miss):

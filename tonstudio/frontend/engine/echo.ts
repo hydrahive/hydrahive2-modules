@@ -1,7 +1,7 @@
-// Echo des Songs im Takt. Springt das Tempo oder der Notenwert, oder wechselt Ping-Pong, übernimmt ein neues Echo alles, was ab da klingt, und das alte
-// klingt in seinem Abstand aus. Läuft das Tempo langsam, gleitet der Abstand mit.
+// Echo des Songs im Takt. Springt das Tempo oder der Notenwert, oder wechselt Ping-Pong, übernimmt ein neues Echo alles, was
+// ab da klingt, und das alte klingt in seinem Abstand aus. Läuft das Tempo langsam, gleitet der Abstand mit.
 import { ECHO_NOTES, type AllReturns } from "../edit/effectModel"
-import { dbToGain, dial, isOffline, RAMP_S } from "./gain"
+import { dbToGain, dial, FADED_MS, isOffline, ramp, RAMP_S } from "./gain"
 
 type Values = AllReturns["echo"]
 /** Werte, die der Browser auf einmal rechnet */
@@ -27,6 +27,9 @@ export const echoTail = (feedback: number, seconds: number): number => seconds *
 
 interface Voice {
   gate: GainNode
+  out: GainNode
+  /** Ab dieser Uhrzeit bekommt es Klang */
+  from: number
   delays: DelayNode[]
   /** So viel kürzer als der Abstand ist jede Verzögerung */
   less: number[]
@@ -44,7 +47,8 @@ export class Echo {
   private values: Values
   private quarter: number
   private voice: Voice
-  private readonly leaving = new Map<Voice, ReturnType<typeof setTimeout> | undefined>()
+  /** Was ausklingt, bis zu welcher Uhrzeit, und live der Zeitgeber zum Aufräumen */
+  private readonly leaving = new Map<Voice, { until: number; timer?: ReturnType<typeof setTimeout> }>()
 
   constructor(ctx: BaseAudioContext, output: AudioNode, values: Values, quarter: number) {
     this.ctx = ctx
@@ -64,7 +68,7 @@ export class Echo {
     this.adapt(this.ctx.currentTime)
   }
 
-  /** Dauer einer Viertelnote ab der Uhrzeit `at`. Beim Rendern der Reihe nach für den ganzen Song aufrufen. */
+  /** Dauer einer Viertelnote ab der Uhrzeit `at`, am besten kurz voraus: Ein Ton genau auf dem Wechsel gehört schon zum neuen Echo. Beim Rendern der Reihe nach für den ganzen Song aufrufen. */
   tempo(quarter: number, at = this.ctx.currentTime): void {
     if (quarter === this.quarter) return
     this.quarter = quarter
@@ -77,27 +81,56 @@ export class Echo {
     const turned = voice.ping_pong !== this.values.ping_pong
     if (seconds === voice.seconds && !turned) return
     const ratio = seconds / voice.seconds
-    if (!turned && ((ratio < JUMP && ratio > 1 / JUMP) || this.leaving.size >= MAX_LEAVING)) {
-      const offline = isOffline(this.ctx)
+    const offline = isOffline(this.ctx)
+    if (!turned && ((ratio < JUMP && ratio > 1 / JUMP) || this.crowded(at))) {
+      // Live sofort: Ein Gleiten, das erst noch kommt, würde der nächste Schritt einer Rampe wieder löschen.
+      const start = offline ? at : this.ctx.currentTime
       voice.delays.forEach(({ delayTime }, i) => {
-        if (!offline) delayTime.cancelScheduledValues(at)
+        if (!offline) delayTime.cancelScheduledValues(start)
         // Beim Rendern liegt `at` in der Zukunft, dort gilt der zuletzt geplante Wert.
-        delayTime.setValueAtTime(offline ? voice.seconds - voice.less[i] : delayTime.value, at)
-        delayTime.linearRampToValueAtTime(seconds - voice.less[i], at + (offline ? OFFLINE_GLIDE_S : GLIDE_S))
+        delayTime.setValueAtTime(offline ? voice.seconds - voice.less[i] : delayTime.value, start)
+        delayTime.linearRampToValueAtTime(seconds - voice.less[i], start + (offline ? OFFLINE_GLIDE_S : GLIDE_S))
       })
       voice.seconds = seconds
       return
     }
-    this.voice = this.build(0)
-    this.fade(this.voice.gate.gain, 0, 1, at)
-    this.fade(voice.gate.gain, 1, 0, at)
-    const tail = echoTail(this.values.feedback, voice.seconds) + 0.5
-    this.leaving.set(voice, isOffline(this.ctx) ? undefined : setTimeout(() => { this.leaving.delete(voice); this.drop(voice) }, tail * 1000))
+    if (this.crowded(at)) this.quit([...this.leaving.keys()][0])
+    // Die Überblendung endet auf dem Wechsel, sonst ginge der Anschlag eines Tons genau darauf ins alte Echo.
+    const start = Math.max(this.ctx.currentTime, at - RAMP_S)
+    this.voice = (offline && this.reuse(start, seconds)) || this.build(0)
+    this.voice.from = start
+    this.fade(this.voice.gate.gain, 0, 1, start)
+    voice.gate.gain.cancelScheduledValues(start)
+    this.fade(voice.gate.gain, voice.from < start ? 1 : 0, 0, start)
+    const until = start + echoTail(this.values.feedback, voice.seconds) + 0.5
+    this.leaving.set(voice, { until, ...(!offline && { timer: setTimeout(() => this.quit(voice), (until - this.ctx.currentTime) * 1000) }) })
+  }
+
+  /** Klingen zu dieser Uhrzeit schon so viele aus, wie es höchstens sein sollen? */
+  private crowded(at: number): boolean {
+    return [...this.leaving.values()].filter(({ until }) => until > at).length >= MAX_LEAVING
+  }
+
+  /** Beim Rendern räumt kein Zeitgeber auf. Ein verklungenes Echo spielt dort noch einmal, sonst kostete jeder Wechsel Speicher. */
+  private reuse(at: number, seconds: number): Voice | undefined {
+    const free = [...this.leaving].find(([, { until }]) => until <= at)?.[0]
+    if (!free) return undefined
+    this.leaving.delete(free)
+    free.delays.forEach(({ delayTime }, i) => delayTime.setValueAtTime(seconds - free.less[i], at))
+    free.seconds = seconds
+    return free
   }
 
   private fade(gain: AudioParam, from: number, to: number, at: number): void {
     gain.setValueAtTime(from, at)
     gain.linearRampToValueAtTime(to, at + RAMP_S)
+  }
+
+  /** Blendet aus, was noch klingt, und räumt auf. Nur live. */
+  private quit(voice: Voice): void {
+    clearTimeout(this.leaving.get(voice)?.timer)
+    ramp(this.ctx, voice.out.gain, 0)
+    this.leaving.set(voice, { until: 0, timer: setTimeout(() => { this.leaving.delete(voice); this.drop(voice) }, FADED_MS) })
   }
 
   /**
@@ -110,7 +143,7 @@ export class Echo {
     const { ping_pong } = values
     const seconds = echoSeconds(values.note, this.quarter)
     const block = BLOCK / ctx.sampleRate
-    const gate = new GainNode(ctx, { gain: open }), merge = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
+    const gate = new GainNode(ctx, { gain: open }), merge = new ChannelMergerNode(ctx, { numberOfInputs: 2 }), out = new GainNode(ctx)
     const less = ping_pong ? [0, block] : [block, block]
     const delays = less.map((minus) => new DelayNode(ctx, { delayTime: seconds - minus, maxDelayTime: MAX_S * JUMP }))
     const damps = [0, 1].map(() => new BiquadFilterNode(ctx, { type: "lowpass", frequency: values.damping_hz, Q: 20 * Math.log10(Math.SQRT1_2) }))
@@ -134,10 +167,13 @@ export class Echo {
       delay.connect(late).connect(merge, 0, side)
       more.push(late)
     })
-    merge.connect(this.level)
+    merge.connect(out).connect(this.level)
     const updates = [...damps.map((d) => { const to = dial(ctx, d.frequency, values.damping_hz); return (v: Values) => to(v.damping_hz) }),
       ...backs.map((g) => { const to = dial(ctx, g.gain, values.feedback); return (v: Values) => to(v.feedback) })]
-    return { gate, delays, less, seconds, ping_pong, nodes: [gate, ...more, ...delays, ...damps, ...backs, merge], set: (v) => updates.forEach((u) => u(v)) }
+    return {
+      gate, out, from: 0, delays, less, seconds, ping_pong, nodes: [gate, ...more, ...delays, ...damps, ...backs, merge, out],
+      set: (v) => updates.forEach((u) => u(v)),
+    }
   }
 
   private drop(voice: Voice): void {
@@ -146,7 +182,7 @@ export class Echo {
   }
 
   dispose(): void {
-    for (const timer of this.leaving.values()) clearTimeout(timer)
+    for (const { timer } of this.leaving.values()) clearTimeout(timer)
     for (const voice of [...this.leaving.keys(), this.voice]) this.drop(voice)
     this.leaving.clear()
     this.input.disconnect()

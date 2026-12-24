@@ -1,8 +1,8 @@
 // Effekte, Hall und Echo ohne Browser: reine Rechnung und wann Bausteine entstehen. Den Klang misst tests/test_effects_browser.py.
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { DEFAULTS } from "../edit/effectModel"
+import { DEFAULTS, RETURN_DEFAULTS } from "../edit/effectModel"
 import type { Song } from "../types"
-import { echoSeconds, echoTail } from "./echo"
+import { Echo, echoSeconds, echoTail } from "./echo"
 import { EffectChain } from "./effectChain"
 import { room } from "./reverb"
 import { planTempo, quarterAt, Returns, tailSeconds } from "./returns"
@@ -34,6 +34,20 @@ describe("Kette", () => {
   })
 })
 describe("Hall und Echo", () => {
+  const werte = { ...RETURN_DEFAULTS.echo, note: "1/4" as const, feedback: 0.5 }, gebautes = () => gebaut.filter((x) => x === "ChannelMergerNode").length
+  it("Temposprünge beim Rendern: Verklungene Echos spielen wieder, es werden nie mehr als neun, auch nach 300 Wechseln", () => {
+    const offline = { ...ctx, startRendering() {} } as unknown as BaseAudioContext
+    const e = new Echo(offline, new GainNode(ctx), werte, 0.5)
+    for (let i = 1; i <= 300; i++) e.tempo(i % 2 ? 0.25 : 0.5, i * 7)
+    expect(gebautes()).toBe(2)
+    for (let i = 1; i <= 300; i++) e.tempo(i % 2 ? 0.25 : 0.5, 3000 + i / 10)
+    expect(gebautes()).toBe(9); e.dispose()
+  })
+  it("oft umgeschaltetes Ping-Pong: höchstens acht klingen aus, danach ist alles aufgeräumt", () => {
+    const e = new Echo(ctx, new GainNode(ctx), werte, 0.5), eingang = e.input as unknown as { ziele: Set<unknown> }
+    for (let i = 0; i < 40; i++) { e.set({ ...werte, ping_pong: i % 2 === 0 }); vi.advanceTimersByTime(150); expect(eingang.ziele.size).toBeLessThanOrEqual(10) }
+    vi.runAllTimers(); expect(eingang.ziele.size).toBe(1); e.dispose(); expect([eingang.ziele.size, vi.getTimerCount()]).toEqual([0, 0])
+  })
   it("entstehen erst, wenn jemand sie benutzt; Panik setzt sie neu, ihre Eingänge bleiben", () => {
     const r = new Returns(ctx, ziel, undefined); r.tempo(0.4); r.hush(); expect(gebaut).toEqual([])
     const hall = r.input("reverb"); expect(gebaut).toContain("ConvolverNode"); expect(gebaut).not.toContain("DelayNode,DelayNode")

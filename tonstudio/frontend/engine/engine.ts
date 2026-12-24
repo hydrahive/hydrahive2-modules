@@ -185,8 +185,8 @@ class Engine implements StudioEngine {
     return this.buses.send(name)
   }
 
-  tempo(quarter: number): void {
-    this.buses.tempo(quarter)
+  tempo(quarter: number, at?: number): void {
+    this.buses.tempo(quarter, at)
   }
 
   busLevel(group?: string): number {

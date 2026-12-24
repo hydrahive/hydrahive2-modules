@@ -40,8 +40,8 @@ export interface StudioEngine {
   bus(group?: string): AudioNode
   /** Eingang von Hall oder Echo, für dieselben Kanalzüge */
   send(name: SendName): AudioNode
-  /** Dauer einer Viertelnote in Sekunden. Danach richtet sich das Echo. */
-  tempo(quarter: number): void
+  /** Dauer einer Viertelnote in Sekunden. Danach richtet sich das Echo. `at`: Uhrzeit, ab der sie gilt, sonst sofort */
+  tempo(quarter: number, at?: number): void
   /** Spitzenpegel wie `level`: einer Gruppe, ohne Angabe der Summe */
   busLevel(group?: string): number
   /** Eingang des Kanalzugs, für fertigen Klang statt Noten. `null`, solange der Motor die Spur nicht kennt. */
