@@ -39,7 +39,7 @@ export function prepareStretched(samples: SampleStore, song: Song, busy: (on: bo
   return () => { current = false; clearTimeout(timer) }
 }
 
-/** Kopfzeile der Zeitachse: Das Tempo eines Clips wird gerade gerechnet. */
+/** Das Tempo eines Clips wird gerade gerechnet. Schwebt, damit die Zeitachse dabei nicht verrutscht. */
 export function ClipTempoStatus() {
   const { t } = useTranslation("tonstudio")
   const [busy, setBusy] = useState(false)
@@ -58,7 +58,7 @@ export function ClipTempoStatus() {
     return () => document.removeEventListener("click", click)
   }, [song, projectId, playing, clicked])
   return (
-    <span role="status" data-clip-tempo={busy ? "busy" : "idle"} className="flex items-center gap-1.5 text-xs text-[#c8f2ff]">
+    <span role="status" data-clip-tempo={busy ? "busy" : "idle"} className={busy ? "pointer-events-none fixed bottom-6 left-6 z-40 flex items-center gap-1.5 rounded-[6px] border border-[#69d7ff]/60 bg-[rgb(var(--hh-s-kopf,31_42_61))] px-3 py-2 text-xs text-[#c8f2ff]" : "sr-only"}>
       {busy && <><Loader2 size={12} aria-hidden className="animate-spin motion-reduce:animate-none" />{t("clip_tempo_busy")}</>}
     </span>
   )

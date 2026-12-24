@@ -180,7 +180,7 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
 - **An Takte anpassen:** im Rechtsklick-Menü mit der vorgeschlagenen Taktzahl oder im **Inspektor** mit deiner eigenen unter
   **Takte**. Reicht das Tempo dafür nicht, sagt eine Meldung das, und der Clip bleibt, wie er ist. **Ursprüngliches Tempo** im
   Menü stellt 100 % wieder her.
-- Solange der neue Klang entsteht, steht über der Zeitachse „Tempo wird angepasst …“. Bei langen Clips dauert das einige Sekunden.
+- Solange der neue Klang entsteht, steht unten links „Tempo wird angepasst …“. Bei langen Clips dauert das einige Sekunden.
 - **Blenden:** Zieh die kleinen Griffe oben an den Ecken nach innen. Die schräge Linie zeigt, wie lange der Clip ein- oder ausblendet.
 - **Teilen, kleben, verdoppeln, löschen:** mit denselben Tasten wie bei Blöcken (S, G, D, Entf). Kleben geht, wenn zwei Teile
   nahtlos aus derselben Datei stammen.

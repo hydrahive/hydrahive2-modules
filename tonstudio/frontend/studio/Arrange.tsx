@@ -29,8 +29,8 @@ export function Arrange({ song, controller, onSave, player = null }: Props) {
   const { t } = useTranslation("tonstudio")
   const wide = useWide()
   return (
-    <><EditNotice /><CockpitPanel
-      eyebrow={t("tracks")} actions={<><ClipTempoStatus />{wide && <><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>}</>} flush
+    <><EditNotice /><ClipTempoStatus /><CockpitPanel
+      eyebrow={t("tracks")} actions={wide && <><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>} flush
       className="min-w-0 flex-1 [&>header>div:last-child]:shrink [&>header>div:last-child]:flex-wrap"
       bodyClassName={wide ? "grid grid-cols-[clamp(400px,36%,480px)_minmax(0,1fr)] overflow-y-auto overflow-x-hidden" : ""}
     >
