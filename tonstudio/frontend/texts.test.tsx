@@ -20,6 +20,7 @@ import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
 import { CHAINS, PRESETS } from "./edit/effectPresets"
+import { DYNAMICS } from "./edit/dynamicsModel"
 import { SIDECHAIN_PRESETS } from "./edit/dynamics"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
@@ -98,7 +99,7 @@ const VORLAGEN: Record<string, string[]> = {
   "fx_note_${note}": Object.keys(ECHO_NOTES),
   "fx_band_${band}": [...BANDS],
   "fx_filter_${type}": [...FILTER_TYPES],
-  "fx_field_${field}": [...new Set(Object.values(RANGES).flatMap((part) => Object.keys(part)))],
+  "fx_field_${field}": [...new Set(Object.values({ ...RANGES, ...DYNAMICS }).flatMap((part) => Object.keys(part)))],
   "fx_preset_${of}_${id}": Object.entries(PRESETS).flatMap(([of, all]) => Object.keys(all).map((id) => `${of}_${id}`)),
   "launch_mix_${what}": [...MIX_FUNCTIONS],
   "launch_note_${move}": ["up", "down", "left", "right"],

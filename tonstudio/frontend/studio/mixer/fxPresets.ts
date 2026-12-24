@@ -1,4 +1,6 @@
 // Welche Voreinstellung oder Kette gerade eingestellt ist. Verglichen wird mit dem, was `edit/effects.ts` daraus macht.
+import { SIDECHAIN_PRESETS, type SidechainPreset } from "../../edit/dynamics"
+import type { Sidechain } from "../../edit/dynamicsModel"
 import { effectOf, EFFECTS, returnOf, SENDS, type AllEffects, type AllReturns, type EffectName, type Effects, type SendName } from "../../edit/effectModel"
 import { CHAINS, PRESETS, type ChainId } from "../../edit/effectPresets"
 import { applyChain, applyPreset, applyReturnPreset, channelOf, type Channel } from "../../edit/effects"
@@ -34,6 +36,11 @@ export function returnPreset<S extends SendName>(name: S, value: AllReturns[S]):
   return presetIds(name).find((id) => now === remember(`${name} ${id}`, () => textOf(returnOf(applyReturnPreset(BLANK, name, id as never).returns, name), ["gain_db"]))) ?? ""
 }
 
+export const SIDECHAIN_PRESET_IDS = Object.keys(SIDECHAIN_PRESETS) as SidechainPreset[]
+/** Dasselbe für die Seitenkette. Schalter, Auslöser und Tonhöhe zählen nicht. */
+export const sidechainPreset = (value: Sidechain): SidechainPreset | "" =>
+  SIDECHAIN_PRESET_IDS.find((id) => Object.entries(SIDECHAIN_PRESETS[id]).every(([field, x]) => value[field as keyof Sidechain] === x)) ?? ""
+
 export const CHAIN_IDS = Object.keys(CHAINS) as ChainId[]
 /** Kanalzug als Text: eingeschaltete Effekte und Anteile. Was aus ist, hört niemand. */
 const stripText = (effects: Effects | undefined, sends: Record<string, number> | undefined): string =>
@@ -45,5 +52,5 @@ export function chainOf(effects: Effects | undefined, sends: Record<string, numb
     return stripText(made.effects, made.sends)
   }))
 }
-/** So viele Effekte sind an. */
-export const countOn = (effects: Effects | undefined): number => EFFECTS.filter((name) => effects?.[name]?.on).length
+/** So viele Effekte sind an, die Seitenkette zählt mit. */
+export const countOn = ({ effects, sidechain }: { effects?: Effects; sidechain?: Sidechain }): number => EFFECTS.filter((name) => effects?.[name]?.on).length + (sidechain?.on ? 1 : 0)

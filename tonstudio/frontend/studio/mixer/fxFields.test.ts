@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
+import { DYNAMICS } from "../../edit/dynamicsModel"
 import { RANGES } from "../../edit/effectModel"
 import { dialOf, fieldText, PLACES, type FieldName, type FieldRange } from "./fxFields"
 
-const all = Object.values(RANGES).flatMap((part) => Object.entries(part) as [FieldName, FieldRange][])
+const all = Object.values({ ...RANGES, ...DYNAMICS }).flatMap((part) => Object.entries(part) as [FieldName, FieldRange][])
 
 describe("Regler der Effekte", () => {
   it("jeder Wert: Anfang, Ende und Grundwert kommen genau heraus", () => {
@@ -32,6 +33,7 @@ describe("Regler der Effekte", () => {
     const de = (name: FieldName, value: number, off?: string) => fieldText(name, value, "de", off)
     expect([de("freq", 90), de("freq", 3500), de("freq", 12400), de("rate_hz", 0.4)]).toEqual(["90 Hz", "3,5 kHz", "12,4 kHz", "0,4 Hz"])
     expect([de("gain_db", 4), de("gain_db", -2.5), de("gain_db", 0), de("gain_db", -60, "aus")]).toEqual(["+4 dB", "-2,5 dB", "0 dB", "aus"])
+    expect([de("amount_db", 12), de("ceiling_db", -1)]).toEqual(["12 dB", "-1 dB"])
     expect([de("mix", 0.35), de("ratio", 4), de("q", 0.71), de("length_s", 2.4), de("attack_ms", 0)]).toEqual(["35 %", "4 : 1", "0,71", "2,4 s", "0 ms"])
     expect(fieldText("freq", 3500, "en")).toBe("3.5 kHz")
   })

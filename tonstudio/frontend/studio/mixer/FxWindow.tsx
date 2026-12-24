@@ -7,6 +7,7 @@ import { useStudio } from "../store"
 import { FxCard } from "./FxCard"
 import { DialRow } from "./fxParts"
 import { chainOf, CHAIN_IDS } from "./fxPresets"
+import { SidechainCard } from "./SidechainCard"
 
 export interface FxSpot {
   channel: Channel
@@ -49,6 +50,7 @@ export function FxWindow({ spot: { channel, strip: anchor }, name, onClose }: { 
             )
           })}
         </section>
+        <SidechainCard channel={channel} />
       </div>
     </Frame>
   )

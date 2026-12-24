@@ -55,7 +55,7 @@ function Mixer({ song }: { song: Song }) {
       <div role="group" aria-label={t("mixer_strips")} className="flex min-h-[200px] min-w-0 flex-1 gap-1 overflow-x-auto pr-2">
         {tracks.length === 0 && <p className="m-auto text-sm text-[#9aa7bc]">{t("tracks_empty")}</p>}
         {tracks.map((x, i) => (
-          <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} fx={countOn(x.effects)} fxOpen={open === keyOf("track", x.id)} onFx={onFx} />
+          <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} fx={countOn(x)} fxOpen={open === keyOf("track", x.id)} onFx={onFx} />
         ))}
         {groups?.map((g) => {
           const first = tracks.findIndex((x) => x.group === g.id)
@@ -63,7 +63,7 @@ function Mixer({ song }: { song: Song }) {
             <MixStrip
               key={`g ${g.id}`} kind="group" id={g.id} name={g.name || t("group_unnamed")} color={g.color ?? (first < 0 ? "#9aa7bc" : trackColor(tracks[first], first))}
               gain={g.gain_db ?? 0} pan={g.pan ?? 0} mute={g.mute} solo={g.solo} quiet={!tracks.some((x) => x.group === g.id && audible.has(x.id))}
-              fx={countOn(g.effects)} fxOpen={open === keyOf("group", g.id)} onFx={onFx}
+              fx={countOn(g)} fxOpen={open === keyOf("group", g.id)} onFx={onFx}
             />
           )
         })}

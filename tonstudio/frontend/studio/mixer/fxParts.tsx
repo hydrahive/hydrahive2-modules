@@ -40,6 +40,22 @@ export function DialRow({ label, name, field, range, value, off, onChange }: Dia
   )
 }
 
+/** Überschrift einer Karte, die zugleich ihr Schalter ist */
+export function FxSwitch({ name, on, onSwitch }: { name: string; on: boolean; onSwitch: (on: boolean) => void }) {
+  const { t } = useTranslation("tonstudio")
+  return (
+    <button
+      type="button" role="switch" aria-checked={on} aria-label={name} title={on ? t("fx_switch_off", { name }) : t("fx_switch_on", { name })} onClick={() => onSwitch(!on)}
+      className="flex min-h-6 min-w-0 flex-1 items-center gap-2 rounded-[4px] text-left font-black text-[#e8eef8] outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
+    >
+      <span aria-hidden className={`flex h-4 w-7 shrink-0 items-center rounded-full border px-0.5 ${on ? "justify-end border-[#69d7ff] bg-[#69d7ff]/40" : "border-[#9aa7bc]/60"}`}>
+        <span className={`h-2.5 w-2.5 rounded-full ${on ? "bg-white" : "bg-[#9aa7bc]"}`} />
+      </span>
+      <span className="truncate">{name}</span>
+    </button>
+  )
+}
+
 /** Auswahl der Voreinstellung. `value`: eingestellte, leer bei eigenen Werten */
 export function PresetPick({ of, name, value, className = "", onPick }: { of: EffectName | SendName; name: string; value: string; className?: string; onPick: (id: string) => void }) {
   const { t } = useTranslation("tonstudio")

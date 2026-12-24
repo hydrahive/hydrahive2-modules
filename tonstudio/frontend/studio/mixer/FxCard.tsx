@@ -7,7 +7,7 @@ import { useStudio } from "../store"
 import type { FieldName, FieldRange } from "./fxFields"
 import { FxCurve } from "./FxCurve"
 import { effectPreset } from "./fxPresets"
-import { DialRow, Line, PresetPick, ResetButton } from "./fxParts"
+import { DialRow, FxSwitch, Line, PresetPick, ResetButton } from "./fxParts"
 
 type Part = keyof typeof RANGES
 const fieldsOf = (part: Part) => Object.entries(RANGES[part]) as [FieldName, FieldRange][]
@@ -38,16 +38,7 @@ export const FxCard = memo(function FxCard({ channel, name }: { channel: Channel
   return (
     <section data-effect={name} aria-label={title} className={`rounded-[4px] border bg-[rgb(var(--hh-s-innen,17_24_39))] p-2 ${value.on ? "border-[#69d7ff]/60" : "border-[rgb(var(--hh-s-rand,42_54_75))]"} ${name === "eq" || name === "filter" ? "min-[600px]:col-span-2" : ""}`}>
       <div className="mb-1.5 flex items-center gap-1.5">
-        <button
-          type="button" role="switch" aria-checked={value.on} aria-label={title} title={value.on ? t("fx_switch_off", { name: title }) : t("fx_switch_on", { name: title })}
-          onClick={() => change("fx_switch", (s) => switchEffect(s, channel, name, !value.on))}
-          className="flex min-h-6 min-w-0 flex-1 items-center gap-2 rounded-[4px] text-left font-black text-[#e8eef8] outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
-        >
-          <span aria-hidden className={`flex h-4 w-7 shrink-0 items-center rounded-full border px-0.5 ${value.on ? "justify-end border-[#69d7ff] bg-[#69d7ff]/40" : "border-[#9aa7bc]/60"}`}>
-            <span className={`h-2.5 w-2.5 rounded-full ${value.on ? "bg-white" : "bg-[#9aa7bc]"}`} />
-          </span>
-          <span className="truncate">{title}</span>
-        </button>
+        <FxSwitch name={title} on={value.on} onSwitch={(on) => change("fx_switch", (s) => switchEffect(s, channel, name, on))} />
         <PresetPick of={name} name={title} value={effectPreset(name, value as never)} className="w-32" onPick={(id) => change("fx_preset", (s) => applyPreset(s, channel, name, id as never))} />
         <ResetButton name={title} disabled={!own} onClick={() => change("fx_reset", (s) => resetEffect(s, channel, name))} />
       </div>
