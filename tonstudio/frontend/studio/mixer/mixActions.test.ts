@@ -28,7 +28,7 @@ describe("Anhören", () => {
     m.hearSide("b"); expect(gehoert()).toBe(3)
     m.pickSide("b", ids()[0]); expect(gehoert()).toBe(-6)
     m.pickSide("a", ids()[1]); m.hearSide("a"); expect(gehoert()).toBe(3)
-    m.hearNow(); expect([gehoert(), player.mix]).toEqual([-1, null])
+    m.pickSide("b", ids()[0]); m.hearNow(); expect([gehoert(), player.mix, m.useMixes.getState()]).toEqual([-1, null, expect.objectContaining({ a: ids()[1], b: ids()[0], side: null })])
     expect([song() === vorher, st().past === past, st().status === status]).toEqual([true, true, true])
   })
   it("am Mischpult drehen führt zurück zum jetzigen Mix, Noten und Umbenennen nicht", () => {
