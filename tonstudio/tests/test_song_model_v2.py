@@ -604,3 +604,33 @@ def test_eingefroren_und_gruppe_zusammen():
     for extra in felder:
         out = MidiTrack.model_validate({**spur, **extra}).model_dump()
         assert {k: out[k] for k in ("group", "frozen") if k in out} == extra
+
+
+# ── Tempo eines Audio-Clips ────────────────────────────────────────────────────
+
+def _clip_mit(**mehr) -> dict:
+    clip = {"id": "c", "source_rel": "a.mp3", "src_end": 4, **mehr}
+    return _song_in({"tracks": [{"id": "t", "clips": [clip]}]})["tracks"][0]["clips"][0]
+
+
+@pytest.mark.parametrize("tempo", [0.5, 0.8, 1.25, 2])
+def test_clip_tempo_bleibt_erhalten(tempo):
+    assert _clip_mit(tempo=tempo)["tempo"] == tempo
+
+
+def test_clip_ohne_eigenes_tempo_hat_kein_feld():
+    assert "tempo" not in _clip_mit() and _clip_mit(tempo=1) == _clip_mit()
+
+
+@pytest.mark.parametrize("tempo", [0, 0.49, 2.01, -1, float("nan"), float("inf"), "schnell", None])
+def test_clip_tempo_ausserhalb_der_grenzen(tempo):
+    with pytest.raises(ValidationError):
+        _clip_mit(tempo=tempo)
+
+
+def test_clip_tempo_hat_im_browser_dieselben_grenzen():
+    from pathlib import Path
+
+    from backend.song_model import CLIP_TEMPO
+    text = (Path(__file__).resolve().parents[1] / "frontend" / "edit" / "clipTime.ts").read_text()
+    assert f"CLIP_TEMPO = [{CLIP_TEMPO[0]:g}, {CLIP_TEMPO[1]:g}] as const" in text

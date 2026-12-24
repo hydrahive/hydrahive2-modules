@@ -1,10 +1,15 @@
 // Audio-Clips schneiden, verschieben und blenden als reine Funktionen für `useStudio.change`, immer für mehrere zugleich. Alle
 // Zeiten in Sekunden. Ändert sich nichts, kommt derselbe Song zurück, unberührte Spuren und Clips bleiben dieselben Objekte.
 // Einfrieren gibt es nur bei MIDI-Spuren, gesperrte Clips also nicht. Grenzen wie `Clip` in backend/song_model.py.
+import { barAt, barStart } from "../core/bars"
 import { tempoClock } from "../core/time"
 import type { AudioTrack, Clip, Song } from "../types"
+import { CLIP_TEMPO, clipEnd, continues, lengthOf, seamless, sourceAt, tempoOf } from "./clipTime"
+import { suggestBars } from "./loops"
 import { MAX_TICK, withinLimits } from "./limits"
 import { clamp, freshIds } from "./parts"
+
+export { CLIP_TEMPO, clipEnd, lengthOf, seamless, tempoOf }
 
 export type ClipIds = readonly string[]
 /** `tracks` zählt nur Audiospuren, MIDI-Spuren dazwischen werden übersprungen. */
@@ -18,12 +23,8 @@ export type DurationOf = (source: string) => number | undefined
 export const CLIP_GAIN = [-60, 24] as const
 /** Kürzer wird ein Clip nie */
 export const LEAST_S = 0.01
-/** So nah liegen zwei Teile nahtlos aneinander, wie beim Umbau des Songablaufs */
-export const SEAM_S = 1e-4
 
 export const isAudio = (t: Song["tracks"][number]): t is AudioTrack => t.kind === "audio"
-export const lengthOf = (c: Clip): number => c.src_end - c.src_start
-export const clipEnd = (c: Clip): number => c.t_start + lengthOf(c)
 export const clipIds = (song: Song): string[] => song.tracks.filter(isAudio).flatMap((t) => t.clips.map((c) => c.id))
 export const chosenClips = (song: Song, ids: Iterable<string>): Clip[] => {
   const chosen = new Set(ids)
@@ -34,9 +35,6 @@ export function addedClips(before: Song, after: Song): string[] {
   const old = new Set(clipIds(before))
   return clipIds(after).filter((id) => !old.has(id))
 }
-const near = (a: number, b: number) => Math.abs(a - b) <= SEAM_S
-/** Setzt der zweite Clip denselben Klang ohne Lücke fort? */
-export const seamless = (a: Clip, b: Clip): boolean => a.source_rel === b.source_rel && near(clipEnd(a), b.t_start) && near(a.src_end, b.src_start)
 
 function withClips(song: Song, edit: (clips: Clip[], lane: number) => Clip[]): Song {
   let lane = 0
@@ -57,9 +55,11 @@ function eachClip(song: Song, ids: ClipIds, edit: (clip: Clip) => Clip[]): Song 
 /** Geänderter Clip. Beide Blenden zusammen passen danach immer hinein, die vordere geht vor. */
 function patched(clip: Clip, patch: Partial<Clip>): Clip {
   if ((Object.keys(patch) as (keyof Clip)[]).every((k) => patch[k] === clip[k])) return clip
-  const next = { ...clip, ...patch }
-  const fade_in = clamp(next.fade_in, 0, lengthOf(next))
-  return { ...next, fade_in, fade_out: clamp(next.fade_out, 0, lengthOf(next) - fade_in) }
+  return fadesFit({ ...clip, ...patch })
+}
+function fadesFit(clip: Clip): Clip {
+  const fade_in = clamp(clip.fade_in, 0, lengthOf(clip))
+  return { ...clip, fade_in, fade_out: clamp(clip.fade_out, 0, lengthOf(clip) - fade_in) }
 }
 const freshClipIds = (song: Song) => freshIds("c", song.tracks.flatMap((t) => (isAudio(t) ? t.clips : t.parts).map((x) => x.id)))
 
@@ -113,16 +113,17 @@ export const deleteClips = (song: Song, ids: ClipIds): Song => eachClip(song, id
 export function trimStart(song: Song, ids: ClipIds, seconds: number, least = LEAST_S): Song {
   if (!Number.isFinite(seconds)) return song
   return eachClip(song, ids, (c) => {
-    const by = clamp(seconds, -Math.min(c.src_start, c.t_start), Math.max(0, lengthOf(c) - Math.max(LEAST_S, least)))
-    return [patched(c, { t_start: c.t_start + by, src_start: c.src_start + by })]
+    const by = clamp(seconds, -Math.min(c.src_start / tempoOf(c), c.t_start), Math.max(0, lengthOf(c) - Math.max(LEAST_S, least)))
+    return [patched(c, { t_start: c.t_start + by, src_start: Math.max(0, c.src_start + by * tempoOf(c)) })]
   })
 }
 /** Das Ende rückt um `seconds`, nie über die Datei hinaus. */
 export function trimEnd(song: Song, ids: ClipIds, seconds: number, durationOf: DurationOf, least = LEAST_S): Song {
   if (!Number.isFinite(seconds)) return song
   return eachClip(song, ids, (c) => {
-    const room = Math.max(0, (durationOf(c.source_rel) ?? c.src_end) - c.src_end)
-    return [patched(c, { src_end: c.src_end + clamp(seconds, -Math.max(0, lengthOf(c) - Math.max(LEAST_S, least)), room) })]
+    const last = Math.max(c.src_end, durationOf(c.source_rel) ?? c.src_end)
+    const by = clamp(seconds, -Math.max(0, lengthOf(c) - Math.max(LEAST_S, least)), (last - c.src_end) / tempoOf(c))
+    return [patched(c, { src_end: Math.min(last, c.src_end + by * tempoOf(c)) })]
   })
 }
 
@@ -130,8 +131,8 @@ export function trimEnd(song: Song, ids: ClipIds, seconds: number, durationOf: D
 export function splitClips(song: Song, ids: ClipIds, second: number): Song {
   const newId = freshClipIds(song)
   return withinLimits(eachClip(song, ids, (c) => {
-    const at = c.src_start + second - c.t_start
-    if (!(at - c.src_start >= LEAST_S && c.src_end - at >= LEAST_S)) return [c]
+    const at = sourceAt(c, second), least = LEAST_S * tempoOf(c)
+    if (!(at - c.src_start >= least && c.src_end - at >= least)) return [c]
     return [patched(c, { src_end: at, fade_out: 0 }), patched(c, { id: newId(), t_start: second, src_start: at, fade_in: 0 })]
   }))
 }
@@ -173,6 +174,58 @@ export function crossfadeClips(song: Song, ids: ClipIds): Song {
       now.set(id, patched(b, { fade_in: overlap }))
     })
     return clips.map((c) => now.get(c.id)!)
+  })
+}
+
+/**
+ * Neues Tempo für die Auswahl. Der Anfang bleibt, die Länge ändert sich, Blenden behalten ihre Sekunden. Ausgewählte Teile, die sich
+ * nahtlos fortsetzen, gelten als ein Stück: Sie bekommen dasselbe Tempo und rücken nach, sonst klaffte oder überlappte der Schnitt.
+ */
+function retimed(song: Song, ids: ClipIds, tempoFor: (run: readonly Clip[]) => number | null): Song {
+  const chosen = new Set(ids)
+  return withClips(song, (clips) => {
+    const runs: Clip[][] = []
+    for (const c of clips.filter((x) => chosen.has(x.id)).sort((a, b) => a.t_start - b.t_start)) {
+      const run = runs.find((r) => continues(r[r.length - 1], c))
+      if (run) run.push(c)
+      else runs.push([c])
+    }
+    const now = new Map<Clip, Clip>()
+    for (const run of runs) {
+      const wish = tempoFor(run)
+      if (wish === null || !Number.isFinite(wish)) continue
+      const tempo = Math.round(clamp(wish, ...CLIP_TEMPO) * 1e9) / 1e9
+      if (run.every((c) => tempoOf(c) === tempo)) continue
+      let at = run[0].t_start
+      for (const old of run) {
+        const { tempo: _, ...c } = old
+        const next = fadesFit({ ...c, t_start: at, ...(tempo !== 1 && { tempo }) })
+        now.set(old, next)
+        at = clipEnd(next)
+      }
+    }
+    return clips.map((c) => now.get(c) ?? c)
+  })
+}
+const sourceSeconds = (run: readonly Clip[]) => run.reduce((n, c) => n + c.src_end - c.src_start, 0)
+
+/** Tempo als Faktor: 2 ist doppelt so schnell, 1 wie in der Datei. */
+export const setClipTempo = (song: Song, ids: ClipIds, tempo: number): Song => retimed(song, ids, () => tempo)
+/** Dehnt oder staucht auf eine Länge in Sekunden. Geht es nicht so weit, bis an die Grenze des Tempos. */
+export const stretchClips = (song: Song, ids: ClipIds, seconds: number): Song => (seconds > 0 ? retimed(song, ids, (run) => sourceSeconds(run) / seconds) : song)
+
+/** Vorschlag in ganzen Takten, wie bei den Loops, mit Tempo und Taktart an der Stelle des Clips. Es zählt die Länge in der Datei. */
+export const suggestClipBars = (song: Song, run: readonly Clip[]): number =>
+  suggestBars(song, sourceSeconds(run), tempoClock(song.tempo_map).toTicks(run[0].t_start))
+/** Bringt die Auswahl auf ganze Takte, ohne Angabe auf den Vorschlag. Reicht das Tempo dafür nicht, bleibt der Clip, wie er ist. */
+export function fitClipsToBars(song: Song, ids: ClipIds, bars?: number): Song {
+  if (bars !== undefined && !(Number.isInteger(bars) && bars > 0)) return song
+  const clock = tempoClock(song.tempo_map), map = song.signature_map
+  return retimed(song, ids, (run) => {
+    const from = clock.toTicks(run[0].t_start), { bar, start } = barAt(map, from)
+    const to = barStart(map, bar + (bars ?? suggestClipBars(song, run))) + from - start
+    const tempo = sourceSeconds(run) / (clock.toSeconds(to) - run[0].t_start)
+    return tempo < CLIP_TEMPO[0] - 1e-9 || tempo > CLIP_TEMPO[1] + 1e-9 ? null : tempo
   })
 }
 

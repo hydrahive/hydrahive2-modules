@@ -1,6 +1,7 @@
 // Was die Zeitachse vom Song braucht, ohne Regler, Titel und Klänge. Reine Funktionen.
 import { lastCurveTick } from "../../edit/automationMove"
 import { tempoClock, type TempoClock } from "../../core/time"
+import { clipEnd } from "../../edit/clipTime"
 import { isStatePart } from "../../edit/seamState"
 import { slotOf } from "../../edit/slots"
 import { audibleIds } from "../../engine/strip"
@@ -96,9 +97,9 @@ export function buildScene(song: Song, folded: ReadonlySet<string> = OPEN): Scen
     }
     if (track.kind === "audio") {
       lane.blocks = track.clips.map((c) => ({
-        id: c.id, start: clock.toTicks(c.t_start), end: clock.toTicks(c.t_start + c.src_end - c.src_start),
+        id: c.id, start: clock.toTicks(c.t_start), end: clock.toTicks(clipEnd(c)),
         name: track.name || (c.source_rel.split("/").pop() ?? ""), mute: false, shared: false,
-        clip: { clip: c, fadeIn: clock.toTicks(c.t_start + c.fade_in), fadeOut: clock.toTicks(c.t_start + c.src_end - c.src_start - c.fade_out) },
+        clip: { clip: c, fadeIn: clock.toTicks(c.t_start + c.fade_in), fadeOut: clock.toTicks(clipEnd(c) - c.fade_out) },
       }))
       return lane
     }

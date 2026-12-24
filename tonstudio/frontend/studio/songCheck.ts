@@ -2,6 +2,7 @@
 // verlässt sich auf seine Form. Bereiche wie in backend/song_model.py und song_model_midi.py, das letzte Wort hat der
 // Server beim Speichern. Bekommt das Format neue Pflichtfelder, gehören sie auch hierher.
 import { isCurves } from "../edit/automationModel"
+import { CLIP_TEMPO } from "../edit/clipTime"
 import { isSidechain } from "../edit/dynamicsModel"
 import { isEffects, isReturns, isShares } from "../edit/effectModel"
 import { MAX_TICK, SLOTS } from "../edit/limits"
@@ -49,6 +50,7 @@ const pattern = (v: unknown) => bag(v) && text(v.name) && (v.kind === "notes" ||
 /** Quelle im Projekt, nie darüber. Andere lehnte der Server beim Speichern ab, der Stand ließe sich dann nicht retten. */
 const source = (v: unknown) => text(v) && v !== "" && !v.startsWith("/") && !v.includes("\0") && !v.split("/").includes("..")
 const clip = (c: Bag) => text(c.id) && source(c.source_rel) && num(c.gain_db, -60, 24)
+  && (c.tempo === undefined || num(c.tempo, ...CLIP_TEMPO))
   && [c.t_start, c.src_start, c.src_end, c.fade_in, c.fade_out].every((n) => num(n, 0, Number.MAX_VALUE))
 
 const part = (p: Bag, patterns: Bag) => text(p.id) && text(p.pattern_id) && Object.hasOwn(patterns, p.pattern_id)

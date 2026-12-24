@@ -24,6 +24,8 @@ export interface Clip {
   gain_db: number
   fade_in: number
   fade_out: number
+  /** Tempo ohne Änderung der Tonhöhe, 0,5 bis 2: Auf der Zeitachse dauert der Clip (src_end - src_start) / tempo. Fehlt bei 1 */
+  tempo?: number
 }
 
 /** Zusatz einer Note: Wahrscheinlichkeit 0..1, Wirbel 1..8, Verschiebung in Ticks */

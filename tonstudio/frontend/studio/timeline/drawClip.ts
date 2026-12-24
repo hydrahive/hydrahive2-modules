@@ -1,5 +1,6 @@
 // Zeichnet einen Audio-Clip: Wellenform so laut, wie sie klingt, Blenden als Linie mit Griff, und einen Satz, solange die Datei fehlt.
 import type { TempoClock } from "../../core/time"
+import { clipEnd, sourceAt } from "../../edit/clipTime"
 import { fadeAt } from "../../engine/fades"
 import { dbToGain } from "../../engine/strip"
 import { peakBetween } from "../beat/waveData"
@@ -35,7 +36,7 @@ export function drawClip(
     ctx.fillStyle = light
     if (right - left > 40) ctx.fillText(text(found.state), left + 5, middle, right - left - 10)
   } else {
-    const end = clip.t_start + clip.src_end - clip.src_start
+    const end = clipEnd(clip)
     const fade = { from: clip.t_start, to: end, fadeIn: clip.fade_in, fadeOut: clip.fade_out }
     const faded = clip.fade_in > 0 || clip.fade_out > 0
     const gain = dbToGain(clip.gain_db)
@@ -46,7 +47,7 @@ export function drawClip(
       for (let i = 0; i < STRIDE_PX && x + i < right; i++) {
         const second = Math.max(clip.t_start, from + i * per), last = Math.min(end, from + (i + 1) * per)
         if (last <= second) continue
-        const loud = peakBetween(found.wave, clip.src_start + second - clip.t_start, clip.src_start + last - clip.t_start) * gain * (faded ? fadeAt(fade, (second + last) / 2) : 1)
+        const loud = peakBetween(found.wave, sourceAt(clip, second), sourceAt(clip, last)) * gain * (faded ? fadeAt(fade, (second + last) / 2) : 1)
         const half = Math.max(0.5, Math.min(1, loud) * (box.height / 2))
         ctx.fillRect(x + i, middle - half, 1, 2 * half)
       }

@@ -5,6 +5,7 @@
 import { cutTempo, PPQ, tempoClock, type TempoClock } from "../core/time"
 import type { Clip, Part, ScoreText, Section, SignaturePoint, Song, TempoPoint } from "../types"
 import { lastStoredTick, moveAutomation } from "./automationMove"
+import { clipEnd, seamless, sourceAt } from "./clipTime"
 import { EditError } from "./errors"
 import { MAX_TICK, patternsOf, withinLimits, withinLooseLimit } from "./limits"
 import { endOf, freshIds, isMidi, wrap } from "./parts"
@@ -289,27 +290,25 @@ function moveParts(song: Song, parts: Part[], placed: Placed[], newId: Namer): P
 
 function moveClips(clips: Clip[], placed: Placed[], newId: Namer): Clip[] {
   const near = (a: number, b: number) => Math.abs(a - b) <= SAME_TIME
-  const endAt = (c: Clip) => c.t_start + c.src_end - c.src_start
   const cut = clips.flatMap((clip) => placed.flatMap((piece) => {
     const from = Math.max(clip.t_start, piece.from)
-    const to = Math.min(endAt(clip), piece.to)
+    const to = Math.min(clipEnd(clip), piece.to)
     if (to - from <= SAME_TIME) return []
     const ownStart = near(from, clip.t_start)
-    const ownEnd = near(to, endAt(clip))
+    const ownEnd = near(to, clipEnd(clip))
     const id = newId(clip, ownStart)
     const t_start = Math.max(0, (ownStart ? clip.t_start : from) - piece.from + piece.at)
     if (id === clip.id && ownEnd && near(t_start, clip.t_start)) return [clip]
     return [{
       ...clip, id, t_start,
-      src_start: ownStart ? clip.src_start : clip.src_start + from - clip.t_start,
-      src_end: ownEnd ? clip.src_end : clip.src_start + to - clip.t_start,
+      src_start: ownStart ? clip.src_start : sourceAt(clip, from),
+      src_end: ownEnd ? clip.src_end : sourceAt(clip, to),
       fade_in: ownStart ? clip.fade_in : 0,
       fade_out: ownEnd ? clip.fade_out : 0,
     }]
   }))
   return heal(cut, (c) => c.t_start, (c) => placed.some((p) => near(p.at, c.t_start)),
-    (a, b) => a.source_rel === b.source_rel && a.gain_db === b.gain_db && a.fade_out === 0 && b.fade_in === 0
-      && near(endAt(a), b.t_start) && near(a.src_end, b.src_start),
+    (a, b) => a.gain_db === b.gain_db && a.fade_out === 0 && b.fade_in === 0 && seamless(a, b),
     (a, b) => ({ ...a, src_end: b.src_end, fade_out: b.fade_out }))
 }
 
