@@ -31,7 +31,7 @@ const sound = { duration: 9 } as AudioBuffer
 describe("Audio-Clips", () => {
   it("jeder Clip startet genau einmal, egal wie oft geplant wird, mit Ausschnitt und Lautstärke", () => {
     const ctx = { currentTime: 0 } as { currentTime: number } & BaseAudioContext
-    const tracks = new ClipTracks(ctx, () => new Node() as unknown as AudioNode)
+    const tracks = new ClipTracks(ctx, () => new Node() as unknown as AudioNode, () => new Node() as unknown as AudioNode)
     const player = new FrozenPlayer(ctx, tracks)
     player.set(tracks.read(song({ gain_db: -20 }), () => sound), 0)
     const span = { at: 0, until: Infinity, second: 0, clock: tempoClock([]), jump: false }
@@ -41,7 +41,7 @@ describe("Audio-Clips", () => {
   })
   it("überlappende Clips mit demselben Material behalten bei jeder Änderung je eine Stimme", () => {
     const ctx = { currentTime: 0 } as { currentTime: number } & BaseAudioContext
-    const tracks = new ClipTracks(ctx, () => new Node() as unknown as AudioNode)
+    const tracks = new ClipTracks(ctx, () => new Node() as unknown as AudioNode, () => new Node() as unknown as AudioNode)
     const player = new FrozenPlayer(ctx, tracks)
     const span = { at: 0, until: Infinity, second: 0, clock: tempoClock([]), jump: false }
     const line = { start: 0, spanAt: () => span, has: () => true } as unknown as Timeline
@@ -60,7 +60,7 @@ describe("Audio-Clips", () => {
     expect(starts).toHaveLength(2)
   })
   it("gleiches Material liefert dieselben Klänge, ohne Datei bleibt es still", () => {
-    const tracks = new ClipTracks({} as BaseAudioContext, () => new Node() as unknown as AudioNode)
+    const tracks = new ClipTracks({} as BaseAudioContext, () => new Node() as unknown as AudioNode, () => new Node() as unknown as AudioNode)
     const s = song()
     expect(tracks.read(s, () => undefined)[0].pieces).toEqual([])
     const [first] = tracks.read(s, () => sound)

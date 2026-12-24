@@ -32,7 +32,7 @@ function setup() {
   const engine = {
     setTracks: (tracks: EngineTrack[]) => new Promise<boolean>((done, fail) => loads.push({ tracks, done, fail })),
     noteOn: (t: string, pitch: number, _v: number, time: number) => on.push([t, pitch, time]),
-    noteOff: () => undefined, event: () => undefined, resetTrack: () => undefined, panic: () => calls.push("panic"),
+    noteOff: () => undefined, event: () => undefined, resetTrack: () => undefined, tempo: () => undefined, panic: () => calls.push("panic"),
   } as unknown as StudioEngine
   const t = new Transport(ctx as BaseAudioContext, engine)
   const log: unknown[] = []

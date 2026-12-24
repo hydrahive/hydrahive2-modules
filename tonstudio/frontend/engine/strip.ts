@@ -1,19 +1,19 @@
-// Kanalzug einer Spur, einer Gruppe oder der Summe: Eingang → Lautstärke → Panorama → Stumm/Solo → Messpunkt → Ziel.
+// Kanalzug einer Spur, einer Gruppe oder der Summe: Eingang → Effekte → Lautstärke → Panorama → Stumm/Solo → Messpunkt → Ziel.
+// Nach Stumm/Solo zweigen die Anteile für Hall und Echo ab.
 // Nutzt nur BaseAudioContext, läuft also live und offline gleich.
 
-const RAMP_S = 0.015
-/** Danach ist eine Überblendung auf ein neues Ziel sicher vorbei. */
-const ROUTED_MS = 100
+import { SENDS, type Effects, type SendName } from "../edit/effectModel"
+import { EffectChain } from "./effectChain"
+import { dbToGain, FADED_MS, ramp } from "./gain"
+
+export { dbToGain }
 const METER_SIZE = 2048
 
 export interface StripSettings {
   gainDb: number
   pan: number
   audible: boolean
-}
-
-export function dbToGain(db: number): number {
-  return db <= -60 ? 0 : 10 ** (db / 20)
+  effects?: Effects
 }
 
 interface Switches {
@@ -37,7 +37,10 @@ export function audibleIds(tracks: readonly (Switches & { group?: string })[], g
 }
 
 export class Strip {
-  readonly input: GainNode
+  readonly input: AudioNode
+  private readonly chain: EffectChain
+  private readonly level: GainNode
+  private readonly sends = new Map<SendName, GainNode>()
   private readonly ctx: BaseAudioContext
   private readonly pan: StereoPannerNode
   private readonly gate: GainNode
@@ -50,11 +53,13 @@ export class Strip {
 
   constructor(ctx: BaseAudioContext, output: AudioNode, s: StripSettings) {
     this.ctx = ctx
-    this.input = new GainNode(ctx, { gain: dbToGain(s.gainDb) })
+    this.level = new GainNode(ctx, { gain: dbToGain(s.gainDb) })
+    this.chain = new EffectChain(ctx, this.level, s.effects)
+    this.input = this.chain.input
     this.pan = new StereoPannerNode(ctx, { pan: s.pan })
     this.gate = new GainNode(ctx, { gain: s.audible ? 1 : 0 })
     this.link = { node: new GainNode(ctx), target: output }
-    this.input.connect(this.pan).connect(this.gate).connect(this.link.node).connect(output)
+    this.level.connect(this.pan).connect(this.gate).connect(this.link.node).connect(output)
     // Links und rechts getrennt messen: Ein einzelner Analyser mittelt beide Seiten und zeigt harte Links/Rechts-
     // Signale 6 dB zu leise.
     this.split = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 })
@@ -67,9 +72,25 @@ export class Strip {
   }
 
   set(s: StripSettings): void {
-    this.ramp(this.input.gain, dbToGain(s.gainDb))
+    this.chain.set(s.effects)
+    this.ramp(this.level.gain, dbToGain(s.gainDb))
     this.ramp(this.pan.pan, s.pan)
     this.ramp(this.gate.gain, s.audible ? 1 : 0)
+  }
+
+  /** Anteile für Hall und Echo. `input` liefert deren Eingang und wird nur gefragt, wenn einer gebraucht wird. `now`: ohne Rampe, für neue Züge */
+  send(shares: Record<string, number> | undefined, input: (name: SendName) => AudioNode, now = false): void {
+    for (const name of SENDS) {
+      const share = shares?.[name] ?? 0
+      const node = this.sends.get(name)
+      if (node) this.ramp(node.gain, share)
+      else if (share > 0) {
+        const fresh = new GainNode(this.ctx, { gain: now ? share : 0 })
+        this.gate.connect(fresh).connect(input(name))
+        this.sends.set(name, fresh)
+        if (!now) this.ramp(fresh.gain, share)
+      }
+    }
   }
 
   /**
@@ -84,7 +105,7 @@ export class Strip {
     this.link = { node, target }
     this.ramp(node.gain, 1)
     this.ramp(old.gain, 0)
-    this.fading.set(old, setTimeout(() => { this.fading.delete(old); this.drop(old) }, ROUTED_MS))
+    this.fading.set(old, setTimeout(() => { this.fading.delete(old); this.drop(old) }, FADED_MS))
   }
 
   private drop(link: GainNode): void {
@@ -94,10 +115,7 @@ export class Strip {
 
   /** Kurze Rampe statt Sprung, sonst knackst es. */
   private ramp(param: AudioParam, target: number): void {
-    const now = this.ctx.currentTime
-    param.cancelScheduledValues(now)
-    param.setValueAtTime(param.value, now)
-    param.linearRampToValueAtTime(target, now + RAMP_S)
+    ramp(this.ctx, param, target)
   }
 
   peak(): number {
@@ -111,7 +129,9 @@ export class Strip {
 
   dispose(): void {
     for (const timer of this.fading.values()) clearTimeout(timer)
-    for (const node of [this.input, this.pan, this.gate, this.link.node, ...this.fading.keys(), this.split, ...this.meters]) node.disconnect()
+    this.chain.dispose()
+    for (const node of [this.level, ...this.sends.values(), this.pan, this.gate, this.link.node, ...this.fading.keys(), this.split, ...this.meters]) node.disconnect()
     this.fading.clear()
+    this.sends.clear()
   }
 }

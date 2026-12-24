@@ -40,7 +40,7 @@ vi.mock("../engine/engine", () => ({
         return false
       },
       event: (id: string, e: unknown[], time: number) => h.events.push([id, e.slice(1), time]), resetTrack: (id: string, time: number) => h.events.push([id, ["reset"], time]),
-      panic() {}, bus: () => new Bauteil(), busLevel: () => 0, level: () => 0, input: () => null, dispose: async () => undefined,
+      tempo() {}, panic() {}, bus: () => new Bauteil(), busLevel: () => 0, level: () => 0, input: () => null, dispose: async () => undefined,
       noteOn: (id: string, pitch: number, _v: number, time: number) => h.notes.push([id, pitch, time, true]),
       noteOff: (id: string, pitch: number, time: number) => h.notes.push([id, pitch, time, false]),
     }

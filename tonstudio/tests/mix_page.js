@@ -5,7 +5,7 @@ import { decoder, SampleStore } from "/frontend/engine/samples"
 import { loadBank, muster, rms, spur, SR, wait } from "/audio_tools.js"
 import { aufbau, lied, start } from "/transport_page.js"
 
-function wav(seconds, f) {
+export function wav(seconds, f) {
   const n = Math.round(seconds * SR), v = new DataView(new ArrayBuffer(44 + 2 * n)), text = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)))
   text(0, "RIFF"); v.setUint32(4, 36 + 2 * n, true); text(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
   v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, "data"); v.setUint32(40, 2 * n, true)
@@ -13,14 +13,14 @@ function wav(seconds, f) {
   return v.buffer
 }
 const HZ = 440
-const lager = () => new SampleStore(async () => wav(6, (t) => 0.4 * Math.sin(2 * Math.PI * HZ * t)), decoder(SR))
+export const lager = () => new SampleStore(async () => wav(6, (t) => 0.4 * Math.sin(2 * Math.PI * HZ * t)), decoder(SR))
 const db = (x) => +(20 * Math.log10(x || 1e-10)).toFixed(2)
 const lang = [{ id: "b", pattern_id: "m", tick_start: 0, length: 5760, offset: 0, mute: false }]
 /** Immer dasselbe Objekt: Sonst gälte jeder Stand als neue Noten. */
 const NOTEN = { m: muster([[0, 5700, 69, 110]], [], 5760) }
 const PAD = { source_rel: "ton.wav", start_s: 0, end_s: null, tune: 0, gain_db: 0, pan: 0, choke: 0 }
 const loop = { source_rel: "ton.wav", start_s: 0, end_s: 2, bars: 1, gain_db: 0 }
-const audio = (more) => ({ id: "a", name: "a", kind: "audio", role: "full", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], clips: [], ...more })
+export const audio = (more) => ({ id: "a", name: "a", kind: "audio", role: "full", color: null, gain_db: 0, pan: 0, mute: false, solo: false, inserts: [], sends: {}, automation: [], clips: [], ...more })
 const ARTEN = {
   midi: () => spur("a", "m", { program: 16 }, { parts: lang }),
   eis: () => spur("a", "m", { program: 16 }, { parts: lang, frozen: true }),

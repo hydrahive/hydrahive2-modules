@@ -10,6 +10,7 @@ import { tapped, type MidiTap } from "./midiTap"
 import { PadPlayer } from "./padPlayer"
 import { keepPads, type SampleStore } from "./samples"
 import { LOOKAHEAD_S, Scheduler } from "./scheduler"
+import { quarterAt } from "./returns"
 import { SongEventCache, type SongEvents } from "./songEvents"
 import { songTracks } from "./songTracks"
 import type { Loop, Timeline } from "./timeline"
@@ -68,7 +69,7 @@ export class Transport {
     this.engine = engine
     this.click = new Click(ctx, clickTo)
     this.frozen = new FrozenPlayer(ctx, engine)
-    this.audio = new ClipTracks(ctx, (group) => engine.bus(group))
+    this.audio = new ClipTracks(ctx, (group) => engine.bus(group), (name) => engine.send(name))
     this.clips = new FrozenPlayer(ctx, this.audio)
     this.samples = samples
     this.tap = tap
@@ -81,6 +82,7 @@ export class Transport {
         this.frozen.plan(line, limit)
         this.clips.plan(line, limit)
         this.tap?.plan(line, limit)
+        this.pace()
         if (this.known === "counting" && this.ctx.currentTime >= this.countUntil) this.notify()
         this.trace?.(line)
       },
@@ -136,6 +138,12 @@ export class Transport {
     // Danach: Erst jetzt gibt es im Motor die Gruppen, an denen Audiospuren hängen.
     this.clips.set(this.audio.read(song, (source) => this.samples?.get(source)), this.scheduler.horizon)
     this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
+    this.pace()
+  }
+
+  /** Das Echo folgt dem Tempo der Stelle, die gerade klingt. */
+  private pace(): void {
+    if (this.song) this.engine.tempo(quarterAt(this.song.tempo_map, Math.floor(this.position() + 1e-3)))
   }
 
   /**
@@ -296,6 +304,7 @@ export class Transport {
     this.pads.stop()
     this.restTick = tick
     this.scheduler.stop()
+    this.pace()
     const free = this.tap?.stop() ?? 0
     const start = this.scheduler.play(song, clock.toSeconds(tick), length * rate, Math.max(counting ? this.countUntil : 0, free))
     this.countUntil = bars > 0 || counting ? start : 0

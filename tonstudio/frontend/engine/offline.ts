@@ -3,6 +3,7 @@
 // steht deshalb in der MIDI-Folge, und je Instanz gibt es genau einen Aufruf: `startOfflineRender`.
 import { eventsFrom } from "../core/chase"
 import { flattenSong, type FlatEvent } from "../core/flatten"
+import { tempoClock } from "../core/time"
 import type { MidiEvent, Song } from "../types"
 import { freeOffset, patchOf, shiftBank } from "./banks"
 import { Buses, mixOf } from "./buses"
@@ -13,6 +14,7 @@ import { planPads } from "./offlinePads"
 import { PadPlayer } from "./padPlayer"
 import { keepPads, type SampleStore } from "./samples"
 import { inOwnFrame, ownCopy } from "./offlineFrame"
+import { planTempo, quarterAt } from "./returns"
 import { songTracks } from "./songTracks"
 import { Strip } from "./strip"
 import type { EngineTrack, LoadBank } from "./types"
@@ -28,7 +30,7 @@ const [NOTE_OFF, NOTE_ON, CC, PROGRAM, PRESSURE, BEND] = [0x80, 0x90, 0xb0, 0xc0
 const UNUSED_CC = 119
 
 export interface RenderRange {
-  /** Sekunden ab Songanfang. Der Ausklang nach `to` wird abgeschnitten, wer ihn will, setzt `to` später. */
+  /** Sekunden ab Songanfang. Der Ausklang nach `to` wird abgeschnitten, wer ihn will, setzt `to` später (Hall und Echo: `tailSeconds`). */
   from: number
   to: number
   sampleRate: number
@@ -64,7 +66,7 @@ async function render(
   await addWorklet(ctx)
   const { lib, core } = await loadLibrary()
 
-  const buses = new Buses(ctx, ctx.destination, mixOf(song))
+  const buses = new Buses(ctx, ctx.destination, mixOf(song), quarterAt(song.tempo_map, Math.floor(tempoClock(song.tempo_map).toTicks(range.from) + 1e-3)))
   const synths: Synth[] = []
   const inputs = new Map<string, AudioNode>()
   const timer = progress && setInterval(() => progress(Math.min(1, (ctx.currentTime * range.sampleRate) / length)), PROGRESS_MS)
@@ -78,13 +80,15 @@ async function render(
       synths.push(synth)
       const lanes = group.map((track): Lane => {
         const { channel } = slots.get(track.id)!
-        const strip = new Strip(ctx, buses.input(track.group), { gainDb: track.gainDb, pan: track.pan, audible: !track.mute })
+        const strip = new Strip(ctx, buses.input(track.group), { gainDb: track.gainDb, pan: track.pan, audible: !track.mute, effects: track.effects })
+        strip.send(track.sends, buses.send, true)
         synth.connectChannel(strip.input, channel)
         inputs.set(track.id, strip.input)
         return { track, channel, offset: banks.get(track.soundfont)!.bankOffset, events: events.get(track.id) ?? [] }
       })
       await start(synth, sequence(core, lanes, range), [...banks.values()])
     }
+    planTempo(buses, song.tempo_map, range.from, length / range.sampleRate)
     const pads = new PadPlayer(ctx, (id) => inputs.get(id) ?? null, (source) => samples?.get(source))
     pads.setSong(song)
     planPads(ctx, pads, events, range.from, length / range.sampleRate)

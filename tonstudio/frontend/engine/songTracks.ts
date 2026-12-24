@@ -16,5 +16,7 @@ export function songTracks(song: Song): EngineTrack[] {
     mute: !audible.has(t.id),
     solo: false,
     ...(t.group !== undefined && { group: t.group }),
+    ...(t.effects && { effects: t.effects }),
+    sends: t.sends,
   }))
 }

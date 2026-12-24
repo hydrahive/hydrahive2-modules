@@ -15,7 +15,7 @@ vi.mock("../engine/ticker", () => ({
 vi.mock("../engine/click", () => ({ Click: class { map = []; settings = { on: false, gainDb: 0, countInBars: 0 }; plan() {} set() {} stop() {} begin() {} countIn() {} dispose() {} } }))
 vi.mock("../engine/engine", () => ({
   createEngine: async () => ({
-    setTracks: async () => false, event() {}, resetTrack() {}, panic() {}, level: () => 0, input: () => null, dispose: async () => undefined,
+    setTracks: async () => false, event() {}, resetTrack() {}, tempo() {}, panic() {}, level: () => 0, input: () => null, dispose: async () => undefined,
     noteOn: (id: string, pitch: number, _v: number, time: number) => h.notes.push([id, pitch, time, true]),
     noteOff: (id: string, pitch: number, time: number) => h.notes.push([id, pitch, time, false]),
   }),

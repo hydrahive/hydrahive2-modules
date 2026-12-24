@@ -1,5 +1,6 @@
 // Was als Vorlage hinausgeht: die hörbaren MIDI-Spuren im Loop-Bereich, sonst der ganze Song. Fassungen gehören nie dazu.
 import { tempoClock } from "../../core/time"
+import { tailSeconds } from "../../engine/returns"
 import { audibleIds } from "../../engine/strip"
 import type { Loop } from "../../engine/timeline"
 import type { MidiTrack, Song } from "../../types"
@@ -7,8 +8,9 @@ import type { MidiTrack, Song } from "../../types"
 /** Vorgaben des Anbieters in Sekunden */
 export const MIN_S = 3
 export const MAX_S = 307
-/** Ausklang nach dem letzten Takt des Songs */
+/** Ausklang nach dem letzten Takt des Songs. Mit Hall und Echo länger, aber nicht endlos: Sekunden kosten Platz in der Vorlage. */
 const TAIL_S = 2
+const MAX_TAIL_S = 10
 
 export interface Template {
   song: Song
@@ -25,7 +27,7 @@ export function templateOf(song: Song, loop: Loop | null): Template {
   const clock = tempoClock(song.tempo_map)
   const last = tracks.reduce((end, t) => t.parts.reduce((e, p) => Math.max(e, p.tick_start + p.length), end), 0)
   const end = clock.toSeconds(last)
-  const [from, to] = loop ? [clock.toSeconds(loop.from), clock.toSeconds(loop.to)] : [0, end > MAX_S ? end : Math.min(MAX_S, end + TAIL_S)]
+  const [from, to] = loop ? [clock.toSeconds(loop.from), clock.toSeconds(loop.to)] : [0, end > MAX_S ? end : Math.min(MAX_S, end + Math.min(MAX_TAIL_S, Math.max(TAIL_S, tailSeconds({ ...song, tracks }))))]
   const notes = tracks.some((t) => t.parts.some((p) => !p.mute && (song.patterns[p.pattern_id]?.notes.length ?? 0) > 0))
   // Stumm und Solo der Gruppen sind schon angewandt, Lautstärke und Panorama gehören in die Vorlage. Die Summe nicht: Durch
   // sie läuft auch die fertige Fassung noch.

@@ -1,6 +1,7 @@
 // Audiospuren: eigener Kanalzug je Spur vor Gruppe und Summe des Motors, der die Spuren selbst nicht kennt. Die Clips spielt derselbe Spieler
 // wie eingefrorene Spuren. Ein Clip oder Loop, dessen Datei noch lädt oder fehlt, bleibt still.
 import { tempoClock } from "../core/time"
+import type { SendName } from "../edit/effectModel"
 import type { Song } from "../types"
 import type { FrozenSound } from "./freeze"
 import { clipPieces, lanePieces, type LiveAudioTrack } from "./loopPieces"
@@ -13,11 +14,13 @@ export class ClipTracks {
   private readonly made = new Map<string, FrozenSound>()
   private readonly ctx: BaseAudioContext
   private readonly output: (group?: string) => AudioNode
+  private readonly send: (name: SendName) => AudioNode
 
-  /** `output`: wohin eine Spur dieser Gruppe geht */
-  constructor(ctx: BaseAudioContext, output: (group?: string) => AudioNode) {
+  /** `output`: wohin eine Spur dieser Gruppe geht, `send`: Eingang von Hall oder Echo */
+  constructor(ctx: BaseAudioContext, output: (group?: string) => AudioNode, send: (name: SendName) => AudioNode) {
     this.ctx = ctx
     this.output = output
+    this.send = send
   }
 
   /** Stellt die Kanalzüge ein und liefert die Klänge. Gleiches Eingangsmaterial liefert dieselben Objekte, sonst setzte die Wiedergabe neu an. */
@@ -32,17 +35,19 @@ export class ClipTracks {
       this.made.delete(id)
     }
     return tracks.map((t) => {
-      const settings = { gainDb: t.gain_db, pan: t.pan, audible: audible.has(t.id) }
-      const strip = this.strips.get(t.id)
+      const settings = { gainDb: t.gain_db, pan: t.pan, audible: audible.has(t.id), effects: t.effects }
+      const old = this.strips.get(t.id)
       const target = this.output(t.group)
-      strip?.set(settings)
-      strip?.route(target)
-      if (!strip) this.strips.set(t.id, new Strip(this.ctx, target, settings))
+      const strip = old ?? new Strip(this.ctx, target, settings)
+      this.strips.set(t.id, strip)
+      old?.set(settings)
+      old?.route(target)
+      strip.send(t.sends, this.send, !old)
       const { lane } = t
       const loops = lane?.spans.flatMap((s) => (s.loop ? [s.loop] : [])) ?? []
       const inputs = [t.clips, lane, ...(lane ? [song.tempo_map, song.signature_map] : []), ...[...t.clips, ...loops].map((c) => buffer(c.source_rel))]
-      const old = this.made.get(t.id)
-      if (old && old.inputs.length === inputs.length && old.inputs.every((v, i) => v === inputs[i])) return old
+      const made = this.made.get(t.id)
+      if (made && made.inputs.length === inputs.length && made.inputs.every((v, i) => v === inputs[i])) return made
       const pieces = lane ? lanePieces(lane, song, tempoClock(song.tempo_map), t.clips, buffer) : clipPieces(t.clips, buffer)
       const next: FrozenSound = { trackId: t.id, inputs, delay: 0, pieces, bytes: 0 }
       this.made.set(t.id, next)

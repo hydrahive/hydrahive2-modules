@@ -1,5 +1,6 @@
 import type { TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
+import type { Effects, SendName } from "../edit/effectModel"
 import type { MixSettings } from "./buses"
 
 export interface EngineTrack {
@@ -17,6 +18,9 @@ export interface EngineTrack {
   solo: boolean
   /** Gruppe aus `MixSettings`, sonst geht die Spur direkt in die Summe */
   group?: string
+  effects?: Effects
+  /** Anteile für Hall und Echo */
+  sends?: Record<string, number>
 }
 
 /** Zeiten sind Sekunden auf der Uhr des AudioContext, ohne Angabe sofort. Unbekannte Spuren werden übergangen. */
@@ -34,6 +38,10 @@ export interface StudioEngine {
   setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[], mix?: MixSettings): Promise<boolean>
   /** Eingang einer Gruppe, ohne Angabe der Summe. Für Kanalzüge, die der Motor nicht kennt (Audiospuren). */
   bus(group?: string): AudioNode
+  /** Eingang von Hall oder Echo, für dieselben Kanalzüge */
+  send(name: SendName): AudioNode
+  /** Dauer einer Viertelnote in Sekunden. Danach richtet sich das Echo. */
+  tempo(quarter: number): void
   /** Spitzenpegel wie `level`: einer Gruppe, ohne Angabe der Summe */
   busLevel(group?: string): number
   /** Eingang des Kanalzugs, für fertigen Klang statt Noten. `null`, solange der Motor die Spur nicht kennt. */
