@@ -24,7 +24,7 @@ const bild = (ms = 16) => { h.now += ms; for (const f of h.frames.splice(0)) f()
 const helle = () => pads.flatMap((p, i) => (Number(p.style.opacity ?? 0) > 0 ? [i] : []))
 
 beforeEach(() => {
-  h.now += 10_000; h.calm = false; h.frames.length = 0
+  h.now += 10_000; h.calm = false
   bild(); pads = flaechen(); lightUp(pads as unknown as HTMLElement[]); chooseEffect("wave")
   useLive.setState({ tracks: {} }); usePlayer.setState({ state: "stopped", loading: false })
 })
