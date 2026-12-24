@@ -65,13 +65,15 @@ export interface CaptureHook {
   finish(): () => void
 }
 let capture: CaptureHook | null = null
+/** Die Pläne gelten schon für das Ziel eines Sprungs, der Transport steht noch an der alten Stelle. */
+let moving = false
 export function attachCapture(hook: CaptureHook | null): void {
   capture = hook
   show()
 }
 export function tellCapture(on = sounding()): void {
   const { song } = useStudio.getState()
-  if (!capture || !song || !on) return
+  if (!capture || !song || !on || moving) return
   capture.heard(placeNow(song, on), song.tracks.flatMap((t) => (t.kind === "midi" && !t.frozen ? [{ id: t.id, plan: plans.get(t.id) ?? START, at: place(song, t, on) }] : [])))
 }
 
@@ -193,6 +195,7 @@ function renew(at: LivePlace): void {
 function step(): void {
   const { song } = useStudio.getState()
   if (!song || !sounding()) return
+  moving = false
   tellCapture()
   let changed = false
   for (const [id, plan] of plans) {
@@ -248,6 +251,7 @@ attachLive({
     const { song } = useStudio.getState()
     tellCapture()
     capture?.jumping()
+    moving = sounding()
     last.clear()
     if (!song || plans.size === 0) return false
     const at = { song, tick, loop: usePlayer.getState().loop }
@@ -266,12 +270,14 @@ usePlayer.subscribe((now, before) => {
   const stopped = now.state === "stopped" && before.state !== "stopped"
   if (stopped) tellCapture(before.state === "playing")
   const takeOver = stopped ? capture?.finish() : undefined
+  if (stopped) moving = false
   // Scheitert der Start oder stoppt jemand beim Laden, hat sich `state` nie geändert.
   const failed = window !== null && now.state === "stopped" && before.loading && !now.loading
   if (failed || (stopped && (plans.size > 0 || window))) {
     clearLive()
     resend()
   } else if (now.loop !== before.loop && song && plans.size > 0) {
+    tellCapture()
     if (sounding()) for (const [id, plan] of plans) plans.set(id, loopChanged(plan, place(song, trackOf(song, id)!)))
     if (window) renew(placeNow(song))
     resend()

@@ -20,6 +20,8 @@ interface Pass {
   tick: number
   now: LiveSegment
   spans: CaptureSpan[]
+  /** Nach einem Loop-Sprung: Solange live.ts seinen Plan `raw` noch nicht umgestellt hat, gilt `plan`. */
+  ahead?: { raw: LivePlan; plan: LivePlan }
 }
 
 let songId = ""
@@ -66,17 +68,22 @@ function follow(pass: Pass, { segments }: LivePlan, to: number): void {
 
 function hear(at: LivePlace, tracks: readonly LiveSpot[]): void {
   if (at.song.id !== songId) return
+  const before = heard
   heard = { at, tracks }
   for (const spot of tracks) {
     let { plan } = spot
     let pass = passes.get(spot.id)
+    if (pass?.ahead?.raw === plan) plan = pass.ahead.plan
     if (pass && spot.at.tick < pass.tick - 1) {
-      const to = spot.at.loop?.to ?? pass.tick
-      follow(pass, plan, to)
+      const loop = activeLoop(spot.at)
+      const to = loop?.to ?? edge(before?.at ?? at)
+      if (loop) follow(pass, plan, to)
       capture = new Map(capture).set(spot.id, closed(spot.id, pass, to))
-      plan = jumped(plan, spot.at)
-      const from = spot.at.loop?.from ?? 0
-      pass = { from, done: from, tick: from, now: plan.segments[0], spans: [] }
+      pass = undefined
+      if (loop) {
+        plan = jumped(plan, spot.at)
+        pass = { from: loop.from, done: loop.from, tick: loop.from, now: plan.segments[0], spans: [], ahead: { raw: spot.plan, plan } }
+      }
     }
     if (!pass) {
       const from = edge(nearby(spot.at, at))
@@ -89,7 +96,10 @@ function hear(at: LivePlace, tracks: readonly LiveSpot[]): void {
   }
 }
 
-/** Spuren mit Zeitversatz richten sich nach der Wiedergabe, damit alle im selben Takt enden. Nur wer am Loop-Sprung noch davor oder schon dahinter steht, zählt für sich. */
+/**
+ * Spuren mit Zeitversatz richten sich nach der Wiedergabe, damit alle im selben Takt enden. Nur wer am Loop-Sprung noch
+ * davor oder schon dahinter steht, zählt für sich.
+ */
 function nearby(own: LivePlace, main: LivePlace): LivePlace {
   const loop = activeLoop(main)
   return loop && Math.abs(own.tick - main.tick) * 2 > loop.to - loop.from ? own : main
