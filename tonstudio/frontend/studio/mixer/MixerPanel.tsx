@@ -75,8 +75,9 @@ function Mixer({ song }: { song: Song }) {
         {!wide && <LoudnessPanel />}
       </div>
       <div className="flex min-h-[200px] shrink-0 gap-1 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
-        {wide && returns}
+        {/* Vor Hall und Echo: Sonst klappten deren Felder nach rechts auf und verdeckten die Summe. */}
         {wide && <LoudnessPanel />}
+        {wide && returns}
         <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} limiterOpen={back?.send === "limiter"} onLimiter={onLimiter} />
       </div>
       {back && (back.send === "limiter" ? <LimiterWindow strip={back.strip} onClose={closeBack} /> : <ReturnWindow key={back.send} send={back.send} strip={back.strip} onClose={closeBack} />)}
