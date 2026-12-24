@@ -41,6 +41,13 @@ def test_gruppenwechsel_im_lauf(seite, art):  # noqa: F811
     assert o["sprung"] < max(1.3 * ruhe["sprung"], 0.0005), "kein Knacken"
 
 
+@pytest.mark.parametrize("art", ["clip", "sample"])
+def test_wechsel_haengt_die_spur_wirklich_um(seite, art):  # noqa: F811
+    o = seite(path="mix").evaluate(f"run.umgehaengt('{art}')")
+    print("\n", art, o)
+    assert o[1] - o[0] == pytest.approx(12, abs=0.3) and o[2] == pytest.approx(o[0], abs=0.3)
+
+
 def test_klick_geht_nie_durch_die_summe(seite):  # noqa: F811
     o = seite(path="mix").evaluate("run.klick()")
     print("\n", o)

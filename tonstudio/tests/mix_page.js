@@ -79,6 +79,16 @@ window.run = {
     return { min: db(Math.min(...fenster)), max: db(Math.max(...fenster)), sprung, fehlt }
   },
 
+  /** Gegenprobe zu `wechsel`: Mit einer leisen Gruppe hört man, dass die Spur wirklich umgehängt wird. Pegel vor und nach jedem Wechsel */
+  async umgehaengt(art) {
+    const g = { gruppe: -12 }
+    const { ton } = await live(song(art, g), lager(), 2, async (a, at) => {
+      await a.bis(at + 0.6); a.t.setSong(song(art, { ...g, drin: false }))
+      await a.bis(at + 1.2); a.t.setSong(song(art, g))
+    })
+    return [[0.3, 0.55], [0.8, 1.15], [1.5, 1.9]].map(([a, b]) => seiten(ton, a, b)[0])
+  },
+
   /** Summe ganz zu: Der Song schweigt, der Klick ist noch da. */
   async klick() {
     const a = await aufbau(song("midi", { summe: -60 }), { on: true, gainDb: 0, countInBars: 0 })
