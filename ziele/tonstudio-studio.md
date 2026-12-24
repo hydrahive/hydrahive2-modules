@@ -103,6 +103,14 @@ Wie bei Ableton, als reine Oberfläche ohne Hardware. Spalten sind MIDI-Spuren, 
 - **T7** Tasten der PC-Tastatur starten Pads, ohne der Klaviatur und den anderen Kürzeln in die Quere zu kommen.
 - **T8** Das Gespielte lässt sich als Blöcke in den Song aufnehmen: Umschaltstellen auf den Tick genau, ein Schritt im Verlauf (Test).
 
+Ergänzt am 24.12.2026 nach Tills Frage, ob das wirklich dasselbe ist wie ein Novation Launchpad (Handbuch Launchpad X v2 gelesen):
+- **T9** Aussehen und Verhalten wie das Original: schwarzes quadratisches Gerät mit 8×8 Pads, Funktionsknöpfe oben, Szenen-Start rechts. Wartet blinkt grün, spielt pulsiert grün. Ein leeres Pad stoppt die Spur am Taktende.
+- **T10** Note: Die 64 Pads spielen die gewählte Spur, bei Schlagzeug als Drum-Feld, sonst in der Tonleiter oder chromatisch, mit Oktave hoch und runter. Einspielen geht wie mit der Klaviatur.
+- **T11** Mixer: Lautstärke, Panorama, Stumm und Solo der gezeigten Spuren auf den Pads.
+- **T12** Aufnehmen direkt in ein leeres Pad.
+- **T13** Audio-Loops und eigene Samples auf den Pads, im Takt des Songs.
+- **T14** Lichteffekte beim Spielen. Umfang und Reihenfolge nach Tills Antwort.
+
 ## Etappe 3 – Mischen
 
 ### Paket J – Mischpult
