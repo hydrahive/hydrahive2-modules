@@ -3,6 +3,7 @@
 import { flattenSong, type FlatEvent } from "../core/flatten"
 import { MAX_FLAT_EVENTS } from "../core/place"
 import { tempoClock, type TempoClock } from "../core/time"
+import { curvesEnd } from "../edit/automationLine"
 import type { MidiTrack, Song } from "../types"
 import type { LaneInput } from "./lane"
 
@@ -17,7 +18,7 @@ interface Entry {
 export interface SongEvents {
   tracks: LaneInput[]
   clock: TempoClock
-  /** Songende in Ticks: das Ende des letzten Blocks oder Clips */
+  /** Songende in Ticks: das Ende des letzten Blocks oder Clips. Bewegt sich eine Kurve danach noch, etwa beim Ausblenden im Hall, ihr Ende. */
   endTick: number
 }
 
@@ -50,6 +51,7 @@ export class SongEventCache {
       return { trackId: t.id, events: entry.events, delay: t.delay_ms / 1000 }
     })
     for (const t of song.tracks) if (t.kind === "audio") for (const c of t.clips) endTick = Math.max(endTick, Math.ceil(this.clock.toTicks(c.t_start + c.src_end - c.src_start)))
+    if (endTick > 0) endTick = Math.max(endTick, curvesEnd(song))
     this.entries = fresh
     return { tracks, clock: this.clock, endTick }
   }

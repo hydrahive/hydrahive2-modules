@@ -40,6 +40,7 @@ export class EffectChain {
       return
     }
     const old = this.path
+    for (const unit of Object.values(old.units)) for (const { dial } of unit.controls) dial.retire()
     this.path = this.build(0)
     ramp(this.ctx, this.path.link.gain, 1)
     ramp(this.ctx, old.link.gain, 0)

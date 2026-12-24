@@ -61,3 +61,15 @@ def test_last_mit_50000_punkten(miss):
 def test_kurve_ruht_bei_ausgeschaltetem_effekt_und_greift_beim_einschalten(miss):
     o = miss("effekt")
     assert o["ist"] == pytest.approx(o["soll"], abs=0.6) and min(o["soll"]) < -3
+
+
+@pytest.mark.parametrize("fall", ["ein", "aus", "art"])
+def test_kein_stoss_wenn_die_effektkette_im_lauf_neu_entsteht(miss, fall):
+    """Die alte Kette ist beim Ausblenden noch zu hören und darf nicht auf ihren Regler zurückspringen."""
+    o = miss("umbau", fall)
+    assert o["vorher"] < -35 and o["spitze"] < max(o["vorher"], o["nachher"]) + 3
+
+
+def test_ausblendung_laeuft_ueber_den_letzten_clip_hinaus(miss):
+    o = miss("ende")
+    assert o["ist"] == pytest.approx(o["soll"], abs=0.6) and o["steht"] == "stopped"
