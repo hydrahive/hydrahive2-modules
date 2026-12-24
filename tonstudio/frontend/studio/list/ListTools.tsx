@@ -33,8 +33,8 @@ export function ListTools({ roll, shown, all, chosen, look }: { roll: Roll; show
           {EVENT_KINDS.map((kind) => <option key={kind} value={kind}>{t(`list_kinds_${kind}`)}</option>)}
           {numbers.map((n) => <option key={n} value={`cc${n}`}>{n} {look.controller(n)}</option>)}
         </select>
-        <Bound label={t("list_pitch_from")} value={filter.pitchFrom} parse={pitch} onChange={(pitchFrom) => setFilter({ pitchFrom })} />
-        <Bound label={t("list_pitch_to")} value={filter.pitchTo} parse={pitch} onChange={(pitchTo) => setFilter({ pitchTo })} />
+        <Bound hint={t("list_pitch_hint")} label={t("list_pitch_from")} value={filter.pitchFrom} parse={pitch} onChange={(pitchFrom) => setFilter({ pitchFrom })} />
+        <Bound hint={t("list_pitch_hint")} label={t("list_pitch_to")} value={filter.pitchTo} parse={pitch} onChange={(pitchTo) => setFilter({ pitchTo })} />
         <Bound label={t("list_value_from")} value={filter.valueFrom} parse={parseWhole} onChange={(valueFrom) => setFilter({ valueFrom })} />
         <Bound label={t("list_value_to")} value={filter.valueTo} parse={parseWhole} onChange={(valueTo) => setFilter({ valueTo })} />
         <CockpitButton
@@ -58,12 +58,12 @@ export function ListTools({ roll, shown, all, chosen, look }: { roll: Roll; show
 }
 
 /** Eine Grenze des Filters. Sie wirkt beim Tippen, leer gilt keine. */
-function Bound({ label, value, parse, onChange }: { label: string; value: number | null; parse: (text: string) => number | null; onChange: (value: number | null) => void }) {
+function Bound({ label, hint, value, parse, onChange }: { label: string; hint?: string; value: number | null; parse: (text: string) => number | null; onChange: (value: number | null) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const wrong = draft !== null && draft.trim() !== "" && parse(draft) === null
   return (
     <input
-      aria-label={label} title={label} placeholder={label} value={draft ?? value ?? ""} aria-invalid={wrong || undefined} autoComplete="off" spellCheck={false}
+      aria-label={label} title={hint ? `${label}: ${hint}` : label} placeholder={label} value={draft ?? value ?? ""} aria-invalid={wrong || undefined} autoComplete="off" spellCheck={false}
       onChange={(e) => {
         const text = e.target.value, next = text.trim() === "" ? null : parse(text)
         setDraft(text)

@@ -4,7 +4,7 @@ import { cellText, COLUMNS, editText, fieldOf, parseCell, type ListLook } from "
 
 /** Höhe einer Zeile und des Kopfs in Pixeln */
 export const ROW = 24
-export const GRID = "grid grid-cols-[7rem_8rem_minmax(9rem,1fr)_6rem_7rem_8rem_5rem_7rem]"
+export const GRID = "grid grid-cols-[7rem_8rem_minmax(9rem,1fr)_6rem_7rem_9.5rem_5rem_7rem]"
 const cell = "flex min-w-0 items-center border-r border-[rgb(var(--hh-s-rand,42_54_75))] px-2"
 
 /** Was mit der Eingabe geschieht: übernehmen und bleiben, weiter oder zurück zum nächsten Feld, verwerfen */

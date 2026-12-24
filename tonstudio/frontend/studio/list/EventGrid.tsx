@@ -144,7 +144,7 @@ export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: read
       onScroll={(e) => setFirst(Math.floor(e.currentTarget.scrollTop / ROW))} onMouseDown={press} onKeyDown={keys}
       onDoubleClick={(e) => { const cell = (e.target as Element).closest<HTMLElement>("[data-col]"); if (cell && !e.ctrlKey && !e.metaKey && !e.shiftKey) open({ row: Number(cell.parentElement!.dataset.row), col: Number(cell.dataset.col) }) }}
     >
-      <div className="min-w-[56rem]">
+      <div className="min-w-[59rem]">
         <div role="row" aria-rowindex={1} style={{ height: ROW }} className={`sticky top-0 z-[2] ${GRID} border-b border-[rgb(var(--hh-s-rand-hover,70_97_127))] bg-[rgb(var(--hh-s-kopf,31_42_61))] text-xs font-bold text-[#9aa7bc]`}>
           {COLUMNS.map((c, i) => <div key={c} role="columnheader" aria-colindex={i + 1} className="truncate px-2 leading-6">{t(`list_col_${c}`)}</div>)}
         </div>
