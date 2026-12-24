@@ -7,7 +7,6 @@ import { addedParts, copyParts, deleteParts, glueParts, muteParts, releaseParts,
 import { EngineError } from "../engine/errors"
 import type { Part, Song } from "../types"
 import { getClip, isClipFromHere, putClip } from "./clipboard"
-import type { Mixing } from "./mixer/compare"
 import { seek, usePlayer } from "./player"
 import { select, selected } from "./selection"
 import { BUILTIN, isMissing, useSounds } from "./soundStore"
@@ -41,12 +40,12 @@ useStudio.subscribe(({ song }, { song: before }) => {
 
 /**
  * Ändert den Song als einen Schritt. Passt es nicht in die Grenzen, bleibt er und die Meldung erscheint.
- * `merge` und `mixing` wie bei `useStudio.change`
+ * `merge` wie bei `useStudio.change`
  */
-export function editSong(label: string, fn: (song: Song) => Song, merge?: string, mixing?: () => Mixing): void {
+export function editSong(label: string, fn: (song: Song) => Song, merge?: string): void {
   clearNotice()
   try {
-    useStudio.getState().change(label, fn, merge, mixing)
+    useStudio.getState().change(label, fn, merge)
   } catch (error) {
     if (!(error instanceof EditError || error instanceof EngineError)) throw error
     useEditNotice.setState({ error })

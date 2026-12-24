@@ -1,55 +1,111 @@
-// Befehle für Mix-Stände und ihren Vergleich. Gerechnet wird in edit/mixes.ts und compare.ts.
-import { applyMix, deleteMix, overwriteMix, renameMix, saveMix } from "../../edit/mixes"
+// Mix-Stände sichern, laden und anhören. Gerechnet wird in edit/mixes.ts. Beim Vergleichen ändert sich nur, was zu hören ist:
+// Der Song, sein Verlauf und das Speichern bleiben unberührt, der jetzige Mix kann also nie verloren gehen.
+import { create } from "zustand"
+import { applyMix, applySnapshot, deleteMix, matchingMix, mixNow, overwriteMix, renameMix, saveMix } from "../../edit/mixes"
 import type { Mix } from "../../edit/mixModel"
 import type { Song } from "../../types"
 import { editSong } from "../blockActions"
-import { grab } from "../history"
-import { attachSettle, useStudio } from "../store"
-import { beginCompare, type Compare, isSet, leaveCompare, turnCompare, type Side } from "./compare"
+import { resend, setOtherMix } from "../player"
+import { useStudio } from "../store"
 
-const mixOf = (song: Song | null, id: string) => song?.mixes?.find((m) => m.id === id)
-/** Merkt den Stand als geladen. Passte er nicht in die Grenzen, ist er nicht eingestellt. */
-function remember(id: string | undefined): void {
-  const { song, mixing } = useStudio.getState()
-  const mix = song && id ? mixOf(song, id) : undefined
-  if (song && mix && isSet(song, mix)) useStudio.setState({ mixing: { ...mixing, loaded: mix.id } })
+/** Wahl „Jetziger Mix“. Eine ID ist nie leer. */
+export const NOW = ""
+export type Side = "a" | "b"
+interface MixState {
+  /** Zuletzt geladener oder gesicherter Stand */
+  loaded: string | null
+  /** Auf jedem Platz `NOW` oder die ID eines Stands */
+  a: string
+  b: string
+  /** Diese Seite ist zu hören. */
+  side: Side
+}
+const START: MixState = { loaded: null, a: NOW, b: NOW, side: "a" }
+export const useMixes = create<MixState>()(() => START)
+const set = useMixes.setState
+
+const mixOf = (song: Song | null, id: string | null): Mix | undefined => song?.mixes?.find((m) => m.id === id)
+/** Der Stand, der gerade statt des jetzigen Mix zu hören ist */
+export const heardMix = (song: Song | null, state: MixState): Mix | undefined => mixOf(song, state[state.side])
+
+/** Der eingestellte Stand, bei mehreren gleichen der zuletzt geladene. `changed`: Seit dem Laden wurde etwas verstellt. */
+export function currentMix(song: Song, loaded: string | null): { mix: Mix; changed: boolean } | null {
+  const last = mixOf(song, loaded)
+  if (last && matchingMix({ ...song, mixes: [last] })) return { mix: last, changed: false }
+  const mix = matchingMix(song) ?? last
+  return mix ? { mix, changed: mix === last } : null
 }
 
 export function storeMix(name: string): void {
-  const before = useStudio.getState().song?.mixes?.length ?? 0
+  const before = useStudio.getState().song?.mixes
   editSong("mix_save", (s) => saveMix(s, name))
-  const mixes = useStudio.getState().song?.mixes ?? []
-  if (mixes.length > before && !useStudio.getState().mixing.compare) remember(mixes[mixes.length - 1].id)
+  const { song } = useStudio.getState()
+  if (song?.mixes && song.mixes !== before) set({ loaded: song.mixes[song.mixes.length - 1].id })
 }
 export function loadMix(id: string): void {
   editSong("mix_load", (s) => applyMix(s, id))
-  remember(id)
+  const { song } = useStudio.getState()
+  if (song && currentMix(song, id)?.changed === false) set({ loaded: id })
 }
 export function replaceMix(id: string): void {
   editSong("mix_overwrite", (s) => overwriteMix(s, id))
-  remember(id)
+  set({ loaded: id })
 }
-export const nameMix = (id: string, name: string): void => editSong("mix_rename", (s) => renameMix(s, id, name))
+export const nameMix = (id: string, name: string): void => { if (name.trim()) editSong("mix_rename", (s) => renameMix(s, id, name)) }
 export const dropMix = (id: string): void => editSong("mix_delete", (s) => deleteMix(s, id))
 
-/** Vergleicht den jetzigen Mix mit einem Stand. */
-export function startCompare(b: string): void {
-  const { song, mixing } = useStudio.getState()
-  if (song && !mixing.compare) useStudio.setState({ mixing: beginCompare(song, mixing, b) })
-}
-function turn(to: Partial<Pick<Compare, Side | "side">>): void {
-  const { song, mixing } = useStudio.getState()
-  if (!song || !mixing.compare) return
-  grab(-1)          // Drehen vor und nach dem Umschalten sind zwei Schritte
-  editSong("mix_compare", (s) => turnCompare(s, mixing, to).song, undefined, () => turnCompare(song, mixing, to).mixing)
-}
-export const hearSide = (side: Side): void => { if (useStudio.getState().mixing.compare?.side !== side) turn({ side }) }
-export const switchSide = (): void => turn({ side: useStudio.getState().mixing.compare?.side === "a" ? "b" : "a" })
-export const pickSide = (side: Side, choice: string): void => turn({ [side]: choice })
+// --- Anhören ---
 
-attachSettle(() => {
-  const { song, mixing } = useStudio.getState()
-  if (song && mixing.compare) useStudio.getState().change("mix_compare", (s) => leaveCompare(s, mixing.compare!), undefined, () => ({ loaded: mixing.compare!.loaded, compare: null }))
+/** Passt der Stand nicht in die Grenzen, klingt der Song weiter wie zuvor. */
+function apply(song: Song, mix: Mix): Song {
+  try { return applySnapshot(song, mix) } catch { return song }
+}
+let playing: Mix | undefined
+/** Gibt dem Transport den gewählten Mix. Klingt er schon, geschieht nichts. */
+function hear(): void {
+  const mix = heardMix(useStudio.getState().song, useMixes.getState())
+  if (mix === playing) return
+  playing = mix
+  setOtherMix(mix ? (song) => apply(song, mix) : null)
+  resend()
+}
+useMixes.subscribe(hear)
+
+export const hearSide = (side: Side): void => set({ side })
+export const pickSide = (side: Side, choice: string): void => set({ [side]: choice })
+/** Zurück zum jetzigen Mix */
+export function hearNow(): void {
+  const { a, b } = useMixes.getState()
+  set(a === NOW ? { side: "a" } : b === NOW ? { side: "b" } : { a: NOW, side: "a" })
+}
+/** Das Feld geht auf: links der jetzige Mix, rechts der zuletzt geladene Stand oder sonst der neueste. */
+export function beginCompare(): void {
+  const { song } = useStudio.getState()
+  const { loaded } = useMixes.getState()
+  const mixes = song?.mixes ?? []
+  const now = song && currentMix(song, loaded)
+  // Ein Stand, der genau so eingestellt ist, wäre kein Vergleich.
+  const other = now?.changed ? now.mix : mixes.findLast((m) => m !== now?.mix)
+  set({ a: NOW, b: (other ?? mixes[mixes.length - 1])?.id ?? NOW, side: "a" })
+}
+/** Der gehörte Stand wird zum jetzigen Mix. Rückgängig holt den bisherigen zurück. */
+export function keepHeard(): void {
+  const mix = heardMix(useStudio.getState().song, useMixes.getState())
+  if (!mix) return
+  loadMix(mix.id)
+  hearNow()
+}
+
+useStudio.subscribe(({ song }, { song: before }) => {
+  if (song === before) return
+  if (song?.id !== before?.id) return set(START)
+  const state = useMixes.getState()
+  const gone = (id: string) => id !== NOW && !mixOf(song, id)
+  if (gone(state.a) || gone(state.b)) set({ ...(gone(state.a) && { a: NOW }), ...(gone(state.b) && { b: NOW }) })
+  if (!song || !before || !playing) return
+  // Wer am Mischpult dreht, will es hören: zurück zum jetzigen Mix. Noten und Blöcke lassen den Vergleich in Ruhe.
+  if (!matchingMix({ ...song, mixes: [{ id: "now", name: "", created_at: "", ...mixNow(before) }] })) hearNow()
+  else hear()
 })
 
 /** „Mix 3“: die erste freie Nummer ab der Zahl der Stände */

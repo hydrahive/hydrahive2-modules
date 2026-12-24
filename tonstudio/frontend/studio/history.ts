@@ -1,7 +1,6 @@
 // Verlauf für Rückgängig und Wiederholen. Ein Schritt merkt sich den ganzen Song. Das kostet wenig, weil unveränderte
 // Teile dieselben Objekte bleiben (für die Antwort des Servers sorgt `keepSame` dafür).
 import type { Song } from "../types"
-import type { Mixing } from "./mixer/compare"
 
 export const MAX_STEPS = 300
 /** So lange Pause trennt zwei Handgriffe. Länger als die Verzögerung, nach der eine gehaltene Taste wiederholt. */
@@ -14,8 +13,6 @@ export interface Step {
   label: string
   /** Der Song auf der anderen Seite des Schritts: davor beim Rückgängigmachen, danach beim Wiederholen */
   song: Song
-  /** Geladener Mix-Stand und Vergleich auf derselben Seite */
-  mixing: Mixing
   /** Änderungen mit demselben Schlüssel werden ein Schritt. */
   merge?: string
 }
@@ -36,15 +33,13 @@ export function gripKey(what: string): string {
   return `${what} ${grip}`
 }
 
-/** `compare`: Nummer des Vergleichs, wenn darin nur umgeschaltet wurde. Das ist höchstens am Anfang ein eigener Schritt. */
-export function record(past: Step[], step: Step, compare?: number): Step[] {
-  if (compare !== undefined && past.at(-1)?.mixing.compare?.id === compare) return past
+export function record(past: Step[], step: Step): Step[] {
   if (step.merge !== undefined && past.at(-1)?.merge === step.merge) return past
   return [...past.slice(1 - MAX_STEPS), step]
 }
 
 /** Geht einen Schritt von `from` nach `to`. `null`: Es gibt keinen. */
-export function travel(song: Song, mixing: Mixing, from: Step[], to: Step[]): { song: Song; mixing: Mixing; from: Step[]; to: Step[] } | null {
+export function travel(song: Song, from: Step[], to: Step[]): { song: Song; from: Step[]; to: Step[] } | null {
   const step = from.at(-1)
   if (!step) return null
   grip++          // was danach kommt, ist ein eigener Schritt
@@ -52,9 +47,8 @@ export function travel(song: Song, mixing: Mixing, from: Step[], to: Step[]): { 
   const { id, format, format_version, version, created_at, updated_at } = song
   return {
     song: { ...step.song, id, format, format_version, version, created_at, updated_at },
-    mixing: step.mixing,
     from: from.slice(0, -1),
-    to: [...to, { label: step.label, song, mixing }],
+    to: [...to, { label: step.label, song }],
   }
 }
 

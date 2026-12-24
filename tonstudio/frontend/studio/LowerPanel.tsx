@@ -136,7 +136,7 @@ export function LowerPanel({ controller }: { controller: TimelineController }) {
       )}
       {open && tab === "produce" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-produce" className="flex min-h-0 flex-1 flex-col"><ProducePanel /></div>}
       {open && tab === "launch" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-launch" className="flex min-h-0 flex-1 flex-col"><LaunchPanel /></div>}
-      {open && tab === "mixer" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-mixer" className="flex min-h-0 flex-1 flex-col"><MixerPanel /></div>}
+      {open && tab === "mixer" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-mixer" className="flex min-h-0 flex-1 flex-col"><MixerPanel tools={tools} /></div>}
       {open && !(ready && wide) && tab !== "produce" && tab !== "launch" && tab !== "mixer" && (
         <div id="lower-content" role="tabpanel" aria-labelledby={`lower-tab-${tab}`} className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">
           <div className="max-w-xl">

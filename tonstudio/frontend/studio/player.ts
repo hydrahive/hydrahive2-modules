@@ -101,9 +101,13 @@ export const attachWatch = (next: PlayerWatch): void => { watches.push(next) }
 /** Was die Aufnahme schon im Song hätte: Es klingt mit, steht aber noch nicht in `useStudio`. Danach `resend` aufrufen. */
 let overlay: ((song: Song) => Song) | null = null
 export const setOverlay = (next: typeof overlay): void => { overlay = next }
-/** Live-Umschalten baut auf dem auf, was die Aufnahme dazulegt. */
+/** Anderer Mix zum Anhören (mixer/mixActions.ts). Der Song in `useStudio` bleibt, wie er ist. Danach `resend` aufrufen. */
+let otherMix: ((song: Song) => Song) | null = null
+export const setOtherMix = (next: typeof otherMix): void => { otherMix = next }
+/** Live-Umschalten baut auf dem auf, was die Aufnahme dazulegt, und auf dem Mix, der gerade zu hören ist. */
 function heardSong(song: Song | null): Song | null {
-  const all = song && overlay ? overlay(song) : song
+  const taken = song && overlay ? overlay(song) : song
+  const all = taken && otherMix ? otherMix(taken) : taken
   return live ? live.song(all) : all
 }
 
