@@ -9,7 +9,7 @@ import { MAX_NAME } from "../rowStyle"
 import { beginCompare, currentMix, dropMix, freeName, hearNow, hearSide, heardMix, keepHeard, loadMix, nameMix, NOW, pickSide, replaceMix, storeMix, useMixes, whenText, type Side } from "./mixActions"
 
 const SIDES: readonly Side[] = ["a", "b"]
-const inText = (target: EventTarget) => target instanceof Element && target.closest("input, select") !== null
+const inText = (target: EventTarget) => target instanceof Element && target.closest("input") !== null
 
 /** Mix-Stände: sichern, laden und beim Abspielen vergleichen. Mit dem Schließen ist wieder der jetzige Mix zu hören. */
 export function MixesWindow({ song, strip, onClose }: { song: Song; strip: { current: HTMLElement | null }; onClose: () => void }) {
@@ -25,6 +25,8 @@ export function MixesWindow({ song, strip, onClose }: { song: Song; strip: { cur
   useEffect(() => { beginCompare(); return hearNow }, [])
   /** Verschwindet das Bedienteil mit dem Fokus, bliebe er sonst nirgends, und Tasten träfen die Blöcke im Song. */
   const stay = () => box.current?.focus({ preventScroll: true })
+  // Auch Rückgängig kann die Zeile mit dem Fokus wegnehmen.
+  useEffect(() => { if (document.activeElement === document.body) stay() }, [song.mixes])
 
   function store() {
     storeMix((draft ?? "").trim() || suggested)
@@ -40,8 +42,8 @@ export function MixesWindow({ song, strip, onClose }: { song: Song; strip: { cur
     if (!e.repeat) hearSide(side)
   }
   return (
-    <Frame label={t("mixes")} title={<p className="min-w-0 truncate text-sm font-black text-[#e8eef8]">{t("mixes")}</p>} width={360} beside anchor={strip} onClose={onClose}>
-      <div ref={box} tabIndex={-1} data-mixes-window className="flex flex-col gap-3 outline-none" onKeyDown={keys}>
+    <Frame label={t("mixes")} title={<p className="min-w-0 truncate text-sm font-black text-[#e8eef8]">{t("mixes")}</p>} width={360} beside anchor={strip} onClose={onClose} onKey={keys}>
+      <div ref={box} tabIndex={-1} data-mixes-window className="flex flex-col gap-3 outline-none">
         <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); store() }}>
           <input
             aria-label={t("mix_new_name")} value={draft ?? ""} placeholder={suggested} maxLength={MAX_NAME} autoComplete="off" onChange={(e) => setDraft(e.target.value)}
