@@ -30,6 +30,30 @@ gehört zu einem Projekt.
   Spur. Lautstärke, Panorama, Stumm und Solo stehen nicht in der Datei. Eigene Klangbänke auch nicht: Andere Programme
   spielen dann ihren eigenen Klang.
 
+### Exportieren
+**Exportieren** oben rechts macht aus dem Song eine Audiodatei zum Herunterladen.
+
+- **Name der Datei** ist der Songtitel, bis du ihn änderst. Unter **Umfang** nimmst du den ganzen Song samt Ausklang oder
+  **Nur der Loop**. Dafür muss im Taktlineal ein Loop stehen.
+- **Format**: **WAV** ist unverändert und groß, **FLAC** klingt genauso und ist meist kleiner, beide mit 16 oder 24 Bit.
+  **MP3** ist klein, mit 192, 256 oder 320 kbit/s. Die **Abtastrate** ist 44,1 oder 48 kHz.
+- **Lautheit**: **Wie im Mischpult** lässt die Lautstärke, wie sie ist. **Auf Zielwert bringen** macht den ganzen Song lauter
+  oder leiser, bis er den Zielwert hat. Es ist derselbe Wert wie im Mischpult, du kannst ihn hier ändern. Sehr laute Stellen
+  fängt ein Limiter ab.
+- Format, Auflösung, Abtastrate und Lautheit merkt sich der Browser fürs nächste Mal.
+- **Export starten** zeigt fünf Schritte mit einem Balken. Mit **Im Hintergrund weiter** arbeitest du am Song weiter, der Knopf
+  oben zeigt dann, wie weit der Export ist. Die Seite muss offen bleiben: Verlässt du sie, fragt der Browser nach.
+  **Abbrechen** geht jederzeit.
+- Fehlen Dateien, steht da, welche und auf welcher Spur. **Trotzdem exportieren** lässt sie weg.
+- Am Ende stehen Länge, Lautheit und höchste Spitze da. Übersteuert die Datei oder ist der Zielwert verfehlt, sagt ein
+  Hinweis, was hilft. **Herunterladen** holt die Datei.
+- Darunter liegen die **Fertigen Dateien dieses Projekts**. Jedes Projektmitglied kann sie herunterladen und löschen. Gelöscht
+  ist endgültig. Kommt ein Song in den Papierkorb, verschwinden seine Dateien aus der Liste, bis du ihn wiederherstellst.
+
+Grenzen: Der Server nimmt höchstens 60 Minuten an. Der Browser rechnet im Arbeitsspeicher, deshalb ist auf vielen Geräten
+früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Minuten auf solchen mit 8 GB. Dann hilft es, den Song in Teilen
+über den Loop zu exportieren. Je Projekt passen 100 Dateien und zusammen 10 GB, danach musst du ältere löschen.
+
 ### Song wählen und speichern
 - Unter **Song** wechselst du zu einem anderen Song des Projekts, unter **Titel** benennst du ihn um.
 - Gespeichert wird von selbst, etwa zwei Sekunden nach der letzten Änderung. Daneben steht der Stand, zum Beispiel
@@ -425,7 +449,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Was noch nicht geht
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Als Audiodatei sichern geht noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
+Beim Exportieren entsteht eine Datei mit dem fertigen Mix, einzelne Spuren gehen noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
 ## Die Bibliothek
@@ -507,4 +531,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.17.0, 24.12.2026*
+*Stand: Tonstudio 0.18.0, 24.12.2026*

@@ -8,7 +8,7 @@ import { isRunning, percent } from "./exportModel"
 import { cancelExport, useExport } from "./exportStore"
 import { guardExport } from "./leaveGuard"
 
-guardExport()
+if (typeof window !== "undefined") guardExport()
 
 /** Öffnet den Dialog zum Exportieren und zeigt bei geschlossenem Dialog, wie weit der Export ist. */
 export function ExportButton() {
