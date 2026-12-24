@@ -9,6 +9,7 @@ import os
 import shutil
 
 import pytest
+from _hh_isolation import remove_test_tree
 from _links import aufraeumen, fremd, vor_dem_oeffnen  # noqa: F401 - Fixtures
 from test_produce import _fertig, _order, _template, anbieter  # noqa: F401 - Fixture
 from test_soundfonts_own import _bank
@@ -25,7 +26,7 @@ def klang(ws):
     datei.parent.mkdir(parents=True, exist_ok=True)
     datei.write_bytes(KLANG)
     yield datei
-    shutil.rmtree(ws / "media", ignore_errors=True)
+    remove_test_tree(ws / "media")
 
 
 def holen(client, kopf, rel="media/audio/strophe.wav", **mehr):
@@ -115,7 +116,7 @@ def test_fremde_song_dateien_werden_nicht_gelesen(client, auth_headers, ws, tmp_
                  client.get(f"{P}/songs/{song['id']}", headers=auth_headers)]
     assert all("GEHEIM" not in r.text and r.status_code < 500 for r in antworten), [(r.status_code, r.text[:80]) for r in antworten]
     assert json.loads((geheim / "song.json").read_text())["title"] == "GEHEIM"
-    d.unlink() if was == "ordner" else shutil.rmtree(d)
+    d.unlink() if was == "ordner" else remove_test_tree(d)
 
 
 def test_nichts_bleibt_offen(client, auth_headers, klang):
