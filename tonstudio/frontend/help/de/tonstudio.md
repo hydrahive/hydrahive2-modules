@@ -254,8 +254,8 @@ Jede Spalte ist eine Spur, jede Zeile einer ihrer Plätze A bis H.
 - **Session:** Ein Pad startet sein Pattern, im Lauf am nächsten Taktende. Es blinkt grün, solange es wartet, und pulsiert,
   wenn es spielt. Ein leeres Pad stoppt die Spur. **❯** rechts startet die ganze Zeile, **Alle Stopp** beendet alle Pads.
   Ein Rechtsklick öffnet das Pattern im Editor.
-- **Mixer:** Noch ein Klick auf **Session** schaltet um. Rechts wählst du, was die Pads tun: Lautstärke, Panorama, Stopp, Stumm,
-  Solo oder Scharfschalten. Lautstärke, Panorama, Stumm und Solo gehören zum Song und werden gespeichert.
+- **Mixer:** Noch ein Klick auf **Session** schaltet um. Rechts wählst du, was die Pads tun: Lautstärke, Panorama, Hall (**Send A**), Echo
+  (**Send B**), Stopp, Stumm, Solo oder Scharfschalten. Alles außer Stopp und Scharfschalten gehört zum Song und wird gespeichert.
 - **Note:** Die Pads spielen die links gewählte Spur, oben im Pad lauter als unten. Schlagzeug-Spuren zeigen ihre Klänge, die
   anderen eine Tonleiter oder alle Töne. Die Pfeile verschieben das Feld. Der Kreis oben nimmt auf, was du spielst.
 - **Nur Pads:** Eingeschaltet klingt nur, was du startest. Ausgeschaltet läuft der Song auf den übrigen Spuren mit.
@@ -284,6 +284,14 @@ Der Reiter **Mischpult** zeigt je Spur einen Kanalzug, dahinter die Gruppen und 
   Einstellungen bleiben dabei stehen.
 - **Pegel:** Der weiße Strich hält die Spitze kurz fest, die Zahl oben zeigt den höchsten Wert. Wird sie rot, war es dort zu
   laut (über 0 dB). Sie bleibt rot, bis du sie anklickst.
+- **Effekte:** **FX** am Kanalzug öffnet Filter, EQ, Kompressor, Verzerrung und Chorus, für Spuren und Gruppen. Schalte sie einzeln
+  ein, wähle eine **Voreinstellung** oder drehe selbst: Ein ausgeschalteter Effekt geht dabei an. Der Pfeil im Kreis setzt ihn zurück
+  und schaltet ihn aus. **Fertige Ketten** stellen alles auf einmal ein, zum Beispiel für Gesang oder Schlagzeug, und ersetzen
+  die bisherigen Effekte dieses Kanalzugs.
+- **Hall und Echo** gibt es einmal für den ganzen Song. Im Effektfeld stellst du unter **Anteile für Hall und Echo** ein, wie viel
+  hineingeht. Neben der Summe regelst du, wie laut beide zurückkommen, der Knopf darüber öffnet Länge, Abstand und weitere
+  Werte. Das Echo läuft im Takt und folgt dem Tempo.
+- Die Anteile einer Spur folgen dem Fader ihrer Gruppe, aber nicht den Effekten der Gruppe.
 - Viele Spuren schiebst du seitlich durch. Ist das Feld zu niedrig, gibt dir **Editor groß** rechts oben mehr Platz.
 - Beim Produzieren zählen die Regler von Spuren und Gruppen mit, der Regler der Summe nicht.
 
@@ -390,8 +398,8 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Auf dem Launchpad fehlen Send A und B, mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Effekte im Mischpult und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
+Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
+Das Mischpult hat noch keine Automation, keinen Limiter und keine Lautheits-Anzeige. Als Audiodatei sichern geht noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
 ## Die Bibliothek
@@ -473,4 +481,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.14.0, 24.12.2026*
+*Stand: Tonstudio 0.15.0, 24.12.2026*

@@ -84,7 +84,7 @@ export function TransportBar({ song }: { song: Song }) {
   const gain = `${click.gainDb.toLocaleString(i18n.language, { signDisplay: "exceptZero" })} dB`
 
   return (
-    <section aria-label={t("transport")} className="flex shrink-0 flex-col gap-2 rounded-[6px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-box,17_24_39))] px-3 py-2">
+    <section data-transport aria-label={t("transport")} className="flex shrink-0 flex-col gap-2 rounded-[6px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-box,17_24_39))] px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div role="group" aria-label={t("transport_play_group")} className="flex flex-wrap gap-1">
           <CockpitButton className={ICON} disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seek(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
