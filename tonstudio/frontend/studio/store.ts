@@ -4,7 +4,8 @@ import { create } from "zustand"
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import { tonstudioApi } from "../api"
 import type { Song } from "../types"
-import { gripKey, keepSame, record, travel, type Step } from "./history"
+import { gripKey, keepSame, MAX_STEPS, record, travel, type Step } from "./history"
+import { breaksCompare, endCompare, type Mixing, NO_MIXING, savedSong, without } from "./mixer/compare"
 import * as rescue from "./rescue"
 import { frozenTouched } from "./trackEdits"
 
@@ -32,14 +33,19 @@ interface StudioState {
   /** Schritte zum Rückgängigmachen und Wiederholen, der nächste steht jeweils am Ende */
   past: Step[]
   future: Step[]
+  /** Geladener Mix-Stand und laufender Vergleich. Solange einer läuft, speichert das Studio den Mix „Jetziger Mix“. */
+  mixing: Mixing
   /** Nicht gespeicherte Stände dieses Songs aus einem abgebrochenen Fenster, der neueste zuerst */
   rescued: rescue.Rescued[]
   /**
    * Die einzige Tür für Änderungen am Song. `fn` liefert einen neuen Song und lässt den alten unverändert.
    * Noten, Blöcke und Klang einer eingefrorenen Spur ändert sie nicht, das steht dann in `refused`.
    * `label` benennt den Schritt (Text `step_…`). Mit demselben `merge` bleibt es im selben Handgriff ein Schritt.
+   * `mixing`: So steht es danach um Mix-Stand und Vergleich. Umschalten in einem Vergleich ist höchstens ein Schritt.
    */
-  change(label: string, fn: (song: Song) => Song, merge?: string): void
+  change(label: string, fn: (song: Song) => Song, merge?: string, mixing?: () => Mixing): void
+  /** Beendet den Vergleich: `keep` behält, was gerade klingt, `back` holt den Mix vom Beginn. */
+  endCompare(how: "keep" | "back"): void
   undo(): void
   redo(): void
   /** Speichert sofort, was offen ist. `false`: Es ist noch etwas ungespeichert. */
@@ -66,7 +72,7 @@ interface StudioState {
 }
 
 type Failure = Error & { status?: number }
-const EMPTY = { projectId: "", song: null, status: "saved", error: "", lastChange: "" } as const
+const EMPTY = { projectId: "", song: null, status: "saved", error: "", lastChange: "", mixing: NO_MIXING } as const
 const NO_STEPS = { past: [], future: [] }
 const currentUser = () => useAuthStore.getState().username
 
@@ -122,26 +128,27 @@ function put(next: Partial<StudioState> & { song: Song }): void {
   const halted = status === "conflict" || status === "gone"
   useStudio.setState({ ...next, ...(halted || status === "saving" ? {} : { status: "dirty", error: "" }) })
   if (!halted) schedule(SAVE_DELAY_MS)
-  rescue.keep(next.song)
+  rescue.keep(savedSong(next.song, useStudio.getState().mixing.compare))
 }
 
 async function save(): Promise<void> {
-  const { projectId, song: sent } = useStudio.getState()
-  if (!sent) return
+  const { projectId, song, mixing } = useStudio.getState()
+  if (!song) return
+  const sent = savedSong(song, mixing.compare)
   useStudio.setState({ status: "saving", error: "" })
   const mine = turn
   try {
     const saved = await tonstudioApi.saveSong(projectId, sent)
     if (mine !== turn) return
     const now = useStudio.getState().song
-    if (now === sent || !now) {
-      useStudio.setState({ song: keepSame(sent, saved), status: "saved" })
+    if (now === song || !now) {
+      useStudio.setState({ song: sent === song ? keepSame(sent, saved) : { ...song, version: saved.version, updated_at: saved.updated_at }, status: "saved" })
       rescue.drop()
     } else {
       // Während des Speicherns ging die Arbeit weiter: nur die Version übernehmen
-      const song = { ...now, version: saved.version, updated_at: saved.updated_at }
-      useStudio.setState({ song, status: "dirty" })
-      rescue.keep(song)
+      const next = { ...now, version: saved.version, updated_at: saved.updated_at }
+      useStudio.setState({ song: next, status: "dirty" })
+      rescue.keep(savedSong(next, useStudio.getState().mixing.compare))
     }
   } catch (e) {
     if (mine !== turn) return
@@ -163,26 +170,39 @@ export const useStudio = create<StudioState>()((set, get) => ({
   rescued: [],
   refused: null,
 
-  change(label, fn, merge) {
-    const { song, past } = get()
+  change(label, fn, merge, after) {
+    const { song, past, mixing } = get()
     if (!song) return
     const next = fn(song)
-    if (next === song) return
+    const then = after?.()
+    if (next === song) return void (then && set({ mixing: then }))
     const trackId = MOVES_FROZEN.test(label) ? undefined : frozenTouched(song, next)
     if (trackId !== undefined) return set({ refused: { trackId } })
-    put({ song: next, lastChange: label, past: record(past, { label, song, merge: merge && gripKey(merge) }), future: [] })
+    // Der Vergleich hält Mischungen fest, zu denen der Song danach nicht mehr passt. Er endet vorher, was klingt, bleibt.
+    const old = !then && mixing.compare && breaksCompare(label, song, next) ? endCompare(song, past, mixing, "keep") : { past, mixing }
+    const step = { label, song, mixing: old.mixing, merge: merge && gripKey(merge) }
+    put({ song: next, lastChange: label, past: record(old.past, step, then?.compare?.id), future: [], mixing: then ?? old.mixing })
+  },
+
+  endCompare(how) {
+    const { song, past, future, mixing } = get()
+    if (!song || !mixing.compare) return
+    const ended = endCompare(song, past, mixing, how)
+    const idle = ended.song === song && ended.past.length === past.length
+    // Immer ein neues Objekt: Ein laufendes Speichern hält den Song sonst für gespeichert, es schickt aber den jetzigen Mix.
+    put({ ...ended, song: { ...ended.song }, past: ended.past.slice(-MAX_STEPS), future: idle ? without(future, mixing.compare) : [] })
   },
 
   undo() {
-    const { song, past, future } = get()
-    const step = song && travel(song, past, future)
-    if (step) put({ song: step.song, past: step.from, future: step.to })
+    const { song, mixing, past, future } = get()
+    const step = song && travel(song, mixing, past, future)
+    if (step) put({ song: step.song, mixing: step.mixing, past: step.from, future: step.to })
   },
 
   redo() {
-    const { song, past, future } = get()
-    const step = song && travel(song, future, past)
-    if (step) put({ song: step.song, past: step.to, future: step.from })
+    const { song, mixing, past, future } = get()
+    const step = song && travel(song, mixing, future, past)
+    if (step) put({ song: step.song, mixing: step.mixing, past: step.to, future: step.from })
   },
 
   async flush() {
@@ -227,8 +247,8 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
 
   async refresh() {
-    const { projectId, song } = get()
-    if (!song || hasUnsaved()) return
+    const { projectId, song, mixing } = get()
+    if (!song || hasUnsaved() || mixing.compare) return
     const mine = turn
     try {
       const fresh = await tonstudioApi.getSong(projectId, song.id)
