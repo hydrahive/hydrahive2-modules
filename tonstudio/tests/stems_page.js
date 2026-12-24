@@ -1,4 +1,5 @@
 // Prüfseite für test_stems_browser.py: Summe der Einzelspuren gegen den Mix ohne Summe, Wert für Wert.
+import { stretchSound } from "/frontend/engine/stretchSound"
 import { DEFAULTS } from "/frontend/edit/effectModel"
 import { renderOffline } from "/frontend/engine/offline"
 import { decodedLimit, decoder, SampleStore } from "/frontend/engine/samples"
@@ -11,7 +12,7 @@ import { lied } from "/transport_page.js"
 const RATE = 48000, ENDE = 9
 const db = (x) => +(20 * Math.log10(x || 1e-10)).toFixed(1)
 const KLAENGE = { "steigt.wav": [6, (t) => 0.4 * Math.sin(2 * Math.PI * (300 * t + 60 * t * t))], "schlag.wav": [0.1, (t) => 0.8 * Math.sin(2 * Math.PI * 200 * t)], "ton.wav": [6, (t) => 0.3 * Math.sin(2 * Math.PI * 1000 * t)] }
-const lager = () => new SampleStore(async (q) => wav(...KLAENGE[q]), decoder(RATE))
+const lager = () => new SampleStore(async (q) => wav(...KLAENGE[q]), decoder(RATE), undefined, stretchSound)
 let nr = 0
 const clip = (source_rel, more) => ({ id: `c${nr++}`, source_rel, t_start: 0, src_start: 0, src_end: KLAENGE[source_rel][0], gain_db: 0, fade_in: 0, fade_out: 0, ...more })
 const ton = (id, more) => ({ ...audio({ clips: [clip("steigt.wav", { t_start: 0.5, src_start: 1, src_end: 4.5, gain_db: -3, fade_in: 0.8, fade_out: 1.2 })], ...more }), id, name: id })
@@ -31,6 +32,8 @@ const SUMME = { gain_db: 7, loudness_lufs: -14, limiter: { on: true, ceiling_db:
 const song = (tracks, groups = [], more = {}) => lied(tracks, { n: NOTEN, d: BEAT }, { groups, master: SUMME, ...more })
 const paar = (more) => [orgel("o", { group: "g" }), schlaege("s", { group: "g" }), ton("a", more)]
 const FAELLE = {
+  /** Zwei Clips mit eigenem Tempo aus derselben Datei, dazu einer ohne */
+  tempo: () => song([ton("a", { clips: [clip("steigt.wav", { src_end: 2.4, tempo: 0.8 })] }), ton("b", { clips: [clip("steigt.wav", { t_start: 0.5, src_start: 2, src_end: 5, tempo: 1.25 })] }), ton("c")], []),
   midi: () => song([orgel("o"), beat("b"), spur("k", "n", { program: 0 }, { pan: -0.6, gain_db: -4 })]),
   clips: () => song([ton("a", { pan: 0.4 }), schlaege("s")]),
   effekte: () => song([orgel("o", { effects: { ...an("filter", { freq: 900 }), ...EQ, ...an("chorus") } }), beat("b", { effects: { ...PRESSE, ...ZERRE } }), ton("a", { effects: { ...ZERRE, ...an("chorus") } })]),

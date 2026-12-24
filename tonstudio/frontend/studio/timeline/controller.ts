@@ -72,7 +72,7 @@ export class TimelineController {
   private follow: Follow = "on"
   private speak: (bar: number, beat: number) => string = (bar, beat) => `${bar}.${beat}`
   private kindName: Picture["kindName"] = (kind) => kind
-  private look: ClipLook = { wave: () => LOADING, text: () => "" }
+  private look: ClipLook = { wave: () => LOADING, text: () => "", tempo: () => "" }
   private spoken = ""
   private el: TimelineElements | null = null
   private player: TimelinePlayer | null = null

@@ -26,6 +26,7 @@ interface Props {
 const samePlayer = (a: TimelinePlayer | null, b: TimelinePlayer | null) => a === b || (a !== null && b !== null
   && a.state === b.state && a.loop === b.loop && a.position === b.position && a.seek === b.seek && a.setLoop === b.setLoop)
 
+const percent = (tempo: number, language: string) => `${(tempo * 100).toLocaleString(language, { maximumFractionDigits: 1 })} %`
 /** Ein Finger, der weniger weit wandert, tippt. */
 const TAP_PX = 8
 const held = (e: PointerEvent) => ({ ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, alt: e.altKey })
@@ -34,7 +35,7 @@ const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-
 
 /** Zeitachse: Taktlineal, Abschnitte und Blöcke. Regler, Titel und Klänge zeichnen hier nichts neu. */
 export const Timeline = memo(function Timeline({ song, controller, player }: Props) {
-  const { t } = useTranslation("tonstudio")
+  const { t, i18n } = useTranslation("tonstudio")
   const folds = useFolds((s) => s.ids)
   const scene = useMemo(() => buildScene(song, folds), [song, folds])
   const root = useRef<HTMLDivElement>(null)
@@ -64,10 +65,10 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   const playing = player?.state
   useEffect(() => loadWaves(projectId, sources), [projectId, sources, playing])
   useEffect(() => {
-    const show = () => controller.setLook({ wave: clipWave, text: (state) => t(`clip_wave_${state}`) })
+    const show = () => controller.setLook({ wave: clipWave, text: (state) => t(`clip_wave_${state}`), tempo: (tempo) => percent(tempo, i18n.language) })
     show()
     return watchWaves(show)
-  }, [controller, t])
+  }, [controller, t, i18n.language])
   useEffect(() => controller.setPlayer(player), [controller, player])
   useEffect(() => controller.attach({
     head: head.current!, ruler: ruler.current!, box: box.current!, lanes: lanes.current!,

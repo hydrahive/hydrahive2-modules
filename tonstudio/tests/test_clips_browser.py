@@ -26,7 +26,7 @@ def test_clip_mit_blenden_stimmt_wert_fuer_wert(miss, von):
 
 
 @pytest.mark.parametrize(("fall", "tick"), [
-    ("blenden", 0), ("blenden", 672), ("blenden", 1920), ("schlaege", 0), ("hall", 0), ("kurve", 0), ("kurve", 1200), ("kette", 0), ("kette_gruppe", 0), ("gemischt", 0)])
+    ("tempo", 0), ("tempo", 960), ("blenden", 0), ("blenden", 672), ("blenden", 1920), ("schlaege", 0), ("hall", 0), ("kurve", 0), ("kurve", 1200), ("kette", 0), ("kette_gruppe", 0), ("gemischt", 0)])
 def test_render_wie_wiedergabe(miss, fall, tick):
     # Der Synthesizer setzt live und im Render bis zu 2 ms versetzt ein, auch ohne Audiospur. In kurzen Fenstern zählte nur das.
     o = miss("vergleich", fall, tick, 0.2 if fall == "gemischt" else 0.05)
@@ -70,6 +70,32 @@ def test_vorlage_und_einfrieren_ohne_audiospuren(miss):
 def test_geteilter_clip_klingt_wie_der_ungeteilte(miss):
     o = miss("geteilt")
     assert o["teile"] == 3 and o["pegel"] > 0.2 and o["fehler"] < 1e-5
+
+
+@pytest.mark.parametrize("tempo", [0.5, 0.8, 1.25, 2])
+def test_eigenes_tempo_nimmt_den_gedehnten_klang(miss, tempo):
+    """Nur der Weg des gedehnten Klangs bis in den Render, mit einem ausgerechneten Ersatz statt der Bibliothek."""
+    o = miss("tempo", tempo)
+    assert o["pegel"] > 0.2 and o["fehler"] < 0.0005 and o["teile"] == 2
+    assert o["naht"] < 1e-5 and o["gerechnet"] == 1, "geteilt klingt es gleich und wird nicht neu gerechnet"
+
+
+@pytest.mark.parametrize("rate", [44100, 48000])
+@pytest.mark.parametrize("tempo", [0.5, 0.8, 1.25, 2])
+def test_dehnen_aendert_das_tempo_und_nicht_die_tonhoehe(miss, tempo, rate):
+    o = miss("dehnen", tempo, rate)
+    assert o["laenge"] <= 1 and o["cent"] < 3
+    assert o["leise"] > -1 and o["laut"] < 1, "auch in den ersten und letzten 50 ms"
+    assert max(abs(v) for v in o["versatz"]) < 8, "Schläge sitzen (ms)"
+
+
+def test_dehnen_oft_und_fehler(miss):
+    assert miss("dehnenOft", 160) == {"gleich": True, "fehler": "stretch_unavailable"}
+
+
+def test_dehnen_haelt_die_seite_nicht_an(miss):
+    o = miss("dehnenLang")
+    assert o["sekunden"] == pytest.approx(375, abs=0.001) and o["ms"] < 60_000 and o["stau"] < 1500
 
 
 @pytest.mark.parametrize("gleich", [False, True])

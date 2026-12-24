@@ -1,5 +1,6 @@
 // Was in die Datei kommt: Bereich, Ausklang und die Dateien, die dafür nötig sind. Reine Funktionen.
 import { tempoClock } from "../../core/time"
+import { clipEnd } from "../../edit/clipTime"
 import { AFTER_END_S } from "../../engine/padPlayer"
 import { tailSeconds } from "../../engine/returns"
 import { samplePeak } from "../../engine/truePeak"
@@ -59,6 +60,6 @@ export function leanSong(song: Song, { from, to }: ExportRange): Song {
     const used = audible.has(t.id) || sources.has(t.id)
     // Auch ein stummer Auslöser behält seine Samples: Sie lösen anders aus als Noten.
     if (t.kind === "midi") return t.pads && !used ? { ...t, pads: undefined } : t
-    return { ...t, slots: undefined, clips: used ? t.clips.filter((c) => c.t_start < to && c.t_start + c.src_end - c.src_start > from) : [] }
+    return { ...t, slots: undefined, clips: used ? t.clips.filter((c) => c.t_start < to && clipEnd(c) > from) : [] }
   }) }
 }

@@ -3,12 +3,13 @@
 // derselbe Song zurück. Am nächsten Eintrag springt das Tempo, oder es läuft als Rampe gleichmäßig dorthin.
 //
 // Audio-Clips stehen in Sekunden. Ändert sich das Tempo, behalten sie ihre Songstelle (Takt und Schlag) und rücken in
-// Sekunden mit. Länge und Klang bleiben, denn Dehnen kommt erst in Paket K. Ein Clip über einen Tempowechsel hinweg
+// Sekunden mit. Länge, Klang und eigenes Tempo bleiben. Ein Clip über einen Tempowechsel hinweg
 // läuft also nur an seinem Anfang im Takt. Nahtlos fortgesetzte Clips (geschnittene Aufnahmen) rücken gemeinsam mit dem
 // ersten, sonst entstünde an der Schnittstelle eine Lücke.
 import { barAt } from "../core/bars"
 import { tempoClock, tempoIndex } from "../core/time"
 import type { Clip, SignaturePoint, Song, TempoPoint } from "../types"
+import { continues } from "./clipTime"
 import { withinLimits } from "./limits"
 import { clamp } from "./parts"
 import { movePoint, putPoint, removePoint, songTick } from "./points"
@@ -20,8 +21,6 @@ const MAX_NUM = 99
 const DENOMINATORS = [1, 2, 4, 8, 16, 32, 64]
 /** Sekunden: Weniger ist Rechenungenauigkeit, der Clip bleibt dann dasselbe Objekt. */
 const SAME_TIME = 1e-9
-/** Sekunden: So nah liegen geschnittene Clips aneinander, wie in arrange.ts */
-const SEAM = 1e-4
 
 function withTempo(song: Song, tempo_map: TempoPoint[]): Song {
   if (tempo_map === song.tempo_map) return song
@@ -42,8 +41,7 @@ function moveClips(clips: Clip[], toNew: (seconds: number) => number): Clip[] {
   const starts = new Map<Clip, number>()
   let last: Clip | undefined
   for (const clip of [...clips].sort((a, b) => a.t_start - b.t_start)) {
-    const joined = last && last.source_rel === clip.source_rel && Math.abs(last.src_end - clip.src_start) <= SEAM
-      && Math.abs(last.t_start + last.src_end - last.src_start - clip.t_start) <= SEAM
+    const joined = last && continues(last, clip)
     starts.set(clip, last && joined ? starts.get(last)! + clip.t_start - last.t_start : toNew(clip.t_start))
     last = clip
   }

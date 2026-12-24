@@ -87,7 +87,7 @@ export async function renderDesks({ realm, ctx, song, range, loadBank, progress,
     for (const { buses } of desks) planTempo(buses, song.tempo_map, span.from, span.length)
     // Zuerst die Audiospuren: Seitenketten und Kurven brauchen ihre Kanalzüge.
     const triggers = triggersFor(song, desks)
-    planClips(ctx, clips, { ...song, tracks: song.tracks.filter((t) => deskOf(t.id) || triggers.has(t.id)) }, (source) => samples?.get(source), span.from, span.length)
+    planClips(ctx, clips, { ...song, tracks: song.tracks.filter((t) => deskOf(t.id) || triggers.has(t.id)) }, samples, span.from, span.length)
     const stripOf = (id: string) => strips.get(id) ?? clips.strip(id)
     const tap = (id: string) => clips.tap(id)
     planDucks(ctx, song, events, ({ kind, id }) => (kind === "track" && deskOf(id) ? stripOf(id)?.duck ?? null : null), tap, span)

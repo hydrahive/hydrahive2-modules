@@ -45,6 +45,10 @@ class SongFormatError(ValueError):
     """Eine Song-Datei hat ein Format, das dieses Modul nicht kennt."""
 
 
+# Tempo eines Clips als Faktor, wie ``CLIP_TEMPO`` in frontend/edit/clipTime.ts
+CLIP_TEMPO = (0.5, 2.0)
+
+
 class Clip(BaseModel):
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     id: Id
@@ -55,12 +59,22 @@ class Clip(BaseModel):
     gain_db: float = Field(default=0.0, ge=-60, le=24)
     fade_in: float = Field(default=0.0, ge=0)
     fade_out: float = Field(default=0.0, ge=0)
+    # Schneller oder langsamer bei gleicher Tonhöhe: Auf der Zeitachse dauert der Clip (src_end - src_start) / tempo
+    tempo: float = Field(default=1.0, ge=CLIP_TEMPO[0], le=CLIP_TEMPO[1])
 
     @model_validator(mode="after")
     def _range(self) -> "Clip":
         if self.src_end <= self.src_start:
             raise ValueError("src_end muss nach src_start liegen")
         return self
+
+    @model_serializer(mode="wrap")
+    def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Ein Clip im eigenen Tempo der Datei hat kein Feld ``tempo``: Alte Songs bleiben gleich."""
+        out = handler(self)
+        if out.get("tempo") == 1:
+            del out["tempo"]
+        return out
 
 
 class Track(TrackBase):

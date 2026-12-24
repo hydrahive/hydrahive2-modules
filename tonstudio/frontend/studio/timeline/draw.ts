@@ -2,6 +2,7 @@
 // Canvas bleiben sie reiner Text.
 import type { Loop } from "../../engine/timeline"
 import type { Section } from "../../types"
+import { tempoOf } from "../../edit/clipTime"
 import { gridLines } from "./grid"
 import { drawClip, type ClipLook } from "./drawClip"
 import type { Area } from "./hit"
@@ -167,9 +168,11 @@ function drawBlock(ctx: Ctx, { view, scene, look }: Pick<Picture, "view" | "scen
     ctx.strokeRect(x, y + 3.5, 6, 6)
     ctx.strokeRect(x + 3, y + 6.5, 6, 6)
   }
-  if (block.name) {
+  const tempo = block.clip && tempoOf(block.clip.clip) !== 1 ? look.tempo(tempoOf(block.clip.clip)) : ""
+  const name = [tempo, block.name].filter(Boolean).join(" · ")
+  if (name) {
     ctx.fillStyle = TEXT
-    label(ctx, block.name, Math.max(left, 0) + (block.clip ? 6 : sign), right - (block.clip ? 6 : 0), y + NAME_HEIGHT / 2 + 0.5)
+    label(ctx, name, Math.max(left, 0) + (block.clip ? 6 : sign), right - (block.clip ? 6 : 0), y + NAME_HEIGHT / 2 + 0.5)
   }
   if (marked) {
     ctx.globalAlpha = 0.14

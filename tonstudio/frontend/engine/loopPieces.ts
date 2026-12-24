@@ -2,6 +2,7 @@
 // Rechnung. Clips stehen in Sekunden, die Umschaltstellen und Takte der Loops in Ticks.
 import { barAt, barStart } from "../core/bars"
 import { PPQ, type TempoClock } from "../core/time"
+import { lengthOf, SEAM_S, tempoOf } from "../edit/clipTime"
 import { LOOP_STRETCH } from "../edit/loops"
 import type { AudioLoop, AudioTrack, Clip, Song, TempoPoint } from "../types"
 import type { FrozenPiece } from "./freeze"
@@ -24,27 +25,35 @@ export interface AudioLane {
 export type LiveAudioTrack = AudioTrack & { lane?: AudioLane }
 
 type Buffers = (source: string) => AudioBuffer | undefined
+/** Gedehnter Klang eines Clips mit eigenem Tempo. Er beginnt an der Stelle `from` der Datei. */
+export interface StretchedSound {
+  buffer: AudioBuffer
+  from: number
+}
+export type StretchedOf = (clip: Clip) => StretchedSound | undefined
+const NOT_YET: StretchedOf = () => undefined
 type Piece = FrozenPiece & { offset: number; length: number }
 const TINY = 1e-6
 
-/** Zwei Stellen, die so nah beieinander liegen, sind dieselbe (Sekunden). */
-const SEAM_S = 1e-4
 const near = (a: number, b: number) => Math.abs(a - b) <= SEAM_S
 /** Gehören beide Stücke zu derselben Stelle im Klang? */
 const inStep = (a: Piece, b: Piece) => a.buffer === b.buffer && near(a.offset - a.at, b.offset - b.at)
 
 /**
  * Teile, die sich nahtlos fortsetzen, spielen als ein Stück: Ein geteilter Clip klingt genau wie der ungeteilte. Ist an der Naht
- * eine Blende oder eine andere Lautstärke, geht das eine kurz in das andere über.
+ * eine Blende oder eine andere Lautstärke, geht das eine kurz in das andere über. Ein Clip mit eigenem Tempo spielt seinen
+ * gedehnten Klang und bleibt still, bis es den gibt.
  */
-export function clipPieces(clips: readonly Clip[], buffer: Buffers): Piece[] {
+export function clipPieces(clips: readonly Clip[], buffer: Buffers, stretched: StretchedOf = NOT_YET): Piece[] {
   const out: Piece[] = []
   for (const c of [...clips].sort((a, b) => a.t_start - b.t_start)) {
-    const sound = buffer(c.source_rel)
-    const length = Math.min(c.src_end, sound?.duration ?? 0) - c.src_start
+    const own = tempoOf(c) === 1 ? undefined : stretched(c)
+    const sound = tempoOf(c) === 1 ? buffer(c.source_rel) : own?.buffer
+    const offset = own ? (c.src_start - own.from) / tempoOf(c) : c.src_start
+    const length = own ? Math.min(lengthOf(c), own.buffer.duration - offset) : Math.min(c.src_end, sound?.duration ?? 0) - c.src_start
     if (!sound || length <= 0) continue
     const fade = (c.fade_in > 0 || c.fade_out > 0) && { from: c.t_start, to: c.t_start + length, fadeIn: c.fade_in, fadeOut: c.fade_out }
-    const piece: Piece = { at: c.t_start, buffer: sound, offset: c.src_start, length, gain: dbToGain(c.gain_db), ...(fade && { fade }) }
+    const piece: Piece = { at: c.t_start, buffer: sound, offset, length, gain: dbToGain(c.gain_db), ...(fade && { fade }) }
     const left = out.findIndex((p) => inStep(p, piece) && near(p.at + p.length, piece.at))
     const before = out[left] as Piece | undefined
     const fadeIn = before?.fade?.fadeIn ?? 0
@@ -69,8 +78,8 @@ function crossfade(out: Piece[], right: number): void {
   out[right] = { ...b, fade: { ...b.fade!, powerIn: true } }
 }
 
-export function lanePieces({ spans, window }: AudioLane, song: Song, clock: TempoClock, clips: readonly Clip[], buffer: Buffers): Piece[] {
-  const whole = clipPieces(clips, buffer)
+export function lanePieces({ spans, window }: AudioLane, song: Song, clock: TempoClock, clips: readonly Clip[], buffer: Buffers, stretched?: StretchedOf): Piece[] {
+  const whole = clipPieces(clips, buffer, stretched)
   return spans.flatMap((span) => {
     const [from, to] = [clock.toSeconds(span.from), span.to === Infinity ? Infinity : clock.toSeconds(span.to)]
     return (span.loop ? repeats(span, span.loop, window, song, clock, buffer) : whole).flatMap((p) => crop(p, from, to))

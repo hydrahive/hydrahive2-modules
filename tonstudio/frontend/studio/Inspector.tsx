@@ -59,7 +59,7 @@ export function Inspector({ song }: { song: Song }) {
           {track
             ? <Group title={t("inspector_track", { name: track.name || t("track_unnamed") })}><TrackInspector key={track.id} track={track} index={song.tracks.indexOf(track)} /></Group>
             : <p className="px-3 py-3 text-xs text-[#9aa7bc]">{t("tracks_empty")}</p>}
-          {clips.length > 0 && <Group title={t("inspector_clips", { count: clips.length })}><ClipInspector key={clips.map((c) => c.id).join()} clips={clips} /></Group>}
+          {clips.length > 0 && <Group title={t("inspector_clips", { count: clips.length })}><ClipInspector key={clips.map((c) => c.id).join()} clips={clips} song={song} /></Group>}
           {(info || clips.length === 0) && <Group title={info ? t("inspector_blocks", { count: info.count }) : t("blocks")}>
             {info ? <BlockInspector key={info.ids.join()} info={info} map={song.signature_map} /> : <p className="text-xs text-[#9aa7bc]">{t("inspector_no_block")}</p>}
           </Group>}

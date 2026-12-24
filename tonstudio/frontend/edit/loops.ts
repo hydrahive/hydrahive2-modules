@@ -1,6 +1,7 @@
 // Audio-Loops auf den Plätzen A bis H einer Audiospur als reine Funktionen für `useStudio.change`, Regeln wie in pads.ts:
 // Ändert sich nichts, kommt derselbe Song zurück. Zahlen außerhalb der Grenzen gelten als die nächste erlaubte, unbrauchbare
 // Angaben (keine Zahl, Ende vor Anfang, unbekannter Platz, leere Quelle) ändern nichts.
+import { barAt } from "../core/bars"
 import { PPQ, tempoClock } from "../core/time"
 import type { AudioLoop, AudioTrack, SlotName, Song, Track } from "../types"
 import { SLOTS } from "./limits"
@@ -64,13 +65,14 @@ export function clearLoop(song: Song, trackId: string, slot: SlotName): Song {
 }
 
 /**
- * Vorschlag für `bars`, gerechnet mit Tempo und Taktart am Songanfang. Liegt die Länge fast genau auf ganzen Takten, gelten
+ * Vorschlag für `bars`, gerechnet mit Tempo und Taktart bei `tick`, sonst am Songanfang. Liegt die Länge fast genau auf ganzen Takten, gelten
  * die. Sonst stammt der Loop wohl aus einem anderen Tempo: Dann gilt die nächste Zahl aus 1, 2, 4, 8 …, sofern die Wiedergabe
  * ihn darauf anpassen kann, sonst die nächste ganze Zahl.
  */
-export function suggestBars(song: Song, seconds: number): number {
-  const { num, den } = song.signature_map[0] ?? { num: 4, den: 4 }
-  const exact = seconds / tempoClock(song.tempo_map).toSeconds((num * PPQ * 4) / den)
+export function suggestBars(song: Song, seconds: number, tick = 0): number {
+  const { num, den } = (tick > 0 ? barAt(song.signature_map, tick).signature : song.signature_map[0]) ?? { num: 4, den: 4 }
+  const clock = tempoClock(song.tempo_map)
+  const exact = seconds / (clock.toSeconds(tick + (num * PPQ * 4) / den) - clock.toSeconds(tick))
   if (!Number.isFinite(exact) || exact <= 0) return 1
   const near = clamp(Math.round(exact), 1, LOOP_BARS_MAX)
   if (Math.abs(exact / near - 1) <= EXACT) return near

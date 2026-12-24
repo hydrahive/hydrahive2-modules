@@ -190,12 +190,19 @@ früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Min
 Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die Datei selbst bleibt immer unverändert.
 - **Verschieben:** Ziehen, auch auf eine andere Audiospur. Mit Strg entsteht eine Kopie, mit Alt rastet nichts ein, Esc bricht ab.
 - **Kürzen:** Am linken oder rechten Rand ziehen. Du kannst den Clip jederzeit wieder aufziehen, höchstens bis zum Ende der Datei.
+- **Tempo ändern:** Zieh den rechten Rand mit Umschalt+Alt. Der Clip wird gedehnt oder gestaucht statt gekürzt, die Tonhöhe
+  bleibt. Möglich sind 50 bis 200 %, der Rand rastet dabei ein. Sind mehrere Clips ausgewählt, bekommen alle dasselbe Tempo.
+  Im Clip steht dann die Prozentzahl vor dem Namen.
+- **An Takte anpassen:** im Rechtsklick-Menü mit der vorgeschlagenen Taktzahl oder im **Inspektor** mit deiner eigenen unter
+  **Takte**. Reicht das Tempo dafür nicht, sagt eine Meldung das, und der Clip bleibt, wie er ist. **Ursprüngliches Tempo** im
+  Menü stellt 100 % wieder her.
+- Solange der neue Klang entsteht, steht unten links „Tempo wird angepasst …“. Bei langen Clips dauert das einige Sekunden.
 - **Blenden:** Zieh die kleinen Griffe oben an den Ecken nach innen. Die schräge Linie zeigt, wie lange der Clip ein- oder ausblendet.
 - **Teilen, kleben, verdoppeln, löschen:** mit denselben Tasten wie bei Blöcken (S, G, D, Entf). Kleben geht, wenn zwei Teile
   nahtlos aus derselben Datei stammen.
 - **Überblenden:** Schieb zwei Clips einer Spur übereinander und wähle im Rechtsklick-Menü **Clips überblenden**.
 - Das Menü kürzt und blendet auch bis zum Abspielstrich und macht den Clip in Schritten von 1 dB lauter oder leiser.
-- Im **Inspektor** stehen Anfang, Länge, Lautstärke und Blenden als Zahlen. Bei mehreren Clips gilt eine Eingabe für
+- Im **Inspektor** stehen Anfang, Länge, Tempo, Lautstärke und Blenden als Zahlen. Bei mehreren Clips gilt eine Eingabe für
   alle, beim Anfang rückt der früheste an die Stelle und die anderen behalten ihren Abstand.
 - Steht im Clip „Wellenform lädt …“, klick einmal irgendwo ins Studio: Vorher gibt der Browser den Ton nicht frei. Bei „Datei
   fehlt“ liegt die Datei nicht mehr im Projekt.
@@ -481,7 +488,7 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Was noch nicht geht
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
-Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren entstehen beim Produzieren und als Loop-Spur auf dem Launchpad. Das Tempo eines Clips lässt sich noch nicht anpassen.
+Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren entstehen beim Produzieren und als Loop-Spur auf dem Launchpad.
 
 ## Die Bibliothek
 
@@ -562,4 +569,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.19.0, 24.12.2026*
+*Stand: Tonstudio 0.21.0, 24.12.2026*

@@ -8,7 +8,7 @@ from test_engine_browser import _renderer_mb, browser, chromium, port, seite  # 
 GLEICH = -120
 # Offen: Mit angehobenen Bässen im EQ einer Gruppe sind es bis -77 dB, weit mehr als zwischen zwei gleichen Rendern.
 GRENZE = {"gruppe_eq": -70, "alles": -70}
-FAELLE = ["midi", "clips", "effekte", "gruppe_eq", "gruppe_presse", "gruppe_zerre", "hall", "echo", "kette", "kurven", "stumm", "solo", "alles"]
+FAELLE = ["midi", "clips", "tempo", "effekte", "gruppe_eq", "gruppe_presse", "gruppe_zerre", "hall", "echo", "kette", "kurven", "stumm", "solo", "alles"]
 
 
 @pytest.mark.parametrize("fall", FAELLE)

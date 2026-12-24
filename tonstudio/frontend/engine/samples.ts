@@ -1,6 +1,9 @@
 // Eigene Samples eines Songs: laden, einmal dekodieren, im Speicher begrenzen. Gleich für Wiedergabe, Render und Vorhören.
-import type { MidiTrack, Song } from "../types"
+import { tempoOf } from "../edit/clipTime"
+import type { Clip, MidiTrack, Song } from "../types"
 import { EngineError } from "./errors"
+import type { StretchedSound } from "./loopPieces"
+import { noStretch, Stretches, type Stretch } from "./stretches"
 
 export const MAX_SAMPLE_BYTES = 50 * 1024 * 1024
 /** Eine Fassung aus „Produzieren“ darf etwas länger sein als ihre Vorlage. */
@@ -56,13 +59,17 @@ export class SampleStore {
   private readonly read: (source: string) => Promise<ArrayBuffer>
   private readonly decode: Decode
   private readonly limit: number
+  private readonly stretch: Stretch
+  private readonly stretches: Stretches
   private running = 0
   private decoding: Promise<unknown> = Promise.resolve()
   private readonly waiting: (() => void)[] = []
 
-  /** `read` holt die Datei, `decode` siehe `decoder` */
-  constructor(read: (source: string) => Promise<ArrayBuffer>, decode: Decode, limit = decodedLimit()) {
+  /** `read` holt die Datei, `decode` siehe `decoder`, `stretch` dehnt Clips mit eigenem Tempo */
+  constructor(read: (source: string) => Promise<ArrayBuffer>, decode: Decode, limit = decodedLimit(), stretch: Stretch = noStretch) {
     this.read = read
+    this.stretch = stretch
+    this.stretches = new Stretches({ get: this.get, room: () => this.limit - this.bytes() }, stretch)
     this.decode = decode
     this.limit = limit
   }
@@ -72,12 +79,18 @@ export class SampleStore {
    * Löscht hier jemand eine Datei (`prune`), behält er sie. Mit `decode` (andere Abtastrate) fängt er leer an.
    */
   fork(song: Song, decode?: Decode): SampleStore {
-    const own = new SampleStore(this.read, decode ?? this.decode, this.limit)
+    const own = new SampleStore(this.read, decode ?? this.decode, this.limit, this.stretch)
     if (!decode) for (const s of sources(song)) if (this.get(s)) own.entries.set(s, this.entries.get(s)!)
+    if (!decode) own.stretches.adopt(this.stretches, song)
     return own
   }
 
   readonly get = (source: string): AudioBuffer | undefined => this.entries.get(source)?.buffer
+
+  /** Gedehnter Klang der Clips mit eigenem Tempo, `undefined`: noch nicht fertig oder gescheitert */
+  stretched(song: Song): (clip: Clip) => StretchedSound | undefined {
+    return this.stretches.of(song)
+  }
 
   /** Was sich jetzt schon spielen lässt */
   playable(song: Song): Song {
@@ -86,14 +99,16 @@ export class SampleStore {
 
   /** Alles geladen oder gescheitert, `load` hätte nichts zu tun */
   settled(song: Song): boolean {
-    return sources(song).every((s) => { const e = this.entries.get(s); return e !== undefined && (e.buffer ?? e.error) !== undefined })
+    return sources(song).every((s) => { const e = this.entries.get(s); return e !== undefined && (e.buffer ?? e.error) !== undefined }) && this.stretches.settled(song)
   }
 
-  /** Lädt, was fehlt. Liefert den ersten Fehler, auch einen bekannten, sonst `null`. */
-  async load(song: Song): Promise<unknown> {
+  /** Lädt und dehnt, was fehlt. Liefert den ersten Fehler, auch einen bekannten, sonst `null`. `files`: Die Dateien sind da, gedehnt wird noch. */
+  async load(song: Song, files?: () => void): Promise<unknown> {
     const wanted = sources(song)
     await Promise.all(wanted.map((s) => (this.entries.get(s) ?? this.begin(s)).job))
-    return wanted.map((s) => this.entries.get(s)?.error).find((e) => e !== undefined) ?? null
+    if (!this.stretches.settled(song)) files?.()
+    const failed = await this.stretches.load(song)
+    return wanted.map((s) => this.entries.get(s)?.error).find((e) => e !== undefined) ?? failed
   }
 
   /**
@@ -102,11 +117,13 @@ export class SampleStore {
    */
   async missing(song: Song): Promise<MissingSource[]> {
     await this.load(song)
-    const out = new Map<string, MissingSource>()
+    const out = new Map<string, MissingSource>(), stretched = this.stretched(song)
     for (const t of song.tracks) {
       for (const x of t.kind === "audio" ? t.clips : Object.values(t.pads ?? {})) {
-        if (!x || this.get(x.source_rel)) continue
-        const entry = out.get(x.source_rel) ?? { source: x.source_rel, trackIds: [], error: this.entries.get(x.source_rel)?.error }
+        if (!x) continue
+        const clip = "src_end" in x && tempoOf(x) !== 1 ? x : null
+        if (this.get(x.source_rel) && (!clip || stretched(clip))) continue
+        const entry = out.get(x.source_rel) ?? { source: x.source_rel, trackIds: [], error: this.entries.get(x.source_rel)?.error ?? (clip && this.stretches.error(clip)) }
         if (!entry.trackIds.includes(t.id)) entry.trackIds.push(t.id)
         out.set(x.source_rel, entry)
       }
@@ -118,11 +135,13 @@ export class SampleStore {
   prune(song: Song): void {
     const wanted = new Set(sources(song))
     for (const source of this.entries.keys()) if (!wanted.has(source)) this.entries.delete(source)
+    this.stretches.prune(song)
   }
 
   /** Gescheiterte dürfen es noch einmal versuchen. */
   retry(): void {
     for (const [source, entry] of this.entries) if (entry.error !== undefined) this.entries.delete(source)
+    this.stretches.retry()
   }
 
   private begin(source: string): Entry {
@@ -156,7 +175,7 @@ export class SampleStore {
   }
 
   private bytes(): number {
-    return [...this.entries.values()].reduce((n, { buffer }) => n + (buffer ? bytesOf(buffer) : 0), 0)
+    return [...this.entries.values()].reduce((n, { buffer }) => n + (buffer ? bytesOf(buffer) : 0), this.stretches.bytes())
   }
 }
 

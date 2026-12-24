@@ -118,11 +118,11 @@ export class Transport {
     this.loadSamples()
   }
 
-  /** Bis ein Sample da ist, klingt die Klangbank. Danach gilt derselbe Song noch einmal, mit Sample. */
+  /** Bis ein Sample da ist, klingt die Klangbank. Danach gilt derselbe Song noch einmal, mit Sample. Gedehnte Clips kommen zuletzt. */
   private loadSamples(): void {
     const { samples, song } = this
     if (!samples || !song || samples.settled(song)) return
-    this.sampled = samples.load(song).then((error) => {
+    this.sampled = samples.load(song, () => { if (!this.disposed && this.song) this.apply(this.song) }).then((error) => {
       if (this.disposed || !this.song) return
       this.apply(this.song)
       if (error !== null && this.song.id === song.id) this.emit({ type: "error", error })
@@ -148,7 +148,7 @@ export class Transport {
       })
     this.ready = ready
     // Danach: Erst jetzt gibt es im Motor die Gruppen, an denen Audiospuren hängen.
-    this.clips.set(this.audio.read(song, (source) => this.samples?.get(source)), this.scheduler.horizon)
+    this.clips.set(this.audio.read(song, (source) => this.samples?.get(source), this.samples?.stretched(song)), this.scheduler.horizon)
     this.follow()
     this.scheduler.update(this.arrangement(events), before?.clock !== events.clock)
     this.pace()

@@ -1,15 +1,15 @@
 // Befehle für ausgewählte Audio-Clips, gleich für Menü und Tasten. Gerechnet wird in edit/clips.ts.
 import { tempoClock } from "../core/time"
-import { chosenClips, clipEnd, crossfadeClips, deleteClips, doubleClips, glueClips, isAudio, pasteClips, setFade, splitClips, stepClipGain, trimEnd, trimStart, type PastedClip } from "../edit/clips"
+import { chosenClips, clipEnd, crossfadeClips, deleteClips, doubleClips, fitClipsToBars, glueClips, isAudio, missesBars, pasteClips, setClipTempo, setFade, splitClips, stepClipGain, trimEnd, trimStart, type PastedClip } from "../edit/clips"
 import { EditError } from "../edit/errors"
 import type { Song } from "../types"
-import { editParts } from "./blockActions"
+import { editParts, editSong, useEditNotice } from "./blockActions"
 import { getAudio, putClip } from "./clipboard"
 import { seek, usePlayer } from "./player"
 import { selected } from "./selection"
 import { useStudio } from "./store"
 
-export const CLIP_ACTIONS = ["cut", "copy", "paste", "split", "glue", "double", "crossfade", "trim_start", "trim_end", "fade_in", "fade_out", "fade_none", "louder", "quieter", "delete"] as const
+export const CLIP_ACTIONS = ["cut", "copy", "paste", "split", "glue", "double", "crossfade", "trim_start", "trim_end", "fade_in", "fade_out", "fade_none", "fit_bars", "tempo_reset", "louder", "quieter", "delete"] as const
 export type ClipAction = (typeof CLIP_ACTIONS)[number]
 const STEP_DB = 1
 
@@ -32,6 +32,8 @@ function changed(song: Song, ids: string[], action: ClipAction, second: number):
     case "fade_in": return each((s, id, start) => setFade(s, [id], "fade_in", second - start))
     case "fade_out": return each((s, id, _, end) => setFade(s, [id], "fade_out", end - second))
     case "fade_none": return setFade(setFade(song, ids, "fade_in", 0), ids, "fade_out", 0)
+    case "fit_bars": return fitClipsToBars(song, ids)
+    case "tempo_reset": return setClipTempo(song, ids, 1)
     case "louder": return stepClipGain(song, ids, STEP_DB)
     case "quieter": return stepClipGain(song, ids, -STEP_DB)
   }
@@ -42,6 +44,7 @@ const secondAt = (song: Song, tick: number) => tempoClock(song.tempo_map).toSeco
 export function canClip(song: Song, action: ClipAction, tick: number): boolean {
   const ids = selectedClips(song)
   if (action === "copy") return ids.length > 0
+  if (action === "fit_bars" && missesBars(song, ids)) return true          // die Meldung kommt beim Ausführen
   try { return changed(song, ids, action, secondAt(song, tick)) !== song } catch (e) {
     if (e instanceof EditError) return true          // die Meldung kommt beim Ausführen
     throw e
@@ -52,6 +55,15 @@ export function canClip(song: Song, action: ClipAction, tick: number): boolean {
 export function heldClips(song: Song, ids: readonly string[]): PastedClip[] {
   const chosen = new Set(ids)
   return song.tracks.filter(isAudio).flatMap((t) => t.clips.filter((c) => chosen.has(c.id)).map((clip) => ({ clip, trackId: t.id })))
+}
+
+/** Passt Clips an ganze Takte an, ohne `bars` jeden an seinen Vorschlag. Was sich nicht so weit dehnen lässt, bleibt, und das steht dann da. */
+export function fitBars(ids: readonly string[], bars?: number): void {
+  const { song } = useStudio.getState()
+  if (!song) return
+  const misses = missesBars(song, ids, bars)
+  editSong("clip_tempo", (s) => fitClipsToBars(s, ids, bars))
+  if (misses) useEditNotice.setState({ error: null, hint: "clip_bars", trackId: undefined })
 }
 
 /** Danach steht der Abspielstrich hinter dem Eingefügten, wie bei Blöcken. */
@@ -79,6 +91,8 @@ export function runClipAction(action: ClipAction, tick: number): void {
   else if (action === "crossfade") editParts("clip_crossfade", edit)
   else if (action === "trim_start" || action === "trim_end") editParts("clip_trim", edit)
   else if (action === "fade_in" || action === "fade_out" || action === "fade_none") editParts("clip_fade", edit)
+  else if (action === "fit_bars") fitBars(ids)
+  else if (action === "tempo_reset") editParts("clip_tempo", edit)
   else if (action === "louder" || action === "quieter") editParts("clip_gain", edit)
   else if (action === "delete") editParts("clip_delete", edit)
 }
