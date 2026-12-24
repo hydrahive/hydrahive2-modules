@@ -4,10 +4,11 @@
 import { create } from "zustand"
 import { barAt } from "../core/bars"
 import { addSpan, captureToSong, hasPads, overwrite, type Capture, type CaptureSpan } from "../edit/capture"
+import type { Song } from "../types"
 import { editSong } from "./blockActions"
 import { attachCapture, tellCapture, type LiveSpot } from "./live"
 import { activeLoop, isPlace, jumped, segmentAt, type LivePlace, type LivePlan, type LiveSegment } from "./livePlan"
-import { useStudio } from "./store"
+import { attachSettle, useStudio } from "./store"
 
 /** `running`: Es wird mitgeschnitten, oder der Mitschnitt wartet im Stillstand auf die Wiedergabe. */
 export const useCapture = create<{
@@ -29,6 +30,8 @@ interface Pass {
 }
 
 let songId = ""
+/** Der Song zu Beginn */
+let began: Song | null = null
 let capture: Capture = new Map()
 let passes = new Map<string, Pass>()
 /** Zuletzt gehörter Stand */
@@ -39,6 +42,7 @@ export function startCapture(): void {
   const { song } = useStudio.getState()
   if (!song || useCapture.getState().running) return
   songId = song.id
+  began = song
   forget()
   useCapture.setState({ running: true, outcome: null })
   attachCapture({ heard: hear, jumping, finish })
@@ -145,19 +149,22 @@ function finish(): () => void {
   // Kürzer als ein halber Takt gespielt: Der angefangene Takt zählt dann ganz, sonst bliebe nichts übrig.
   const nearest = closeAll()
   const result = hasPads(nearest) ? nearest : closeAll(true)
-  const id = songId
+  const [id, first] = [songId, began ?? undefined]
   forget()
   attachCapture(null)
   useCapture.setState({ running: false })
   return () => {
     const before = useStudio.getState().song
     if (before?.id !== id) return
-    if (hasPads(result)) editSong("launch_capture", (song) => captureToSong(song, result))
+    if (hasPads(result)) editSong("launch_capture", (song) => captureToSong(song, result, first))
     useCapture.setState({ outcome: useStudio.getState().song === before ? "none" : "taken" })
   }
 }
 
-// Ein anderer Song: Was im alten mitgeschnitten wurde, passt nicht hierher.
-useStudio.subscribe(({ song }) => {
-  if (useCapture.getState().running && song?.id !== songId) finish()
+// Vor einem anderen Song oder dem Schließen der Seite kommt der Mitschnitt noch in den alten.
+attachSettle(stopCapture)
+useStudio.subscribe(({ song }, { song: before }) => {
+  if (song?.id === before?.id) return
+  if (useCapture.getState().running) finish()
+  useCapture.setState({ outcome: null })
 })

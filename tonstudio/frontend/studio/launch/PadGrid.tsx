@@ -16,6 +16,8 @@ export interface PadLook {
   /** Schwächer beleuchtet */
   dim?: boolean
   off?: boolean
+  /** Schalter: an oder aus, `undefined`: kein Schalter */
+  pressed?: boolean
 }
 
 const light = (color: string): string => `radial-gradient(circle at 50% 42%, color-mix(in srgb, ${color} 62%, white), ${color} 72%)`
@@ -45,6 +47,8 @@ export function PadGrid({ label, looks, notes = false, hit, lift, onEdit, onTouc
   const keys = useKeys((s) => !s.open)
   /** Nur ein Pad liegt in der Tab-Reihenfolge, weiter geht es mit den Pfeilen. */
   const [spot, setSpot] = useState(0)
+  /** Gesperrte Pads nimmt der Browser nicht in die Reihenfolge. */
+  const tab = looks[spot].off ? looks.findIndex((look) => !look.off) : spot
   usePadKeys(notes, { hit, lift })
 
   function press(e: PointerEvent<HTMLButtonElement>, pad: number) {
@@ -64,8 +68,10 @@ export function PadGrid({ label, looks, notes = false, hit, lift, onEdit, onTouc
     if (by === undefined) return
     e.preventDefault()
     e.stopPropagation()
-    const next = spot + by
-    if (next < 0 || next >= PADS.length || (Math.abs(by) === 1 && rowOf(next) !== rowOf(spot))) return
+    let next = tab + by
+    const inside = () => next >= 0 && next < PADS.length && (Math.abs(by) !== 1 || rowOf(next) === rowOf(tab))
+    while (inside() && looks[next].off) next += by
+    if (!inside()) return
     setSpot(next)
     e.currentTarget.querySelector<HTMLElement>(`[data-launch="${next}"]`)?.focus()
   }
@@ -77,8 +83,8 @@ export function PadGrid({ label, looks, notes = false, hit, lift, onEdit, onTouc
         const hasKey = keys && !look.off && (!notes || rowOf(pad) >= 4)
         return (
           <button
-            key={pad} type="button" data-launch={pad} data-lit={look.color !== null || undefined} data-glow={look.glow} disabled={look.off} tabIndex={pad === spot ? 0 : -1}
-            aria-label={look.name} title={look.name} style={paint(look)} onFocus={() => setSpot(pad)}
+            key={pad} type="button" data-launch={pad} data-lit={look.color !== null || undefined} data-glow={look.glow} disabled={look.off} tabIndex={pad === tab ? 0 : -1}
+            aria-label={look.name} aria-pressed={look.pressed} title={look.name} style={paint(look)} onFocus={() => setSpot(pad)}
             // Der Fokus bleibt, wo er war: Sonst drückte die Leertaste das Pad noch einmal, statt zu stoppen.
             onMouseDown={(e) => e.preventDefault()}
             onPointerDown={(e) => press(e, pad)} onPointerCancel={(e) => lift(e.pointerId)}

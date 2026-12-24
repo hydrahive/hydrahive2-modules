@@ -45,11 +45,13 @@ export function SessionPads({ song, lanes, mix, armed }: { song: Song; lanes: re
     if (mix === "pan") {
       const value = Math.round(Math.abs(PANS[column]) * 100)
       const side = value === 0 ? t("pan_center") : PANS[column] < 0 ? t("pan_left", { value }) : t("pan_right", { value })
-      return { color: litPan(track.pan, column) ? trackColor(track, index) : null, name: `${t("pan", { name: nameOf(lane) })}: ${side}`, text: column === 0 ? nameOf(lane) : undefined }
+      const near = Math.min(...PANS.map((pan) => Math.abs(pan - track.pan)))
+      return { pressed: Math.abs(PANS[column] - track.pan) === near, color: litPan(track.pan, column) ? trackColor(track, index) : null, name: `${t("pan", { name: nameOf(lane) })}: ${side}`, text: column === 0 ? nameOf(lane) : undefined }
     }
     const step = SIDE - 1 - row
     const db = LEVELS[step] === GAIN_MIN ? t("gain_off") : `${LEVELS[step].toLocaleString(i18n.language, { signDisplay: "exceptZero" })} dB`
-    return { color: step < litLevels(track.gain_db) ? GREEN : null, name: `${t("gain", { name: nameOf(lane) })}: ${db}`, text: db }
+    const lit = litLevels(track.gain_db)
+    return { pressed: step === 0 ? lit === 0 : step === lit - 1, color: step < lit ? GREEN : null, name: `${t("gain", { name: nameOf(lane) })}: ${db}`, text: db }
   }
   function lastRow(column: number, what: MixFunction): PadLook {
     const lane = lanes[column]
@@ -57,7 +59,7 @@ export function SessionPads({ song, lanes, mix, armed }: { song: Song; lanes: re
     const { track } = lane
     const now = live[track.id]?.now
     const on = what === "stop" ? now !== undefined && now !== null && now !== "stop" : what === "mute" ? track.mute : what === "solo" ? track.solo : armed === track.id
-    return { color: ROW_COLORS[what]!, dim: !on, name: `${t(`launch_mix_${what}`)}: ${nameOf(lane)}`, text: t(`launch_mix_${what}`) }
+    return { pressed: on, color: ROW_COLORS[what]!, dim: !on, name: `${t(`launch_mix_${what}`)}: ${nameOf(lane)}`, text: t(`launch_mix_${what}`) }
   }
   const looks = PADS.map((pad) => {
     const { row, column } = spotOf(pad)

@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const h = vi.hoisted(() => ({
   ticks: new Set<() => void>(), ctx: { currentTime: 0 }, notes: [] as [string, number, number, boolean][], events: [] as [string, unknown[], number][],
-  mute: {} as Record<string, boolean>, size: 0, songs: 0, scheitert: false, resumed: 0,
+  mute: {} as Record<string, boolean>, size: 0, songs: 0, scheitert: false, resumed: 0, saved: [] as unknown[],
 }))
+vi.mock("../api", () => ({ tonstudioApi: { saveSong: async (_p: string, s: { version: number }) => { h.saved.push(s); return { ...s, version: s.version + 1 } } } }))
 vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
 vi.mock("../engine/soundfont", () => ({ loadSoundfont: vi.fn() }))
@@ -41,7 +42,9 @@ import { seededRandom } from "../core/random"
 import { startCapture, stopCapture, useCapture } from "./launchCapture"
 import { setOnlyPads, startPad, startScene, stopAllPads, stopPad } from "./launchpad"
 import { lockLive } from "./live"
-import { close, play, position, seek, setLoop, stop, usePlayer } from "./player"
+import { close, heardAt, play, position, seek, setLoop, stop, usePlayer } from "./player"
+import { playIn } from "./record/playIn"
+import { startRecording, stopRecording } from "./record/recorder"
 import { useStudio } from "./store"
 
 const BAR = 1920
@@ -72,11 +75,11 @@ const schritte = () => st().past.map((x) => x.label)
 
 beforeEach(async () => {
   vi.stubGlobal("AudioContext", class { get currentTime() { return h.ctx.currentTime } destination = {}; async resume() { h.resumed++ } async close() {} })
-  stop(); stopCapture(); lockLive(null); setOnlyPads(true)
+  stopRecording(); stop(); stopCapture(); lockLive(null); setOnlyPads(true)
   await st().close()
   useStudio.setState({ song: null, status: "saved", past: [], future: [] })
   close(); setLoop(null)
-  Object.assign(h, { mute: {}, size: 0, songs: 0, scheitert: false, resumed: 0 })
+  Object.assign(h, { mute: {}, size: 0, songs: 0, scheitert: false, resumed: 0, saved: [] })
   h.ticks.clear(); h.notes.length = 0; h.events.length = 0; h.ctx.currentTime = 0
 })
 
@@ -168,12 +171,50 @@ describe("Mitschnitt (T8)", () => {
     stop(); const parts = (st().song!.tracks[0] as MidiTrack).parts
     expect([parts.length, parts.every((p, i) => p.tick_start === i * BAR && p.length === BAR && p.offset === 0 && p.pattern_id === "ab"[i % 2])]).toEqual([100, true])
   })
-  it("Songwechsel verwirft den Mitschnitt; ein geleerter Platz ist danach still", async () => {
+  it("Songwechsel: Der Mitschnitt kommt vorher in den alten Song und wird gespeichert", async () => {
     await oeffne(lied()); startCapture(); await los(() => startPad("t", "A")); lauf(3)
     await st().adopt("p1", lied(undefined, { id: "s2" }))
     expect([useCapture.getState().running, schritte(), bloecke()]).toEqual([false, [], ["p 0+8"]])
+    const alt = h.saved.at(-1) as Song
+    expect([alt.id, (alt.tracks[0] as MidiTrack).parts.map((p) => [p.pattern_id, p.tick_start])]).toEqual(["s1", [["p", BAR], ["a", 0]]])
+  })
+  it("Gibt es einen gespielten Platz nicht mehr, bleiben dort die Blöcke, statt zu verschwinden", async () => {
+    await oeffne(lied())
     startCapture(); await los(() => startScene("A")); lauf(2)
     st().change("a", (s) => ({ ...s, tracks: s.tracks.map((t) => (t.id === "t" ? { ...t, slots: {} } : t)) as Song["tracks"] })); stop()
-    expect([bloecke(), bloecke("x"), position() > 0]).toEqual([["p 1+7@1"], ["a 0+1", "p 1+7@1"], true])
+    expect([bloecke(), bloecke("x"), position() > 0]).toEqual([["p 0+8"], ["a 0+1", "p 1+7@1"], true])
+  })
+  it("Belegen im Lauf rückgängig gemacht: Der Song ist wie vorher, auch auf Spuren, die nur geschwiegen haben", async () => {
+    await oeffne(lied([spur("t", { slots: undefined }), spur("x", { slots: undefined })])); const { tracks } = st().song!
+    st().change("launch_fill", (s) => ({ ...s, tracks: s.tracks.map((t) => (t.id === "t" ? { ...t, slots: { A: "a" } } : t)) as Song["tracks"] }))
+    startCapture(); await los(() => startPad("t", "A")); lauf(6); st().undo(); lauf(1); stop()
+    expect([st().song!.tracks, useCapture.getState().outcome]).toEqual([tracks, "none"])
+  })
+})
+
+describe("Aufnahme während des Mitschnitts", () => {
+  /** Ton 90 kurz angeschlagen, dann Aufnahme und Mitschnitt beendet: Steht er im Song? */
+  const spiele = (id: string) => { playIn(id, { type: "on", pitch: 90, velocity: 90, time: heardAt() }); lauf(0.2); playIn(id, { type: "off", pitch: 90, time: heardAt() }) }
+  const neunzig = (id: string) => imSong(id, 99).filter((x) => x.endsWith(":90")).length
+  it.each([
+    ["Spur ohne Pad", "x", null, 1, 0.5], ["Spur ohne Pad, mit Loop", "x", { from: 0, to: 2 * BAR }, 1, 5], ["Spur mit laufendem Pad", "t", null, 0.3, 0.5], ["Spur mit Pad und Loop", "t", { from: 0, to: 2 * BAR }, 0.3, 5],
+  ] as const)("%s: Das Eingespielte bleibt im Song", async (_, id, loop, nach, danach) => {
+    await oeffne(lied()); setLoop(loop && { ...loop }); startCapture()
+    await los(() => startPad("t", "A")); lauf(2.1); await startRecording(id); lauf(nach); spiele(id); lauf(danach); stopRecording()
+    expect(neunzig(id)).toBe(1)
+    // Danach läuft der Pad wieder, im Loop auch über die Stelle, an der eingespielt wurde
+    startPad("t", "A"); lauf(8.2); stopCapture()
+    expect([neunzig(id), schritte()]).toEqual([1, ["record", "launch_capture"]])
+    expect(bloecke().some((x) => x.startsWith("a "))).toBe(true)
+    st().undo(); expect(neunzig(id)).toBe(1)
+  })
+  it("endet beides mit dem Stopp, bleibt auch beides", async () => {
+    await oeffne(lied()); startCapture(); await los(() => startPad("t", "A")); lauf(2.1); await startRecording("x"); lauf(0.5); spiele("x"); lauf(3); stop()
+    expect([neunzig("x"), bloecke()[0]]).toEqual([1, "a 0+3"])
+  })
+  it("Auch von Hand Geändertes überschreibt der Mitschnitt nicht", async () => {
+    await oeffne(lied()); startCapture(); await los(() => startPad("t", "A")); lauf(4.1)
+    st().change("n", (s) => ({ ...s, patterns: { ...s.patterns, n: { ...muster(90), notes: [[0, 240, 90, 100]] } }, tracks: s.tracks.map((t) => (t.id === "x" ? { ...t, parts: [{ id: "neu", pattern_id: "n", tick_start: BAR, length: BAR, offset: 0, mute: false }] } : t)) as Song["tracks"] }))
+    lauf(4); stop(); expect([neunzig("x"), bloecke()[0]]).toEqual([1, "a 0+4"])
   })
 })

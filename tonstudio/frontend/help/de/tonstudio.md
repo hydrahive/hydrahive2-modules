@@ -261,7 +261,8 @@ Jede Spalte ist eine MIDI-Spur, jede Zeile einer ihrer Plätze A bis H.
 - **Nur Pads:** Eingeschaltet klingt nur, was du startest. Ausgeschaltet läuft der Song auf den übrigen Spuren mit.
 - **Auftritt mitschneiden** oder der Kreis oben in Session und Mixer merkt sich, welche Pads wann laufen. Beim Beenden oder
   Stoppen liegt alles als Blöcke im Song. War **Nur Pads** an, sind dort auch Noten-Spuren ohne Pad leer. Audiospuren und
-  eingefrorene Spuren bleiben im Song, wie sie sind. Strg+Z nimmt den Mitschnitt zurück.
+  eingefrorene Spuren bleiben im Song, wie sie sind, ebenso Takte, in denen du währenddessen etwas eingespielt oder geändert
+  hast. Strg+Z nimmt den Mitschnitt zurück.
 - Mehr als acht Spuren schiebst du mit den Pfeilen durch. Ohne Mitschnitt und Mixer ändert das Launchpad den Song nicht.
 
 ### Eigene Samples

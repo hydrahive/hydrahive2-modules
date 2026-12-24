@@ -1,6 +1,7 @@
 // Mitschnitt vom Launchpad → Blöcke im Song. Reine Funktionen für `useStudio.change`, Regeln wie in slots.ts. Die Blöcke
 // zeigen auf das Pattern ihres Platzes, sind also Geister-Kopien. Mitgeschnitten wird in studio/launchCapture.ts.
 import type { MidiTrack, Part, SlotName, Song } from "../types"
+import { touchedBars } from "./captureGuard"
 import { EditError } from "./errors"
 import { MAX_TICK, patternUsers, withinLimits } from "./limits"
 import { freshIds, isMidi, partIds, wrap } from "./parts"
@@ -40,15 +41,19 @@ export const hasPads = (capture: Capture): boolean => [...capture.values()].some
 
 /**
  * Legt den Mitschnitt in den Song. Wo ein Platz oder nichts spielte, weichen die Blöcke der Spur, angeschnittene behalten
- * ihren Teil außerhalb. Wo der Song weiterlief, ändert sich nichts, ebenso auf Audiospuren und eingefrorenen. Ein Platz,
- * den es nicht mehr gibt, ist still. Ohne gespielten Platz kommt derselbe Song zurück.
+ * ihren Teil außerhalb. Wo der Song weiterlief, ändert sich nichts, ebenso auf Audiospuren und eingefrorenen und wo ein
+ * Platz spielte, den es nicht mehr gibt. `began`: der Song zu Beginn des Mitschnitts. Takte, die sich seitdem auf einer Spur
+ * geändert haben, bleiben: Frisch Eingespieltes geht nicht verloren. Ohne gespielten Platz kommt derselbe Song zurück.
  */
-export function captureToSong(song: Song, capture: Capture): Song {
-  if (!hasPads(capture)) return song
+export function captureToSong(song: Song, capture: Capture, began: Song = song): Song {
+  const lanes = song.tracks.filter(isMidi).filter((t) => !t.frozen).map((track) => {
+    const spans = touchedBars(began, song, track.id).reduce<readonly CaptureSpan[]>(
+      (all, { from, to }) => overwrite(all, [{ from, to, slot: null, origin: 0 }], from, to), capture.get(track.id) ?? [])
+    return { track, all: runs(song, track.slots ?? {}, spans) }
+  })
+  if (!lanes.some(({ all }) => all.some((run) => run.links.length > 0))) return song
   let next = song
-  for (const track of song.tracks) {
-    if (!isMidi(track) || track.frozen) continue
-    const all = runs(song, track.slots ?? {}, capture.get(track.id) ?? [])
+  for (const { track, all } of lanes) {
     const before = next
     for (const { from, to, links } of all) {
       if (to > MAX_TICK) throw new EditError("ticks", MAX_TICK)
@@ -92,12 +97,12 @@ function runs(song: Song, slots: Partial<Record<SlotName, string>>, spans: reado
   const out: Run[] = []
   for (const { slot, origin, ...span } of spans) {
     const [from, to] = [Math.max(0, Math.round(span.from)), Math.round(span.to)]
-    if (slot === null || to <= from) continue
+    const pattern_id = slot === null || slot === "stop" ? undefined : slots[slot]
+    if ((pattern_id === undefined && slot !== "stop") || to <= from) continue
     const last = out[out.length - 1]
     const run = last?.to === from ? last : { from, to, links: [] }
     if (run !== last) out.push(run)
     run.to = to
-    const pattern_id = slot === "stop" ? undefined : slots[slot]
     if (pattern_id === undefined) continue
     run.links.push({ pattern_id, tick_start: from, length: to - from, offset: wrap(from - Math.round(origin), song.patterns[pattern_id].length), mute: false })
   }
