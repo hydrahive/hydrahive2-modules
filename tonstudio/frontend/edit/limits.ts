@@ -1,6 +1,7 @@
 // Grenzen aus backend/song_model.py und Aufräumen unbenutzter Patterns.
 import type { MidiTrack, SlotName, Song, Track } from "../types"
 import { EditError, type EditLimit } from "./errors"
+import { mixedChannels } from "./mixUpkeep"
 
 /** Letzter Tick im Song (MAX_TICK in backend/song_model_midi.py) */
 export const MAX_TICK = 1_000_000_000
@@ -22,7 +23,7 @@ function exceeded(song: Song): EditLimit | undefined {
   const patterns = Object.values(song.patterns)
   const lengths = (all: readonly { automation?: { points: unknown[] }[] }[]) => all.flatMap((x) => (x?.automation ?? []).map((c) => c.points.length))
   const curves = lengths([...song.tracks, ...(song.groups ?? []), song.master])
-  const mixed = lengths((song.mixes ?? []).flatMap((m) => [...Object.values(m.tracks), ...Object.values(m.groups), m.master]))
+  const mixed = lengths(mixedChannels(song))
   const count: Record<Counted, number> = {
     parts: partsOf(song).length,
     patterns: patterns.length,

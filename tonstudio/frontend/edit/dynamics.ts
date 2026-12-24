@@ -4,9 +4,10 @@
 import type { Song, Track, TrackGroup } from "../types"
 import { DYNAMICS, LIMITER, SIDECHAIN, type Limiter, type Sidechain } from "./dynamicsModel"
 import type { Channel } from "./effects"
+import { mapMixes } from "./mixUpkeep"
 
-type Ducked = { id: string; sidechain?: Sidechain }
-const find = (song: Song, { kind, id }: Channel): Ducked | undefined => (kind === "track" ? song.tracks : song.groups ?? []).find((x) => x.id === id)
+type Ducked = { sidechain?: Sidechain }
+const find = (song: Song, { kind, id }: Channel): (Ducked & { id: string }) | undefined => (kind === "track" ? song.tracks : song.groups ?? []).find((x) => x.id === id)
 export const sidechainOf = (song: Song, channel: Channel): Sidechain => find(song, channel)?.sidechain ?? SIDECHAIN
 export const limiterOf = (song: Song): Limiter => song.master.limiter ?? LIMITER
 
@@ -74,11 +75,12 @@ export function moveSource<T extends Ducked>(item: T, ids: ReadonlyMap<string, s
   const next = item.sidechain?.source == null ? undefined : ids.get(item.sidechain.source)
   return next === undefined ? item : { ...item, sidechain: { ...item.sidechain!, source: next } }
 }
-/** Vergisst Auslöser, die es nicht mehr gibt. Sonst übernähme eine spätere Spur mit derselben ID ihre Rolle. */
+/** Vergisst Auslöser, die es nicht mehr gibt, auch in den Mix-Ständen. Sonst übernähme eine spätere Spur mit derselben ID ihre Rolle. */
 export function dropSources(song: Song): Song {
   const ids = new Set(song.tracks.map((t) => t.id))
   const lost = ({ sidechain }: Ducked) => sidechain?.source != null && !ids.has(sidechain.source)
   const clean = <T extends Ducked>(x: T): T => (lost(x) ? withSidechain(x, { ...x.sidechain!, source: null, pitch: null }) : x)
-  if (!song.tracks.some(lost) && !song.groups?.some(lost)) return song
-  return { ...song, tracks: song.tracks.map(clean), ...(song.groups && { groups: song.groups.map(clean) }) }
+  const next = mapMixes(song, clean)
+  if (!song.tracks.some(lost) && !song.groups?.some(lost)) return next
+  return { ...next, tracks: song.tracks.map(clean), ...(song.groups && { groups: song.groups.map(clean) }) }
 }

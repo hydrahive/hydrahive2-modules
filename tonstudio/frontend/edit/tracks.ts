@@ -5,6 +5,7 @@ import { CUT, isCut } from "./arrange"
 import { dropSources, moveSource } from "./dynamics"
 import { inGroup, inside, outside, withTracks } from "./groupList"
 import { mapSlots, patternsOf, withinLimits, withinLooseLimit } from "./limits"
+import { copyInMixes, mixedTrackIds } from "./mixUpkeep"
 import { clamp, freshIds, isMidi } from "./parts"
 import { isStateId, STATE } from "./seamState"
 
@@ -12,8 +13,8 @@ import { isStateId, STATE } from "./seamState"
 const MAX_NAME = 120
 export const COLOR = /^#[0-9a-f]{6}$/i
 export const shortName = (name: string) => [...name].slice(0, MAX_NAME).join("")
-/** Auch Auslöser von Seitenketten, die es nicht mehr gibt, zählen als vergeben: Eine neue Spur soll nichts erben. */
-const freshTrackIds = (song: Song) => freshIds("t", [...song.tracks.map((t) => t.id), ...[...song.tracks, ...(song.groups ?? [])].flatMap((x) => x.sidechain?.source ?? [])])
+/** Auch was nur noch ein Mix-Stand nennt und Auslöser von Seitenketten, die es nicht mehr gibt, zählen als vergeben: Eine neue Spur soll nichts erben. */
+const freshTrackIds = (song: Song) => freshIds("t", [...song.tracks.map((t) => t.id), ...[...song.tracks, ...(song.groups ?? [])].flatMap((x) => x.sidechain?.source ?? []), ...mixedTrackIds(song)])
 
 export interface NewTrack {
   kind: "midi" | "drums" | "audio"
@@ -69,12 +70,14 @@ export function moveTrack(song: Song, id: string, index: number, group?: string)
 /**
  * Kopie mit Inhalt und allen Einstellungen direkt darunter, in derselben Gruppe. Sie bekommt eigene Patterns,
  * auch auf den Plätzen. Geister-Kopien innerhalb der Spur bleiben untereinander verbunden. `ghost`: Beide Spuren benutzen dieselben Patterns.
+ * In den Mix-Ständen steht die Kopie so wie ihr Original dort: Sonst spielte sie nach dem Laden eines Standes anders als dieses.
  */
 export function duplicateTrack(song: Song, id: string, ghost = false): Song {
   const index = song.tracks.findIndex((t) => t.id === id)
   if (index < 0) return song
-  const { patterns, tracks } = copyTracks(song, [song.tracks[index]], ghost)
-  return withinLooseLimit(withinLimits({ ...song, patterns, tracks: insert(song.tracks, tracks, index + 1) }))
+  const { patterns, tracks, ids } = copyTracks(song, [song.tracks[index]], ghost)
+  const next = { ...song, patterns, tracks: insert(song.tracks, tracks, index + 1) }
+  return withinLooseLimit(withinLimits(copyInMixes(next, ids, new Map(), (x) => moveSource(x, ids))))
 }
 
 /** Kopien mehrerer Spuren, noch ohne Platz im Song. Was sich die Spuren teilen, teilen sich auch ihre Kopien.

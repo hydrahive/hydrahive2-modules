@@ -3,6 +3,7 @@
 import type { Song } from "../types"
 import { indexAt, nearly, valueAt } from "./automationLine"
 import { AUTOMATION, type AutomationCurve, type AutomationParam, type AutomationPoint } from "./automationModel"
+import { mapMixes, mixedChannels } from "./mixUpkeep"
 import { clamp } from "./parts"
 
 /** Ausschnitt der alten Zeitachse und seine neue Stelle, siehe `arrange.ts` */
@@ -49,8 +50,9 @@ function moved<T extends { automation?: AutomationCurve[] }>(item: T, placed: re
   return automation.every((c, i) => c === item.automation![i]) ? item : { ...item, automation }
 }
 
-/** Kurven aller Spuren, Gruppen und der Summe an ihre neue Stelle */
-export function moveAutomation(song: Song, placed: readonly Placed[]): Song {
+/** Kurven aller Spuren, Gruppen und der Summe an ihre neue Stelle, auch in den Mix-Ständen */
+export function moveAutomation(before: Song, placed: readonly Placed[]): Song {
+  const song = mapMixes(before, (x) => moved(x, placed))
   const tracks = song.tracks.map((t) => moved(t, placed))
   const groups = song.groups?.map((g) => moved(g, placed))
   const master = moved(song.master, placed)
@@ -58,6 +60,7 @@ export function moveAutomation(song: Song, placed: readonly Placed[]): Song {
   if (same(tracks, song.tracks) && same(groups, song.groups) && master === song.master) return song
   return { ...song, master, tracks: same(tracks, song.tracks) ? song.tracks : tracks, ...(groups && { groups: same(groups, song.groups) ? song.groups : groups }) }
 }
-/** Letzter Punkt aller Kurven */
+
+/** Letzter Punkt aller Kurven, auch in den Mix-Ständen */
 export const lastCurveTick = (song: Song): number =>
-  [...song.tracks, ...(song.groups ?? []), song.master].reduce((last, x) => (x?.automation ?? []).reduce((n, c) => Math.max(n, c.points[c.points.length - 1].tick), last), 0)
+  [...song.tracks, ...(song.groups ?? []), song.master, ...mixedChannels(song)].reduce((last, x) => (x?.automation ?? []).reduce((n, c) => Math.max(n, c.points[c.points.length - 1].tick), last), 0)

@@ -4,6 +4,7 @@ import type { Song, Track, TrackGroup } from "../types"
 import { dropSources, moveSource } from "./dynamics"
 import { inGroup, outside, withTracks } from "./groupList"
 import { withinLimits, withinLooseLimit } from "./limits"
+import { copyInMixes, mixedGroupIds } from "./mixUpkeep"
 import { clamp, freshIds } from "./parts"
 import { GAIN_MAX, GAIN_MIN } from "../studio/trackEdits"
 import { COLOR, copyName, copyTracks, insert, moveTrack, shortName } from "./tracks"
@@ -12,7 +13,7 @@ import { COLOR, copyName, copyTracks, insert, moveTrack, shortName } from "./tra
 export type Direction = -1 | 1
 
 const find = (song: Song, id: string) => song.groups?.find((g) => g.id === id)
-const newId = (song: Song) => freshIds("g", (song.groups ?? []).map((g) => g.id))()
+const newId = (song: Song) => freshIds("g", [...(song.groups ?? []).map((g) => g.id), ...mixedGroupIds(song)])()
 const membersOf = (song: Song, id: string) => song.tracks.filter((t) => t.group === id)
 
 /** Fasst Spuren an der Stelle der obersten zusammen. Aus anderen Gruppen gehen sie dabei heraus. */
@@ -122,7 +123,8 @@ export function duplicateGroup(song: Song, id: string, ghost = false): Song {
   const { patterns, tracks, ids } = copyTracks(song, members, ghost)
   const end = song.tracks.indexOf(members[members.length - 1]) + 1
   const all = insert(song.tracks, tracks.map((t) => inGroup(t, copy.id)), end)
-  return withinLooseLimit(withinLimits({ ...withTracks(song, all, [...song.groups!, moveSource(copy, ids)]), patterns }))
+  const next = { ...withTracks(song, all, [...song.groups!, moveSource(copy, ids)]), patterns }
+  return withinLooseLimit(withinLimits(copyInMixes(next, ids, new Map([[id, copy.id]]), (x) => moveSource(x, ids))))
 }
 
 /** Löscht eine Gruppe mit ihren Spuren. */
