@@ -12,6 +12,8 @@ export const spotOf = (pad: number) => ({ row: rowOf(pad), column: columnOf(pad)
 
 /** Wartet und spielt */
 export const GREEN = "#2bea74"
+/** Aufnahme und scharfe Pads */
+export const RED = "#ff4d4d"
 /** Unbeleuchtet. Das Gerät ist in jedem Farbschema schwarz. */
 export const DARK = "#2a2b30"
 

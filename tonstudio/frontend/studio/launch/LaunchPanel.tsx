@@ -3,17 +3,18 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { fillFromSong } from "../../edit/fillSlots"
 import { SCALE_KINDS, type ScaleKind } from "../../edit/scales"
-import type { Song } from "../../types"
+import type { MidiTrack, Song } from "../../types"
 import { editSong } from "../blockActions"
 import { trackColor } from "../facts"
 import { startCapture, stopCapture, useCapture } from "../launchCapture"
 import { setOnlyPads, useLaunchpad } from "../launchpad"
+import { cancelPadRecording, usePadRecorder } from "../launchRecord"
 import { useHarmony } from "../piano/harmony/harmonyStore"
 import { useKeys } from "../record/keysModel"
-import { inputTrack } from "../record/inputTrack"
+import { useInputTrack } from "../record/RecordGroup"
 import { useRecorder } from "../record/recorderState"
 import { useStudio } from "../store"
-import { chooseTrack, useTrackChoice } from "../trackChoice"
+import { chooseTrack } from "../trackChoice"
 import { Device } from "./Device"
 import { clampFrom, lanesOf, SIDE, type Lane } from "./deviceModel"
 import { playScale, useDevice } from "./deviceStore"
@@ -31,13 +32,12 @@ export function LaunchPanel() {
 
 function Launch({ song }: { song: Song }) {
   const { view, mix, layout: chosen, first, from: wanted } = useDevice()
-  const recording = useRecorder((s) => s.trackId)
-  const choice = useTrackChoice((s) => s.id)
+  const input = useInputTrack(song)
   useHarmony((s) => s.own)          // zeichnet neu, wenn sich die Leiter ändert
   const all = useMemo(() => lanesOf(song), [song])
   const from = clampFrom(wanted, all.length)
   const lanes = all.slice(from, from + SIDE)
-  const armed = inputTrack(song, recording, choice) ?? all[0]?.track ?? null
+  const armed = input ?? all[0]?.track ?? null
   const layout = armed?.instrument.drums ? "drums" : chosen
   const { root, kind } = playScale(song)
   const written = useMemo(() => ({ kind, root: (((root - (armed?.transpose ?? 0)) % 12) + 12) % 12 }), [kind, root, armed?.transpose])
@@ -50,11 +50,11 @@ function Launch({ song }: { song: Song }) {
           <Device song={song} lanes={all} armed={armed} layout={layout} scale={written}>
             {view === "note" && armed
               ? <NotePads key={armed.id} track={armed} layout={layout} first={first[layout]} scale={written} />
-              : <SessionPads song={song} lanes={lanes} mix={view === "mixer" ? mix : null} armed={armed?.id} />}
+              : <SessionPads song={song} lanes={lanes} mix={view === "mixer" ? mix : null} />}
           </Device>
         </div>
       </div>
-      <Settings song={song} notes={view === "note"} drums={layout === "drums"} />
+      <Settings song={song} notes={view === "note"} drums={layout === "drums"} armed={armed} />
     </div>
   )
 }
@@ -72,7 +72,8 @@ function Names({ lanes }: { lanes: readonly Lane[] }) {
 /** Alle Noten-Spuren. Die gewählte spielt man in „Note“, die anderen acht gezeigten stehen auf den Pads. */
 function Tracks({ all, shown, armed }: { all: readonly Lane[]; shown: readonly Lane[]; armed: string | undefined }) {
   const { t } = useTranslation("tonstudio")
-  const locked = useRecorder((s) => s.state !== "off")
+  const taping = usePadRecorder((s) => s.state !== "off")
+  const locked = useRecorder((s) => s.state !== "off") || taping
   return (
     <div role="group" aria-label={t("launch_tracks")} className="flex min-h-0 min-w-0 flex-col gap-1">
       <p><b className="text-[#e8eef8]">{t("launch_tracks")}</b> {t("launch_tracks_hint")}</p>
@@ -93,10 +94,11 @@ function Tracks({ all, shown, armed }: { all: readonly Lane[]; shown: readonly L
   )
 }
 
-function Settings({ song, notes, drums }: { song: Song; notes: boolean; drums: boolean }) {
+function Settings({ song, notes, drums, armed }: { song: Song; notes: boolean; drums: boolean; armed: MidiTrack | null }) {
   const { t } = useTranslation("tonstudio")
   const onlyPads = useLaunchpad((s) => s.onlyPads)
-  const { layout } = useDevice()
+  const { layout, arm } = useDevice()
+  const taping = usePadRecorder((s) => s.state)
   const keys = useKeys((s) => s.open)
   const [told, tell] = useState("")
   const { running, outcome } = useCapture()
@@ -119,6 +121,15 @@ function Settings({ song, notes, drums }: { song: Song; notes: boolean; drums: b
       <div className="flex flex-col items-start gap-1.5">
         <CockpitButton tone={running ? "danger" : "default"} aria-pressed={running} data-capture={running || undefined} title={t("launch_capture_hint")} onClick={() => (running ? stopCapture() : startCapture())}>{running ? t("launch_capture_stop") : t("launch_capture")}</CockpitButton>
         <p role="status">{running ? t("launch_capture_on") : outcome === "taken" ? onlyPads ? t("launch_capture_taken_only") : t("launch_capture_taken") : outcome === "none" ? t("launch_capture_none") : ""}</p>
+      </div>
+      <div className="flex flex-col items-start gap-1.5">
+        {taping !== "off" ? <CockpitButton onClick={cancelPadRecording}>{t("launch_record_cancel")}</CockpitButton> : (
+          <CockpitButton
+            tone={armed && arm === armed.id ? "danger" : "default"} disabled={!armed} aria-pressed={armed !== null && arm === armed.id} data-arm title={t("launch_arm_hint")}
+            onClick={() => useDevice.setState(armed && arm !== armed.id ? { arm: armed.id, view: "session" } : { arm: null })}
+          >{t("launch_arm")}</CockpitButton>
+        )}
+        <p role="status">{taping === "waiting" ? t("launch_tape_waiting") : taping === "recording" ? t("launch_tape_recording") : taping === "ending" ? t("launch_tape_ending") : armed && arm === armed.id ? t("launch_armed", { name: armed.name || t("track_unnamed") }) : ""}</p>
       </div>
       <label className="flex items-start gap-2" title={t("launch_only_hint")}>
         <input type="checkbox" checked={onlyPads} onChange={(e) => setOnlyPads(e.target.checked)} className="mt-0.5" />

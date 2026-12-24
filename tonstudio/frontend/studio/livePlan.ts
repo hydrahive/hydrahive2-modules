@@ -99,6 +99,19 @@ export function choose(plan: LivePlan = START, slot: LiveSlot, at: LivePlace): L
   return loop && next >= loop.to ? { ...base, jump: slot } : { segments: [...base.segments, { from: next, slot }] }
 }
 
+/** Sekunden bis zur nächsten Umschaltstelle: So lange dauert es, bis gilt, was `choose` jetzt einträgt. */
+export function secondsToSwitch(at: LivePlace): number {
+  const loop = activeLoop(at)
+  const left = loop ? secondsTo(at, loop.to) : Infinity
+  if (loop && left < GUARD_S) {
+    const again = { ...at, tick: loop.from }
+    return left + (secondsTo(again, loop.to) < GUARD_S ? secondsTo(again, loop.to) : secondsToSwitch(again))
+  }
+  let next = barAt(at.song.signature_map, at.tick).next
+  while (secondsTo(at, next) < GUARD_S) ({ next } = barAt(at.song.signature_map, next))
+  return Math.min(left, secondsTo(at, next))
+}
+
 /** Fällig kurz vor dem Loop-Sprung, wenn danach etwas anderes liegen muss als jetzt. Sonst kommt derselbe Plan zurück. */
 export function prepareJump(plan: LivePlan, at: LivePlace): LivePlan {
   const loop = activeLoop(at)

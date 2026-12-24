@@ -5,6 +5,7 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { MidiTrack, Song } from "../../types"
 import { MidiWindow } from "../midi/MidiWindow"
 import { useMidiInput } from "../midi/useMidiInput"
+import { usePadRecorder } from "../padRecorder"
 import { useTrackChoice } from "../trackChoice"
 import { inputTrack } from "./inputTrack"
 import { showKeys, useKeys } from "./keysModel"
@@ -14,7 +15,8 @@ import { useRecorder } from "./recorderState"
 
 export function useInputTrack(song: Song): MidiTrack | null {
   const recording = useRecorder((s) => s.trackId)
-  return inputTrack(song, recording, useTrackChoice((s) => s.id))
+  const pad = usePadRecorder((s) => s.trackId)
+  return inputTrack(song, recording ?? pad, useTrackChoice((s) => s.id))
 }
 
 /** Einspielen in der Transportleiste. `taken`: Gehört eine Buchstabentaste gerade jemand anderem? */

@@ -3,26 +3,29 @@ import { SLOTS } from "../../edit/limits"
 import type { Song } from "../../types"
 import { trackColor } from "../facts"
 import { startPad, stopPad } from "../launchpad"
+import { recordPad, usePadRecorder } from "../launchRecord"
 import { useLive } from "../live"
 import { openBeat, openPiano } from "../lowerStore"
 import { openSlot } from "../slots/slotActions"
 import { useStudio } from "../store"
 import { chooseTrack } from "../trackChoice"
 import { GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "../trackEdits"
-import { GREEN, litLevels, litPan, LEVELS, PADS, padState, PANS, SIDE, spotOf, type Lane } from "./deviceModel"
-import type { MixFunction } from "./deviceStore"
+import { GREEN, litLevels, litPan, LEVELS, PADS, padState, PANS, RED, SIDE, spotOf, type Lane } from "./deviceModel"
+import { useDevice, type MixFunction } from "./deviceStore"
 import { PadGrid, type PadLook } from "./PadGrid"
 
 const nothing = () => undefined
 const FULL: readonly (MixFunction | null)[] = ["volume", "pan"]
 /** Farben der untersten Zeile wie beim Launchpad X */
-const ROW_COLORS: Partial<Record<MixFunction, string>> = { stop: "#ff4d4d", mute: "#ffd23f", solo: "#4d8dff", arm: "#ff4d4d" }
+const ROW_COLORS: Partial<Record<MixFunction, string>> = { stop: RED, mute: "#ffd23f", solo: "#4d8dff", arm: RED }
 
 /** Clips A bis H der acht gezeigten Spuren. Im Mixer kommen Regler oder Schalter darüber (`mix`). */
-export function SessionPads({ song, lanes, mix, armed }: { song: Song; lanes: readonly Lane[]; mix: MixFunction | null; armed: string | undefined }) {
+export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly Lane[]; mix: MixFunction | null }) {
   const { t, i18n } = useTranslation("tonstudio")
   const live = useLive((s) => s.tracks)
   const change = useStudio((s) => s.change)
+  const arm = useDevice((s) => s.arm)
+  const taping = usePadRecorder()
   const nameOf = ({ track }: Lane) => track.name || t("track_unnamed")
   const bottom = mix && !FULL.includes(mix) ? mix : null
 
@@ -32,6 +35,11 @@ export function SessionPads({ song, lanes, mix, armed }: { song: Song; lanes: re
     const slot = SLOTS[row]
     const state = padState(track, slot, live[track.id])
     const place = { slot, track: nameOf(lane) }
+    if (state === "empty" && taping.trackId === track.id && taping.slot === slot) {
+      const name = taping.state === "recording" ? t("launch_records", place) : taping.state === "waiting" ? t("launch_record_waits", place) : t("launch_record_ends", place)
+      return { color: RED, records: true, glow: taping.state === "recording" ? "plays" : "waits", name, text: nameOf(lane) }
+    }
+    if (state === "empty" && arm === track.id) return { color: RED, dim: true, name: t("launch_record_here", place) }
     if (state === "empty") return { color: null, name: t("launch_empty", place) }
     const text = song.patterns[track.slots![slot]!]?.name || nameOf(lane)
     const name = state === "plays" ? t("launch_plays", place) : state === "waits" ? t("launch_waits", place) : state === "frozen" ? t("launch_frozen", place) : t("launch_start", place)
@@ -58,7 +66,7 @@ export function SessionPads({ song, lanes, mix, armed }: { song: Song; lanes: re
     if (!lane) return { color: null, name: t("launch_no_track"), off: true }
     const { track } = lane
     const now = live[track.id]?.now
-    const on = what === "stop" ? now !== undefined && now !== null && now !== "stop" : what === "mute" ? track.mute : what === "solo" ? track.solo : armed === track.id
+    const on = what === "stop" ? now !== undefined && now !== null && now !== "stop" : what === "mute" ? track.mute : what === "solo" ? track.solo : arm === track.id
     return { pressed: on, color: ROW_COLORS[what]!, dim: !on, name: `${t(`launch_mix_${what}`)}: ${nameOf(lane)}`, text: t(`launch_mix_${what}`) }
   }
   const looks = PADS.map((pad) => {
@@ -76,11 +84,19 @@ export function SessionPads({ song, lanes, mix, armed }: { song: Song; lanes: re
     if (mix === "pan") return change("pan", (s) => setPan(s, id, PANS[column]), `pan ${id}`)
     if (bottom && row === SIDE - 1) {
       if (bottom === "stop") return stopPad(id)
-      if (bottom === "arm") return chooseTrack(id)
+      if (bottom === "arm") {
+        chooseTrack(id)
+        return useDevice.setState({ arm: arm === id ? null : id })
+      }
       return bottom === "mute" ? change("mute", (s) => toggleMute(s, id)) : change("solo", (s) => toggleSolo(s, id))
     }
-    // Wie beim Launchpad: Ein leeres Pad stoppt, was auf der Spur läuft.
-    if (slots?.[SLOTS[row]] === undefined) stopPad(id)
+    // Wie beim Launchpad: Ein leeres Pad nimmt auf, wenn die Spur scharf ist, sonst stoppt es, was auf ihr läuft.
+    if (slots?.[SLOTS[row]] === undefined && (arm === id || (taping.trackId === id && taping.slot === SLOTS[row]))) {
+      const before = taping.state
+      recordPad(id, SLOTS[row])
+      // Zum Einspielen braucht es Töne: Die Pads zeigen sie gleich.
+      if (before === "off" && usePadRecorder.getState().trackId === id) { chooseTrack(id); useDevice.setState({ view: "note" }) }
+    } else if (slots?.[SLOTS[row]] === undefined) stopPad(id)
     else startPad(id, SLOTS[row])
   }
   function edit(pad: number) {

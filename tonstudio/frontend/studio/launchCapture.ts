@@ -162,7 +162,7 @@ function finish(): () => void {
 }
 
 // Vor einem anderen Song oder dem Schließen der Seite kommt der Mitschnitt noch in den alten.
-attachSettle(stopCapture)
+attachSettle(stopCapture, true)
 useStudio.subscribe(({ song }, { song: before }) => {
   if (song?.id === before?.id) return
   if (useCapture.getState().running) finish()

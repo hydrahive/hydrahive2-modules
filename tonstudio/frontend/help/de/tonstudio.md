@@ -255,10 +255,13 @@ Jede Spalte ist eine MIDI-Spur, jede Zeile einer ihrer Plätze A bis H.
   wenn es spielt. Ein leeres Pad stoppt die Spur. **❯** rechts startet die ganze Zeile, **Alle Stopp** beendet alle Pads.
   Ein Rechtsklick öffnet das Pattern im Editor.
 - **Mixer:** Noch ein Klick auf **Session** schaltet um. Rechts wählst du, was die Pads tun: Lautstärke, Panorama, Stopp, Stumm,
-  Solo oder die Spur zum Spielen. Diese Werte gehören zum Song und werden gespeichert.
+  Solo oder Scharfschalten. Lautstärke, Panorama, Stumm und Solo gehören zum Song und werden gespeichert.
 - **Note:** Die Pads spielen die links gewählte Spur, oben im Pad lauter als unten. Schlagzeug-Spuren zeigen ihre Klänge, die
   anderen eine Tonleiter oder alle Töne. Die Pfeile verschieben das Feld. Der Kreis oben nimmt auf, was du spielst.
 - **Nur Pads:** Eingeschaltet klingt nur, was du startest. Ausgeschaltet läuft der Song auf den übrigen Spuren mit.
+- **In leeres Pad aufnehmen** schaltet die gewählte Spur scharf, im Mixer geht das auch mit **Record Arm**. Ihre leeren Pads
+  leuchten dann rot. Drückst du eins, beginnt die Aufnahme am nächsten Taktende, und die Pads zeigen Töne zum Spielen. Der
+  rote Punkt oben beendet sie am Taktende, danach läuft das neue Pattern gleich im Takt weiter.
 - **Auftritt mitschneiden** oder der Kreis oben in Session und Mixer merkt sich, welche Pads wann laufen. Beim Beenden oder
   Stoppen liegt alles als Blöcke im Song. War **Nur Pads** an, sind dort auch Noten-Spuren ohne Pad leer. Audiospuren und
   eingefrorene Spuren bleiben im Song, wie sie sind, ebenso Takte, in denen du währenddessen etwas eingespielt oder geändert

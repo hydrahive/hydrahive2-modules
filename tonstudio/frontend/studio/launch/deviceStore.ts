@@ -4,6 +4,7 @@ import type { Scale } from "../../edit/scales"
 import type { Song } from "../../types"
 import { useHarmony } from "../piano/harmony/harmonyStore"
 import { songScale } from "../piano/songScale"
+import { useStudio } from "../store"
 import { START, type NoteLayout } from "./deviceModel"
 
 export const VIEWS = ["session", "mixer", "note"] as const
@@ -21,8 +22,12 @@ interface DeviceState {
   layout: Exclude<NoteLayout, "drums">
   /** Tiefster Ton je Feld */
   first: Record<NoteLayout, number>
+  /** Scharfe Spur: Ihre leeren Pads nehmen auf, statt sie zu stoppen. */
+  arm: string | null
 }
-export const useDevice = create<DeviceState>()(() => ({ view: "session", mix: "volume", from: 0, layout: "scale", first: { ...START } }))
+export const useDevice = create<DeviceState>()(() => ({ view: "session", mix: "volume", from: 0, layout: "scale", first: { ...START }, arm: null }))
+// Spuren heißen in jedem Song „t1“, „t2“ …
+useStudio.subscribe(({ song }, { song: before }) => { if (song?.id !== before?.id) useDevice.setState({ arm: null, from: 0 }) })
 
 /** Leiter der Töne: selbst gewählt, sonst die Tonart des Songs, sonst c-Moll wie beim Launchpad */
 export const playScale = (song: Song): Scale => useHarmony.getState().own ?? songScale(song) ?? { root: 0, kind: "minor" }

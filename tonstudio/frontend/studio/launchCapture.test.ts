@@ -40,6 +40,7 @@ import type { MidiEvent, MidiTrack, Note, Pattern, Song } from "../types"
 import { flattenSong } from "../core/flatten"
 import { seededRandom } from "../core/random"
 import { startCapture, stopCapture, useCapture } from "./launchCapture"
+import { recordPad } from "./launchRecord"
 import { setOnlyPads, startPad, startScene, stopAllPads, stopPad } from "./launchpad"
 import { lockLive } from "./live"
 import { close, heardAt, play, position, seek, setLoop, stop, usePlayer } from "./player"
@@ -217,4 +218,12 @@ describe("Aufnahme während des Mitschnitts", () => {
     st().change("n", (s) => ({ ...s, patterns: { ...s.patterns, n: { ...muster(90), notes: [[0, 240, 90, 100]] } }, tracks: s.tracks.map((t) => (t.id === "x" ? { ...t, parts: [{ id: "neu", pattern_id: "n", tick_start: BAR, length: BAR, offset: 0, mute: false }] } : t)) as Song["tracks"] }))
     lauf(4); stop(); expect([neunzig("x"), bloecke()[0]]).toEqual([1, "a 0+4"])
   })
+})
+
+it("Songwechsel während einer Aufnahme in ein Pad: Erst kommt das Pattern in den alten Song, dann der Mitschnitt", async () => {
+  await oeffne(lied()); startCapture(); await los(() => startPad("x", "A")); lauf(0.5); recordPad("t", "C"); lauf(2)
+  playIn("t", { type: "on", pitch: 90, velocity: 90, time: heardAt() }); lauf(0.3); playIn("t", { type: "off", pitch: 90, time: heardAt() }); lauf(1.5)
+  await st().adopt("p1", lied(undefined, { id: "s2" }))
+  const alt = h.saved.at(-1) as Song, t = alt.tracks[0] as MidiTrack
+  expect([alt.id, alt.patterns[t.slots!.C!].notes.map((n) => n[2]), (alt.tracks[1] as MidiTrack).parts.map((p) => p.pattern_id)]).toEqual(["s1", [90], ["p", "a"]])
 })

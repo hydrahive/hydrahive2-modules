@@ -5,11 +5,12 @@ import type { Scale } from "../../edit/scales"
 import type { MidiTrack, Song } from "../../types"
 import { startCapture, stopCapture, useCapture } from "../launchCapture"
 import { startScene, stopAllPads } from "../launchpad"
+import { stopPadRecording, usePadRecorder } from "../launchRecord"
 import { useLive } from "../live"
 import { usePlayer } from "../player"
 import { startRecording, stopRecording } from "../record/recorder"
 import { useRecorder } from "../record/recorderState"
-import { clampFrom, GREEN, movePitch, type Lane, type Move, type NoteLayout } from "./deviceModel"
+import { clampFrom, GREEN, movePitch, RED, type Lane, type Move, type NoteLayout } from "./deviceModel"
 import { MIX_FUNCTIONS, useDevice, type View } from "./deviceStore"
 import { freeFocus } from "./usePadKeys"
 
@@ -55,6 +56,8 @@ export function Device({ song, lanes, armed, layout, scale, children }: Props) {
   const stopped = usePlayer((s) => s.state === "stopped")
   const recording = useRecorder((s) => s.state !== "off")
   const capturing = useCapture((s) => s.running)
+  const taping = usePadRecorder((s) => s.state)
+  const red = recording || capturing || taping !== "off"
   const show = (next: View) => useDevice.setState({ view: next })
   const note = view === "note"
   const shift = (by: number) => clampFrom(from + by, lanes.length)
@@ -76,17 +79,18 @@ export function Device({ song, lanes, armed, layout, scale, children }: Props) {
       </Edge>
       <Edge id="note" name={t("launch_to_note")} on={note} onPress={() => show("note")}>Note</Edge>
       <Edge id="stop" name={t("launch_stop_all")} off={stopped} onPress={stopAllPads}>{t("launch_stop_short")}</Edge>
-      {/* Clips: schneidet mit, welche Pads laufen. Töne: nimmt sie auf der gewählten Spur auf. */}
+      {/* Clips: schneidet mit, welche Pads laufen. Töne: nimmt sie auf der gewählten Spur auf. Läuft eine Aufnahme in ein Pad, beendet er sie. */}
       <Edge
-        id="record" on={recording || capturing} color="#ff4d4d" off={note && !recording && !capturing && !armed}
-        name={recording ? t("record_stop_hint") : capturing ? t("launch_capture_stop") : !note ? t("launch_capture_hint") : armed ? t("record_hint", { name: armed.name || t("track_unnamed") }) : t("record_no_track")}
+        id="record" on={red} color={RED} off={taping === "ending" || (note && !red && !armed)}
+        name={taping !== "off" ? t("launch_record_stop") : recording ? t("record_stop_hint") : capturing ? t("launch_capture_stop") : !note ? t("launch_capture_hint") : armed ? t("record_hint", { name: armed.name || t("track_unnamed") }) : t("record_no_track")}
         onPress={() => {
-          if (recording) stopRecording()
+          if (taping !== "off") stopPadRecording()
+          else if (recording) stopRecording()
           else if (capturing) stopCapture()
           else if (!note) startCapture()
           else if (armed) void startRecording(armed.id)
         }}
-      ><span className="text-[1.6em]">{recording || capturing ? "●" : "○"}</span></Edge>
+      ><span className="text-[1.6em]">{red ? "●" : "○"}</span></Edge>
       <span aria-hidden className="grid place-items-center text-[clamp(7px,1.3cqmin,11px)] font-black tracking-tight text-[#9aa7bc]">HYDRA</span>
       {/* Pads links, Randknöpfe rechts: Die Pads belegen acht Spalten und Zeilen. */}
       {children}

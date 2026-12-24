@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } f
 import { useTranslation } from "react-i18next"
 import { useKeyLabels } from "../pads/useKeyLabels"
 import { useKeys } from "../record/keysModel"
-import { DARK, GREEN, keyOfPad, PADS, rowOf, SIDE } from "./deviceModel"
+import { DARK, GREEN, RED, keyOfPad, PADS, rowOf, SIDE } from "./deviceModel"
 import { freeFocus, usePadKeys, type PadHands } from "./usePadKeys"
 
 export interface PadLook {
@@ -13,6 +13,8 @@ export interface PadLook {
   /** Steht klein auf dem Pad */
   text?: string
   glow?: "waits" | "plays"
+  /** Leuchtet rot statt grün: Hier wird aufgenommen. */
+  records?: boolean
   /** Schwächer beleuchtet */
   dim?: boolean
   off?: boolean
@@ -21,8 +23,8 @@ export interface PadLook {
 }
 
 const light = (color: string): string => `radial-gradient(circle at 50% 42%, color-mix(in srgb, ${color} 62%, white), ${color} 72%)`
-function paint({ color, glow, dim }: PadLook): CSSProperties {
-  const shown = glow === "plays" ? GREEN : color
+function paint({ color, glow, dim, records }: PadLook): CSSProperties {
+  const shown = glow === "plays" ? (records ? RED : GREEN) : color
   if (!shown) return { background: DARK, color: "#e3e7ee" }
   if (dim) return { background: `color-mix(in srgb, ${shown} 32%, ${DARK})`, color: "#eef2f8" }
   return { background: light(shown), boxShadow: `0 0 9px color-mix(in srgb, ${shown} 45%, transparent)`, color: "#0b0c0e" }
@@ -83,7 +85,7 @@ export function PadGrid({ label, looks, notes = false, hit, lift, onEdit, onTouc
         const hasKey = keys && !look.off && (!notes || rowOf(pad) >= 4)
         return (
           <button
-            key={pad} type="button" data-launch={pad} data-lit={look.color !== null || undefined} data-glow={look.glow} disabled={look.off} tabIndex={pad === tab ? 0 : -1}
+            key={pad} type="button" data-launch={pad} data-lit={look.color !== null || undefined} data-glow={look.glow} data-records={look.records} disabled={look.off} tabIndex={pad === tab ? 0 : -1}
             aria-label={look.name} aria-pressed={look.pressed} title={look.name} style={paint(look)} onFocus={() => setSpot(pad)}
             // Der Fokus bleibt, wo er war: Sonst drückte die Leertaste das Pad noch einmal, statt zu stoppen.
             onMouseDown={(e) => e.preventDefault()}
@@ -93,10 +95,10 @@ export function PadGrid({ label, looks, notes = false, hit, lift, onEdit, onTouc
             onContextMenu={(e) => { e.preventDefault(); onEdit?.(pad) }}
             className={`relative flex min-h-0 min-w-0 flex-col justify-between overflow-hidden rounded-[12%] p-[6%] text-left leading-none outline-none transition-[filter] active:brightness-125 focus-visible:ring-2 focus-visible:ring-white ${look.glow === "plays" ? "hh-pad-plays" : ""}`}
           >
-            {look.glow === "waits" && <span aria-hidden className="hh-pad-waits absolute inset-0" style={{ background: light(GREEN) }} />}
+            {look.glow === "waits" && <span aria-hidden className="hh-pad-waits absolute inset-0" style={{ background: light(look.records ? RED : GREEN) }} />}
             <span className="relative flex w-full items-start justify-between gap-0.5">
               <span lang={i18n.language} className="line-clamp-2 min-w-0 hyphens-auto break-words text-[clamp(8px,1.5cqmin,12px)] font-bold leading-[1.15]">{look.text}</span>
-              {look.glow && <span aria-hidden className="text-[clamp(8px,1.4cqmin,11px)]">{look.glow === "plays" ? "▶" : "…"}</span>}
+              {look.glow && <span aria-hidden className="text-[clamp(8px,1.4cqmin,11px)]">{look.glow === "waits" ? "…" : look.records ? "●" : "▶"}</span>}
             </span>
             {hasKey && <kbd aria-hidden className="relative self-end font-sans text-[clamp(8px,1.6cqmin,12px)] font-semibold opacity-80">{shift ? "⇧" : ""}{keyOfPad(pad) === "Comma" ? "," : keyLabel(keyOfPad(pad))}</kbd>}
           </button>

@@ -91,8 +91,9 @@ export interface PlayerWatch {
   /** Gleich ist der AudioContext weg, und mit ihm seine Uhr. */
   closing(): void
 }
-let watch: PlayerWatch | null = null
-export const attachWatch = (next: PlayerWatch): void => { watch = next }
+const watches: PlayerWatch[] = []
+/** Gemeldet wird in der Reihenfolge der Anmeldung, das Ende umgekehrt: Wer auf einem anderen aufbaut, braucht ihn dann noch. */
+export const attachWatch = (next: PlayerWatch): void => { watches.push(next) }
 
 /** Was die Aufnahme schon im Song hätte: Es klingt mit, steht aber noch nicht in `useStudio`. Danach `resend` aufrufen. */
 let overlay: ((song: Song) => Song) | null = null
@@ -285,7 +286,7 @@ export function close(): void {
 
 /** Gibt Motor und AudioContext frei. Lässt `turn` stehen, damit ein wartendes Play seinen Fehler noch melden kann. */
 function release(): void {
-  if (session) watch?.closing()
+  if (session) for (const watch of [...watches].reverse()) watch.closing()
   const s = session
   session = null
   if (!s) return
@@ -313,7 +314,7 @@ function open(projectId: string): Session {
     })
     const { loop, click } = usePlayer.getState()
     const now = useStudio.getState().song!
-    transport.trace = (line) => { if (session === s) watch?.planned(line, ctx.currentTime) }
+    transport.trace = (line) => { if (session === s) for (const watch of watches) watch.planned(line, ctx.currentTime) }
     transport.setSong(heardSong(now) ?? now)
     transport.setOpenEnd(openEnd)
     transport.setFrozen(frozen)
