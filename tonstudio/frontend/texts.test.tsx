@@ -18,7 +18,7 @@ import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
-import { BANDS, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
+import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
 import { CHAINS, PRESETS } from "./edit/effectPresets"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
@@ -93,6 +93,7 @@ const VORLAGEN: Record<string, string[]> = {
   "fx_chain_${id}": Object.keys(CHAINS),
   "fx_${name}": [...FX_NAMES],
   "fx_${send}": [...SENDS],
+  "fx_note_${note}": Object.keys(ECHO_NOTES),
   "fx_band_${band}": [...BANDS],
   "fx_filter_${type}": [...FILTER_TYPES],
   "fx_field_${field}": [...new Set(Object.values(RANGES).flatMap((part) => Object.keys(part)))],

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { audibleIds } from "../../engine/strip"
+import { SENDS, type SendName } from "../../edit/effectModel"
 import type { Channel } from "../../edit/effects"
 import type { Song } from "../../types"
 import { trackColor } from "../facts"
 import { useStudio } from "../store"
 import { chosenTrack, useTrackChoice } from "../trackChoice"
+import { useWide } from "../wide"
 import { countOn } from "./fxPresets"
 import { FxWindow, type FxSpot } from "./FxWindow"
 import { MixStrip } from "./MixStrip"
 import { keyOf, runLevels } from "./mixLevels"
+import { ReturnStrip } from "./ReturnStrip"
+import { ReturnWindow } from "./ReturnWindow"
 
 /** Mischpult: je Spur ein Kanalzug, dahinter die Gruppen. Die Summe steht rechts fest, der Rest lässt sich schieben. */
 export function MixerPanel() {
@@ -24,9 +28,21 @@ function Mixer({ song }: { song: Song }) {
   const chosen = chosenTrack(song, useTrackChoice((s) => s.id))?.id
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
+  // Hall und Echo haben ein eigenes Feld. Offen ist immer nur eins.
+  const [back, setBack] = useState<{ send: SendName; button: HTMLElement; strip: { current: HTMLElement | null } } | null>(null)
   const [spot, setSpot] = useState<FxSpot | null>(null)
   // Noch ein Klick schließt das Feld, ein anderer Zug übernimmt es.
-  const onFx = useCallback((channel: Channel, button: HTMLElement) => setSpot((now) => (now?.button === button ? null : { channel, button, strip: { current: button.closest<HTMLElement>("[data-channel]") } })), [])
+  const onFx = useCallback((channel: Channel, button: HTMLElement) => {
+    setBack(null)
+    setSpot((now) => (now?.button === button ? null : { channel, button, strip: { current: button.closest<HTMLElement>("[data-channel]") } }))
+  }, [])
+  const onReturn = useCallback((send: SendName, button: HTMLElement) => {
+    setSpot(null)
+    setBack((now) => (now?.button === button ? null : { send, button, strip: { current: button.closest<HTMLElement>("[data-return]") } }))
+  }, [])
+  // Neben der Summe ist auf schmalen Fenstern kein Platz: Dort stehen sie am Ende der Züge.
+  const wide = useWide()
+  const returns = SENDS.map((send) => <ReturnStrip key={send} send={send} open={back?.send === send} onOpen={onReturn} />)
   const open = spot && keyOf(spot.channel.kind, spot.channel.id)
   const named = spot && (spot.channel.kind === "track" ? tracks : groups ?? []).find((x) => x.id === spot.channel.id)
   // Der Zug ist weg, etwa gelöscht: Mit ihm geht sein Feld.
@@ -49,10 +65,13 @@ function Mixer({ song }: { song: Song }) {
             />
           )
         })}
+        {!wide && returns}
       </div>
-      <div className="flex min-h-[200px] shrink-0 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
+      <div className="flex min-h-[200px] shrink-0 gap-1 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
+        {wide && returns}
         <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} />
       </div>
+      {back && <ReturnWindow key={back.send} send={back.send} strip={back.strip} onClose={() => { setBack(null); back.button.focus() }} />}
       {spot && named && (
         <FxWindow
           key={open} spot={spot} name={named.name || (spot.channel.kind === "track" ? t("track_unnamed") : t("group_unnamed"))}
