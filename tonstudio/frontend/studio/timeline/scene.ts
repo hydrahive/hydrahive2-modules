@@ -65,6 +65,7 @@ export function sameScene(a: Song, b: Song): boolean {
   if (a === b) return true
   return a.patterns === b.patterns && a.sections === b.sections && a.signature_map === b.signature_map
     && a.tempo_map === b.tempo_map && a.chords === b.chords && a.groups === b.groups && a.tracks.length === b.tracks.length
+    && lastCurveTick(a) === lastCurveTick(b)
     && a.tracks.every((x, i) => {
       const y = b.tracks[i]
       return x === y || (x.id === y.id && x.color === y.color && x.mute === y.mute && x.solo === y.solo && x.group === y.group
