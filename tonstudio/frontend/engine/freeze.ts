@@ -2,6 +2,7 @@
 // denn der Klang läuft beim Abspielen noch durch den Kanalzug. Der Versatz der Spur steckt im Klang.
 import { flattenSong } from "../core/flatten"
 import type { MidiTrack, Song } from "../types"
+import type { Fade } from "./fades"
 import { renderOffline } from "./offline"
 import { padSeconds } from "./padPlayer"
 import type { SampleStore } from "./samples"
@@ -31,6 +32,8 @@ export interface FrozenPiece {
   rate?: number
   /** Setzt mitten im Ton ein und blendet deshalb kurz ein */
   soft?: boolean
+  /** Ein- und Ausblenden eines Audio-Clips */
+  fade?: Fade
 }
 export const pieceSeconds = (p: FrozenPiece): number => p.length ?? p.buffer.duration
 

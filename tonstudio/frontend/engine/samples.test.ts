@@ -52,3 +52,15 @@ describe("Samples laden", () => {
     expect([await store.load(s), meist]).toEqual([null, 4])
   })
 })
+
+it("missing nennt jede fehlende Datei von Clips und Pads einmal, mit ihren Spuren. Plätze zählen nicht", async () => {
+  const store = new SampleStore(async (q) => { if (q !== "da.wav") throw new Error("404"); return new ArrayBuffer(8) }, async () => klang())
+  const clip = (source_rel: string) => ({ source_rel }), pad = (q: string) => ({ 36: newPad(q) })
+  const s = { tracks: [
+    { id: "a", kind: "audio", clips: [clip("da.wav"), clip("weg.wav"), clip("weg.wav")], slots: { A: clip("platz.wav") } },
+    { id: "m", kind: "midi", pads: pad("weg.wav") }, { id: "n", kind: "midi", pads: pad("auch.wav") }, { id: "o", kind: "midi" },
+  ] } as unknown as Song
+  const found = await store.missing(s)
+  expect(found.map((x) => [x.source, x.trackIds, code(x.error)])).toEqual([["weg.wav", ["a", "m"], "sample_unavailable"], ["auch.wav", ["n"], "sample_unavailable"]])
+  expect(await store.missing({ ...s, tracks: s.tracks.slice(3) })).toEqual([])
+})

@@ -1,0 +1,106 @@
+// Prüfseite für test_clips_browser.py: Audiospuren im Render gegen die Wiedergabe und gegen den ausgerechneten Klang.
+import { freezeTrack } from "/frontend/engine/freeze"
+import { renderOffline } from "/frontend/engine/offline"
+import { decoder, SampleStore } from "/frontend/engine/samples"
+import { templateOf } from "/frontend/studio/produce/range"
+import { loadBank, muster, rms, spur, SR, wait } from "/audio_tools.js"
+import { audio, wav } from "/mix_page.js"
+import { aufbau, lied, start } from "/transport_page.js"
+
+const db = (x) => +(20 * Math.log10(x || 1e-10)).toFixed(2)
+/** Die Tonhöhe steigt mit der Zeit: Eine falsche Stelle in der Datei fällt sofort auf. */
+const steigt = (t) => 0.4 * Math.sin(2 * Math.PI * (300 * t + 60 * t * t))
+const KLAENGE = { "steigt.wav": [6, steigt], "schlag.wav": [0.1, (t) => 0.8 * Math.sin(2 * Math.PI * 200 * t)], "ton.wav": [6, (t) => 0.3 * Math.sin(2 * Math.PI * 1000 * t)] }
+const lager = (rate = SR, klaenge = KLAENGE) => new SampleStore(async (q) => { if (!klaenge[q]) throw new Error("fehlt"); return wav(...klaenge[q]) }, decoder(rate))
+let nr = 0
+const clip = (source_rel, more) => ({ id: `c${nr++}`, source_rel, t_start: 0, src_start: 0, src_end: KLAENGE[source_rel]?.[0] ?? 6, gain_db: 0, fade_in: 0, fade_out: 0, ...more })
+const sp = (id, more) => ({ ...audio(more), id })
+const BLENDE = { t_start: 0.5, src_start: 1, src_end: 2.75, gain_db: -6, fade_in: 0.4, fade_out: 0.6 }
+const KETTE = { on: true, source: "k", pitch: null, amount_db: 20, attack_ms: 5, release_ms: 100 }
+const gruppe = (more) => [{ id: "g", name: "", color: null, mute: false, solo: false, ...more }]
+const schlaege = () => [0.5, 1, 1.75].map((t_start) => clip("schlag.wav", { t_start }))
+const ORGEL = { m: muster([[240, 900, 57, 100], [1440, 900, 64, 100]], [], 5760) }
+const orgel = (more) => spur("o", "m", { program: 16 }, { parts: [{ id: "b", pattern_id: "m", tick_start: 0, length: 5760, offset: 0, mute: false }], ...more })
+const FAELLE = {
+  blenden: () => lied([sp("a", { clips: [clip("steigt.wav", BLENDE)] })], {}),
+  schlaege: () => lied([sp("a", { clips: schlaege(), pan: 0.5, gain_db: -3 })], {}),
+  hall: () => lied([sp("a", { clips: schlaege(), group: "g", sends: { reverb: 0.5 } })], {}, { groups: gruppe({ gain_db: -6, sends: { echo: 0.5 } }) }),
+  kurve: () => lied([sp("a", { clips: [clip("ton.wav")], group: "g", automation: [{ param: "gain_db", on: true, points: [{ tick: 0, value: -20 }, { tick: 1440, value: 0 }, { tick: 1920, value: -9, hold: true }] }] })], {},
+    { groups: gruppe({ automation: [{ param: "gain_db", on: true, points: [{ tick: 0, value: 0 }, { tick: 2400, value: -12 }] }] }) }),
+  kette: () => lied([sp("a", { clips: [clip("ton.wav")], sidechain: KETTE }), sp("k", { clips: schlaege() })], {}),
+  kette_gruppe: () => lied([sp("a", { clips: [clip("ton.wav")], group: "g" }), sp("k", { clips: schlaege(), mute: true })], {}, { groups: gruppe({ sidechain: KETTE }) }),
+  orgel: () => lied([orgel()], ORGEL),
+  gemischt: () => lied([orgel(), sp("a", { clips: schlaege(), effects: {} }), sp("still", { clips: [clip("ton.wav")], mute: true })], ORGEL),
+}
+const seiten = (b) => [b.getChannelData(0), b.getChannelData(1)]
+const rechne = async (s, from, to, store = lager(), rate = SR) => seiten(await renderOffline(s, { from, to, sampleRate: rate }, loadBank, undefined, store))
+/** Erste Stelle nach jeder Pause, an der es deutlich laut wird, in Sekunden */
+function einsaetze(d) {
+  const n = Math.round(0.001 * SR), out = []; let ruhe = 99
+  for (let i = 0; i + n < d.length; i += n) { let m = 0; for (let k = i; k < i + n; k++) m = Math.max(m, Math.abs(d[k])); if (m < 0.02) ruhe++; else { if (ruhe > 30) out.push(+(i / SR).toFixed(4)); ruhe = 0 } }
+  return out
+}
+
+window.run = {
+  /** Der Render gegen den ausgerechneten Klang des Clips, Wert für Wert. Vorn blendet ein angeschnittener Clip 3 ms ein, das zählt nicht. */
+  async genau(von) {
+    const [d] = await rechne(FAELLE.blenden(), von, 2.6), c = BLENDE, laenge = c.src_end - c.src_start; let fehler = 0, pegel = 0
+    for (let i = Math.round(0.004 * SR); i < d.length; i++) {
+      const t = von + i / SR - c.t_start, blende = t < 0 || t > laenge ? 0 : Math.min(1, t / c.fade_in, (laenge - t) / c.fade_out)
+      const soll = blende * 10 ** (c.gain_db / 20) * Math.SQRT1_2 * steigt(t + c.src_start)
+      fehler = Math.max(fehler, Math.abs(d[i] - soll)); pegel = Math.max(pegel, Math.abs(soll))
+    }
+    return { fehler, pegel }
+  },
+  /** Wiedergabe gegen Render: Pegel in Fenstern und Einsätze */
+  async vergleich(fall, tick = 0, fenster = 0.05) {
+    const s = FAELLE[fall](), store = lager(), dauer = 2.6, a = await aufbau(s, undefined, store); await a.t.loaded(); a.t.setOpenEnd(true)
+    await start(a, tick); const at = a.t.timeline.start; await a.bis(at + dauer + 0.2); a.t.stop(); await wait(100)
+    const live = a.rec.cut(at, dauer), fehlt = a.rec.missing(); await a.ende()
+    const fertig = await rechne(s, tick / 960, tick / 960 + dauer, store), werte = []
+    for (let t = 0.01; t + fenster < dauer; t += fenster) for (const side of [0, 1]) {
+      const [x, y] = [live, fertig].map((d) => db(rms(d[side], Math.round(t * SR), Math.round((t + fenster) * SR))))
+      if (Math.max(x, y) > -45) werte.push([+t.toFixed(2), x, y, +Math.abs(x - y).toFixed(2)])
+    }
+    return { schlimmste: werte.reduce((m, w) => (w[3] > m[3] ? w : m)), stellen: werte.length, laut: Math.max(...werte.map((w) => w[2])), einsatz: [live, fertig].map((d) => einsaetze(d[0])), fehlt }
+  },
+  /** Kurve und Seitenkette im Render an festen Stellen, bezogen auf die erste */
+  async stellen(fall, zeiten) {
+    const s = FAELLE[fall](); if (fall === "kette") s.tracks[1].mute = true
+    const [d] = await rechne(s, 0, 2.6), p = (t) => db(rms(d, Math.round(t * SR), Math.round((t + 0.005) * SR)))
+    return zeiten.map((t) => +(p(t) - p(zeiten[0])).toFixed(2))
+  },
+  /** Leere und fast leere Songs */
+  async leer() {
+    const laut = (d) => db(Math.max(...d.map((x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)))), nur = FAELLE.blenden(), out = {}
+    out.nurAudio = laut(await rechne(nur, 0, 2)); out.bereich = (await rechne(nur, 1, 1))[0].length; out.dahinter = laut(await rechne(nur, 5, 6)); out.ohneSpur = laut(await rechne(lied([], {}), 0, 1))
+    out.ohneClip = laut(await rechne(lied([sp("a", {})], {}), 0, 1)); out.midiLeer = (await rechne(lied([orgel()], ORGEL), 1, 1))[0].length
+    const weg = lied([sp("a", { clips: [clip("weg.wav")] }), sp("b", { clips: schlaege() })], {}), store = lager()
+    out.fehlt = (await store.missing(weg)).map((x) => [x.source, x.trackIds]); out.trotzdem = laut(await rechne(weg, 0, 2, store)); return out
+  },
+  /** Vorlage für Lyria und Einfrieren: mit und ohne Audiospuren im Song derselbe Klang */
+  async vorlage() {
+    const store = lager(), ohne = lied([orgel()], ORGEL), mit = lied([orgel(), sp("a", { clips: [clip("ton.wav")], solo: true }), sp("b", { clips: schlaege(), sends: { reverb: 1 } })], ORGEL)
+    const laut = (d) => db(Math.max(...d.map((x) => rms(x, 0, x.length)))), abstand = (a, b) => db(Math.max(...a.map((x, i) => x.reduce((m, v, k) => Math.max(m, Math.abs(v - b[i][k])), 0))))
+    const bild = async (s) => { const { song } = templateOf(s, null); return [song.tracks.map((t) => t.id), await rechne(song, 0, 2.6, store)] }, out = {}
+    const [, a] = await bild(ohne), [ids, b] = await bild(mit); out.ids = ids; out.laut = laut(a); out.abstand = abstand(a, b)
+    // Mit Seitenkette geht der Auslöser lautlos mit: ohne Noten in der Orgel bleibt es ganz still.
+    const kette = { ...mit, tracks: [{ ...orgel({ sidechain: { ...KETTE, source: "b" } }) }, mit.tracks[1], mit.tracks[2]] }, stumm = { ...kette, patterns: { m: muster([], [], 5760) } }
+    const [kids, k] = await bild(kette); out.kette = kids; out.weicht = abstand(a, k); out.nurAusloeser = laut((await bild(stumm))[1])
+    const eis = async (s) => (await freezeTrack(s, s.tracks[0], SR, loadBank, undefined, store)).pieces.map((x) => [x.at, seiten({ getChannelData: (i) => x.buffer.getChannelData(Math.min(i, x.buffer.numberOfChannels - 1)) })])
+    const [e, f] = [await eis(ohne), await eis(mit)]; out.eis = e.length === f.length ? Math.max(...e.map(([at, x], i) => (at === f[i][0] ? abstand(x, f[i][1]) : 0))) : 0; return out
+  },
+  /** Langer Song, 8 MIDI- und 4 Audiospuren. Jede Audiospur hat ihre eigene Datei mit 300 s in Mono, für 10 Minuten zweimal hintereinander. */
+  async lang(minuten, rate, spuren) {
+    const takte = minuten * 30, noten = Array.from({ length: takte * 8 }, (_, i) => [i * 240, 220, 48 + ((i * 7) % 24), 90]), m = muster(noten, [], takte * 1920)
+    const teile = [{ id: "b", pattern_id: "m", tick_start: 0, length: takte * 1920, offset: 0, mute: false }], store = lager(rate, Object.fromEntries([0, 1, 2, 3].map((i) => [`lang${i}.wav`, [300, (t) => 0.3 * Math.sin(2 * Math.PI * (200 + 50 * i) * t)]])))
+    const midi = Array.from({ length: 8 }, (_, i) => spur(`m${i}`, "m", { program: i * 8 }, { parts: teile, gain_db: -12, sends: { reverb: 0.1 } }))
+    const ton = Array.from({ length: 4 }, (_, i) => sp(`a${i}`, { gain_db: -12, clips: Array.from({ length: minuten / 5 }, (_, k) => clip(`lang${i}.wav`, { t_start: k * 300, src_end: 300, fade_in: 1, fade_out: 1 })) }))
+    const s = lied([...(spuren === "audio" ? [] : midi), ...(spuren === "midi" ? [] : ton)], { m }); await store.load(s); await loadBank("builtin")
+    if ((await store.missing(s)).length > 0) throw new Error("Dateien fehlen")
+    await window.vorher?.()
+    const t = performance.now(), b = await renderOffline(s, { from: 0, to: minuten * 60, sampleRate: rate }, loadBank, undefined, store), sekunden = +((performance.now() - t) / 1000).toFixed(1)
+    const ende = b.getChannelData(0).subarray(Math.round((minuten * 60 - 5) * rate)); return { sekunden, mb: Math.round((b.length * 8) / 2 ** 20), ende: db(rms(ende, 0, 2 * rate)) }
+  },
+}
+window.bereit = true

@@ -8,8 +8,10 @@ import type { MidiEvent, Song } from "../types"
 import { freeOffset, patchOf, shiftBank } from "./banks"
 import { Buses, mixOf } from "./buses"
 import { assignChannels } from "./channelMap"
+import { ClipTracks } from "./clipTracks"
 import { EngineError } from "./errors"
 import { addWorklet, loadLibrary, type SpessaCore, type SpessaLib } from "./library"
+import { planClips } from "./offlineClips"
 import { planCurves } from "./offlineCurves"
 import { planDucks } from "./offlineDucks"
 import { planPads } from "./offlinePads"
@@ -50,7 +52,7 @@ const PROGRESS_MS = 200
 
 /**
  * Anders als live gibt es keinen Ersatzklang: Fehlt eine Klangbank, bricht das Rendern ab. Fehlt ein eigenes Sample, klingt
- * wie live die Klangbank. Wer das nicht will, fragt vorher `samples.load`.
+ * wie live die Klangbank, und ein Audio-Clip ohne Datei bleibt still. Wer das nicht will, fragt vorher `samples.missing`.
  */
 export const renderOffline = (song: Song, range: RenderRange, loadBank: LoadBank, progress?: (share: number) => void, samples?: SampleStore): Promise<AudioBuffer> =>
   inOwnFrame((realm) => render(realm, song, range, loadBank, progress, samples))
@@ -71,6 +73,7 @@ async function render(
   const buses = new Buses(ctx, ctx.destination, mixOf(song), quarterAt(song.tempo_map, Math.floor(tempoClock(song.tempo_map).toTicks(range.from) + 1e-3)))
   const synths: Synth[] = []
   const strips = new Map<string, Strip>()
+  const clips = new ClipTracks(ctx, (group) => buses.input(group), buses.send)
   const timer = progress && setInterval(() => progress(Math.min(1, (ctx.currentTime * range.sampleRate) / length)), PROGRESS_MS)
   try {
     for (const instance of new Set([...slots.values()].map((s) => s.instance))) {
@@ -91,8 +94,10 @@ async function render(
       await start(synth, sequence(core, lanes, range), [...banks.values()])
     }
     planTempo(buses, song.tempo_map, range.from, length / range.sampleRate)
-    planDucks(ctx, song, events, ({ kind, id }) => (kind === "group" ? buses.duck(id) : strips.get(id)?.duck ?? null), (source) => samples?.get(source), { from: range.from, length: length / range.sampleRate })
-    planCurves(ctx, song, (owner) => (owner.kind === "track" ? strips.get(owner.id) ?? null : buses.strip(owner.kind === "group" ? owner.id : undefined)), range.from, length / range.sampleRate)
+    // Zuerst die Audiospuren: Seitenketten und Kurven brauchen ihre Kanalzüge.
+    planClips(ctx, clips, song, (source) => samples?.get(source), range.from, length / range.sampleRate)
+    planDucks(ctx, song, events, ({ kind, id }) => (kind === "group" ? buses.duck(id) : strips.get(id)?.duck ?? clips.duck(id)), (id) => clips.tap(id), { from: range.from, length: length / range.sampleRate })
+    planCurves(ctx, song, (owner) => (owner.kind === "track" ? strips.get(owner.id) ?? clips.strip(owner.id) : buses.strip(owner.kind === "group" ? owner.id : undefined)), range.from, length / range.sampleRate)
     const pads = new PadPlayer(ctx, (id) => strips.get(id)?.input ?? null, (source) => samples?.get(source))
     pads.setSong(song)
     planPads(ctx, pads, events, range.from, length / range.sampleRate)

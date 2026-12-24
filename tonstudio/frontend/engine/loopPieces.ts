@@ -31,7 +31,9 @@ export function clipPieces(clips: readonly Clip[], buffer: Buffers): Piece[] {
   return clips.flatMap((c) => {
     const sound = buffer(c.source_rel)
     const length = Math.min(c.src_end, sound?.duration ?? 0) - c.src_start
-    return sound && length > 0 ? [{ at: c.t_start, buffer: sound, offset: c.src_start, length, gain: dbToGain(c.gain_db) }] : []
+    if (!sound || length <= 0) return []
+    const fade = (c.fade_in > 0 || c.fade_out > 0) && { from: c.t_start, to: c.t_start + length, fadeIn: c.fade_in, fadeOut: c.fade_out }
+    return [{ at: c.t_start, buffer: sound, offset: c.src_start, length, gain: dbToGain(c.gain_db), ...(fade && { fade }) }]
   })
 }
 

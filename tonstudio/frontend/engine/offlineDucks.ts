@@ -3,9 +3,7 @@ import type { FlatEvent } from "../core/flatten"
 import type { Channel } from "../edit/effects"
 import type { Song } from "../types"
 import { Envelope, triggersOf } from "./duck"
-import { EffectChain } from "./effectChain"
 import { Follower } from "./follower"
-import { clipPieces } from "./loopPieces"
 import { activeChains } from "./sidechain"
 
 interface Range {
@@ -14,10 +12,10 @@ interface Range {
   length: number
 }
 
-/** Vor `startRendering` aufrufen. `events` beginnen bei `from`. */
+/** Vor `startRendering` aufrufen. `events` beginnen bei `from`. `duck` und `tap` wie bei `DuckTargets`: Audiospuren lösen mit dem Klang ihres eigenen Kanalzugs aus. */
 export function planDucks(
   ctx: BaseAudioContext, song: Song, events: ReadonlyMap<string, readonly FlatEvent[]>, duck: (channel: Channel) => AudioParam | null,
-  buffer: (source: string) => AudioBuffer | undefined, { from, length }: Range,
+  tap: (trackId: string) => AudioNode | null, { from, length }: Range,
 ): void {
   for (const { channel, chain, source } of activeChains(song)) {
     const param = duck(channel)
@@ -28,16 +26,7 @@ export function planDucks(
       new Envelope(param, 0).advance(length, chain, holds)
       continue
     }
-    // Der Render kennt noch keine Audiospuren. Hier spielt der Auslöser nur für den Pegelfolger, hören kann man ihn nicht.
-    const tap = new GainNode(ctx)
-    const effects = new EffectChain(ctx, tap, source.effects)
-    for (const { at, buffer: sound, offset, length: seconds, gain = 1 } of clipPieces(source.clips, buffer)) {
-      const [start, late] = [Math.max(0, at - from), Math.max(0, from - at)]
-      if (start >= length || late >= seconds) continue
-      const player = new AudioBufferSourceNode(ctx, { buffer: sound })
-      player.connect(new GainNode(ctx, { gain })).connect(effects.input)
-      player.start(start, offset + late, seconds - late)
-    }
-    new Follower(ctx, tap, param, chain)
+    const sound = tap(source.id)
+    if (sound) new Follower(ctx, sound, param, chain)
   }
 }

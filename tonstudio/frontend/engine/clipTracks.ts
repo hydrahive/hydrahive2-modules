@@ -1,5 +1,5 @@
 // Audiospuren: eigener Kanalzug je Spur vor Gruppe und Summe des Motors, der die Spuren selbst nicht kennt. Die Clips spielt derselbe Spieler
-// wie eingefrorene Spuren. Ein Clip oder Loop, dessen Datei noch lädt oder fehlt, bleibt still.
+// wie eingefrorene Spuren, live und im Render. Ein Clip oder Loop, dessen Datei noch lädt oder fehlt, bleibt still.
 import { tempoClock } from "../core/time"
 import type { SendName } from "../edit/effectModel"
 import type { Song } from "../types"

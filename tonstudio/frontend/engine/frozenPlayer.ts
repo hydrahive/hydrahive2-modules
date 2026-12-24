@@ -1,5 +1,6 @@
 // Spielt eingefrorene Spuren: fertiger Klang statt Synthesizer, vor dem Kanalzug der Spur. Folgt derselben Zeitachse wie
 // der Ablaufplaner und plant wie dieser nur ein kurzes Stück voraus.
+import { planFade, sameFade } from "./fades"
 import { pieceSeconds, type FrozenPiece, type FrozenSound } from "./freeze"
 import type { Span, Timeline } from "./timeline"
 import type { StudioEngine } from "./types"
@@ -28,7 +29,7 @@ interface Voice {
 const beginOf = (piece: FrozenPiece, span: Span): number => span.at + (piece.at - span.second)
 /** Dasselbe Material an derselben Songstelle, vielleicht anders zugeschnitten. Ganze Klänge eingefrorener Spuren nie. */
 function continues(a: FrozenPiece, b: FrozenPiece): boolean {
-  if (a.length === undefined || b.length === undefined || a.buffer !== b.buffer || (a.gain ?? 1) !== (b.gain ?? 1)) return false
+  if (a.length === undefined || b.length === undefined || a.buffer !== b.buffer || (a.gain ?? 1) !== (b.gain ?? 1) || !sameFade(a.fade, b.fade)) return false
   const [rate, other] = [a.rate ?? 1, b.rate ?? 1]
   return Math.abs(rate - other) < 1e-9 && Math.abs((a.offset ?? 0) - a.at * rate - (b.offset ?? 0) + b.at * other) < 1e-6
 }
@@ -137,12 +138,16 @@ export class FrozenPlayer {
       envelope.gain.setValueAtTime(0, start)
       envelope.gain.linearRampToValueAtTime(full, start + FADE_S)
     }
-    source.connect(envelope).connect(target)
+    const faded = piece.fade && new GainNode(this.ctx)
+    if (faded) planFade(faded.gain, piece.fade!, start, (second) => at + second - piece.at)
+    if (faded) source.connect(envelope).connect(faded).connect(target)
+    else source.connect(envelope).connect(target)
     source.start(start, Math.max(0, inside) * rate + (piece.offset ?? 0))
     const voice: Voice = { sound, piece, span, source, envelope, start, stop: Infinity, fade: Infinity, released: false }
     this.voices.add(voice)
     source.onended = () => {
       envelope.disconnect()
+      faded?.disconnect()
       this.voices.delete(voice)
     }
     this.end(voice, until)

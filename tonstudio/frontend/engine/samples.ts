@@ -15,6 +15,14 @@ type Entry = { job: Promise<void>; buffer?: AudioBuffer; error?: unknown }
 const padsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "midi" ? Object.values(t.pads ?? {}) : []))
 const clipsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "audio" ? t.clips : []))
 const loopsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "audio" ? Object.values(t.slots ?? {}) : []))
+/** Datei, die im Render fehlen würde, und die Spuren, die sie brauchen */
+export interface MissingSource {
+  source: string
+  trackIds: string[]
+  /** `sample_unavailable`: Es gibt sie nicht oder sie ist unlesbar. `sample_too_large`: Datei, Dauer oder alle zusammen passen nicht. */
+  error: unknown
+}
+
 const sources = (song: Song): string[] => [...new Set([...padsOf(song), ...clipsOf(song), ...loopsOf(song)].flatMap((x) => (x ? [x.source_rel] : [])))]
 
 /** Der Song nur mit den Pads, deren Sample es gibt. Für die übrigen klingt die Klangbank. Fehlt nichts, bleibt er derselbe. */
@@ -58,6 +66,24 @@ export class SampleStore {
     const wanted = sources(song)
     await Promise.all(wanted.map((s) => (this.entries.get(s) ?? this.begin(s)).job))
     return wanted.map((s) => this.entries.get(s)?.error).find((e) => e !== undefined) ?? null
+  }
+
+  /**
+   * Lädt alles und sagt, welche Dateien von Audio-Clips und eigenen Samples fehlen. Vor einem Export fragen: `renderOffline`
+   * macht daraus Stille oder den Ersatzklang. Loops auf Launchpad-Plätzen zählen nicht, sie stehen nicht im Render.
+   */
+  async missing(song: Song): Promise<MissingSource[]> {
+    await this.load(song)
+    const out = new Map<string, MissingSource>()
+    for (const t of song.tracks) {
+      for (const x of t.kind === "audio" ? t.clips : Object.values(t.pads ?? {})) {
+        if (!x || this.get(x.source_rel)) continue
+        const entry = out.get(x.source_rel) ?? { source: x.source_rel, trackIds: [], error: this.entries.get(x.source_rel)?.error }
+        if (!entry.trackIds.includes(t.id)) entry.trackIds.push(t.id)
+        out.set(x.source_rel, entry)
+      }
+    }
+    return [...out.values()]
   }
 
   /** Vergisst, was der Song nicht mehr braucht. */
