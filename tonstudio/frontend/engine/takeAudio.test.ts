@@ -54,6 +54,13 @@ describe("cutTake", () => {
     const spans = lauf(16, { from: 1920, to: 3840 }), range = { from: 2880, to: 3840 }
     expect(kurz(band(), zeit(16, { spans, range }))).toEqual([[0, 3, 5, 1], [1, 3, 7, 1]])
   })
+  it("Anlauf vor dem Loop ist ein eigenes Stück, sobald der Loop springt", () => {
+    const loop = { from: 1920, to: 3840 }          // 2 bis 4 s
+    expect(kurz(band(), zeit(16, { spans: lauf(16, loop), loopFrom: 1920 }))).toEqual([[0, 0, 2, 2], [1, 2, 4, 2], [2, 2, 6, 2]])
+    expect(kurz(band(), zeit(13.5, { spans: lauf(13.5, loop), loopFrom: 1920 }))).toEqual([[0, 0, 2, 3.5]])
+    expect(kurz(band(), zeit(16, { spans: lauf(16, loop, 2), loopFrom: 1920 }))).toEqual([[0, 2, 2, 2], [1, 2, 4, 2], [2, 2, 6, 2]])
+    const p = cutTake(band(), zeit(15.7, { spans: lauf(15.7, loop), loopFrom: 1920, delay: 0.0123 })); p.slice(1).forEach((x, i) => expect(x.from).toBe(p[i].from + p[i].frames))
+  })
   it("ein Rest gleich nach dem Sprung ist kein Stück", () => {
     expect(kurz(band(), zeit(13.04, { spans: lauf(13.04, { from: 960, to: 2880 }) }))).toEqual([[0, 0, 2, 3]])
   })

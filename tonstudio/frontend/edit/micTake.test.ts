@@ -22,6 +22,9 @@ it("kurz nach dem Loop-Sprung gestoppt: Der vorige ganze Durchlauf kommt auf die
   expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 4, 8), teil(2, 4, 0.6)], 4)]).toEqual([1])
   expect([...roundsOnTrack([teil(0, 0, 12), teil(1, 4, 0.6)], 4)], "der erste begann vor dem Loop").toEqual([0])
   expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 4, 5)], 4)]).toEqual([1])
+  // Mit Anlauf (0 bis 4 s): Er bleibt immer, dazu der letzte ganze Durchlauf.
+  expect([...roundsOnTrack([teil(0, 0, 4), teil(1, 4, 8), teil(2, 4, 8)], 4)].sort()).toEqual([0, 2])
+  expect([...roundsOnTrack([teil(0, 0, 4), teil(1, 4, 8), teil(2, 4, 7.9)], 4)].sort()).toEqual([0, 2]); expect([...roundsOnTrack([teil(0, 0, 4), teil(1, 4, 8), teil(2, 4, 1)], 4)].sort()).toEqual([0, 1])
   // Selbst gesprungen: Auch ein kurzes Stück ist gewollt.
   expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 6, 1)], 4)]).toEqual([1]); expect([...roundsOnTrack([teil(0, 4, 8), teil(1, 30, 1)], 4)].sort()).toEqual([0, 1])
 })

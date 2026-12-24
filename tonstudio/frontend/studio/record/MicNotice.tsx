@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { micErrorText } from "../../engine/micErrors"
 import { exportErrorText } from "../export/exportModel"
-import { useMic, type MicJob, type MicResult } from "./micState"
+import { isPlain, useMic, type MicJob, type MicResult } from "./micState"
 import { discardTake, retryTake } from "./micUploads"
 
 const box = "flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[6px] border bg-[rgb(var(--hh-s-kopf,31_42_61))] px-3 py-2 text-sm shadow-xl shadow-black/40"
@@ -44,7 +44,7 @@ function Job({ job: { id, trackName, state, share, error } }: { job: MicJob }) {
       {asking ? (
         <>
           <span className="min-w-0 flex-1">{t("mic_discard_sure")}</span>
-          <CockpitButton onClick={() => setAsking(false)}>{t("mic_keep")}</CockpitButton>
+          <CockpitButton autoFocus onClick={() => setAsking(false)}>{t("mic_keep")}</CockpitButton>
           <CockpitButton tone="danger" onClick={() => discardTake(id)}>{t("mic_discard")}</CockpitButton>
         </>
       ) : (
@@ -65,8 +65,7 @@ function Result({ result }: { result: MicResult }) {
   const { t, i18n } = useTranslation("tonstudio")
   const { trackName, place, kept, missing, clipped, ended } = result
   const close = () => useMic.setState({ result: null })
-  const plain = place === "track" && kept.length === 0 && missing === 0 && !clipped && !ended
-  // Alles gut: Das muss niemand wegklicken.
+  const plain = isPlain(result)
   useEffect(() => {
     if (!plain) return
     const timer = setTimeout(close, SHOW_MS)

@@ -2,7 +2,7 @@
 // Mit echtem Browser und künstlichem Mikrofon: tests/test_mic_browser.py.
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const h = vi.hoisted(() => ({ ticks: new Set<() => void>(), ctx: { currentTime: 0, state: "running" }, offen: 0, zu: 0, mithoeren: [] as boolean[], sperre: null as Promise<void> | null, laut: 0.5 }))
+const h = vi.hoisted(() => ({ ticks: new Set<() => void>(), ctx: { currentTime: 0, state: "running" }, offen: 0, zu: 0, mithoeren: [] as boolean[], sperre: null as Promise<void> | null, motor: null as Promise<void> | null, reissen: (_: unknown) => undefined as void, laut: 0.5 }))
 const api = vi.hoisted(() => ({
   saveSong: vi.fn(), getSong: vi.fn(), importSong: vi.fn(), createRecording: vi.fn(), finishRecording: vi.fn(), cancelRecording: vi.fn(), deleteExport: vi.fn(), part: vi.fn(),
 }))
@@ -21,7 +21,7 @@ vi.mock("../../engine/click", () => ({
   Click: class { map = []; settings = { on: false, gainDb: 0, countInBars: 0 }; set(s: never) { this.settings = s } plan() {} stop() {} begin() {} countIn() {} dispose() {} },
 }))
 vi.mock("../../engine/engine", () => ({
-  createEngine: async () => ({ setTracks: async () => false, resetTrack() {}, tempo() {}, panic() {}, level: () => 0, input: () => ({}), dispose: async () => undefined, event() {}, noteOn() {}, noteOff() {} }),
+  createEngine: async () => (await h.motor, { setTracks: async () => false, resetTrack() {}, tempo() {}, panic() {}, level: () => 0, input: () => ({}), dispose: async () => undefined, event() {}, noteOn() {}, noteOff() {} }),
 }))
 vi.mock("../../engine/clipTracks", () => ({ ClipTracks: class { read() { return [] } input() { return null } strip() { return null } duck() { return null } tap() { return null } level() {} dispose() {} } }))
 vi.mock("../../engine/samples", async (original) => ({ ...(await original<object>()), decoder: () => async () => { throw new Error("kein Klang") } }))
@@ -41,8 +41,8 @@ vi.mock("../../engine/micInput", async () => {
     connectMicrophone: async (_c: unknown, mic: object) => ({
       mic, close: async () => undefined, level: () => 0, setMonitor: (on: boolean) => h.mithoeren.push(on),
       record() {
-        const tape = new Tape(8000, 1), frame = Math.round(h.ctx.currentTime * 8000); let ende!: (e: null) => void
-        const done = new Promise<null>((r) => { ende = r })
+        const tape = new Tape(8000, 1), frame = Math.round(h.ctx.currentTime * 8000); let ende!: (e: unknown) => void
+        const done = new Promise<unknown>((r) => { ende = r }); h.reissen = ende
         return { tape, done, finish: (until: number) => { tape.append({ n: 0, frame, sides: [new Float32Array(Math.round(until * 8000) - frame + 1).fill(h.laut)], peak: h.laut, holes: [] }); ende(null); return done } }
       },
     }),
@@ -97,7 +97,7 @@ beforeEach(async () => {
   api.cancelRecording.mockResolvedValue({}); api.part.mockReset().mockImplementation(async () => new Response("{}"))
   useStudio.setState({ status: "saved" }); await st().close(); close()
   useStudio.setState({ song: null, status: "saved", past: [], future: [] })
-  h.ticks.clear(); Object.assign(h, { offen: 0, zu: 0, mithoeren: [], sperre: null, laut: 0.5 }); h.ctx.currentTime = 0
+  h.ticks.clear(); Object.assign(h, { offen: 0, zu: 0, mithoeren: [], sperre: null, motor: null, laut: 0.5 }); h.ctx.currentTime = 0
   setClick({ on: false, gainDb: 0, countInBars: 0 }); setRecordOptions({ range: undefined, delayMs: 0 }); useMic.setState({ monitor: false, error: null, result: null })
   useEditNotice.setState({ error: null, hint: null })
 })
@@ -132,6 +132,29 @@ describe("Aufnehmen vom Mikrofon", () => {
     const start = startMicRecording("g"); stopAny(); erlauben(); await start; expect([zustand(), h.offen, usePlayer.getState().state]).toEqual(["off", 0, "stopped"])
     h.sperre = null; setClick({ countInBars: 1 }); await startMicRecording("g"); await lauf(0.5); stopAny(); await flush()
     expect([zustand(), h.offen, h.zu, usePlayer.getState().state, api.createRecording.mock.calls.length, mic().jobs, mic().error]).toEqual(["off", 1, 1, "stopped", 0, [], null])
+  })
+  it("Abbruch, während die Klänge noch laden: Das Mikrofon geht sofort zu, nicht erst danach", async () => {
+    let geladen!: () => void; h.motor = new Promise((r) => { geladen = r }); await auf()
+    const start = startMicRecording("g"); await flush(); expect([h.offen, h.zu]).toEqual([1, 0])
+    stopAny(); await flush(); expect([h.offen, h.zu, zustand()]).toEqual([1, 1, "off"]); geladen(); await start; await flush(); expect(api.createRecording).not.toHaveBeenCalled()
+  })
+  it("im Vorzähler abgezogen: Der Grund steht da, hochgeladen wird nichts", async () => {
+    setClick({ countInBars: 1 }); await auf(); await startMicRecording("g"); await lauf(0.5); h.reissen(new MicError("unplugged")); await flush()
+    expect([zustand(), (mic().error as MicError).code, mic().jobs]).toEqual(["off", "unplugged", []]); expect(api.createRecording).not.toHaveBeenCalled()
+  })
+  it("Wiedergabe gestoppt, während der Browser noch fragt: Der Song läuft danach nicht von selbst los", async () => {
+    let erlauben!: () => void; h.sperre = new Promise((r) => { erlauben = r }); await auf(); await play(); await lauf(0.5)
+    const start = startMicRecording("g"); await flush(); stop(); expect(zustand()).toBe("off"); erlauben(); await start; await flush()
+    expect([usePlayer.getState().state, h.offen]).toEqual(["stopped", 0])
+  })
+  it("Start vor dem Loop: Der Anlauf bleibt auf der Spur, dazu der letzte Durchlauf", async () => {
+    await aufnehmen(3, { from: 960, to: 1920 })
+    expect(neue().map((c) => c.slice(1)).sort()).toEqual([[0, 1], [1, 1]]); expect(mic().result).toMatchObject({ place: "track", kept: ["Gesang 2"] }); expect(st().past.length).toBe(1)
+  })
+  it("ein glattes Ergebnis verdrängt keine ungelesene Warnung", async () => {
+    h.laut = 1; await aufnehmen(1); expect(mic().result!.clipped).toBe(true); const warnung = mic().result!
+    h.laut = 0.5; stop(); seek(0); await startMicRecording("g"); useMic.setState({ result: warnung }); await lauf(1.1); stopAny(); await flush()
+    expect([mic().result, mic().jobs]).toEqual([warnung, []])
   })
   it("Ablehnung nennt den Grund, danach geht es wieder", async () => {
     vi.mocked(openMicrophone).mockRejectedValueOnce(new MicError("not_allowed")); await auf(); await startMicRecording("g")

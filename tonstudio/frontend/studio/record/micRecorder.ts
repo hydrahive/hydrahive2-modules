@@ -49,6 +49,9 @@ async function openInput(signal: AbortSignal): Promise<MicInput | null> {
   const opening = openMicrophone(useMic.getState().settings, signal)
   const loading = loadAudio()          // auch das zählt noch zum Klick
   let mic: Microphone | null = null
+  // Wer beim Laden der Klänge abbricht, soll nicht warten, bis das Mikrofon zugeht.
+  const drop = () => mic?.close()
+  signal.addEventListener("abort", drop)
   try {
     mic = await opening
     const sound = await loading
@@ -66,6 +69,8 @@ async function openInput(signal: AbortSignal): Promise<MicInput | null> {
     mic?.close()
     if (!signal.aborted) useMic.setState({ error })
     return null
+  } finally {
+    signal.removeEventListener("abort", drop)          // Danach schließt `shut`, und erst wenn der letzte Klang auf dem Band ist.
   }
 }
 
@@ -128,7 +133,10 @@ function finish(ended: MicError | null = null, closing = false): void {
   setOpenEnd(false)
   keepLogFrom(Infinity)
   input.setMonitor(false)
-  if (!begun) return void shut(input)
+  if (!begun) {
+    if (ended) useMic.setState({ error: ended })
+    return void shut(input)
+  }
   const { range, delayMs } = useRecorder.getState()
   const ctx = now?.ctx, delay = takeDelay({ base: ctx?.baseLatency, output: ctx?.outputLatency, input: input.mic.latency, adjustMs: delayMs })
   // Was zuletzt zu hören war, kommt erst nach dem Weg durch Lautsprecher und Mikrofon an.
@@ -139,7 +147,7 @@ function finish(ended: MicError | null = null, closing = false): void {
   keepTake({
     projectId, songId: song.id, trackId, trackName: audioTrack(latest, trackId)?.name ?? audioTrack(song, trackId)!.name, tape: recording.tape, ready: taped,
     ...(loop && { loopStart: clock.toSeconds(Math.max(loop.from, range?.from ?? 0)) }),
-    time: { spans, start, end, clock, range, delay },
+    time: { spans, start, end, clock, range, loopFrom: loop?.from, delay },
   })
 }
 
@@ -181,9 +189,10 @@ export const micLevel = (): number => (run?.input ?? test?.input)?.level() ?? 0
 attachSettle(() => finish())
 attachWatch({ planned: () => undefined, closing() { stopMicTest(); finish(null, true) } })
 usePlayer.subscribe((now, before) => {
-  if (!run?.recording || now.state === before.state) return
+  if (!run || now.state === before.state) return
+  // Auch während der Browser noch nach der Erlaubnis fragt: Sonst liefe der Song danach von selbst wieder los.
   if (now.state === "stopped") finish()
-  else if (now.state === "playing") set({ state: "recording" })
+  else if (run.recording && now.state === "playing") set({ state: "recording" })
 })
 useStudio.subscribe(({ song }) => {
   if (run && (song?.id !== run.song.id || !audioTrack(song, run.trackId))) finish()
