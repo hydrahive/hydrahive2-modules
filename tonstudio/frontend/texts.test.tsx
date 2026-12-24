@@ -20,6 +20,7 @@ import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
 import { CHAINS, PRESETS } from "./edit/effectPresets"
+import { SIDECHAIN_PRESETS } from "./edit/dynamics"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
@@ -91,6 +92,7 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
   "fx_chain_${id}": Object.keys(CHAINS),
+  "sidechain_preset_${id}": Object.keys(SIDECHAIN_PRESETS),
   "fx_${name}": [...FX_NAMES],
   "fx_${send}": [...SENDS],
   "fx_note_${note}": Object.keys(ECHO_NOTES),
@@ -139,6 +141,11 @@ describe("Texte (tonstudio)", () => {
       expect(Object.keys(texte).filter((k) => k.startsWith("startbeat_")).sort()).toEqual(schluessel)
       expect(new Set(schluessel.map((k) => texte[k])).size).toBe(schluessel.length)
     }
+  })
+
+  it("jede Voreinstellung der Seitenkette hat einen Namen, und keiner ist übrig", () => {
+    const schluessel = VORLAGEN["sidechain_preset_${id}"].map((id) => `sidechain_preset_${id}`).sort()
+    for (const texte of [de, en]) expect(Object.keys(texte).filter((k) => k.startsWith("sidechain_preset_")).sort()).toEqual(schluessel)
   })
 
   it("im Start stehen nur die Menü-Texte", () => {

@@ -2,6 +2,7 @@
 // Song zurück, unberührte Spuren bleiben dieselben Objekte. Lautstärke, Stumm, Klang usw. stehen in studio/trackEdits.ts.
 import type { AudioTrack, MidiTrack, Pattern, Song, Track } from "../types"
 import { CUT, isCut } from "./arrange"
+import { dropSources, moveSource } from "./dynamics"
 import { inGroup, inside, outside, withTracks } from "./groupList"
 import { mapSlots, patternsOf, withinLimits, withinLooseLimit } from "./limits"
 import { clamp, freshIds, isMidi } from "./parts"
@@ -11,7 +12,8 @@ import { isStateId, STATE } from "./seamState"
 const MAX_NAME = 120
 export const COLOR = /^#[0-9a-f]{6}$/i
 export const shortName = (name: string) => [...name].slice(0, MAX_NAME).join("")
-const freshTrackIds = (song: Song) => freshIds("t", song.tracks.map((t) => t.id))
+/** Auch Auslöser von Seitenketten, die es nicht mehr gibt, zählen als vergeben: Eine neue Spur soll nichts erben. */
+const freshTrackIds = (song: Song) => freshIds("t", [...song.tracks.map((t) => t.id), ...[...song.tracks, ...(song.groups ?? [])].flatMap((x) => x.sidechain?.source ?? [])])
 
 export interface NewTrack {
   kind: "midi" | "drums" | "audio"
@@ -75,8 +77,9 @@ export function duplicateTrack(song: Song, id: string, ghost = false): Song {
   return withinLooseLimit(withinLimits({ ...song, patterns, tracks: insert(song.tracks, tracks, index + 1) }))
 }
 
-/** Kopien mehrerer Spuren, noch ohne Platz im Song. Was sich die Spuren teilen, teilen sich auch ihre Kopien. */
-export function copyTracks(song: Song, tracks: readonly Track[], ghost: boolean): { patterns: Song["patterns"]; tracks: Track[] } {
+/** Kopien mehrerer Spuren, noch ohne Platz im Song. Was sich die Spuren teilen, teilen sich auch ihre Kopien.
+ * Kommt der Auslöser einer Seitenkette mit, hört die Kopie auf dessen Kopie, sonst weiter auf das Original. `ids`: alte → neue ID */
+export function copyTracks(song: Song, tracks: readonly Track[], ghost: boolean): { patterns: Song["patterns"]; tracks: Track[]; ids: ReadonlyMap<string, string> } {
   const taken = song.tracks.flatMap((t) => (isMidi(t) ? t.parts : t.clips).map((x) => x.id))
   const [block, clip, cut, state] = ["b", "c", CUT, STATE].map((prefix) => freshIds(prefix, taken))
   const withId = <T extends { id: string }>(item: T, plain: () => string): T => (
@@ -94,8 +97,9 @@ export function copyTracks(song: Song, tracks: readonly Track[], ghost: boolean)
     const parts = track.parts.map((p) => ({ ...withId(p, block), pattern_id: target(p.pattern_id) }))
     return { ...track, ...head, parts, ...(track.slots && { slots: mapSlots(track.slots, target) }) }
   })
+  const ids = new Map(tracks.map((t, i) => [t.id, copies[i].id]))
   const added = [...own].map(([from, to]): [string, Pattern] => [to, { ...song.patterns[from] }])
-  return { patterns: added.length > 0 ? { ...song.patterns, ...Object.fromEntries(added) } : song.patterns, tracks: copies }
+  return { patterns: added.length > 0 ? { ...song.patterns, ...Object.fromEntries(added) } : song.patterns, tracks: copies.map((t) => moveSource(t, ids)), ids }
 }
 
 /** „Bass“ → „Bass 2“, „Bass 2“ → „Bass 3“. Ohne Namen bleibt es dabei. */
@@ -108,9 +112,9 @@ export function copyName(names: ReadonlySet<string>, name: string): string {
   }
 }
 
-/** Löscht eine Spur, mit der letzten auch ihre Gruppe. Ihre Patterns bleiben wie bei `deleteParts`, bis `dropUnusedPatterns` aufräumt. */
+/** Löscht eine Spur, mit der letzten auch ihre Gruppe. Seitenketten, die sie auslöste, haben danach keinen Auslöser. Ihre Patterns bleiben wie bei `deleteParts`, bis `dropUnusedPatterns` aufräumt. */
 export const deleteTrack = (song: Song, id: string): Song =>
-  song.tracks.some((t) => t.id === id) ? withTracks(song, song.tracks.filter((t) => t.id !== id)) : song
+  song.tracks.some((t) => t.id === id) ? dropSources(withTracks(song, song.tracks.filter((t) => t.id !== id))) : song
 
 /** IDs der Spuren, die es vorher nicht gab, zum Auswählen nach Anlegen oder Duplizieren */
 export function addedTracks(before: Song, after: Song): string[] {

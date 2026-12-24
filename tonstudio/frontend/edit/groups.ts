@@ -1,6 +1,7 @@
 // Spur-Gruppen als reine Funktionen für `useStudio.change`. Ändert sich nichts, kommt derselbe Song zurück, unberührte
 // Spuren bleiben dieselben Objekte. Die Ordnung (Spuren beieinander, keine leeren Gruppen) hält groupList.ts.
 import type { Song, Track, TrackGroup } from "../types"
+import { dropSources, moveSource } from "./dynamics"
 import { inGroup, outside, withTracks } from "./groupList"
 import { withinLimits, withinLooseLimit } from "./limits"
 import { clamp, freshIds } from "./parts"
@@ -113,15 +114,15 @@ export function duplicateGroup(song: Song, id: string, ghost = false): Song {
   const members = membersOf(song, id)
   if (!group || members.length === 0) return song
   const copy = { ...group, id: newId(song), name: copyName(new Set(song.groups!.map((g) => g.name)), group.name) }
-  const { patterns, tracks } = copyTracks(song, members, ghost)
+  const { patterns, tracks, ids } = copyTracks(song, members, ghost)
   const end = song.tracks.indexOf(members[members.length - 1]) + 1
   const all = insert(song.tracks, tracks.map((t) => inGroup(t, copy.id)), end)
-  return withinLooseLimit(withinLimits({ ...withTracks(song, all, [...song.groups!, copy]), patterns }))
+  return withinLooseLimit(withinLimits({ ...withTracks(song, all, [...song.groups!, moveSource(copy, ids)]), patterns }))
 }
 
 /** Löscht eine Gruppe mit ihren Spuren. */
 export const deleteGroup = (song: Song, id: string): Song =>
-  find(song, id) ? withTracks(song, song.tracks.filter((t) => t.group !== id)) : song
+  find(song, id) ? dropSources(withTracks(song, song.tracks.filter((t) => t.group !== id))) : song
 
 /** IDs der Gruppen, die es vorher nicht gab */
 export function addedGroups(before: Song, after: Song): string[] {
