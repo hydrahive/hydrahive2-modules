@@ -98,6 +98,10 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
 - **Pattern-Plätze:** `slots` an einer MIDI-Spur nennt zu den Buchstaben `A` bis `H` je ein Pattern aus `patterns`. Ein Platz
   hält sein Pattern im Song, auch wenn kein Block es benutzt. Verkettet wird mit gewöhnlichen Blöcken, eine zweite
   Ablauf-Ebene gibt es nicht. Ohne Plätze fehlt das Feld.
+- **Effekte:** `effects` an einer Spur oder Gruppe wirkt vor dem Fader, immer in der Reihenfolge `filter`, `eq`, `compressor`,
+  `distortion`, `chorus`. Jeder hat `on` und behält seine Werte, wenn er aus ist. `sends` nennt die Anteile (0 bis 1) für `reverb`
+  und `echo`, abgegriffen hinter Fader, Stumm und Solo. `returns` am Song stellt Hall und Echo ein, samt Pegel des Rückwegs. Beide
+  gehen in die Summe. Was in Grundstellung steht, fehlt. Grenzen: `backend/song_model_fx.py`. Einfrieren rechnet Effekte nicht ein.
 - **Audio-Loops:** `slots` an einer Audiospur nennt zu den Buchstaben `A` bis `H` je einen Loop aus der Bibliothek:
   `{ "source_rel": "tonstudio/clips/….wav", "start_s": 0, "end_s": null, "bars": 4, "gain_db": 0 }`. `bars` (1 bis 256) sind die
   ganzen Takte, die ein Durchlauf füllt. Passt die Länge des Ausschnitts nicht dazu, spielt er schneller oder langsamer, die

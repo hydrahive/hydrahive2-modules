@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     BaseModel, ConfigDict, Discriminator, Field, SerializerFunctionWrapHandler, Tag, model_serializer, model_validator)
 
+from .song_model_fx import Returns
 from .song_model_loop import MAX_SLOTS, AudioLoop
 from .song_model_midi import (
     PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, SlotName, TempoPoint, Tick, TrackBase,
@@ -32,7 +33,7 @@ MAX_PATTERNS = 5_000
 MAX_CLIPS = 5_000
 MAX_POINTS = 20_000                # je Akkorde, Tempo- und Taktwechsel
 MAX_LOOSE_BYTES = 4_000_000        # frei geformte Teile zusammen, sie landen in jeder Version
-OPTIONAL_FIELDS = ("groups",)       # fehlen im Song, wenn sie leer sind
+OPTIONAL_FIELDS = ("groups", "returns")       # fehlen im Song, wenn sie leer sind
 MAX_DEPTH = 50                     # für frei geformte Teile (Effekte, Automation, Liedtext, Noten)
 
 SectionKind = Literal["intro", "verse", "prechorus", "chorus", "bridge", "solo", "outro", "other"]
@@ -193,6 +194,7 @@ class SongIn(BaseModel):
     tracks: FastList[AnyTrack] = Field(default_factory=list)
     groups: FastList[TrackGroup] = Field(default_factory=list)
     master: Master = Field(default_factory=Master)
+    returns: Returns = Field(default_factory=Returns)
     lyrics: Ref = Field(default_factory=Ref)
     score: Ref = Field(default_factory=Ref)
 

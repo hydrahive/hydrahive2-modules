@@ -1,4 +1,5 @@
 // Typen passend zu backend/song_model.py und song_model_midi.py (Format hydrahive.song v2) und backend/providers/_base.py.
+import type { Effects, Returns } from "./edit/effectModel"
 
 export interface SongSummary {
   id: string
@@ -85,7 +86,10 @@ interface TrackBase {
   mute: boolean
   solo: boolean
   inserts: Record<string, unknown>[]
+  /** Anteile für Hall und Echo, 0 bis 1. Was fehlt, steht auf 0. */
   sends: Record<string, number>
+  /** Kette vor dem Fader. Was in Grundstellung steht, fehlt. */
+  effects?: Effects
   automation: Record<string, unknown>[]
   /** ID aus `Song.groups`. Ohne Gruppe fehlt das Feld. */
   group?: string
@@ -103,6 +107,9 @@ export interface TrackGroup {
   /** Lautstärke und Panorama der ganzen Gruppe, Grenzen wie bei einer Spur. In Grundstellung (0) fehlt das Feld. */
   gain_db?: number
   pan?: number
+  /** Wie an der Spur, wirkt auf die ganze Gruppe. Fehlt in Grundstellung. */
+  effects?: Effects
+  sends?: Record<string, number>
 }
 
 export interface AudioTrack extends TrackBase {
@@ -200,6 +207,8 @@ export interface Song {
   /** Ohne Gruppen fehlt das Feld. Gruppen ohne Spur gibt es nicht. */
   groups?: TrackGroup[]
   master: { gain_db: number; loudness_lufs: number }
+  /** Einstellungen von Hall und Echo. Was in Grundstellung steht, fehlt. */
+  returns?: Returns
   lyrics: { ref: unknown }
   score: Score
   created_at: string

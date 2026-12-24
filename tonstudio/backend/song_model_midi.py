@@ -14,6 +14,7 @@ from pydantic import (
     BaseModel, ConfigDict, FailFast, Field, SerializerFunctionWrapHandler, StrictBool, WrapValidator, model_serializer,
     model_validator)
 
+from .song_model_fx import Effects, Shares
 from .song_model_pad import Pad
 
 PPQ = 480
@@ -159,20 +160,22 @@ class TrackGroup(BaseModel):
     solo: bool = False
     gain_db: float = Field(default=0.0, ge=-60, le=24)
     pan: float = Field(default=0.0, ge=-1.0, le=1.0)
+    effects: Effects = Field(default_factory=Effects)
+    sends: Annotated[FastDict[str, float], Shares] = Field(default_factory=dict)
 
     @model_serializer(mode="wrap")
     def _only_if_set(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         """In Grundstellung fehlen die Felder, siehe ``TempoPoint``."""
         out = handler(self)
-        for field in ("gain_db", "pan"):
+        for field in ("gain_db", "pan", "effects", "sends"):
             if not out.get(field):
                 out.pop(field, None)
         return out
 
 
 class TrackBase(BaseModel):
-    """Kanalzug-Felder, die Audio- und MIDI-Spuren gemeinsam haben. Effekte (``inserts``, ``automation``) bekommen
-    ihre genaue Form mit dem Mischpult (Paket J) und werden bis dahin unverändert durchgereicht."""
+    """Kanalzug-Felder, die Audio- und MIDI-Spuren gemeinsam haben. ``effects`` ist die Kette vor dem Fader, ``sends`` nennt die
+    Anteile für Hall und Echo (``reverb``, ``echo``). ``inserts`` und ``automation`` werden unverändert durchgereicht."""
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     id: Id
     name: str = Field(default="Spur", max_length=120)
@@ -183,7 +186,8 @@ class TrackBase(BaseModel):
     mute: bool = False
     solo: bool = False
     inserts: FastList[dict[str, Any]] = Field(default_factory=list, max_length=64)
-    sends: FastDict[str, float] = Field(default_factory=dict)
+    effects: Effects = Field(default_factory=Effects)
+    sends: Annotated[FastDict[str, float], Shares] = Field(default_factory=dict)
     automation: FastList[dict[str, Any]] = Field(default_factory=list)
     group: Id | None = None            # ID aus ``groups``
 
@@ -192,7 +196,7 @@ class TrackBase(BaseModel):
         """Diese Felder fehlen, wenn sie nichts sagen, siehe ``TempoPoint``. Pydantic kennt je Klasse nur einen solchen
         Haken: Ein zweiter in ``MidiTrack`` würde diesen hier ersetzen."""
         out = handler(self)
-        for field in ("group", "frozen", "slots", "pads"):
+        for field in ("group", "frozen", "slots", "pads", "effects"):
             if not out.get(field):
                 out.pop(field, None)
         return out
