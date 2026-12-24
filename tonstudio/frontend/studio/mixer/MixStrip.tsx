@@ -8,6 +8,7 @@ import { pickTrack } from "../slotView"
 import { useStudio } from "../store"
 import { GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "../trackEdits"
 import { Fader } from "./Fader"
+import { LimiterButton } from "./LimiterButton"
 import { keyOf, resetPeak, useClipped, type StripKind } from "./mixLevels"
 
 interface Props {
@@ -29,10 +30,13 @@ interface Props {
   /** Das Effektfeld dieses Zugs ist offen */
   fxOpen?: boolean
   onFx?: (channel: Channel, button: HTMLElement) => void
+  /** Nur an der Summe */
+  limiterOpen?: boolean
+  onLimiter?: (button: HTMLElement) => void
 }
 
 /** Ein Kanalzug: Panorama, Stumm, Solo, Effekte, Fader und Pegel. Zeichnet nur neu, wenn er sich selbst ändert. */
-export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pan, mute, solo, quiet, chosen = false, fx = 0, fxOpen = false, onFx }: Props) {
+export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pan, mute, solo, quiet, chosen = false, fx = 0, fxOpen = false, onFx, limiterOpen = false, onLimiter }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const change = useStudio((s) => s.change)
   const key = keyOf(kind, id)
@@ -83,6 +87,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
             <span data-hold className="absolute inset-0 border-b-2 border-white opacity-0" />
           </span>
         </div>
+        {onLimiter && <LimiterButton open={limiterOpen} onOpen={onLimiter} />}
         {mute !== undefined && (
           <span className="flex flex-col gap-1 self-center">
             <button type="button" aria-pressed={mute} aria-label={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} title={kind === "group" ? t("group_mute", { name }) : t("mute", { name })} onClick={switchMute}

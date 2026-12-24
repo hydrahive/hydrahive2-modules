@@ -10,6 +10,7 @@ import { chosenTrack, useTrackChoice } from "../trackChoice"
 import { useWide } from "../wide"
 import { countOn } from "./fxPresets"
 import { FxWindow, type FxSpot } from "./FxWindow"
+import { LimiterWindow } from "./LimiterWindow"
 import { MixStrip } from "./MixStrip"
 import { keyOf, runLevels } from "./mixLevels"
 import { ReturnStrip } from "./ReturnStrip"
@@ -30,25 +31,27 @@ function Mixer({ song }: { song: Song }) {
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
   // Neben der Summe ist auf schmalen Fenstern kein Platz: Dort stehen Hall und Echo am Ende der Züge.
   const wide = useWide()
-  // Hall und Echo haben ein eigenes Feld. Offen ist immer nur eins.
-  const [back, setBack] = useState<{ send: SendName; wide: boolean; button: HTMLElement; strip: { current: HTMLElement | null } } | null>(null)
+  // Hall, Echo und Limiter haben ein eigenes Feld. Offen ist immer nur eins.
+  const [back, setBack] = useState<{ send: SendName | "limiter"; wide: boolean; button: HTMLElement; strip: { current: HTMLElement | null } } | null>(null)
   const [spot, setSpot] = useState<FxSpot | null>(null)
   // Noch ein Klick schließt das Feld, ein anderer Zug übernimmt es.
   const onFx = useCallback((channel: Channel, button: HTMLElement) => {
     setBack(null)
     setSpot((now) => (now?.button === button ? null : { channel, button, strip: { current: button.closest<HTMLElement>("[data-channel]") } }))
   }, [])
-  const onReturn = useCallback((send: SendName, button: HTMLElement) => {
+  const onReturn = useCallback((send: SendName | "limiter", button: HTMLElement) => {
     setSpot(null)
-    setBack((now) => (now?.button === button ? null : { send, wide, button, strip: { current: button.closest<HTMLElement>("[data-return]") } }))
+    setBack((now) => (now?.button === button ? null : { send, wide, button, strip: { current: button.closest<HTMLElement>("[data-return], [data-channel]") } }))
   }, [wide])
+  const onLimiter = useCallback((button: HTMLElement) => onReturn("limiter", button), [onReturn])
   const returns = SENDS.map((send) => <ReturnStrip key={send} send={send} open={back?.send === send} onOpen={onReturn} />)
   const open = spot && keyOf(spot.channel.kind, spot.channel.id)
   const named = spot && (spot.channel.kind === "track" ? tracks : groups ?? []).find((x) => x.id === spot.channel.id)
   // Der Zug ist weg, etwa gelöscht: Mit ihm geht sein Feld.
   if (spot && !named) setSpot(null)
   // Hall und Echo sind umgezogen, das Feld stünde sonst neben nichts.
-  if (back && back.wide !== wide) setBack(null)
+  if (back && back.send !== "limiter" && back.wide !== wide) setBack(null)
+  const closeBack = () => { setBack(null); back?.button.focus() }
   return (
     // Rechts bleibt Platz für den schwebenden Hilfe-Knopf, sonst verdeckte er Wert und Namen der Summe.
     <div ref={root} data-mixer className="flex min-h-0 flex-1 overflow-y-auto py-1 pl-2 pr-16">
@@ -71,9 +74,9 @@ function Mixer({ song }: { song: Song }) {
       </div>
       <div className="flex min-h-[200px] shrink-0 gap-1 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
         {wide && returns}
-        <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} />
+        <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} limiterOpen={back?.send === "limiter"} onLimiter={onLimiter} />
       </div>
-      {back && <ReturnWindow key={back.send} send={back.send} strip={back.strip} onClose={() => { setBack(null); back.button.focus() }} />}
+      {back && (back.send === "limiter" ? <LimiterWindow strip={back.strip} onClose={closeBack} /> : <ReturnWindow key={back.send} send={back.send} strip={back.strip} onClose={closeBack} />)}
       {spot && named && (
         <FxWindow
           key={open} spot={spot} name={named.name || (spot.channel.kind === "track" ? t("track_unnamed") : t("group_unnamed"))}
