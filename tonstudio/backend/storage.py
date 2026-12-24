@@ -21,6 +21,8 @@ from pathlib import Path
 from hydrahive.projects._config_io import list_for_user
 from hydrahive.projects._paths import ensure_workspace
 
+from .nofollow import replace_file
+
 _ID_RE = re.compile(r"^[a-f0-9]{32}$")
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
@@ -79,11 +81,9 @@ def scores_dir(project_id: str) -> Path:
 
 
 def write_json(path: Path, data: dict) -> None:
-    """Atomar (tmp + replace) und ohne Einrückung: bei 100.000 Noten 2,5 statt 9 MB."""
+    """In einem Schritt und ohne Einrückung: bei 100.000 Noten 2,5 statt 9 MB."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
-    tmp.replace(path)
+    replace_file(path, json.dumps(data, ensure_ascii=False).encode())
 
 
 def safe_under(root: Path, rel: str) -> Path | None:

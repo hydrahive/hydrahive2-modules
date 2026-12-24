@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import soundfonts, storage, versions
+from .nofollow import replace_file
 from .song_migrate import upgrade
 from .song_model import FORMAT, FORMAT_VERSION, OPTIONAL_FIELDS, SongFormatError, SongIn
 from .source_check import check_sources
@@ -77,9 +78,7 @@ def _snapshot(d: Path, version: int) -> None:
     """Aktuellen Stand unverändert als Version ablegen (Byte für Byte, damit auch v1 v1 bleibt)."""
     target = d / "versions" / f"{version}.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".tmp")
-    shutil.copyfile(d / "song.json", tmp)
-    tmp.replace(target)
+    replace_file(target, (d / "song.json").read_bytes())
 
 
 def _normalize(body: dict) -> dict:

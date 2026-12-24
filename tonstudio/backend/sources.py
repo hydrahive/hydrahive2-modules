@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import storage
 from ._meta import enrich
+from .nofollow import replace_file
 
 SOURCE_DIRS: tuple[tuple[str, bool, str], ...] = (
     ("generated", True, "generated"), ("atelier/audio", False, "atelier"), ("media/audio", False, "media"),
@@ -79,10 +80,7 @@ def set_label(project_id: str, rel: str, name: str) -> None:
         labels[rel] = name
     else:
         labels.pop(rel, None)
-    target = storage.tonstudio_root(project_id) / _LABELS
-    tmp = target.with_suffix(".tmp")
-    tmp.write_text(json.dumps(labels, ensure_ascii=False, indent=1), "utf-8")
-    tmp.replace(target)
+    replace_file(storage.tonstudio_root(project_id) / _LABELS, json.dumps(labels, ensure_ascii=False, indent=1).encode())
 
 
 def _digest(path: Path) -> str:

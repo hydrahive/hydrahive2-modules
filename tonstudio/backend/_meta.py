@@ -60,10 +60,7 @@ def _load(project_id: str) -> dict:
 
 
 def _save(project_id: str, cache: dict) -> None:
-    target = storage.tonstudio_root(project_id) / _CACHE
-    tmp = target.with_suffix(".tmp")
-    tmp.write_text(json.dumps(cache, ensure_ascii=False), "utf-8")
-    tmp.replace(target)
+    storage.write_json(storage.tonstudio_root(project_id) / _CACHE, cache)
 
 
 async def enrich(project_id: str, items: list[dict], paths: dict[str, Path]) -> None:
