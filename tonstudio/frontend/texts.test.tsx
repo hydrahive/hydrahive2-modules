@@ -18,6 +18,7 @@ import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
+import { CHAINS } from "./edit/effectPresets"
 import { startBeats } from "./beats/startBeats"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
@@ -88,6 +89,7 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_${name}": [...ROLL_TOOLS],
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
+  "fx_chain_${id}": Object.keys(CHAINS),
   "launch_mix_${what}": [...MIX_FUNCTIONS],
   "launch_note_${move}": ["up", "down", "left", "right"],
   "launch_layout_${x}": ["scale", "chromatic"],

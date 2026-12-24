@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { audibleIds } from "../../engine/strip"
+import type { Channel } from "../../edit/effects"
 import type { Song } from "../../types"
 import { trackColor } from "../facts"
 import { useStudio } from "../store"
 import { chosenTrack, useTrackChoice } from "../trackChoice"
+import { countOn } from "./fxPresets"
+import { FxWindow, type FxSpot } from "./FxWindow"
 import { MixStrip } from "./MixStrip"
-import { runLevels } from "./mixLevels"
+import { keyOf, runLevels } from "./mixLevels"
 
 /** Mischpult: je Spur ein Kanalzug, dahinter die Gruppen. Die Summe steht rechts fest, der Rest lässt sich schieben. */
 export function MixerPanel() {
@@ -21,13 +24,18 @@ function Mixer({ song }: { song: Song }) {
   const chosen = chosenTrack(song, useTrackChoice((s) => s.id))?.id
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
+  const [spot, setSpot] = useState<FxSpot | null>(null)
+  // Noch ein Klick schließt das Feld, ein anderer Zug übernimmt es.
+  const onFx = useCallback((channel: Channel, button: HTMLElement) => setSpot((now) => (now?.anchor.current === button ? null : { channel, anchor: { current: button } })), [])
+  const open = spot && keyOf(spot.channel.kind, spot.channel.id)
+  const named = spot && (spot.channel.kind === "track" ? tracks : groups ?? []).find((x) => x.id === spot.channel.id)
   return (
     // Rechts bleibt Platz für den schwebenden Hilfe-Knopf, sonst verdeckte er Wert und Namen der Summe.
     <div ref={root} data-mixer className="flex min-h-0 flex-1 overflow-y-auto py-1 pl-2 pr-16">
       <div role="group" aria-label={t("mixer_strips")} className="flex min-h-[200px] min-w-0 flex-1 gap-1 overflow-x-auto pr-2">
         {tracks.length === 0 && <p className="m-auto text-sm text-[#9aa7bc]">{t("tracks_empty")}</p>}
         {tracks.map((x, i) => (
-          <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} />
+          <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} fx={countOn(x.effects)} fxOpen={open === keyOf("track", x.id)} onFx={onFx} />
         ))}
         {groups?.map((g) => {
           const first = tracks.findIndex((x) => x.group === g.id)
@@ -35,6 +43,7 @@ function Mixer({ song }: { song: Song }) {
             <MixStrip
               key={`g ${g.id}`} kind="group" id={g.id} name={g.name || t("group_unnamed")} color={g.color ?? (first < 0 ? "#9aa7bc" : trackColor(tracks[first], first))}
               gain={g.gain_db ?? 0} pan={g.pan ?? 0} mute={g.mute} solo={g.solo} quiet={!tracks.some((x) => x.group === g.id && audible.has(x.id))}
+              fx={countOn(g.effects)} fxOpen={open === keyOf("group", g.id)} onFx={onFx}
             />
           )
         })}
@@ -42,6 +51,12 @@ function Mixer({ song }: { song: Song }) {
       <div className="flex min-h-[200px] shrink-0 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
         <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} />
       </div>
+      {spot && named && (
+        <FxWindow
+          key={open} spot={spot} name={named.name || (spot.channel.kind === "track" ? t("track_unnamed") : t("group_unnamed"))}
+          onClose={() => { setSpot(null); spot.anchor.current?.focus() }}
+        />
+      )}
     </div>
   )
 }

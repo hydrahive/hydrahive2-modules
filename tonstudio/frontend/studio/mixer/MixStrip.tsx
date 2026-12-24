@@ -1,5 +1,6 @@
 import { memo } from "react"
 import { useTranslation } from "react-i18next"
+import type { Channel } from "../../edit/effects"
 import { setGroupGain, setGroupPan, setMasterGain, toggleGroupMute, toggleGroupSolo } from "../../edit/groups"
 import { off, toggle } from "../rowStyle"
 import { Slider } from "../Slider"
@@ -23,10 +24,15 @@ interface Props {
   /** Hier klingt gerade nichts: stumm, oder etwas anderes steht auf Solo */
   quiet: boolean
   chosen?: boolean
+  /** So viele Effekte sind an. Fehlt bei der Summe. */
+  fx?: number
+  /** Das Effektfeld dieses Zugs ist offen */
+  fxOpen?: boolean
+  onFx?: (channel: Channel, button: HTMLElement) => void
 }
 
-/** Ein Kanalzug: Panorama, Stumm, Solo, Fader und Pegel. Zeichnet nur neu, wenn er sich selbst ändert. */
-export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pan, mute, solo, quiet, chosen = false }: Props) {
+/** Ein Kanalzug: Panorama, Stumm, Solo, Effekte, Fader und Pegel. Zeichnet nur neu, wenn er sich selbst ändert. */
+export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pan, mute, solo, quiet, chosen = false, fx = 0, fxOpen = false, onFx }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const change = useStudio((s) => s.change)
   const key = keyOf(kind, id)
@@ -83,6 +89,11 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
               className={`${toggle} ${mute ? "border-amber-300/60 bg-amber-300/20 text-amber-200" : off}`}>M</button>
             <button type="button" aria-pressed={solo} aria-label={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} title={kind === "group" ? t("group_solo", { name }) : t("solo", { name })} onClick={switchSolo}
               className={`${toggle} ${solo ? "border-emerald-300/60 bg-emerald-300/20 text-emerald-200" : off}`}>S</button>
+            {kind !== "master" && onFx && (
+              <button type="button" data-fx={fx} aria-haspopup="dialog" aria-expanded={fxOpen} aria-label={t("fx_open", { name, on: fx })} title={t("fx_open", { name, on: fx })} onClick={(e) => onFx({ kind, id }, e.currentTarget)}
+                className={`flex h-7 w-6 shrink-0 flex-col items-center justify-center rounded-[4px] border text-[10px] font-black leading-[11px] ${fx > 0 ? "border-[#69d7ff]/60 bg-[#69d7ff]/20 text-[#c8f2ff]" : off} ${fxOpen ? "ring-2 ring-[#69d7ff]" : ""}`}
+              >FX{fx > 0 && <span className="tabular-nums">{fx}</span>}</button>
+            )}
           </span>
         )}
       </div>
