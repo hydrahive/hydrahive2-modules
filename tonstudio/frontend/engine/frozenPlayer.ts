@@ -60,12 +60,17 @@ export class FrozenPlayer {
     }))
     const same = next.size === this.sounds.size && [...next].every(([id, entry]) => this.sounds.get(id) === entry)
     this.sounds = next
+    // Jedes neue Stück führt je Abschnitt nur eine Stimme fort. Bei doppelt liegenden Clips startete `plan` sonst weitere dazu.
+    const taken = new Map<Span, Set<FrozenPiece>>()
     for (const v of this.voices) {
       const sound = next.get(v.sound.trackId)?.sound
       if (sound === v.sound || v.released) continue
       const piece = v.stop > at && sound?.delay === v.sound.delay
-        ? sound.pieces.find((p) => continues(v.piece, p) && beginOf(p, v.span) <= Math.max(at, v.start) + 1e-6 && beginOf(p, v.span) + p.length! > at) : undefined
-      if (sound && piece) Object.assign(v, { sound, piece })
+        ? sound.pieces.find((p) => !taken.get(v.span)?.has(p) && continues(v.piece, p) && beginOf(p, v.span) <= Math.max(at, v.start) + 1e-6 && beginOf(p, v.span) + p.length! > at) : undefined
+      if (sound && piece) {
+        Object.assign(v, { sound, piece })
+        taken.set(v.span, (taken.get(v.span) ?? new Set()).add(piece))
+      }
       else this.release(v, at)
     }
     return !same
