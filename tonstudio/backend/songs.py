@@ -62,10 +62,10 @@ def _check_format(data: dict) -> None:
 def _load(d: Path) -> dict | None:
     """song.json, wie sie auf der Platte liegt (v1 oder v2)."""
     f = d / "song.json"
-    if not f.is_file():
-        return None
     try:
-        data = json.loads(f.read_text("utf-8"))
+        data = json.loads(storage.read_own(f).decode())
+    except FileNotFoundError:
+        return None
     except ValueError as e:
         raise SongFormatError("Die Song-Datei ist nicht lesbar") from e
     if not isinstance(data, dict):
@@ -78,7 +78,7 @@ def _snapshot(d: Path, version: int) -> None:
     """Aktuellen Stand unverändert als Version ablegen (Byte für Byte, damit auch v1 v1 bleibt)."""
     target = d / "versions" / f"{version}.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    replace_file(target, (d / "song.json").read_bytes())
+    replace_file(target, storage.read_own(d / "song.json"))
 
 
 def _normalize(body: dict) -> dict:

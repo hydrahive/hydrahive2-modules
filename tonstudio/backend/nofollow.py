@@ -89,11 +89,12 @@ class Folder:
             return None
         return info.st_size if stat.S_ISREG(info.st_mode) else None
 
-    def file(self, name: str, *, write: bool = False, size: int | None = None) -> BinaryIO:
-        """Vorhandene normale Datei mit genau einem Namen, auf Wunsch nur in dieser Größe"""
+    def file(self, name: str, *, write: bool = False, size: int | None = None, linked: bool = False) -> BinaryIO:
+        """Vorhandene normale Datei, auf Wunsch nur in dieser Größe. Weitere Namen (harte Links) nur mit ``linked``: zum Lesen
+        unbedenklich, denn anlegen kann sie nur, wer die Datei ohnehin lesen darf, und manche Sicherungen arbeiten damit."""
         fd = _open(name, _FILE | (os.O_RDWR if write else os.O_RDONLY), self.fd)
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or size not in (None, info.st_size):
+        if not stat.S_ISREG(info.st_mode) or (info.st_nlink != 1 and not linked) or size not in (None, info.st_size):
             os.close(fd)
             raise Untrusted(errno.EINVAL, "keine eigene Datei", name)
         return open(fd, "r+b" if write else "rb")

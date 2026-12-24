@@ -16,6 +16,7 @@ MAX_BYTES = 60 * 1024 * 1024
 
 _store = FileStore(storage.soundfonts_dir, EXTENSIONS)
 find = _store.find
+open_file = _store.open
 listing = _store.listing
 remove = _store.remove
 

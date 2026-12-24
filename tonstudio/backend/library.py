@@ -33,7 +33,7 @@ def write_sidecar(clip: Path, meta: dict) -> None:
 
 def _read_sidecar(clip: Path) -> dict:
     try:
-        return json.loads(clip.with_suffix(".json").read_text("utf-8"))
+        return json.loads(storage.read_own(clip.with_suffix(".json")).decode())
     except (OSError, ValueError):
         return {}
 

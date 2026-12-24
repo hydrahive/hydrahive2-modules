@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
-from typing import Annotated
+import os
+from typing import Annotated, BinaryIO
 
 from fastapi import Depends, Request, status
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -12,6 +14,7 @@ from hydrahive.api.middleware.auth import require_auth
 from hydrahive.api.middleware.errors import coded
 
 from . import songs, storage
+from .nofollow import reopen
 
 Auth = Annotated[tuple[str, str], Depends(require_auth)]
 
@@ -22,6 +25,17 @@ MAX_SONG_BYTES = 16 * 1024 * 1024
 def guard(user: str, project_id: str) -> None:
     if not storage.is_project_id(project_id) or not storage.user_can_access(user, project_id):
         raise coded(status.HTTP_404_NOT_FOUND, "project_not_found")
+
+
+class OpenFileResponse(FileResponse):
+    """Liefert eine geöffnete Datei und schließt sie danach. Was unter ihrem Namen liegt, spielt keine Rolle mehr."""
+    def __init__(self, file: BinaryIO, **kwargs) -> None:
+        super().__init__(reopen(file), stat_result=os.fstat(file.fileno()), **kwargs)
+        self._file = file
+
+    async def __call__(self, scope, receive, send) -> None:
+        with self._file:
+            await super().__call__(scope, receive, send)
 
 
 def song_not_found():

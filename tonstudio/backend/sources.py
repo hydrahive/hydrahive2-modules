@@ -52,7 +52,7 @@ def files_in(root: Path, rel_dir: str, nested: bool) -> list[Path]:
 
 def load_labels(project_id: str) -> dict[str, str]:
     try:
-        data = json.loads((storage.tonstudio_root(project_id) / _LABELS).read_text("utf-8"))
+        data = json.loads(storage.read_own(storage.tonstudio_root(project_id) / _LABELS).decode())
     except (OSError, ValueError):
         return {}
     return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}

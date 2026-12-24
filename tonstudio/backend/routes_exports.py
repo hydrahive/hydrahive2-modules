@@ -1,10 +1,9 @@
 """Mixdown: Der Browser rendert und schickt den Klang in Stücken, hier entsteht die Datei zum Herunterladen."""
 from __future__ import annotations
 
-import os
 import re
 import time
-from typing import Annotated, BinaryIO
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import FileResponse
@@ -16,9 +15,8 @@ from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_qu
 from hydrahive.api.middleware.errors import coded
 
 from . import export_convert, exports
-from ._http import Auth, guard
+from ._http import Auth, OpenFileResponse, guard
 from .export_parts import add_part
-from .nofollow import reopen
 
 router = APIRouter()
 BASE = "/projects/{project_id}/exports"
@@ -77,17 +75,6 @@ def download_name(entry: exports.Entry) -> str:
     """Ohne Zeichen, die ein Betriebssystem in Dateinamen nicht mag"""
     stem = re.sub(r'[\\/:*?"<>|]', "_", exports.clean(entry.name))[:120].strip(" .")
     return f"{stem or 'Mixdown'}.{entry.format}"
-
-
-class OpenFileResponse(FileResponse):
-    """Liefert eine geöffnete Datei und schließt sie danach. Was unter ihrem Namen liegt, spielt keine Rolle mehr."""
-    def __init__(self, file: BinaryIO, **kwargs) -> None:
-        super().__init__(reopen(file), stat_result=os.fstat(file.fileno()), **kwargs)
-        self._file = file
-
-    async def __call__(self, scope, receive, send) -> None:
-        with self._file:
-            await super().__call__(scope, receive, send)
 
 
 @router.get(BASE + "/{export_id}/file")

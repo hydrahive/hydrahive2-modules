@@ -36,10 +36,10 @@ def numbers(song_dir: Path) -> list[int]:
 
 def read(song_dir: Path, n: int) -> dict | None:
     f = _file(song_dir, n)
-    if not f.is_file():
-        return None
     try:
-        data = json.loads(f.read_text("utf-8"))
+        data = json.loads(storage.read_own(f).decode())
+    except FileNotFoundError:
+        return None
     except ValueError as e:
         raise SongFormatError(f"Version {n} ist nicht lesbar") from e
     if not isinstance(data, dict):
@@ -50,8 +50,8 @@ def read(song_dir: Path, n: int) -> dict | None:
 def _head(song_dir: Path, n: int) -> tuple[int, str] | None:
     """(format_version, updated_at) eines Stands, ``None`` wenn nicht lesbar."""
     try:
-        with _file(song_dir, n).open(encoding="utf-8", errors="replace") as fh:
-            m = _HEAD.match(fh.read(2048))
+        with storage.open_own(_file(song_dir, n)) as fh:
+            m = _HEAD.match(fh.read(2048).decode(errors="replace"))
         if m:
             return int(m[1]), m[2]
         data = read(song_dir, n) or {}
@@ -62,10 +62,10 @@ def _head(song_dir: Path, n: int) -> tuple[int, str] | None:
 
 def labels(song_dir: Path) -> dict[str, str]:
     f = song_dir / "versions" / "labels.json"
-    if not f.is_file():
-        return {}
     try:
-        data = json.loads(f.read_text("utf-8"))
+        data = json.loads(storage.read_own(f).decode())
+    except FileNotFoundError:
+        return {}
     except ValueError as e:
         raise SongFormatError("Die Liste der Versionsnamen ist nicht lesbar") from e
     if not isinstance(data, dict):

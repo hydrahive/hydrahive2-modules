@@ -16,7 +16,7 @@ from .uploads import UploadRejected
 MAX_BYTES = 10 * 1024 * 1024
 # Originale lassen sich nicht löschen, deshalb braucht die Ablage eine Grenze. Übliche Dateien haben unter 200 KB.
 _store = FileStore(storage.scores_dir, ("mid",), max_files=2000, max_total=500 * 1024 * 1024)
-find = _store.find
+open_file = _store.open
 
 
 def _with_path(project_id: str, score: dict) -> dict:
