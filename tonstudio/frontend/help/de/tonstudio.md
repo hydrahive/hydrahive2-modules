@@ -271,6 +271,9 @@ Jede Spalte ist eine Spur, jede Zeile einer ihrer Plätze A bis H.
   Stoppen liegt alles als Blöcke im Song. War **Nur Pads** an, sind dort auch Noten-Spuren ohne Pad leer. Audiospuren und
   eingefrorene Spuren bleiben im Song, wie sie sind, ebenso Takte, in denen du währenddessen etwas eingespielt oder geändert
   hast. Strg+Z nimmt den Mitschnitt zurück.
+- **Lichteffekte** rechts lässt beim Spielen in Session und Note Licht über die Pads laufen: **Welle**, **Kreuz**, **Regen** oder
+  **Funken**. Startet eine ganze Zeile, leuchtet das Feld einmal grün auf. **Aus** schaltet alles ab, dein Browser merkt sich die
+  Wahl. Jedes Pad leuchtet höchstens einmal je Sekunde auf. Ist in deinem System Bewegung reduziert, bleiben die Effekte aus.
 - Mehr als acht Spuren schiebst du mit den Pfeilen durch. Ohne Mitschnitt und Mixer ändert das Launchpad den Song nicht.
 
 ### Eigene Samples
@@ -376,7 +379,7 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Auf dem Launchpad fehlen Send A und B, mehr als acht Zeilen, frei belegbare Pads und Lichteffekte. Loops kommen nicht in den Mitschnitt.
+Auf dem Launchpad fehlen Send A und B, mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
 Effekte und das Sichern als Audiodatei gibt es noch nicht. Aufgenommen werden nur Noten, kein Mikrofon. Audiospuren
 entstehen nur beim Produzieren, ihre Clips lassen sich noch nicht schneiden oder verschieben.
 
@@ -459,4 +462,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.12.0, 24.12.2026*
+*Stand: Tonstudio 0.13.0, 24.12.2026*
