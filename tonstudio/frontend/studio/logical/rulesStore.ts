@@ -15,13 +15,16 @@ interface RulesState {
 const EMPTY: RulesState = { projectId: "", version: 0, rules: [], status: "loading", error: null }
 export const useRules = create<RulesState>()(() => EMPTY)
 
+/** Fehler ohne eigenen Text: Der Server hat etwas geschickt, das keine Regeln sind. */
+export const BROKEN_RULES = "broken"
+
 const textOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** Antworten für ein Projekt, das nicht mehr offen ist, zählen nicht. */
 const put = (projectId: string, change: Partial<RulesState>) => { if (useRules.getState().projectId === projectId) useRules.setState(change) }
 
 async function fetchRules(projectId: string): Promise<Partial<RulesState>> {
   const { version, rules } = await tonstudioApi.getRules(projectId)
-  if (!rules.every(isRule)) throw new Error("rules")
+  if (!rules.every(isRule)) throw new Error(BROKEN_RULES)
   return { version, rules, status: "ready" }
 }
 

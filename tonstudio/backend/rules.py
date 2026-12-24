@@ -5,6 +5,7 @@ liegen: ``RulesUnreadable``. Sonst ersetzte das nächste Speichern Regeln, die s
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
@@ -51,11 +52,12 @@ def _read(folder: Folder) -> dict:
 
 def _write(folder: Folder, data: dict) -> None:
     tmp = f"{uuid.uuid4().hex}.tmp"
-    folder.write(tmp, json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
     try:
+        folder.write(tmp, json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode())
         os.replace(tmp, NAME, src_dir_fd=folder.fd, dst_dir_fd=folder.fd)
     except BaseException:
-        folder.remove(tmp)
+        with contextlib.suppress(FileNotFoundError):
+            folder.remove(tmp)
         raise
 
 

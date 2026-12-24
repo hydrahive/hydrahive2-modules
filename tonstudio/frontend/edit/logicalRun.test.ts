@@ -98,6 +98,10 @@ describe("mitgelieferte Regeln", () => {
     ["grid", muster([n(55, 60), n(130, 60)]), [n(0, 60), n(120, 60)]],
     ["echo", muster([n(0, 60, 100), n(1800, 60)]), [n(0, 60, 100), n(1800, 60), n(240, 60, 60)]],
   ])("%s", (id, p, soll) => expect(los(id, p).pattern.notes).toEqual(soll))
+  it("eingespielte Akkorde bleiben beim Legato ein Akkord, wie in der Pianorolle", () => {
+    const p = muster([n(0, 60), n(4, 64), n(9, 67), n(19, 72), n(480, 62)]); expect(los("legato", p).pattern.notes.map((x) => x[1])).toEqual([480, 476, 471, 461, p.notes[4][1]])
+    expect(los("top", p).selected.map((x) => x[2])).toEqual([72, 62])
+  })
   it("nur die Oberstimme, Regler ausdünnen, vermenschlichen", () => {
     const akkord = muster([n(0, 60), n(0, 67), n(0, 64), n(480, 50)]); expect(los("top", akkord).selected.map((x) => x[2])).toEqual([67, 50]); expect(los("top", akkord).pattern).toBe(akkord)
     const cc = (t: number, nr: number, v: number): MidiEvent => [t, "cc", nr, v]

@@ -21,7 +21,7 @@ export function LogicalWindow({ roll }: { roll: Roll }) {
   const { t } = useTranslation("tonstudio")
   const open = useToolWindow((s) => s.open === "logical")
   return (
-    <ToolWindow label={t("logical")} hint={t("logical_hint")} icon={<WandSparkles size={13} aria-hidden />} named open={open} onOpen={(on) => openWindow(on ? "logical" : null)} title={<b className="text-[#e8eef8]">{t("logical")}</b>} width={940}>
+    <ToolWindow label={t("logical")} hint={t("logical_hint")} icon={<WandSparkles size={13} aria-hidden />} named open={open} onOpen={(on) => openWindow(on ? "logical" : null)} title={<b className="text-[#e8eef8]">{t("logical")}</b>} width={940} ownKeys>
       <Panel roll={roll} />
     </ToolWindow>
   )

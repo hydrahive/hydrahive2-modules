@@ -31,7 +31,7 @@ export function pianoKeys(e: KeyboardEvent, controller: PianoController): void {
     e.stopPropagation()         // Strg+Z oder Leertaste nicht mitten im Zug
     return
   }
-  if (!pressed || e.defaultPrevented || e.altKey || !controller.roll) return
+  if (!pressed || e.defaultPrevented || e.altKey || !controller.roll || (e.target instanceof Element && e.target.closest("[data-own-keys]"))) return
   if (isTaken(e.target)) {
     if (!e.ctrlKey && !e.metaKey && typesOn(e) && steps(e, controller)) e.preventDefault()
     return
