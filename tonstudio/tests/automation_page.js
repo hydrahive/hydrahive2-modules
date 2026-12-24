@@ -86,10 +86,12 @@ function voll(frozen, ton = 0, karte = [{ tick: 0, bpm: 120 }, { tick: 960, bpm:
 Object.assign(window.run, {
   /** Wiedergabe gegen Render, auch mitten im Song und mit eingefrorener Spur */
   async wege(von, eis) {
-    const ton = eis ? 0 : von, s = voll(eis, ton), store = lager(), a = await aufbau(s, undefined, store), clock = tempoClock(s.tempo_map), ab = clock.toSeconds(von), out = {}
+    const ton = eis ? 0 : von
+    // Beginnt der Render früher als die Wiedergabe, brächte er schon Hall mit.
+    const bau = (gefroren) => { const x = voll(gefroren, ton); return eis && von > 0 ? { ...x, tracks: [{ ...x.tracks[0], automation: VOLL.filter((c) => c.param !== "sends.reverb") }] } : x }, s = bau(eis), store = lager(), a = await aufbau(s, undefined, store), clock = tempoClock(s.tempo_map), ab = clock.toSeconds(von), out = {}
     if (eis) a.t.setFrozen([await freezeTrack(s, s.tracks[0], SR, loadBank, undefined, store)])
     await a.t.loaded(); await a.t.play(von); const at = a.t.timeline.start; await a.bis(at + 2.2); a.t.stop(); await wait(100)
-    const vor = eis ? ab : 0, r = await renderOffline(voll(false, ton), { from: ab - vor, to: ab + 2, sampleRate: SR }, loadBank, undefined, store), n = Math.round(vor * SR), wo = stellen(19, [clock.toSeconds(2000) - ab])
+    const vor = eis ? ab : 0, r = await renderOffline(bau(false), { from: ab - vor, to: ab + 2, sampleRate: SR }, loadBank, undefined, store), n = Math.round(vor * SR), wo = stellen(19, [clock.toSeconds(2000) - ab])
     for (const [name, d] of [["live", a.rec.cut(at, 2)], ["render", [r.getChannelData(0).subarray(n), r.getChannelData(1).subarray(n)]]]) out[name] = wo.flatMap((t) => d.map((x) => rund(db(rms(x, Math.round((t - 0.01) * SR), Math.round((t + 0.01) * SR))))))
     out.fehlt = a.rec.missing(); await a.ende(); return out
   },
