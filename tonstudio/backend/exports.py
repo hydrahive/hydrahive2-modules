@@ -69,7 +69,7 @@ class Order(Settings):
         """So groß wird die fertige Datei höchstens."""
         if self.format == "mp3":
             return int(self.bitrate * 125 * self.seconds) + _HEADER_BYTES
-        return self.total * self.bits // 24 + self.total // 100 + _HEADER_BYTES
+        return self.total * self.bits // 24 + self.total // 50 + _HEADER_BYTES          # Rauschen macht FLAC 1,6 % größer als WAV
 
 
 class Entry(Settings):

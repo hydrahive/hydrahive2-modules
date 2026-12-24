@@ -51,7 +51,7 @@ async def put_part(project_id: str, export_id: str, n: Annotated[int, Path(ge=0)
     except exports.ExportError as e:
         raise rejected(e) from e
     except ClientDisconnect as e:
-        raise coded(400, "part_too_small", message="Die Verbindung brach ab") from e
+        raise coded(400, "invalid_request", message="Die Verbindung brach ab") from e
     return {"received_bytes": got}
 
 

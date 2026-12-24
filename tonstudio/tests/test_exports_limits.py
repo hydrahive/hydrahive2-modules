@@ -121,10 +121,10 @@ def test_groesste_dateien_bleiben_unter_der_schaetzung(client, auth_headers, son
     import random
 
     from backend import exports
-    pcm = random.Random(1).randbytes(6 * 48000)
+    pcm = random.Random(1).randbytes(6 * 48000 * 20)
     for art, bits in (("wav", 24), ("flac", 24), ("flac", 16), ("mp3", 24)):
         e = ganz(client, auth_headers, song, pcm, format=art, bits=bits)
-        order = exports.Order(song_id=song, format=art, bits=bits, sample_rate=48000, frames=48000, created_by="x", started=0)
+        order = exports.Order(song_id=song, format=art, bits=bits, sample_rate=48000, frames=48000 * 20, created_by="x", started=0)
         assert e["bytes"] <= order.out_bytes, art
 
 
