@@ -1,6 +1,6 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
-import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, MusicModel, MusicRequest, ProduceJob, ProduceOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
+import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, MusicModel, MusicRequest, PackageOrder, ProduceJob, ProduceOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -75,6 +75,10 @@ export const tonstudioApi = {
   createExport: (pid: string, order: ExportOrder): Promise<{ export_id: string; part_bytes: number }> =>
     api.post<{ export_id: string; part_bytes: number }>(`${P(pid)}/exports`, order),
   finishExport: (pid: string, id: string): Promise<ExportFile> => api.post<ExportFile>(`${P(pid)}/exports/${id}/finish`, {}),
+  /** Export-Paket: anlegen, je Datei Stücke mit `putPackagePart`, dazu `putPackageScore`, dann `finishPackage`. Abbrechen: `deleteExport` */
+  createPackage: (pid: string, order: PackageOrder): Promise<{ export_id: string; part_bytes: number; paths: string[] }> =>
+    api.post<{ export_id: string; part_bytes: number; paths: string[] }>(`${P(pid)}/packages`, order),
+  finishPackage: (pid: string, id: string): Promise<ExportFile> => api.post<ExportFile>(`${P(pid)}/packages/${id}/finish`, {}),
   exports: (pid: string): Promise<ExportFile[]> => api.get<ExportFile[]>(`${P(pid)}/exports`),
   deleteExport: (pid: string, id: string): Promise<unknown> => api.delete<unknown>(`${P(pid)}/exports/${id}`),
 }
@@ -87,13 +91,18 @@ export function fetchAudio(pid: string, rel: string, init: RequestInit = {}): Pr
   return fetch(filePath(pid, rel), { ...init, headers: token ? { Authorization: `Bearer ${token}` } : {} })
 }
 
-/** Ein Stück Klang (PCM, 24 Bit, stereo, ohne Kopf). Der Zugang des Kerns kennt nur JSON und Formulare. */
-export function putExportPart(pid: string, id: string, n: number, data: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<Response> {
+const putRaw = (path: string, data: BodyInit, signal?: AbortSignal): Promise<Response> => {
   const token = useAuthStore.getState().token
-  return fetch(`/api${P(pid)}/exports/${id}/parts/${n}`, {
-    method: "PUT", body: data, signal, headers: { "Content-Type": "application/octet-stream", ...(token && { Authorization: `Bearer ${token}` }) },
-  })
+  return fetch(`/api${path}`, { method: "PUT", body: data, signal, headers: { "Content-Type": "application/octet-stream", ...(token && { Authorization: `Bearer ${token}` }) } })
 }
+/** Ein Stück Klang (PCM, 24 Bit, stereo, ohne Kopf). Der Zugang des Kerns kennt nur JSON und Formulare. */
+export const putExportPart = (pid: string, id: string, n: number, data: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<Response> =>
+  putRaw(`${P(pid)}/exports/${id}/parts/${n}`, data, signal)
+/** Dasselbe für die Datei `file` eines Pakets */
+export const putPackagePart = (pid: string, id: string, file: number, n: number, data: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<Response> =>
+  putRaw(`${P(pid)}/packages/${id}/files/${file}/parts/${n}`, data, signal)
+/** Der Song als MIDI-Datei für das Paket */
+export const putPackageScore = (pid: string, id: string, midi: ArrayBuffer, signal?: AbortSignal): Promise<Response> => putRaw(`${P(pid)}/packages/${id}/score`, midi, signal)
 
 /** Adresse zum Herunterladen, wie `audioUrl` mit Token */
 export function exportUrl(pid: string, id: string): string {

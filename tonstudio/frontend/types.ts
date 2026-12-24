@@ -365,8 +365,30 @@ export interface ExportOrder {
   frames: number
 }
 
+/** Datei eines Export-Pakets, der Mix genau einmal */
+export interface PackageFile {
+  kind: "mix" | "track" | "group"
+  name: string
+  track_ids: string[]
+}
+
+/** Export-Paket: Mix und Einzelspuren, alle gleich lang */
+export interface PackageOrder extends Omit<ExportOrder, "format" | "bitrate"> {
+  audio: "wav" | "flac"
+  song_version: number
+  bpm: number
+  key: string | null
+  /** Gemessene Lautheit des Mix in LUFS */
+  loudness: number | null
+  /** Sekunden ab Anfang der Dateien */
+  sections: { name: string; kind: Section["kind"]; t_start: number; t_end: number }[]
+  lyrics: string | null
+  files: PackageFile[]
+}
+
 /** Fertige Datei auf dem Server */
-export interface ExportFile extends Omit<ExportOrder, "frames"> {
+export interface ExportFile extends Omit<ExportOrder, "frames" | "format"> {
+  format: ExportFormat | "zip"
   export_id: string
   duration: number
   bytes: number

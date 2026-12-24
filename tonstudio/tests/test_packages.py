@@ -4,8 +4,10 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import re
 import struct
 import zipfile
+from pathlib import Path
 
 import pytest
 from test_exports import P, TEIL, code, kleine_stuecke, lied, probe, roh, teile, ton  # noqa: F401 - Fixture
@@ -251,6 +253,12 @@ def test_mehr_als_vier_gb_bleiben_lesbar():
         with z.open(_entry("gross.wav", 5 * 1000 ** 3, pack=False), "w") as f:
             f.write(b"kurz")
     assert zipfile.ZipFile(io.BytesIO(out.getvalue())).read("gross.wav") == b"kurz" and b"\x01\x00\x10\x00" in out.getvalue()
+
+
+def test_grenze_des_liedtexts_steht_im_browser_gleich():
+    from backend.export_orders import MAX_LYRICS
+    text = (Path(__file__).parents[1] / "frontend" / "studio" / "export" / "packageInfo.ts").read_text()
+    assert int(re.search(r"MAX_LYRICS = ([\d_]+)", text)[1]) == MAX_LYRICS
 
 
 def test_fremde_kommen_nicht_heran(client, auth_headers, song):
