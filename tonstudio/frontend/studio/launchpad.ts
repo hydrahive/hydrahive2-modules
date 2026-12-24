@@ -10,10 +10,12 @@ import { useStudio } from "./store"
 
 export { setOnlyPads, useLaunchpad } from "./live"
 
-/** Ein gestarteter Pad beginnt das Spielen, aus dem Stillstand mit der Wiedergabe. Ein Stopp allein beginnt nichts. */
-function launch(song: Song, wishes: Map<string, LiveSlot>): void {
+/**
+ * Ein gestarteter Pad beginnt das Spielen, aus dem Stillstand mit der Wiedergabe. Ein Stopp allein beginnt nichts, außer es
+ * wird aufgenommen (launchRecord.ts).
+ */
+export function launch(song: Song, wishes: Map<string, LiveSlot>, starts = [...wishes.values()].some(isPlace)): void {
   const { state, loading } = usePlayer.getState()
-  const starts = [...wishes.values()].some(isPlace)
   const still = state === "stopped" && !loading
   if (still && !starts) return
   if (still) {

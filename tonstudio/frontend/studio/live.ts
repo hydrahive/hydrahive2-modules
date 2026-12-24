@@ -44,8 +44,8 @@ let ticking = false
 
 export const trackOf = (song: Song | null, id: string): Track | undefined => song?.tracks.find((t) => t.id === id)
 const sounding = () => usePlayer.getState().state === "playing"
-const placeNow = (song: Song, on = sounding()): LivePlace => (on ? { song, tick: playedPosition(), loop: usePlayer.getState().loop } : { song, tick: position(), loop: null })
-const place = (song: Song, track: Track, on = sounding()): LivePlace => {
+export const placeNow = (song: Song, on = sounding()): LivePlace => (on ? { song, tick: playedPosition(), loop: usePlayer.getState().loop } : { song, tick: position(), loop: null })
+export const place = (song: Song, track: Track, on = sounding()): LivePlace => {
   const at = placeNow(song, on)
   return on && track.kind === "midi" ? { ...at, tick: heardTick(at, track.delay_ms) } : at
 }
@@ -78,7 +78,11 @@ export function tellCapture(on = sounding()): void {
 }
 
 let locked: string | null = null
-export const isLocked = (trackId: string): boolean => trackId === locked
+/** Platz, in den gerade aufgenommen wird: Sein Pattern gibt es noch nicht, und die Spur lässt sich nicht umschalten. */
+let promised: { trackId: string; slot: SlotName } | null = null
+export const promiseSlot = (next: typeof promised): void => { promised = next }
+export const planOf = (trackId: string): LivePlan | undefined => plans.get(trackId)
+export const isLocked = (trackId: string): boolean => trackId === locked || trackId === promised?.trackId
 /** Auf der Spur, die aufnimmt, spielt der Song: Live spielte statt ihrer Blöcke, und die Aufnahme wäre nicht zu hören. */
 export function lockLive(trackId: string | null): void {
   const before = locked
@@ -96,7 +100,7 @@ export function switchTo(trackId: string, slot: SlotName | null): void {
   const { song } = useStudio.getState()
   const track = trackOf(song, trackId)
   if (!song || track?.kind !== "midi" || track.frozen || (slot !== null && track.slots?.[slot] === undefined)) return
-  if (slot !== null && trackId === locked) return refuseLocked()
+  if (trackId === promised?.trackId || (slot !== null && trackId === locked)) return refuseLocked()
   tidy(song)
   if (window && slot === null) freed.add(trackId)
   if (!plans.has(trackId) && slot === null) return
@@ -174,7 +178,7 @@ function tidy(song: Song | null): void {
     const track = trackOf(song, id)
     if (!song || !track) { plans.delete(id); continue }
     const at = place(song, track)
-    if (!upcoming(plan, at.tick).some((s) => isPlace(s) && (track.kind !== "midi" || track.frozen || track.slots?.[s] === undefined))) continue
+    if (!upcoming(plan, at.tick).some((s) => isPlace(s) && !(promised?.trackId === id && promised.slot === s) && (track.kind !== "midi" || track.frozen || track.slots?.[s] === undefined))) continue
     if (window) plans.set(id, planAt(at, STOP))
     else plans.delete(id)
   }

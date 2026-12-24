@@ -80,9 +80,10 @@ let wish = 0
 /** Wem der offene Song gehört. Nach einem Benutzerwechsel im selben Fenster darf er nicht weiterleben. */
 let owner: string | null = null
 
-/** Beendet, was gerade noch neben dem Song entsteht (die Aufnahme), damit es vorher hineinkommt. */
-let settle: () => void = () => undefined
-export const attachSettle = (fn: () => void): void => { settle = fn }
+/** Beendet, was gerade noch neben dem Song entsteht (die Aufnahmen), damit es vorher hineinkommt. */
+const settles: (() => void)[] = []
+export const attachSettle = (fn: () => void): void => { settles.push(fn) }
+const settle = () => { for (const fn of settles) fn() }
 /** Sichert alles, bevor ein anderer Song an die Stelle des offenen tritt. */
 async function leave(): Promise<boolean> {
   for (;;) {
