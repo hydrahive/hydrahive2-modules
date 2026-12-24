@@ -105,9 +105,22 @@ export interface TrackGroup {
 export interface AudioTrack extends TrackBase {
   kind: "audio"
   clips: Clip[]
+  /** Platz → Loop. Ohne Plätze fehlt das Feld. */
+  slots?: Partial<Record<SlotName, AudioLoop>>
 }
 
-/** Pattern-Platz einer MIDI-Spur, alle stehen in `SLOTS` (edit/limits.ts). */
+/** Audio-Loop aus der Bibliothek auf einem Platz einer Audiospur */
+export interface AudioLoop {
+  source_rel: string
+  /** Ausschnitt der Datei in Sekunden, `null`: bis zum Schluss */
+  start_s: number
+  end_s: number | null
+  /** Ganze Takte, die ein Durchlauf füllt, 1 bis 256 */
+  bars: number
+  gain_db: number
+}
+
+/** Platz einer Spur: ein Pattern oder ein Audio-Loop, alle stehen in `SLOTS` (edit/limits.ts). */
 export type SlotName = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H"
 
 /** Eigenes Sample aus der Bibliothek statt des Klangs einer Tonhöhe */

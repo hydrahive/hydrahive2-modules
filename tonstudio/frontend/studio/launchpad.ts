@@ -3,7 +3,7 @@ import { barAt } from "../core/bars"
 import type { SlotName, Song } from "../types"
 import { refuseFrozen } from "./blockActions"
 import { songEnd } from "./facts"
-import { beginPads, hush, isLocked, quietOnes, refuseLocked, switchTracks, trackOf } from "./live"
+import { beginPads, hasPlace, hush, isLocked, quietOnes, refuseLocked, switchTracks, trackOf } from "./live"
 import { isPlace, STOP, type LiveSlot } from "./livePlan"
 import { play, position, seek, usePlayer } from "./player"
 import { useStudio } from "./store"
@@ -38,8 +38,8 @@ export function launch(song: Song, wishes: Map<string, LiveSlot>, starts = [...w
 export function startPad(trackId: string, slot: SlotName): void {
   const { song } = useStudio.getState()
   const track = trackOf(song, trackId)
-  if (!song || track?.kind !== "midi" || track.slots?.[slot] === undefined) return
-  if (track.frozen) return refuseFrozen(trackId)
+  if (!song || track?.slots?.[slot] === undefined) return
+  if (track.kind === "midi" && track.frozen) return refuseFrozen(trackId)
   if (isLocked(trackId)) return refuseLocked()
   launch(song, new Map([[trackId, slot]]))
 }
@@ -58,10 +58,10 @@ export function stopAllPads(): void {
   if (song) launch(song, new Map(song.tracks.filter((t) => !isLocked(t.id)).map((t) => [t.id, STOP])))
 }
 
-/** Startet eine Zeile auf allen MIDI-Spuren im selben Takt. Leere Plätze und eingefrorene Spuren schweigen dann. */
+/** Startet eine Zeile im selben Takt auf allen MIDI-Spuren und Audiospuren mit Plätzen. Leere Plätze und eingefrorene Spuren schweigen dann. */
 export function startScene(slot: SlotName): void {
   const { song } = useStudio.getState()
   if (!song) return
   launch(song, new Map(song.tracks.flatMap((t): [string, LiveSlot][] =>
-    (t.kind !== "midi" || isLocked(t.id) ? [] : [[t.id, !t.frozen && t.slots?.[slot] !== undefined ? slot : STOP]]))))
+    ((t.kind === "audio" && !t.slots) || isLocked(t.id) ? [] : [[t.id, hasPlace(t, slot) ? slot : STOP]]))))
 }

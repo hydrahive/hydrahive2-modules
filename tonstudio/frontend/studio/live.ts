@@ -31,7 +31,7 @@ let plans = new Map<string, LivePlan>()
 /** Zuletzt gespielte Stelle je Spur. Geht es rückwärts, ist der Loop gesprungen. */
 const last = new Map<string, number>()
 const cache: LiveCache = new Map()
-/** Audiospuren und eingefrorene, die gerade schweigen */
+/** Audiospuren ohne Plätze und eingefrorene, die gerade schweigen */
 let muted = new Set<string>()
 /** Ausgeschriebener Teil, solange das Launchpad spielt */
 let window: Loop | null = null
@@ -43,6 +43,8 @@ let ticker: Ticker | null = null
 let ticking = false
 
 export const trackOf = (song: Song | null, id: string): Track | undefined => song?.tracks.find((t) => t.id === id)
+/** Auf diesem Platz liegt etwas, das spielen kann. */
+export const hasPlace = (track: Track, slot: SlotName): boolean => track.slots?.[slot] !== undefined && !(track.kind === "midi" && track.frozen)
 const sounding = () => usePlayer.getState().state === "playing"
 export const placeNow = (song: Song, on = sounding()): LivePlace => (on ? { song, tick: playedPosition(), loop: usePlayer.getState().loop } : { song, tick: position(), loop: null })
 export const place = (song: Song, track: Track, on = sounding()): LivePlace => {
@@ -178,7 +180,7 @@ function tidy(song: Song | null): void {
     const track = trackOf(song, id)
     if (!song || !track) { plans.delete(id); continue }
     const at = place(song, track)
-    if (!upcoming(plan, at.tick).some((s) => isPlace(s) && !(promised?.trackId === id && promised.slot === s) && (track.kind !== "midi" || track.frozen || track.slots?.[s] === undefined))) continue
+    if (!upcoming(plan, at.tick).some((s) => isPlace(s) && !(promised?.trackId === id && promised.slot === s) && !hasPlace(track, s))) continue
     if (window) plans.set(id, planAt(at, STOP))
     else plans.delete(id)
   }
@@ -186,7 +188,7 @@ function tidy(song: Song | null): void {
 
 const mutedNow = (song: Song) => new Set([...plans].flatMap(([id, plan]) => {
   const track = trackOf(song, id)
-  return track && (track.kind === "audio" || track.frozen) && nowOf(plan, place(song, track).tick) === STOP ? [id] : []
+  return track && (track.kind === "audio" ? !track.slots : track.frozen) && nowOf(plan, place(song, track).tick) === STOP ? [id] : []
 }))
 
 /** Schreibt weiter, bevor der ausgeschriebene Teil zu Ende geht. */

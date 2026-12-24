@@ -13,8 +13,9 @@ from typing import Annotated, Any, Literal
 from pydantic import (
     BaseModel, ConfigDict, Discriminator, Field, SerializerFunctionWrapHandler, Tag, model_serializer, model_validator)
 
+from .song_model_loop import MAX_SLOTS, AudioLoop
 from .song_model_midi import (
-    PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, TempoPoint, Tick, TrackBase,
+    PPQ, Chord, FastDict, FastList, Id, MidiTrack, Pattern, SignaturePoint, SlotName, TempoPoint, Tick, TrackBase,
     TrackGroup)
 from .song_model_pad import MAX_PADS
 
@@ -63,6 +64,8 @@ class Track(TrackBase):
     """Audiospur."""
     kind: Literal["audio"] = "audio"
     clips: FastList[Clip] = Field(default_factory=list)
+    # Platz → Loop. Ohne Plätze fehlt das Feld (``TrackBase._only_if_set``)
+    slots: FastDict[SlotName, AudioLoop] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod
@@ -130,6 +133,7 @@ def check_limits(data: dict) -> None:
         ("Patterns", len(patterns), MAX_PATTERNS),
         ("Clips", sum(_items(t, "clips") for t in tracks), MAX_CLIPS),
         ("Pads", sum(_items(t, "pads") for t in tracks), MAX_TRACKS * MAX_PADS),
+        ("Plätze", sum(_items(t, "slots") for t in tracks), MAX_TRACKS * MAX_SLOTS),
         ("Akkorde", _items(data, "chords"), MAX_POINTS),
         ("Tempowechsel", _items(data, "tempo_map"), MAX_POINTS),
         ("Taktwechsel", _items(data, "signature_map"), MAX_POINTS),
@@ -223,7 +227,7 @@ class SongIn(BaseModel):
             for part in getattr(t, "parts", ()):
                 if part.pattern_id not in self.patterns:
                     raise ValueError(f"Block {part.id} zeigt auf das Pattern {part.pattern_id}, das im Song fehlt")
-            for slot, pattern_id in getattr(t, "slots", {}).items():
+            for slot, pattern_id in (t.slots.items() if isinstance(t, MidiTrack) else ()):
                 if pattern_id not in self.patterns:
                     raise ValueError(f"Platz {slot} der Spur {t.id} zeigt auf das Pattern {pattern_id}, das im Song fehlt")
         _check_depth([dict(self.lyrics), dict(self.score), *([t.inserts, t.automation] for t in self.tracks)])

@@ -61,6 +61,11 @@ const pad = (v: unknown) => bag(v) && source(v.source_rel) && num(v.start_s, 0, 
   && num(v.tune, -24, 24) && num(v.gain_db, -60, 24) && num(v.pan, -1, 1) && int(v.choke, 0, 8)
 const pads = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => ROW_NAME.test(name) && pad(x)))
 
+/** Audio-Loops auf den Plätzen einer Audiospur */
+const loop = (v: unknown) => bag(v) && source(v.source_rel) && num(v.start_s, 0, MAX_SAMPLE_TIME) && int(v.bars, 1, 256) && num(v.gain_db, -60, 24)
+  && (v.end_s === null || (num(v.end_s, 0, MAX_SAMPLE_TIME) && (v.end_s as number) > (v.start_s as number)))
+const loops = (v: unknown) => v === undefined || (bag(v) && Object.entries(v).every(([name, x]) => (SLOTS as readonly string[]).includes(name) && loop(x)))
+
 const instrument = (v: unknown) => bag(v) && text(v.soundfont) && int(v.bank, 0, 16383) && midi(v.program)
   && flag(v.drums) && text(v.drum_map)
 
@@ -68,7 +73,7 @@ function track(t: Bag, patterns: Bag): boolean {
   if (!text(t.id) || !text(t.name) || !text(t.role) || !textOrNull(t.color) || !num(t.gain_db, -60, 24) || !num(t.pan, -1, 1)
     || !flag(t.mute) || !flag(t.solo) || !list(t.inserts, bag) || !bag(t.sends) || !list(t.automation, bag)
     || (t.group !== undefined && !text(t.group))) return false
-  if (t.kind === "audio") return bags(t.clips, clip)
+  if (t.kind === "audio") return bags(t.clips, clip) && loops(t.slots)
   return t.kind === "midi" && instrument(t.instrument) && int(t.transpose, -127, 127) && int(t.velocity_offset, -127, 127)
     && num(t.delay_ms, -1000, 1000) && (t.frozen === undefined || t.frozen === true) && bags(t.parts, (p) => part(p, patterns))
     && slots(t.slots, patterns) && pads(t.pads)

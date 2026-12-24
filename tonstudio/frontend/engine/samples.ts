@@ -14,7 +14,8 @@ type Entry = { job: Promise<void>; buffer?: AudioBuffer; error?: unknown }
 
 const padsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "midi" ? Object.values(t.pads ?? {}) : []))
 const clipsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "audio" ? t.clips : []))
-const sources = (song: Song): string[] => [...new Set([...padsOf(song), ...clipsOf(song)].flatMap((x) => (x ? [x.source_rel] : [])))]
+const loopsOf = (song: Song) => song.tracks.flatMap((t) => (t.kind === "audio" ? Object.values(t.slots ?? {}) : []))
+const sources = (song: Song): string[] => [...new Set([...padsOf(song), ...clipsOf(song), ...loopsOf(song)].flatMap((x) => (x ? [x.source_rel] : [])))]
 
 /** Der Song nur mit den Pads, deren Sample es gibt. Für die übrigen klingt die Klangbank. Fehlt nichts, bleibt er derselbe. */
 export function keepPads(song: Song, has: (source: string) => boolean): Song {

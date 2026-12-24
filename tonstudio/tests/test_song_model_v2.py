@@ -285,8 +285,10 @@ def test_platz_ohne_pattern_wird_abgelehnt():
         _song_in(_mit_plaetzen({"A": "p", "B": "x"}))
 
 
-def test_audiospur_kennt_keine_plaetze():
-    assert "slots" not in _song_in({"tracks": [{"id": "a", "kind": "audio", "slots": {"A": "p"}}]})["tracks"][0]
+def test_audiospur_kennt_keine_patterns_auf_plaetzen():
+    """Auf ihren Plätzen liegen Loops, siehe test_loops.py."""
+    with pytest.raises(ValidationError, match="slots"):
+        _song_in({"tracks": [{"id": "a", "kind": "audio", "slots": {"A": "p"}}]})
 
 
 def _gruppiert(*gruppen: str | None, groups=("g1", "g2")) -> dict:

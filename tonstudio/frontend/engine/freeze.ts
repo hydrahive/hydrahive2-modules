@@ -24,8 +24,13 @@ export interface FrozenPiece {
   buffer: AudioBuffer
   /** Ausschnitt und Lautstärke eines Audio-Clips, sonst gilt der ganze Klang */
   offset?: number
+  /** Dauer in der Wiedergabe, auch wenn `rate` nicht 1 ist */
   length?: number
   gain?: number
+  /** Abspielgeschwindigkeit eines Loops, sonst 1 */
+  rate?: number
+  /** Setzt mitten im Ton ein und blendet deshalb kurz ein */
+  soft?: boolean
 }
 export const pieceSeconds = (p: FrozenPiece): number => p.length ?? p.buffer.duration
 

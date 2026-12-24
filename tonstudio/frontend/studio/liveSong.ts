@@ -7,6 +7,7 @@ import { DEFAULTS } from "../edit/seamState"
 import type { Loop } from "../engine/timeline"
 import type { MidiEvent, MidiTrack, Note, Part, Pattern, Song } from "../types"
 import { songEnd } from "./facts"
+import { liveAudio } from "./liveAudio"
 import { afterJump, isPlace, type LivePlan, type LiveSegment } from "./livePlan"
 
 /** So viele Takte spielt ein Platz ohne Loop mindestens, auch auf einer Spur ohne Blöcke */
@@ -21,9 +22,11 @@ const retick = (tick: number, event: MidiEvent): MidiEvent => [tick, ...event.sl
 export interface LiveView {
   /** Nur diesen Ausschnitt ausschreiben, siehe `windowAt`. `null`: alles bis zum Songende oder `LIVE_BARS` */
   window: Loop | null
-  /** Audiospuren und eingefrorene, die gerade schweigen: Dort lassen sich keine Noten weglassen. */
+  /** Audiospuren ohne Plätze und eingefrorene, die gerade schweigen: Dort lassen sich keine Noten weglassen. */
   muted: ReadonlySet<string>
 }
+/** Loops spielt nur das Launchpad, und dann gibt es einen Ausschnitt. */
+const NO_LOOPS: Loop = { from: 0, to: 0 }
 const WHOLE: LiveView = { window: null, muted: new Set() }
 
 export function liveSong(song: Song, plans: ReadonlyMap<string, LivePlan>, loop: Loop | null, cache: LiveCache = new Map(), { window, muted }: LiveView = WHOLE): Song {
@@ -33,6 +36,7 @@ export function liveSong(song: Song, plans: ReadonlyMap<string, LivePlan>, loop:
   const tracks = song.tracks.map((track) => {
     const plan = plans.get(track.id)
     if (!plan) return track
+    if (track.kind === "audio" && track.slots) return liveAudio(track, plan, loop, window ?? NO_LOOPS)
     if (track.kind !== "midi" || track.frozen) return muted.has(track.id) && !track.mute ? { ...track, mute: true } : track
     const end = window?.to ?? Math.max(songEnd(song), loop?.to ?? 0, barsAfter(song, plan.segments[plan.segments.length - 1].from))
     const used = [...track.parts.map((p) => p.pattern_id), ...Object.values(track.slots ?? {})].map((id) => song.patterns[id])

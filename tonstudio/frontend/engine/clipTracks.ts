@@ -1,10 +1,12 @@
 // Audiospuren: eigener Kanalzug je Spur vor der Summe des Motors, der sie nicht kennt. Die Clips spielt derselbe Spieler
-// wie eingefrorene Spuren. Ein Clip, dessen Datei noch lädt oder fehlt, bleibt still.
-import type { AudioTrack, Song } from "../types"
+// wie eingefrorene Spuren. Ein Clip oder Loop, dessen Datei noch lädt oder fehlt, bleibt still.
+import { tempoClock } from "../core/time"
+import type { Song } from "../types"
 import type { FrozenSound } from "./freeze"
-import { audibleIds, dbToGain, Strip } from "./strip"
+import { clipPieces, lanePieces, type LiveAudioTrack } from "./loopPieces"
+import { audibleIds, Strip } from "./strip"
 
-const audioTracks = (song: Song) => song.tracks.filter((t): t is AudioTrack => t.kind === "audio")
+const audioTracks = (song: Song) => song.tracks.filter((t): t is LiveAudioTrack => t.kind === "audio")
 
 export class ClipTracks {
   private readonly strips = new Map<string, Strip>()
@@ -33,14 +35,12 @@ export class ClipTracks {
       const strip = this.strips.get(t.id)
       if (strip) strip.set(settings)
       else this.strips.set(t.id, new Strip(this.ctx, this.output(), settings))
-      const inputs = [t.clips, ...t.clips.map((c) => buffer(c.source_rel))]
+      const { lane } = t
+      const loops = lane?.spans.flatMap((s) => (s.loop ? [s.loop] : [])) ?? []
+      const inputs = [t.clips, lane, ...(lane ? [song.tempo_map, song.signature_map] : []), ...[...t.clips, ...loops].map((c) => buffer(c.source_rel))]
       const old = this.made.get(t.id)
       if (old && old.inputs.length === inputs.length && old.inputs.every((v, i) => v === inputs[i])) return old
-      const pieces = t.clips.flatMap((c) => {
-        const sound = buffer(c.source_rel)
-        const length = Math.min(c.src_end, sound?.duration ?? 0) - c.src_start
-        return sound && length > 0 ? [{ at: c.t_start, buffer: sound, offset: c.src_start, length, gain: dbToGain(c.gain_db) }] : []
-      })
+      const pieces = lane ? lanePieces(lane, song, tempoClock(song.tempo_map), t.clips, buffer) : clipPieces(t.clips, buffer)
       const next: FrozenSound = { trackId: t.id, inputs, delay: 0, pieces, bytes: 0 }
       this.made.set(t.id, next)
       return next

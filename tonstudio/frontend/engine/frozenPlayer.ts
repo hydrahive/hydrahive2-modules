@@ -18,6 +18,19 @@ interface Voice {
   start: number
   /** Uhrzeit, zu der sie ausgeblendet wird, sonst klingt sie bis zum Ende des Stücks */
   stop: number
+  /** Uhrzeit, zu der das Ausblenden dafür beginnt */
+  fade: number
+  /** Gehört zu keinem Klang mehr und endet nur noch. */
+  released: boolean
+}
+
+/** Uhrzeit, zu der ein Stück in diesem Abschnitt von vorn beginnt */
+const beginOf = (piece: FrozenPiece, span: Span): number => span.at + (piece.at - span.second)
+/** Dasselbe Material an derselben Songstelle, vielleicht anders zugeschnitten. Ganze Klänge eingefrorener Spuren nie. */
+function continues(a: FrozenPiece, b: FrozenPiece): boolean {
+  if (a.length === undefined || b.length === undefined || a.buffer !== b.buffer || (a.gain ?? 1) !== (b.gain ?? 1)) return false
+  const [rate, other] = [a.rate ?? 1, b.rate ?? 1]
+  return Math.abs(rate - other) < 1e-9 && Math.abs((a.offset ?? 0) - a.at * rate - (b.offset ?? 0) + b.at * other) < 1e-6
 }
 
 export class FrozenPlayer {
@@ -36,7 +49,10 @@ export class FrozenPlayer {
     return this.sounds.has(trackId)
   }
 
-  /** Neue Klänge setzen zur Uhrzeit `at` ein, weggefallene enden dort. `false`: Es bleibt alles, wie es ist. */
+  /**
+   * Neue Klänge setzen zur Uhrzeit `at` ein, weggefallene enden dort. Was im neuen Klang genauso weitergeht, spielt ohne
+   * neuen Einsatz durch, auch wenn es jetzt früher oder später endet. `false`: Es bleibt alles, wie es ist.
+   */
   set(sounds: readonly FrozenSound[], at: number): boolean {
     const next = new Map(sounds.map((sound) => {
       const old = this.sounds.get(sound.trackId)
@@ -44,14 +60,25 @@ export class FrozenPlayer {
     }))
     const same = next.size === this.sounds.size && [...next].every(([id, entry]) => this.sounds.get(id) === entry)
     this.sounds = next
-    for (const v of this.voices) if (next.get(v.sound.trackId)?.sound !== v.sound) this.end(v, at)
+    for (const v of this.voices) {
+      const sound = next.get(v.sound.trackId)?.sound
+      if (sound === v.sound || v.released) continue
+      const piece = v.stop > at && sound?.delay === v.sound.delay
+        ? sound.pieces.find((p) => continues(v.piece, p) && beginOf(p, v.span) <= Math.max(at, v.start) + 1e-6) : undefined
+      if (sound && piece) Object.assign(v, { sound, piece })
+      else this.release(v, at)
+    }
     return !same
   }
 
   /** Startet alles, was vor der Uhrzeit `limit` beginnt. */
   plan(line: Timeline, limit: number): void {
     const now = this.ctx.currentTime
-    for (const v of this.voices) this.end(v, line.has(v.span) ? this.until(line, v.span, v.sound.delay) : now)
+    for (const v of this.voices) {
+      if (v.released) continue
+      if (!line.has(v.span)) this.release(v, now)
+      else this.limit(v, this.stopOf(line, v.piece, v.span, v.sound.delay))
+    }
     for (const { sound, since } of this.sounds.values()) {
       const target = this.engine.input(sound.trackId)
       if (!target) continue
@@ -61,11 +88,10 @@ export class FrozenPlayer {
         const from = Math.max(line.start, since, span.at + (span.jump ? delay : 0))
         const until = this.until(line, span, delay)
         for (const piece of sound.pieces) {
-          const at = span.at + (piece.at - span.second)
+          const at = beginOf(piece, span)
           const start = Math.max(from, at)
           if (start >= Math.min(limit, until) || until <= now || at + pieceSeconds(piece) <= Math.max(start, now)) continue
-          // Ein Clip endet oft vor seiner Datei. Zählte hier nur `until`, begänne er bei jedem Planen noch einmal.
-          const stop = piece.length === undefined ? until : Math.min(until, at + piece.length)
+          const stop = this.stopOf(line, piece, span, delay)
           if (![...this.voices].some((v) => v.span === span && v.piece === piece && v.stop >= stop)) this.start(sound, piece, span, target, at, start, stop)
         }
         if (span.until >= limit - Math.min(0, delay)) break
@@ -85,27 +111,48 @@ export class FrozenPlayer {
     return span.until === Infinity ? Infinity : span.until + (line.spanAt(span.until).jump ? delay : 0)
   }
 
+  /** Ein Clip endet oft vor seiner Datei. Zählte nur der Abschnitt, begänne er bei jedem Planen noch einmal. */
+  private stopOf(line: Timeline, piece: FrozenPiece, span: Span, delay: number): number {
+    const until = this.until(line, span, delay)
+    return piece.length === undefined ? until : Math.min(until, beginOf(piece, span) + piece.length)
+  }
+
   /** `at`: Uhrzeit, zu der das Stück von vorn begänne */
   private start(sound: FrozenSound, piece: FrozenPiece, span: Span, target: AudioNode, at: number, wanted: number, until: number): void {
     // Verspätet (die Seite stand still): an der richtigen Stelle einsteigen statt das Ganze zu verschieben
     const start = Math.max(wanted, this.ctx.currentTime)
     const inside = start - at
     const full = piece.gain ?? 1
-    const source = new AudioBufferSourceNode(this.ctx, { buffer: piece.buffer })
-    const envelope = new GainNode(this.ctx, { gain: inside > 0 ? 0 : full })
-    if (inside > 0) {
+    const rate = piece.rate ?? 1
+    const soft = inside > 0 || piece.soft === true
+    const source = new AudioBufferSourceNode(this.ctx, { buffer: piece.buffer, playbackRate: rate })
+    const envelope = new GainNode(this.ctx, { gain: soft ? 0 : full })
+    if (soft) {
       envelope.gain.setValueAtTime(0, start)
       envelope.gain.linearRampToValueAtTime(full, start + FADE_S)
     }
     source.connect(envelope).connect(target)
-    source.start(start, Math.max(0, inside) + (piece.offset ?? 0))
-    const voice: Voice = { sound, piece, span, source, envelope, start, stop: Infinity }
+    source.start(start, Math.max(0, inside) * rate + (piece.offset ?? 0))
+    const voice: Voice = { sound, piece, span, source, envelope, start, stop: Infinity, fade: Infinity, released: false }
     this.voices.add(voice)
     source.onended = () => {
       envelope.disconnect()
       this.voices.delete(voice)
     }
     this.end(voice, until)
+  }
+
+  private release(v: Voice, at: number): void {
+    v.released = true
+    this.end(v, at)
+  }
+
+  /** Neues Ende einer Stimme, die weiterspielt. Ein späteres gilt nur, solange sie noch nicht ausblendet. */
+  private limit(v: Voice, stop: number): void {
+    if (stop <= v.stop || v.piece.length === undefined || v.fade <= this.ctx.currentTime) return this.end(v, stop)
+    v.envelope.gain.cancelScheduledValues(Math.max(v.fade, v.start + FADE_S + 1e-4))
+    v.stop = Infinity
+    this.end(v, stop)
   }
 
   /** Blendet zur Uhrzeit `at` aus. Ein früheres Ende bleibt. */
@@ -123,8 +170,9 @@ export class FrozenPlayer {
     }
     // Liegt schon ein späteres Ausblenden an, fällt es weg. Das Einblenden am Anfang bleibt.
     gain.cancelScheduledValues(Math.max(time, v.start + FADE_S + 1e-4))
-    gain.setValueAtTime(v.piece.gain ?? 1, Math.max(time, v.start + FADE_S))
-    gain.linearRampToValueAtTime(0, Math.max(time, v.start + FADE_S) + FADE_S)
-    v.source.stop(Math.max(time, v.start + FADE_S) + FADE_S)
+    v.fade = Math.max(time, v.start + FADE_S)
+    gain.setValueAtTime(v.piece.gain ?? 1, v.fade)
+    gain.linearRampToValueAtTime(0, v.fade + FADE_S)
+    v.source.stop(v.fade + FADE_S)
   }
 }

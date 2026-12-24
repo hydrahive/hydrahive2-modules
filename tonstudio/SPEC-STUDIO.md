@@ -97,6 +97,11 @@ Neu gegenüber v1. Alle übrigen Felder bleiben, wie sie sind.
 - **Pattern-Plätze:** `slots` an einer MIDI-Spur nennt zu den Buchstaben `A` bis `H` je ein Pattern aus `patterns`. Ein Platz
   hält sein Pattern im Song, auch wenn kein Block es benutzt. Verkettet wird mit gewöhnlichen Blöcken, eine zweite
   Ablauf-Ebene gibt es nicht. Ohne Plätze fehlt das Feld.
+- **Audio-Loops:** `slots` an einer Audiospur nennt zu den Buchstaben `A` bis `H` je einen Loop aus der Bibliothek:
+  `{ "source_rel": "tonstudio/clips/….wav", "start_s": 0, "end_s": null, "bars": 4, "gain_db": 0 }`. `bars` (1 bis 256) sind die
+  ganzen Takte, die ein Durchlauf füllt. Passt die Länge des Ausschnitts nicht dazu, spielt er schneller oder langsamer, die
+  Tonhöhe wandert mit. Weicht sie um mehr als ein Viertel ab, bleibt das Tempo der Datei: Zu lange Loops enden mit den Takten, zu
+  kurze lassen den Rest still. Die Quelle wird geprüft wie bei `pads`. Ohne Plätze fehlt das Feld.
 - **Eigene Samples:** `pads` an einer MIDI-Spur nennt zu einer Tonhöhe (`"0"` bis `"127"`, die der Note im Pattern, ohne
   `transpose`) ein Sample aus der Bibliothek: `{ "source_rel": "tonstudio/clips/….wav", "start_s": 0, "end_s": null, "tune": 0,
   "gain_db": 0, "pan": 0, "choke": 0 }`. `end_s` liegt nach `start_s`, `null` heißt bis zum Schluss. `tune` sind −24 bis 24 Halbtöne,
