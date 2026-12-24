@@ -200,6 +200,7 @@ describe("Audio-Loops auf Pads (T13)", () => {
     }
   })
   it.each([[2 * BAR, 4], [1.5 * BAR, 3]])("Loop im Song bis Tick %s: Das Pad beginnt nach jedem Sprung von vorn, Umschalten bleibt sauber", async (to, lang) => {
+    // Umgeschaltet wird kurz vor dem Sprung vorbereitet: Dabei darf das Laufende nicht aussetzen.
     await oeffne(mit({ A: loop("a", 1), B: loop("b", 2) })); setLoop({ from: 0, to }); await los(() => startPad("au", "A")); lauf(lang * 5 - 0.8)
     startPad("au", "B"); lauf(lang * 3)
     pruefe(0, lang * 5, (s) => ["a", (s % lang) % 2]); pruefe(lang * 5, lang * 8 - 1, (s) => ["b", s % lang])
@@ -236,7 +237,7 @@ describe("Audio-Loops auf Pads (T13)", () => {
           lauf(0.025); const jetzt = useLive.getState().tracks.au?.now, imTakt = playedPosition() % BAR
           // Direkt am Taktstrich kommt die Anzeige einen Schritt später.
           if (imTakt < 60 || imTakt > BAR - 60) continue
-          expect(klingt(h.ctx.currentTime - start).map(([file]) => file.toUpperCase()), `Auftritt ${nr}, Druck ${i}, Tick ${playedPosition()}, Loop ${usePlayer.getState().loop?.to}, ${JSON.stringify(h.voices.slice(-4))} jetzt ${h.ctx.currentTime}`).toEqual(jetzt === "stop" ? [] : [jetzt])
+          expect(klingt(h.ctx.currentTime - start).map(([file]) => file.toUpperCase()), `Auftritt ${nr}, Druck ${i}, Tick ${playedPosition()}`).toEqual(jetzt === "stop" ? [] : [jetzt])
         }
       }
       stop()

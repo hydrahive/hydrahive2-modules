@@ -64,7 +64,7 @@ export class FrozenPlayer {
       const sound = next.get(v.sound.trackId)?.sound
       if (sound === v.sound || v.released) continue
       const piece = v.stop > at && sound?.delay === v.sound.delay
-        ? sound.pieces.find((p) => continues(v.piece, p) && beginOf(p, v.span) <= Math.max(at, v.start) + 1e-6) : undefined
+        ? sound.pieces.find((p) => continues(v.piece, p) && beginOf(p, v.span) <= Math.max(at, v.start) + 1e-6 && beginOf(p, v.span) + p.length! > at) : undefined
       if (sound && piece) Object.assign(v, { sound, piece })
       else this.release(v, at)
     }
