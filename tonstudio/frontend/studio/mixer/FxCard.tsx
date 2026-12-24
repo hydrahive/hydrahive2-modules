@@ -5,6 +5,7 @@ import { applyPreset, channelOf, resetEffect, setEffect, switchEffect, type Chan
 import { PICK } from "../piano/ToolWindow"
 import { useStudio } from "../store"
 import type { FieldName, FieldRange } from "./fxFields"
+import { FxCurve } from "./FxCurve"
 import { effectPreset } from "./fxPresets"
 import { DialRow, Line, PresetPick, ResetButton } from "./fxParts"
 
@@ -51,14 +52,20 @@ export const FxCard = memo(function FxCard({ channel, name }: { channel: Channel
         <ResetButton name={title} disabled={!own} onClick={() => change("fx_reset", (s) => resetEffect(s, channel, name))} />
       </div>
       <div className={value.on ? "" : "opacity-60"}>
-        {name === "filter" && (
-          <Line label={t("fx_filter_type")}>
-            <select aria-label={`${title}: ${t("fx_filter_type")}`} value={(value as AllEffects["filter"]).type} onChange={(e) => turn("type", { type: e.target.value })} className={`${PICK} col-span-2`}>
-              {FILTER_TYPES.map((type) => <option key={type} value={type}>{t(`fx_filter_${type}`)}</option>)}
-            </select>
-          </Line>
-        )}
-        {name === "eq" ? (
+        {name === "eq" && <div className="mb-1.5"><FxCurve name="eq" value={value as AllEffects["eq"]} /></div>}
+        {name === "filter" ? (
+          <div className="grid items-center gap-x-4 gap-y-1.5 min-[600px]:grid-cols-2">
+            <div>
+              <Line label={t("fx_filter_type")}>
+                <select aria-label={`${title}: ${t("fx_filter_type")}`} value={(value as AllEffects["filter"]).type} onChange={(e) => turn("type", { type: e.target.value })} className={`${PICK} col-span-2`}>
+                  {FILTER_TYPES.map((type) => <option key={type} value={type}>{t(`fx_filter_${type}`)}</option>)}
+                </select>
+              </Line>
+              {dials(name, { ...value }, title, (patch) => patch)}
+            </div>
+            <FxCurve name="filter" value={value as AllEffects["filter"]} />
+          </div>
+        ) : name === "eq" ? (
           <div className="grid gap-x-4 gap-y-1.5 min-[600px]:grid-cols-2">
             {BANDS.map((band) => (
               <div key={band} role="group" aria-label={t(`fx_band_${band}`)}>
