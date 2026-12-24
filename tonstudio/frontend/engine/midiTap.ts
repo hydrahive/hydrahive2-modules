@@ -33,6 +33,7 @@ export function tapped(engine: StudioEngine, tap: MidiTap): StudioEngine {
     bus: (group) => engine.bus(group),
     send: (name) => engine.send(name),
     duck: (channel) => engine.duck(channel),
+    strip: (owner) => engine.strip(owner),
     tempo: (quarter, at) => engine.tempo(quarter, at),
     reduction: () => engine.reduction(),
     busLevel: (group) => engine.busLevel(group),

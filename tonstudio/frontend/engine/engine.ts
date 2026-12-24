@@ -2,6 +2,7 @@
 import type { FlatEvent, TrackEvents } from "../core/flatten"
 import type { MidiEvent } from "../types"
 import type { SendName } from "../edit/effectModel"
+import type { AutomationOwner } from "../edit/automation"
 import type { Channel } from "../edit/effects"
 import { Buses, NEUTRAL, type MixSettings } from "./buses"
 import { assignChannels, type ChannelSlot } from "./channelMap"
@@ -80,7 +81,7 @@ class Engine implements StudioEngine {
       if (!settings) { this.remove(id); continue }
       voice.strip.set(settings)
       voice.strip.route(this.buses.input(settings.group))
-      voice.strip.send(settings.sends, this.buses.send, false, this.buses.factor(settings.group))
+      voice.strip.send(settings.sends, this.buses.send, false, this.buses.gainDb(settings.group))
     }
     const run = this.queue.then(() => this.apply(tracks))
     this.queue = run.catch(() => undefined)
@@ -129,7 +130,7 @@ class Engine implements StudioEngine {
       let voice = this.voices.get(t.id)
       if (!voice) {
         voice = { slot, synth, strip: new Strip(this.ctx, this.buses.input(settings.group), settings) }
-        voice.strip.send(settings.sends, this.buses.send, true, this.buses.factor(settings.group))
+        voice.strip.send(settings.sends, this.buses.send, true, this.buses.gainDb(settings.group))
         synth.connect(slot.channel, voice.strip.input)
       }
       voice.slot = slot
@@ -184,6 +185,10 @@ class Engine implements StudioEngine {
 
   send(name: SendName): AudioNode {
     return this.buses.send(name)
+  }
+
+  strip(owner: AutomationOwner): Strip | null {
+    return owner.kind === "track" ? this.voices.get(owner.id)?.strip ?? null : this.buses.strip(owner.kind === "group" ? owner.id : undefined)
   }
 
   duck({ kind, id }: Channel): AudioParam | null {

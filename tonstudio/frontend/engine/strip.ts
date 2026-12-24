@@ -3,8 +3,9 @@
 // Nutzt nur BaseAudioContext, läuft also live und offline gleich.
 
 import { SENDS, type Effects, type SendName } from "../edit/effectModel"
+import type { Control, ControlKey } from "./controls"
 import { EffectChain } from "./effectChain"
-import { dbToGain, FADED_MS, ramp } from "./gain"
+import { dbToGain, Dial, FADED_MS, ramp } from "./gain"
 
 export { dbToGain }
 const METER_SIZE = 2048
@@ -43,7 +44,14 @@ export class Strip {
   private readonly ducker: GainNode
   private readonly chain: EffectChain
   private readonly level: GainNode
-  private readonly sends = new Map<SendName, GainNode>()
+  private readonly sends = new Map<SendName, { node: GainNode; dial: Dial }>()
+  private readonly levelDial: Dial
+  private readonly panDial: Dial
+  private settings: StripSettings
+  private shares: Record<string, number> = {}
+  /** Fader der Gruppe, denn die Anteile gehen an ihr vorbei */
+  private groupDb = 0
+  private sendTo: ((name: SendName) => AudioNode) | null = null
   private readonly ctx: BaseAudioContext
   private readonly pan: StereoPannerNode
   private readonly gate: GainNode
@@ -56,13 +64,16 @@ export class Strip {
 
   constructor(ctx: BaseAudioContext, output: AudioNode, s: StripSettings) {
     this.ctx = ctx
+    this.settings = s
     this.level = new GainNode(ctx, { gain: dbToGain(s.gainDb) })
+    this.levelDial = new Dial(ctx, this.level.gain, dbToGain(s.gainDb))
     this.tap = new GainNode(ctx)
     this.ducker = new GainNode(ctx)
     this.tap.connect(this.ducker).connect(this.level)
     this.chain = new EffectChain(ctx, this.tap, s.effects)
     this.input = this.chain.input
     this.pan = new StereoPannerNode(ctx, { pan: s.pan })
+    this.panDial = new Dial(ctx, this.pan.pan, s.pan)
     this.gate = new GainNode(ctx, { gain: s.audible ? 1 : 0 })
     this.link = { node: new GainNode(ctx), target: output }
     this.level.connect(this.pan).connect(this.gate).connect(this.link.node).connect(output)
@@ -83,25 +94,49 @@ export class Strip {
   }
 
   set(s: StripSettings): void {
+    this.settings = s
     this.chain.set(s.effects)
-    this.ramp(this.level.gain, dbToGain(s.gainDb))
-    this.ramp(this.pan.pan, s.pan)
+    this.levelDial.to(dbToGain(s.gainDb))
+    this.panDial.to(s.pan)
     this.ramp(this.gate.gain, s.audible ? 1 : 0)
   }
 
-  /** Anteile für Hall und Echo. `input` liefert deren Eingang und wird nur gefragt, wenn einer gebraucht wird. `now`: ohne Rampe, für neue Züge. `factor`: Lautstärke der Gruppe, denn die Anteile gehen an ihr vorbei */
-  send(shares: Record<string, number> | undefined, input: (name: SendName) => AudioNode, now = false, factor = 1): void {
+  /** Anteile für Hall und Echo. `input` liefert deren Eingang und wird nur gefragt, wenn einer gebraucht wird. `now`: ohne Rampe, für neue Züge. `groupDb`: Fader der Gruppe */
+  send(shares: Record<string, number> | undefined, input: (name: SendName) => AudioNode, now = false, groupDb = 0): void {
+    this.shares = shares ?? {}
+    this.groupDb = groupDb
+    this.sendTo = input
     for (const name of SENDS) {
-      const share = (shares?.[name] ?? 0) * factor
-      const node = this.sends.get(name)
-      if (node) this.ramp(node.gain, share)
-      else if ((shares?.[name] ?? 0) > 0) {
-        const fresh = new GainNode(this.ctx, { gain: now ? share : 0 })
-        this.gate.connect(fresh).connect(input(name))
-        this.sends.set(name, fresh)
-        if (!now) this.ramp(fresh.gain, share)
-      }
+      const share = this.shares[name] ?? 0
+      if (share > 0 && !this.sends.has(name)) this.open(name, now ? share * dbToGain(groupDb) : 0)
+      this.sends.get(name)?.dial.to(share * dbToGain(groupDb))
     }
+  }
+
+  private open(name: SendName, gain: number): void {
+    const node = new GainNode(this.ctx, { gain })
+    this.gate.connect(node).connect(this.sendTo!(name))
+    this.sends.set(name, { node, dial: new Dial(this.ctx, node.gain, gain) })
+  }
+
+  /** Was die Kurven dieser Regler bewegen. Ein Anteil mit Kurve bekommt seinen Weg, auch wenn sein Regler auf 0 steht. */
+  controls(curved: ReadonlySet<ControlKey>): Control[] {
+    for (const name of SENDS) if (curved.has(`sends.${name}`) && !this.sends.has(name) && this.sendTo) this.open(name, 0)
+    const all: Control[] = [
+      { dial: this.levelDial, keys: ["gain_db"], value: (read) => dbToGain(read("gain_db")) },
+      { dial: this.panDial, keys: ["pan"], value: (read) => read("pan") },
+      ...[...this.sends].map(([name, { dial }]): Control => ({ dial, keys: [`sends.${name}`, "group.gain_db"], value: (read) => read(`sends.${name}`) * dbToGain(read("group.gain_db")) })),
+      ...this.chain.controls(),
+    ]
+    return all.filter((c) => c.keys.some((key) => curved.has(key)))
+  }
+
+  /** Wie der Regler von Hand steht */
+  knob(key: ControlKey): number {
+    if (key === "gain_db") return this.settings.gainDb
+    if (key === "pan") return this.settings.pan
+    if (key === "group.gain_db") return this.groupDb
+    return key.startsWith("sends.") ? this.shares[key.slice(6)] ?? 0 : this.chain.knob(key.slice(8))
   }
 
   /**
@@ -141,7 +176,7 @@ export class Strip {
   dispose(): void {
     for (const timer of this.fading.values()) clearTimeout(timer)
     this.chain.dispose()
-    for (const node of [this.tap, this.ducker, this.level, ...this.sends.values(), this.pan, this.gate, this.link.node, ...this.fading.keys(), this.split, ...this.meters]) node.disconnect()
+    for (const node of [this.tap, this.ducker, this.level, ...[...this.sends.values()].map((s) => s.node), this.pan, this.gate, this.link.node, ...this.fading.keys(), this.split, ...this.meters]) node.disconnect()
     this.fading.clear()
     this.sends.clear()
   }

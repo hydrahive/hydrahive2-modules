@@ -1,11 +1,12 @@
 // Effektkette vor dem Fader eines Kanalzugs. Nur eingeschaltete Effekte haben Bausteine, ohne sie geht der Klang unverändert
 // hindurch. Kommt einer dazu oder fällt weg, entsteht die Kette neu, und die alte blendet aus.
 import { EFFECTS, type Effects } from "../edit/effectModel"
-import { UNITS, type Unit } from "./effectUnits"
+import type { Control, ControlKey } from "./controls"
+import { fieldOf, UNITS, type Unit } from "./effectUnits"
 import { FADED_MS, ramp } from "./gain"
 
 interface Path {
-  units: Partial<Record<(typeof EFFECTS)[number], Unit<never>>>
+  units: Partial<Record<(typeof EFFECTS)[number], Unit>>
   /** Anfang der Kette, ohne Effekte gleich `link` */
   first: AudioNode
   link: GainNode
@@ -35,7 +36,7 @@ export class EffectChain {
     const before = shapeOf(this.effects)
     this.effects = effects
     if (shapeOf(effects) === before) {
-      for (const name of active(effects)) this.path.units[name]!.set(effects![name] as never)
+      for (const name of active(effects)) for (const c of this.path.units[name]!.controls) c.dial.to(c.value((field) => fieldOf(effects![name]!, field)))
       return
     }
     const old = this.path
@@ -45,13 +46,25 @@ export class EffectChain {
     this.fading.set(old, setTimeout(() => { this.fading.delete(old); this.drop(old) }, FADED_MS))
   }
 
+  /** Regler der eingeschalteten Effekte, benannt wie in der Automation. Kommt ein Effekt dazu, sind es andere. */
+  controls(): Control[] {
+    return active(this.effects).flatMap((name) => this.path.units[name]!.controls.map(({ dial, keys, value }): Control => ({
+      dial, keys: keys.map((field) => `effects.${name}.${field}` as ControlKey), value: (read) => value((field) => read(`effects.${name}.${field}` as ControlKey)),
+    })))
+  }
+
+  /** Stellung eines Reglers, `path` ohne „effects.“ davor */
+  knob(path: string): number {
+    return fieldOf(this.effects!, path)
+  }
+
   private build(gain: number): Path {
     const link = new GainNode(this.ctx, { gain })
     const units: Path["units"] = {}
     let last: AudioNode = this.input
     let first: AudioNode | null = null
     for (const name of active(this.effects)) {
-      const unit = UNITS[name](this.ctx, this.effects![name] as never) as Unit<never>
+      const unit = UNITS[name](this.ctx, this.effects![name] as never)
       units[name] = unit
       last.connect(unit.input)
       first ??= unit.input

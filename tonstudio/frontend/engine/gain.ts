@@ -14,14 +14,52 @@ export function ramp(ctx: BaseAudioContext, param: AudioParam, target: number, s
   param.linearRampToValueAtTime(target, now + seconds)
 }
 
+/** Ein Regler im Klangweg. Solange eine Automations-Kurve ihn führt, merkt er sich nur, wie er steht. */
+export class Dial {
+  readonly param: AudioParam
+  private readonly ctx: BaseAudioContext
+  private last: number
+  private taken = false
+
+  /** `start` steht schon im Baustein. */
+  constructor(ctx: BaseAudioContext, param: AudioParam, start: number) {
+    this.ctx = ctx
+    this.param = param
+    this.last = start
+  }
+
+  to(target: number): void {
+    if (target === this.last) return
+    this.last = target
+    if (!this.taken) ramp(this.ctx, this.param, target)
+  }
+
+  /** Eine Kurve übernimmt und beginnt nach `seconds` bei `target`. Was vorher geplant war, gilt nicht mehr. */
+  take(target: number, seconds: number): void {
+    this.taken = true
+    if (seconds > 0) return ramp(this.ctx, this.param, target, seconds)
+    this.param.cancelScheduledValues(this.ctx.currentTime)
+    this.param.setValueAtTime(target, this.ctx.currentTime)
+  }
+
+  /** Zurück auf die Einstellung */
+  release(seconds: number): void {
+    this.taken = false
+    ramp(this.ctx, this.param, this.last, seconds)
+  }
+
+  /** Bleibt bis zur Uhrzeit `at` auf `value` und geht dann zurück. Ein Handgriff davor gilt sofort. */
+  releaseAt(value: number, at: number, seconds: number): void {
+    this.taken = false
+    this.param.setValueAtTime(value, at)
+    this.param.linearRampToValueAtTime(this.last, at + seconds)
+  }
+}
+
 /** Stellt einen Wert nur, wenn er sich wirklich ändert. Der erste steht schon im Baustein. */
 export function dial(ctx: BaseAudioContext, param: AudioParam, start: number): (target: number) => void {
-  let last = start
-  return (target) => {
-    if (target === last) return
-    last = target
-    ramp(ctx, param, target)
-  }
+  const knob = new Dial(ctx, param, start)
+  return (target) => knob.to(target)
 }
 
 /** Beim Rendern vergeht keine echte Zeit: Zeitgeber träfen dort irgendeine Stelle. */

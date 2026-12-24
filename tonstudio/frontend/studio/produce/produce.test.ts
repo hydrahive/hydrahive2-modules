@@ -63,3 +63,10 @@ it("Vorlage: Ein stummer Auslöser geht lautlos mit, zählt aber nicht als Spur;
   expect([an.tracks, an.song.master.gain_db, an.song.master.limiter]).toEqual([1, 0, undefined])
   expect(mit(false).song.tracks.map((t) => t.id)).toEqual(["a"])
 })
+
+it("Vorlage: Kurven von Spuren und Gruppen gehen mit, die der Summe nicht", () => {
+  const automation = [{ param: "gain_db" as const, on: true, points: [{ tick: 0, value: -20 }] }]
+  const s = lied(spur("a", { automation, group: "g" }))
+  const { song } = templateOf({ ...s, groups: [{ id: "g", name: "G", color: null, mute: false, solo: false, automation }], master: { gain_db: 3, loudness_lufs: -14, automation } }, null)
+  expect([song.tracks[0].automation, song.groups![0].automation, song.master.automation]).toEqual([automation, automation, undefined])
+})

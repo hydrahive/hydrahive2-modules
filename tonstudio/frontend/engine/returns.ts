@@ -80,7 +80,8 @@ export function planTempo(returns: Pick<Returns, "tempo">, map: Song["tempo_map"
 
 /** Sekunden, die Hall und Echo nach dem letzten Ton noch klingen, 0 ohne Anteile */
 export function tailSeconds(song: Pick<Song, "tracks" | "groups" | "returns" | "tempo_map">): number {
-  const uses = (name: SendName) => [...song.tracks, ...(song.groups ?? [])].some((x) => (x.sends?.[name] ?? 0) > 0)
+  const uses = (name: SendName) => [...song.tracks, ...(song.groups ?? [])].some((x) => (x.sends?.[name] ?? 0) > 0
+    || x.automation?.some((c) => c.on && c.param === `sends.${name}` && c.points.some((p) => p.value > 0)))
   const { length_s, predelay_ms } = returnOf(song.returns, "reverb"), { note, feedback } = returnOf(song.returns, "echo")
   const last = song.tempo_map[song.tempo_map.length - 1]
   const tails = { reverb: length_s + predelay_ms / 1000, echo: echoTail(feedback, echoSeconds(note, 60 / (last?.bpm ?? 120))) }

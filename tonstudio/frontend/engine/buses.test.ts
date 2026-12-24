@@ -51,7 +51,7 @@ describe("Gruppen und Summe", () => {
 
 it("Anteile für Hall und Echo folgen dem Gruppen-Fader, auch wenn er von ganz unten wieder hochkommt", () => {
   const b = new Buses(ctx, aus as unknown as AudioNode, bau([["g", -60]])), hall = new Node(), s = new Strip(ctx, b.input("g"), an)
-  const anteil = () => weg(s.input as unknown as Node, hall), schick = () => s.send({ reverb: 0.5 }, () => hall as unknown as AudioNode, false, b.factor("g"))
+  const anteil = () => weg(s.input as unknown as Node, hall), schick = () => s.send({ reverb: 0.5 }, () => hall as unknown as AudioNode, false, b.gainDb("g"))
   schick(); expect(anteil()).toBe(0)
-  b.set(bau([["g", -6]])); schick(); expect(anteil()).toBeCloseTo(0.5 * dbToGain(-6)); expect([b.factor(), b.factor("weg")]).toEqual([1, 1])
+  b.set(bau([["g", -6]])); schick(); expect(anteil()).toBeCloseTo(0.5 * dbToGain(-6)); expect([b.gainDb(), b.gainDb("weg")]).toEqual([0, 0])
 })
