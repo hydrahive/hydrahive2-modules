@@ -21,7 +21,7 @@ export function LogicalWindow({ roll }: { roll: Roll }) {
   const { t } = useTranslation("tonstudio")
   const open = useToolWindow((s) => s.open === "logical")
   return (
-    <ToolWindow label={t("logical")} hint={t("logical_hint")} icon={<WandSparkles size={13} aria-hidden />} named open={open} onOpen={(on) => openWindow(on ? "logical" : null)} title={<b className="text-[#e8eef8]">{t("logical")}</b>} width={860}>
+    <ToolWindow label={t("logical")} hint={t("logical_hint")} icon={<WandSparkles size={13} aria-hidden />} named open={open} onOpen={(on) => openWindow(on ? "logical" : null)} title={<b className="text-[#e8eef8]">{t("logical")}</b>} width={940}>
       <Panel roll={roll} />
     </ToolWindow>
   )
@@ -57,13 +57,13 @@ function Preview({ outcome, look, waiting }: { outcome: Parameters<typeof totals
   const sum = useMemo(() => totalsOf(outcome), [outcome]), first = useMemo(() => firstChanges(outcome, look, SHOWN), [outcome, look])
   const n = (value: number) => value.toLocaleString(i18n.language)
   const parts = [
-    sum.changed > 0 && t("logical_sum_changed", { n: n(sum.changed) }), sum.deleted > 0 && t("logical_sum_deleted", { n: n(sum.deleted) }),
-    sum.added > 0 && t("logical_sum_added", { n: n(sum.added) }), sum.merged > 0 && t("logical_sum_merged", { n: n(sum.merged) }),
+    sum.changed > 0 && t("logical_sum_changed", { count: sum.changed, n: n(sum.changed) }), sum.deleted > 0 && t("logical_sum_deleted", { count: sum.deleted, n: n(sum.deleted) }),
+    sum.added > 0 && t("logical_sum_added", { count: sum.added, n: n(sum.added) }), sum.merged > 0 && t("logical_sum_merged", { count: sum.merged, n: n(sum.merged) }),
   ].filter(Boolean)
   const rest = sum.changed + sum.deleted + sum.added + sum.merged - first.length
   return (
     <div role="group" aria-label={t("logical_preview")} aria-busy={waiting} className={waiting ? "opacity-60" : ""}>
-      <p role="status" data-rule-hits={sum.hits} className="font-bold tabular-nums text-[#c8f2ff]">{t("logical_hits", { hits: n(sum.hits), all: n(sum.all) })}{parts.length > 0 && ` · ${parts.join(" · ")}`}</p>
+      <p role="status" data-rule-hits={sum.hits} className="font-bold tabular-nums text-[#c8f2ff]">{t("logical_hits", { count: sum.hits, hits: n(sum.hits), all: n(sum.all) })}{parts.length > 0 && ` · ${parts.join(" · ")}`}</p>
       {/* Feste Höhe: Das Fenster hängt über seinem Knopf und spränge sonst bei jeder Änderung. */}
       <div tabIndex={0} role="group" aria-label={t("logical_changes")} className="mt-1 h-32 overflow-y-auto rounded-[4px] bg-[rgb(var(--hh-s-tief,13_20_32))] p-1.5 tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]">
         {first.length === 0 && <p>{sum.hits === 0 ? t("logical_no_hits") : t("logical_only_select")}</p>}

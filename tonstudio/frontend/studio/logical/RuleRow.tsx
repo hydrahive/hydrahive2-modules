@@ -27,7 +27,8 @@ export function RuleRow<T extends Row>({ row, label, look, onChange, onRemove, o
   const { t } = useTranslation("tonstudio")
   const test = isTest(row)
   return (
-    <div role="group" aria-label={label} data-rule-row className="flex w-full flex-wrap items-center gap-1">
+    <div role="group" aria-label={label} data-rule-row className="flex w-full items-start gap-1">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
       {test && (
         <select aria-label={t("logical_negate")} value={row.negate ? "not" : "is"} onChange={(e) => { const { negate: _, ...rest } = row; onChange((e.target.value === "not" ? { ...rest, negate: true } : rest) as T) }} className={PICK}>
           <option value="is">{t("logical_is")}</option><option value="not">{t("logical_not")}</option>
@@ -43,7 +44,8 @@ export function RuleRow<T extends Row>({ row, label, look, onChange, onRemove, o
         </select>
       )}
       {slotsOf(row).map((slot) => <SlotInput key={`${test ? row.test : row.do}-${slot.name}`} row={row} slot={slot} look={look} onChange={onChange} />)}
-      <span className="ml-auto flex">
+      </div>
+      <span className="flex shrink-0">
         {onUp && <button type="button" aria-label={t("logical_up", { name: label })} title={t("logical_up", { name: label })} onClick={onUp} className={icon}><ArrowUp size={13} aria-hidden /></button>}
         <button type="button" aria-label={t("logical_remove", { name: label })} title={t("logical_remove", { name: label })} onClick={onRemove} className={icon}><X size={13} aria-hidden /></button>
       </span>
