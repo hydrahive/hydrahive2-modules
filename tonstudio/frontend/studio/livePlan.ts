@@ -5,8 +5,11 @@ import { LOOKAHEAD_S } from "../engine/scheduler"
 import { MIN_LOOP_S, type Loop } from "../engine/timeline"
 import type { SlotName, Song } from "../types"
 
+/** Die Spur schweigt. */
+export const STOP = "stop"
 /** Platz, `null`: die Blöcke der Spur */
-export type LiveSlot = SlotName | null
+export type LiveSlot = SlotName | typeof STOP | null
+export const isPlace = (slot: LiveSlot | undefined): slot is SlotName => slot !== undefined && slot !== null && slot !== STOP
 
 /** Ab `from` spielt `slot`, das Pattern beginnt dort mit Schritt 1. */
 export interface LiveSegment {
@@ -37,7 +40,7 @@ const GUARD_S = LOOKAHEAD_S + 0.1
 /** So lange vor dem Loop-Sprung wird umgelegt */
 const CUT_S = 0.5
 
-const secondsTo = ({ song, tick }: LivePlace, to: number): number => {
+export const secondsTo = ({ song, tick }: LivePlace, to: number): number => {
   const clock = tempoClock(song.tempo_map)
   return clock.toSeconds(to) - clock.toSeconds(tick)
 }
@@ -71,6 +74,10 @@ export const goalOf = (plan: LivePlan): LiveSlot => (plan.wish !== undefined ? p
 export const afterJump = (plan: LivePlan): LiveSlot => (plan.jump !== undefined ? plan.jump : lastOf(plan).slot)
 /** Die Spur spielt wieder ihre Blöcke, und nichts wartet. */
 export const isOver = (plan: LivePlan, tick: number): boolean => goalOf(plan) === null && nowOf(plan, tick) === null && nextOf(plan, tick) === undefined
+
+/** Der Teil, der noch zählt: das laufende Segment und was danach kommt */
+export const upcoming = (plan: LivePlan, tick: number): LiveSlot[] =>
+  [...plan.segments.slice(Math.max(0, plan.segments.findLastIndex((s) => s.from <= tick))).map((s) => s.slot), ...[plan.jump, plan.wish].filter((s) => s !== undefined)]
 
 /** Im Stillstand oder nach einem Sprung: gilt sofort, gezählt ab dem Taktstrich davor. */
 export const planAt = ({ song, tick }: LivePlace, slot: LiveSlot): LivePlan => ({ segments: [{ from: barAt(song.signature_map, tick).start, slot }] })
