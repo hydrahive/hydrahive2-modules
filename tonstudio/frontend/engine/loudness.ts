@@ -116,12 +116,15 @@ export class LoudnessMeter {
   private readonly node: AudioWorkletNode
   private meter = new Loudness()
   private peak = 0
+  /** Zählt die Neustarts */
+  private run = 0
 
   /** Der Kontext braucht die eigenen Worklets, `createEngine` lädt sie. `onStep` kommt zehnmal je Sekunde. */
   constructor(ctx: BaseAudioContext, source: AudioNode, onStep: (step: LoudnessStep) => void) {
     this.source = source
     this.node = new AudioWorkletNode(ctx, "hh-loudness", { numberOfInputs: 1, numberOfOutputs: 1, processorOptions: { stages: stages(ctx.sampleRate) } })
-    this.node.port.onmessage = ({ data: [power, peak] }: MessageEvent<[number, number]>) => {
+    this.node.port.onmessage = ({ data: [power, peak, run] }: MessageEvent<[number, number, number]>) => {
+      if (run !== this.run) return          // noch von vor dem Neustart
       this.meter.add(power)
       this.peak = Math.max(this.peak, peak)
       onStep({ ...this.meter.values, peak: this.peak })
@@ -134,12 +137,14 @@ export class LoudnessMeter {
   reset(): void {
     this.meter = new Loudness()
     this.peak = 0
+    this.node.port.postMessage(++this.run)
   }
 
   dispose(): void {
     this.node.port.onmessage = null
     this.node.port.postMessage("end")
-    this.source.disconnect(this.node)
+    // Der Motor kann seinen Ausgang schon selbst getrennt haben.
+    try { this.source.disconnect(this.node) } catch { /* hängt nicht mehr daran */ }
     this.node.disconnect()
   }
 }

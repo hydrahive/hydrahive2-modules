@@ -8,6 +8,13 @@ const lade = async (name) => {
 }
 window.run = {
   async fertig(name) { const b = await lade(name); return loudnessOf(Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i)), b.sampleRate) },
+  /** Erst laut, dann Neustart und leise: Danach zählt nichts von vorher. Zweimal abbauen darf nicht scheitern. */
+  async neustart() {
+    const ctx = new AudioContext({ sampleRate: 48000 }); await addWorklet(ctx); const an = new GainNode(ctx, { gain: 0.5 }), o = new OscillatorNode(ctx, { frequency: 1000 }), werte = []
+    const m = new LoudnessMeter(ctx, an, (s) => werte.push(s)); o.connect(an); o.start(); const warte = (ms) => new Promise((r) => setTimeout(r, ms)); await warte(1500); const vorher = werte.at(-1)
+    an.gain.value = 0.005; await warte(250); m.reset(); werte.length = 0; await warte(1500); const erster = werte[0], nachher = werte.at(-1)
+    an.disconnect(); m.dispose(); await ctx.close(); return { vorher, erster, nachher }
+  },
   /** Laufende Messung im Offline-Kontext: Der Worklet meldet jeden Schritt, die letzten kommen kurz nach dem Rendern an. */
   async laufend(name) {
     const b = await lade(name), ctx = new OfflineAudioContext(2, b.length, b.sampleRate); await addWorklet(ctx)

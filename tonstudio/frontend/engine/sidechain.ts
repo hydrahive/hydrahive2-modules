@@ -5,7 +5,7 @@ import type { TempoClock } from "../core/time"
 import type { Sidechain } from "../edit/dynamicsModel"
 import type { Channel } from "../edit/effects"
 import type { Song } from "../types"
-import { Envelope, triggersOf, type Hold, type Trigger } from "./duck"
+import { dbGain, Envelope, triggersOf, type Hold, type Trigger } from "./duck"
 import { Follower } from "./follower"
 import { ramp } from "./gain"
 import type { LaneInput } from "./lane"
@@ -35,6 +35,10 @@ class Duck {
   private delay = 0
   /** Uhrzeit ohne Versatz, wie `Lane.until` */
   private until = Infinity
+  /** Letzter Start oder Loop-Sprung, ebenso ohne Versatz. Was davor anfing, klingt nicht mehr. */
+  private since = -Infinity
+  /** Neue Noten: Welche davon klingt gerade? */
+  private stale = false
 
   constructor(chain: Sidechain) {
     this.chain = chain
@@ -49,13 +53,44 @@ class Duck {
     if (from.every((v, i) => v === this.from[i])) return
     this.from = from
     this.triggers = triggersOf(events, chain.pitch, transpose, drums)
+    this.stale = true
   }
 
   begin(start: number, fromStart: boolean): void {
-    this.until = fromStart && this.delay < 0 ? start : start - this.delay
+    this.since = this.until = fromStart && this.delay < 0 ? start : start - this.delay
+    this.stale = false
     this.envelope.db = 0
     this.envelope.done = start
     this.envelope.held = -Infinity
+  }
+
+  /** Kommt im Lauf dazu, vielleicht mitten in einem Ton. */
+  join(line: Timeline, horizon: number): void {
+    this.begin(Math.max(horizon, line.start), false)
+    const span = line.spanAt(this.until)
+    this.since = span.jump ? span.at : line.start
+    this.stale = true
+  }
+
+  /** Neuer Regler. Steht die Spur gerade unten, fährt er weich dorthin, statt am Notenende zu springen. */
+  aim(ctx: BaseAudioContext, param: AudioParam | null): void {
+    const { envelope } = this
+    if (envelope.param === param) return
+    envelope.param = param
+    if (param && !this.idle && envelope.db !== 0 && envelope.done > ctx.currentTime) ramp(ctx, param, dbGain(envelope.db), envelope.done - ctx.currentTime)
+  }
+
+  /** Bis wann halten die Töne, die schon begonnen haben? */
+  private holding(line: Timeline, clock: TempoClock): number {
+    const span = line.spanAt(this.until)
+    const second = convert(secondIn(span, this.until), span.clock, clock)
+    const place = (time: number) => span.at + (convert(time, clock, span.clock) - span.second)
+    let held = -Infinity
+    for (const { time, end } of this.triggers) {
+      if (time >= second - ROUNDING_S) break
+      if (place(time) >= this.since - ROUNDING_S) held = Math.max(held, place(end), place(time) + this.chain.attack_ms / 1000)
+    }
+    return held + this.delay
   }
 
   get idle(): boolean {
@@ -68,6 +103,9 @@ class Duck {
 
   plan(line: Timeline, clock: TempoClock, limit: number): void {
     const holds: Hold[] = []
+    // Erst hier: Mit den Noten kann sich auch das Tempo geändert haben, jetzt kennt es die Zeitachse.
+    if (this.stale) this.envelope.held = this.holding(line, clock)
+    this.stale = false
     while (this.until < limit - this.delay) {
       const span = line.spanAt(this.until)
       if (span.jump && span.at === this.until) {
@@ -75,6 +113,7 @@ class Duck {
         const cut = this.until + this.delay
         for (const h of holds) h.until = Math.min(h.until, cut)
         this.envelope.held = Math.min(this.envelope.held, cut)
+        this.since = this.until
       }
       const stop = Math.min(limit - this.delay, span.until)
       const second = convert(secondIn(span, this.until), span.clock, clock)
@@ -127,8 +166,8 @@ export class Sidechains {
         const fresh = !duck
         if (!duck) this.ducks.set(name, duck = new Duck(chain))
         duck.read(chain, events, source.transpose, source.instrument.drums, horizon)
-        duck.envelope.param = param
-        if (fresh && line) duck.begin(Math.max(horizon, line.start), false)
+        duck.aim(this.ctx, param)
+        if (fresh && line) duck.join(line, horizon)
       } else {
         const tap = this.targets.tap(source.id)
         if (!tap || !param) continue
