@@ -26,7 +26,7 @@ interface Props {
 }
 
 /** Beschriftung neben einem Symbol. Auf schmalen Fenstern bräche die Werkzeugzeile sonst um und nähme den Noten Platz. */
-export const WideName = ({ children }: { children: ReactNode }) => <span className="ml-1 hidden min-[1600px]:inline">{children}</span>
+export const WideName = ({ children }: { children: ReactNode }) => <span className="ml-1 hidden min-[1680px]:inline">{children}</span>
 
 /** Knopf samt Fenster */
 export function ToolWindow({ label, hint, icon, named, open, onOpen, title, width, children }: Props) {

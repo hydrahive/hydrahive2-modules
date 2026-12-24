@@ -19,7 +19,7 @@ export function SlotWindow({ roll }: { roll: Roll }) {
   return (
     <ToolWindow
       label={t("slots")} hint={t("slots_hint")} width={380} open={open} onOpen={(on) => openWindow(on ? "slots" : null)}
-      icon={<><LayoutGrid size={13} aria-hidden className="mr-1 hidden min-[1600px]:block" /><span aria-hidden>{roll.slot ?? "A–H"}</span></>}
+      icon={<><LayoutGrid size={13} aria-hidden className="mr-1 hidden min-[1680px]:block" /><span aria-hidden>{roll.slot ?? "A–H"}</span></>}
       title={<p className="min-w-0 truncate font-black text-[#e8eef8]">{t("slots_of", { name: roll.track.name || t("track_unnamed") })}</p>}
     ><SlotPanel roll={roll} /></ToolWindow>
   )
