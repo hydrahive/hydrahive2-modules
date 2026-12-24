@@ -2,7 +2,7 @@
 import { limiterDelay, measure, toTarget } from "/frontend/engine/master"
 import { renderOffline } from "/frontend/engine/offline"
 import { decodedLimit, decoder, SampleStore } from "/frontend/engine/samples"
-import { cancelExport, startExport, useExport } from "/frontend/studio/export/exportStore"
+import { cancelExport, exportAnyway, startExport, useExport } from "/frontend/studio/export/exportStore"
 import { audio as motor, close, loadAudio, play, seek, setOtherMix, usePlayer } from "/frontend/studio/player"
 import { useStudio } from "/frontend/studio/store"
 import { DEFAULTS } from "/frontend/edit/effectModel"
@@ -21,7 +21,7 @@ const schlag = (t) => 0.02 * Math.sin(2 * Math.PI * 330 * t) + (t % 0.5 < 0.004 
 const KLAENGE = {
   "ton.wav": (t) => 0.1 * Math.sin(2 * Math.PI * 440 * t), "laut.wav": (t) => 0.95 * Math.sin(2 * Math.PI * 440 * t), "musik.wav": (t) => 0.12 * Math.sin(2 * Math.PI * 220 * t) + 0.25 * rausch() * Math.exp(-8 * (t % 0.5)),
   "schlag.wav": schlag, // 205 Hz trifft keinen Ton der Orgel: Sonst hinge der Pegel daran, wie beide Schwingungen auf 2 ms genau liegen.
-  "beat.wav": (t) => 0.12 * Math.sin(2 * Math.PI * 205 * t) + 0.35 * weich() * Math.exp(-8 * (t % 0.5)), "spitz.wav": (t) => 0.99 * Math.sin(2 * Math.PI * 12000 * t + Math.PI / 4), "still.wav": () => 0,
+  "beat.wav": (t) => 0.12 * Math.sin(2 * Math.PI * 205 * t) + 0.35 * weich() * Math.exp(-8 * (t % 0.5)), "spitz.wav": (t) => 0.99 * Math.sin(2 * Math.PI * 12000 * t + Math.PI / 4), "still.wav": () => 0, "lang.wav": (t) => 0.3 * Math.sin(2 * Math.PI * 300 * t),
 }
 function wav(seconds, f, channels = 1) {
   saat = 7; davor = 0          // dieselbe Datei klingt bei jedem Laden gleich
@@ -40,7 +40,7 @@ window.fetch = async (url, init = {}) => {
   if (path.startsWith("/api/modules/tonstudio/soundfonts/builtin")) return echt("/gm.sf3")
   if (!path.startsWith(P)) return echt(url, init)
   const rest = path.slice(P.length)
-  if (rest.startsWith("/file?rel=")) { const q = decodeURIComponent(rest.slice(10)); server.geladen.push(q); return KLAENGE[q] ? new Response(wav(12, KLAENGE[q])) : json({}, 404) }
+  if (rest.startsWith("/file?rel=")) { const q = decodeURIComponent(rest.slice(10)); server.geladen.push(q); return KLAENGE[q] ? new Response(wav(q === "lang.wav" ? 40 : 12, KLAENGE[q])) : json({}, 404) }
   const gestoert = await server.stoer?.(method, rest, server.zahl++, init.signal); if (gestoert) return gestoert
   if (rest === "/exports" && method === "POST") { server.order = JSON.parse(init.body); server.stuecke = []; return json({ export_id: "x1", part_bytes: server.part_bytes }) }
   if (method === "PUT") {
@@ -70,6 +70,8 @@ const LIEDER = {
   limiter: () => lied([tonspur("ton.wav")], {}, { master: { gain_db: 0, loudness_lufs: -14, limiter: { on: true, ceiling_db: -1, release_ms: 100 } } }),
   lang: (minuten) => lied([...Array.from({ length: 8 }, (_, i) => spur(`m${i}`, "n", { program: i * 8 }, { gain_db: -6, sends: { reverb: 0.1 }, parts: [{ id: "b", pattern_id: "n", tick_start: 0, length: minuten * 57600, offset: 0, mute: false }] })),
     audio({ clips: Array.from({ length: Math.floor(minuten * 7.5) }, (_, i) => clip("musik.wav", { id: `c${i}`, t_start: i * 8 })) })], { n: muster(NOTEN) }),
+  /** Ein langes eigenes Sample, angeschlagen beim letzten Viertel. Es klänge weit über das Songende hinaus. */
+  sample: () => lied([spur("p", "n", { program: 0 }, { pads: { 60: { source_rel: "lang.wav", start_s: 0, end_s: null, tune: 0, gain_db: 0, pan: 0, choke: 0 } } })], { n: muster([[960, 960, 60, 127]], [], 1920) }),
   hall: () => lied([tonspur("ton.wav", { sends: { reverb: 0.5 } }, { src_end: 2 })], {}),
 }
 /** Alles auf einmal: Orgel mit Filter, Echo und Kurve in einer Gruppe mit EQ, Clips mit Blenden und Hall, dazu ein Limiter, der arbeiten muss.
@@ -108,6 +110,20 @@ window.run = {
     stelle(name, ziel); const o = await lauf(wahl)
     if (o.step === "done") { const { sides } = empfangen(); o.angekommen = await measure(sides, wahl.sample_rate ?? RATE); o.frames = sides[0].length; o.order = server.order }
     o.stuecke = server.stuecke.map((s) => s.length); o.geladen = server.geladen; return o
+  },
+  /** Pegel des Exports in Abschnitten von 50 ms, ab `ab` Sekunden */
+  async ende(name, ab) {
+    stelle(name); const o = await lauf({}), { sides: [s] } = empfangen(), n = RATE / 20, stufen = []
+    for (let i = Math.round(ab * RATE); i < s.length; i += n) stufen.push(+Math.max(...s.subarray(i, i + n)).toFixed(3))
+    return { step: o.step, sekunden: s.length / RATE, stufen, letzter: Math.abs(s.at(-1)) }
+  },
+  /** Fehlende Datei, dann „Trotzdem“: Die Bestellung gilt weiter, auch wenn sich Loop und Wahl inzwischen geändert haben. */
+  async rueckfrage() {
+    stelle("fehlt"); usePlayer.setState({ loop: { from: 960, to: 2880 } })
+    const erst = await lauf({ name: "Refrain Demo", range: "loop", format: "mp3" }); usePlayer.setState({ loop: null })
+    await exportAnyway(); const { step, missing } = useExport.getState(), { order } = server, gut = { step, missing: missing.map((m) => m.source), order }
+    stelle("fehlt"); await lauf({}); server.order = null; useStudio.setState({ song: { ...LIEDER.fehlt(), id: "anderer" } }); await exportAnyway()
+    return { erst: erst.fehler, gut, danach: { ...useExport.getState(), order: server.order } }
   },
   /** Export „wie im Mischpult“: der Auftrag und alles, was beim Server ankommt */
   async hochgeladen(name, falsch, sample_rate = RATE) {

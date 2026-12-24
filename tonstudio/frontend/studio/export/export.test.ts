@@ -27,6 +27,17 @@ describe("Umfang", () => {
     expect(framesOf([new Float32Array(1000), side], r, 100)).toBe(623)
     expect(framesOf([side], { from: 0, to: 10, keep: 10 }, 100)).toBe(1000)
   })
+  it("nennt das Songende, damit lange Samples dahinter ausblenden, beim Loop nicht", () => {
+    const s = lied([spur("a", [clip("a", 3)], { sends: { reverb: 1 } })]), ganz = exportRange(s, null)!
+    expect(ganz.end).toBe(5); expect(ganz.to).toBeGreaterThan(ganz.keep + 10.2)
+    expect(exportRange(s, { from: 960, to: 2880 })!.end).toBeUndefined()
+  })
+  it("ein stummer Auslöser behält seine Samples, andere stumme Spuren nicht", () => {
+    const kette = { on: true, source: "m", pitch: null, amount_db: 12, attack_ms: 5, release_ms: 200 }, pads = { 36: { source_rel: "kick.wav" } }
+    const midi = (id: string) => ({ id, kind: "midi", mute: true, solo: false, pads, parts: [] })
+    const lean = leanSong(lied([spur("a", [clip("a1", 0)], { sidechain: kette }), midi("m"), midi("n")]), { from: 0, to: 4, keep: 4 }).tracks as unknown as { pads?: object }[]
+    expect(lean.slice(1).map((t) => t.pads)).toEqual([pads, undefined])
+  })
   it("lädt nur, was im Bereich zu hören ist oder eine Seitenkette auslöst", () => {
     const kette = { on: true, source: "c", pitch: null, amount_db: 12, attack_ms: 5, release_ms: 200 }
     const s = lied([spur("a", [clip("a1", 0), clip("a2", 4)], { sidechain: kette, slots: { A: clip("platz", 0) } }), spur("b", [clip("b", 0)], { mute: true }), spur("c", [clip("c", 0)], { mute: true })])

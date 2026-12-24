@@ -61,7 +61,7 @@ export function ExportResult({ file, report, missing, song }: { file: ExportFile
         {report && row(t("export_result_loudness"), `${level(report.loudness)} LUFS`)}
         {report && row(t("export_result_peak"), `${level(report.truePeakDb)} dB`)}
       </dl>
-      {report && <p>{report.target === null ? t("export_as_mixed") : report.limited ? t("export_limited") : t("export_not_limited")}</p>}
+      {report && <p>{report.target === null ? t("export_as_mixed") : report.offBy === null ? t("export_not_measurable") : report.limited ? t("export_limited") : t("export_not_limited")}</p>}
       {report && isOff(report) && <Hint>{report.offBy! < 0 ? t("export_off_quiet", off) : t("export_off_loud", off)}</Hint>}
       {report?.over && <Hint>{t(`export_over_${report.over}`)}</Hint>}
       {missing.length > 0 && <Hint>{t("export_without", { files: missingNames(missing, song).join(", ") })}</Hint>}

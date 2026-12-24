@@ -20,7 +20,7 @@ from . import songs, storage
 from .export_places import UNFINISHED, base, find, read, walk
 from .nofollow import Folder, Untrusted
 
-PART_BYTES = 16 * 1024 * 1024          # der nginx des Kerns lässt 64 MB je Anfrage durch
+PART_BYTES = 16 * 1024 * 1024          # passt durch jeden nginx des Kerns und hält den Speicher klein
 FRAME_BYTES = 2 * 3                    # stereo, 24 Bit
 MAX_MINUTES = 60
 MAX_OPEN = 2                           # je Nutzer und Projekt

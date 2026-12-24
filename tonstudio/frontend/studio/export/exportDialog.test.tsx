@@ -24,7 +24,7 @@ import { useStudio } from "../store"
 import { ExportButton } from "./ExportButton"
 import { ExportDialog } from "./ExportDialog"
 import { exportErrorText, isOff, openIds, percent, readChoice, RUN_STEPS, sizeText } from "./exportModel"
-import { ExportError, type ExportProblem, type ExportReport, useExport } from "./exportStore"
+import { exportAnyway, ExportError, type ExportProblem, type ExportReport, useExport } from "./exportStore"
 
 const song = { id: "s", title: "Mein Lied", tracks: [{ id: "a", name: "Beat" }], master: { gain_db: 0, loudness_lufs: -16 } } as unknown as Song
 const file: ExportFile = { export_id: "e", song_id: "s", name: "Mein Lied", format: "flac", bits: 24, bitrate: 320, sample_rate: 44100, duration: 125.4, bytes: 23_400_000, created_at: "2026-12-24T10:00:00Z", created_by: "a" }
@@ -55,6 +55,16 @@ describe("Dialog", () => {
     const html = zeig({ error: new ExportError("missing"), missing: [{ source: "clips/kick.wav", trackIds: ["a"], error: null }] })
     expect(html).toContain("Eine Datei fehlt"); expect(html).toContain("kick.wav (Beat)"); expect(html).toContain("Trotzdem exportieren"); expect(html).toContain("Abbrechen")
   })
+  it("Rückfrage und Bestellung überstehen das Schließen, beim Songwechsel verschwinden sie", async () => {
+    const options = { name: "Refrain Demo", format: "mp3", bits: 24, bitrate: 192, sample_rate: 44100, loudness: "mixer", range: "loop" } as const
+    const asked = { options, songId: "s", loop: { from: 0, to: 960 } }, missing = [{ source: "weg.wav", trackIds: [], error: null }]
+    expect(zeig({ asked, step: "render" })).not.toContain("Refrain"); usePlayer.setState({ loop: { from: 0, to: 960 } })
+    const html = zeig({ asked, step: null, error: new Error("x") }); expect(html).toContain('value="Refrain Demo"'); expect(html).toMatch(/<input[^>]*checked=""[^>]*value="loop"/)
+    zeig({ asked, step: null, error: new ExportError("missing"), missing })
+    useStudio.setState({ song: { ...song, title: "Geändert" } }); expect(useExport.getState().asked).toBe(asked)
+    useStudio.setState({ song: { ...song, id: "anderer" } }); expect(useExport.getState()).toMatchObject({ asked: null, error: null, missing: [] })
+    await exportAnyway(); expect(useExport.getState()).toMatchObject({ step: null, error: null })
+  })
   it("fertig: Werte in Worten, ohne Hinweis, wenn alles passt", () => {
     const html = zeig({ step: "done", file, report: report(), files: [file] })
     for (const text of ["„Mein Lied“ ist fertig.", "2:05", "-14,2 LUFS", "-1,0 dB", "begrenzt wurde nichts", "Herunterladen", "FLAC, 24 Bit, 44,1 kHz", "23,4 MB"]) expect(html).toContain(text)
@@ -62,7 +72,7 @@ describe("Dialog", () => {
   })
   it.each<[Partial<ExportReport>, string]>([
     [{ offBy: -2.1, limited: true }, "die Datei ist 2,1 LU leiser"], [{ limited: true }, "hat der Limiter die lautesten Stellen leiser gemacht"], [{ target: null, offBy: null, over: "clipped" }, "Die Datei übersteuert"],
-    [{ target: null, offBy: null, over: "between" }, "Knapp zu laut"], [{ target: null, offBy: null }, "An der Lautstärke wurde nichts geändert"],
+    [{ offBy: null, loudness: -Infinity }, "zu kurz oder zu leise"], [{ target: null, offBy: null, over: "between" }, "Knapp zu laut"], [{ target: null, offBy: null }, "An der Lautstärke wurde nichts geändert"],
   ])("fertig mit %o: %s", (more, text) => expect(zeig({ step: "done", file, report: report(more) })).toContain(text))
   it("trotz fehlender Dateien exportiert, das Ergebnis sagt es", () => {
     expect(zeig({ step: "done", file, report: report(), missing: [{ source: "x/bass.wav", trackIds: [], error: null }] })).toContain("Exportiert ohne: bass.wav")

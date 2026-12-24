@@ -46,7 +46,7 @@ gehört zu einem Projekt.
   **Abbrechen** geht jederzeit.
 - Fehlen Dateien, steht da, welche und auf welcher Spur. **Trotzdem exportieren** lässt sie weg.
 - Am Ende stehen Länge, Lautheit und höchste Spitze da. Übersteuert die Datei oder ist der Zielwert verfehlt, sagt ein
-  Hinweis, was hilft. **Herunterladen** holt die Datei.
+  Hinweis, was hilft. Bei MP3 gelten die Werte vor dem Umwandeln, die Datei kann etwas leiser sein. **Herunterladen** holt sie.
 - Unter **Fertige Dateien dieses Projekts** stehen alle Exporte. Jedes Projektmitglied kann sie herunterladen und löschen.
   Gelöscht ist endgültig. Kommt ein Song in den Papierkorb, verschwinden seine Dateien aus der Liste, bis du ihn wiederherstellst.
 
@@ -189,8 +189,8 @@ früher Schluss: bei 48 kHz nach knapp 6 Minuten auf schwachen, nach rund 23 Min
 - Der **Inspektor** rechts zeigt die gewählte Spur: Name, Farbe, Klang, **Transponieren**, **Anschlag** und
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
-- Das Feld **Editoren** unten hat Reiter für Pianorolle, Beatcomputer, Launchpad, Liste, Noten, Mischpult und Produzieren.
-  Bisher gibt es davon Pianorolle, Beatcomputer und Produzieren.
+- Das Feld **Editoren** unten hat Reiter, zum Beispiel für Pianorolle, Beatcomputer, Launchpad, Mischpult, Automation und
+  Produzieren. Reiter ohne Inhalt sind noch in Arbeit.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
 
@@ -353,7 +353,8 @@ und alle Zahlenwerte der Effekte, je Spur und Gruppe. An der Summe geht die Laut
 - Ein Sample klingt immer ganz aus, egal wie lang die Note ist. Transponieren verschiebt es nicht.
 - **Entfernen** bringt den Klang der Spur zurück, die Datei bleibt in der Bibliothek. Löschst du sie dort, spielt ebenfalls
   wieder der Klang der Spur, und das Studio sagt es dir.
-- Grenzen: 50 MB und 5:30 Minuten je Datei. Zusammen dürfen Samples und Audiospuren eines Songs 256 MB Arbeitsspeicher belegen.
+- Grenzen: 50 MB und 5:30 Minuten je Datei. Zusammen dürfen Samples und Audiospuren eines Songs je nach Gerät
+  256 MB bis 1 GB Arbeitsspeicher belegen.
 - In eine MIDI-Datei passen keine Samples. Beim Einfügen in ein anderes Projekt kommen sie nicht mit.
 
 ### Pads zum Anspielen

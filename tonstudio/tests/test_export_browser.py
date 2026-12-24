@@ -92,8 +92,21 @@ def test_was_nicht_geht_wird_gesagt(los):
     assert los("mixdown", "still")["fehler"] == "silent"
     o = los("mixdown", "fehlt")
     assert o["fehler"] == "missing" and o["missing"] == ["weg.wav"] and o["stuecke"] == []
-    o = los("mixdown", "fehlt", {"despiteMissing": True})
-    assert o["step"] == "done" and o["missing"] == ["weg.wav"]
+
+
+def test_trotzdem_exportieren_nimmt_genau_die_bestellung(los):
+    o = los("rueckfrage")
+    assert o["erst"] == "missing" and o["gut"]["step"] == "done" and o["gut"]["missing"] == ["weg.wav"]
+    assert (o["gut"]["order"]["name"], o["gut"]["order"]["format"], o["gut"]["order"]["frames"]) == ("Refrain Demo", "mp3", 96000)
+    assert o["danach"]["error"] is None and o["danach"]["asked"] is None and o["danach"]["order"] is None, "anderer Song, keine Antwort mehr"
+
+
+def test_langes_sample_blendet_nach_dem_songende_aus(los):
+    """Wie beim Abspielen: zehn Sekunden nach dem Ende in einer Viertelsekunde, statt mit vollem Pegel abzureißen."""
+    o = los("ende", "sample", 17.5)          # der Song endet nach 8 s
+    voll, leiser = o["stufen"][0], [b - a for a, b in zip(o["stufen"], o["stufen"][1:])]
+    assert o["step"] == "done" and voll > 0.2 and o["letzter"] < 0.01 * voll
+    assert max(leiser) <= 0.002 and min(leiser) > -0.25 * voll and o["sekunden"] == pytest.approx(18.25, abs=0.02)
 
 
 @pytest.mark.parametrize("schritt", ["render", "adjust", "upload", "convert"])

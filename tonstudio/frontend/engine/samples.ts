@@ -162,6 +162,9 @@ export class SampleStore {
 
 const bytesOf = (b: AudioBuffer) => b.length * b.numberOfChannels * 4
 
+/** Meldet sich der Browser so lange nicht, gilt die Datei als unlesbar. Sonst warteten alle weiteren auf sie. */
+const READ_MS = 20_000
+
 /** Dekodiert für eine Abtastrate. Die Dauer wird vorher gelesen: Eine kleine Datei kann Stunden enthalten. */
 export const decoder = (sampleRate: number) => async (data: ArrayBuffer, room = Infinity): Promise<AudioBuffer> => {
   const length = await seconds(data)
@@ -173,12 +176,15 @@ export const decoder = (sampleRate: number) => async (data: ArrayBuffer, room = 
 function seconds(data: ArrayBuffer): Promise<number> {
   const url = URL.createObjectURL(new Blob([data]))
   const audio = new Audio()
+  let timer: ReturnType<typeof setTimeout>
   return new Promise<number>((done, fail) => {
+    timer = setTimeout(() => fail(new EngineError("sample_unavailable", new Error("timeout"))), READ_MS)
     audio.onloadedmetadata = () => done(audio.duration)
     audio.onerror = () => fail(new EngineError("sample_unavailable", audio.error))
     audio.preload = "metadata"
     audio.src = url
   }).finally(() => {
+    clearTimeout(timer)
     audio.removeAttribute("src")
     URL.revokeObjectURL(url)
   })

@@ -38,19 +38,28 @@ export function room({ length_s, damping_hz }: Pick<Values, "length_s" | "dampin
   })
 }
 
-/** Derselbe Raum mit einer anderen Rate, gleich laut nach der Faltung */
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+
+/** Derselbe Raum mit einer anderen Rate, gleich laut nach der Faltung. Die Stellen zwischen den Werten wiederholen sich, deshalb
+ * reichen wenige Filter: 147 von 48 auf 44,1 kHz. */
 function atRate(side: Float32Array<ArrayBuffer>, sampleRate: number): Float32Array<ArrayBuffer> {
   if (sampleRate === ROOM_RATE) return side
-  const step = ROOM_RATE / sampleRate, band = Math.min(1, 1 / step), reach = REACH / band
-  return Float32Array.from({ length: Math.max(1, Math.round(side.length / step)) }, (_, i) => {
-    const at = i * step
-    let sum = 0
-    for (let k = Math.max(0, Math.ceil(at - reach)); k <= Math.min(side.length - 1, at + reach); k++) {
-      const x = Math.PI * band * (at - k)
-      sum += side[k] * (x === 0 ? 1 : Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * (at - k)) / reach))
-    }
-    return sum * band * step
+  const rate = Math.round(sampleRate), common = gcd(ROOM_RATE, rate), up = rate / common, down = ROOM_RATE / common
+  const step = down / up, band = Math.min(1, 1 / step), reach = REACH / band, half = Math.ceil(reach)
+  const filters: Float64Array[] = []
+  const filter = (part: number) => Float64Array.from({ length: 2 * half + 1 }, (_, j) => {
+    const off = part / up + half - j, x = Math.PI * band * off
+    return Math.abs(off) > reach ? 0 : (x === 0 ? 1 : Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * off) / reach)) * band * step
   })
+  const out = new Float32Array(Math.max(1, Math.round(side.length / step)))
+  for (let i = 0; i < out.length; i++) {
+    const part = (i * down) % up, first = (i * down - part) / up - half
+    const weights = (filters[part] ??= filter(part))
+    let sum = 0
+    for (let j = Math.max(0, -first), last = Math.min(2 * half, side.length - 1 - first); j <= last; j++) sum += side[first + j] * weights[j]
+    out[i] = sum
+  }
+  return out
 }
 
 /** Der zuletzt gerechnete Raum: Jeder Start und jeder Sprung braucht ihn wieder (`Returns.hush`). */

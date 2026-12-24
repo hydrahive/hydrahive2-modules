@@ -38,6 +38,8 @@ export interface RenderRange {
   from: number
   to: number
   sampleRate: number
+  /** Songende in Sekunden, wenn `to` dahinter liegt: Lange Samples blenden dann aus wie beim Abspielen. */
+  end?: number
 }
 
 /** Ein Kanal einer Instanz mit allem, was darauf passiert */
@@ -102,7 +104,7 @@ async function render(
     planCurves(ctx, song, (owner) => (owner.kind === "track" ? strips.get(owner.id) ?? clips.strip(owner.id) : buses.strip(owner.kind === "group" ? owner.id : undefined)), range.from, length / range.sampleRate)
     const pads = new PadPlayer(ctx, (id) => strips.get(id)?.input ?? null, (source) => samples?.get(source))
     pads.setSong(song)
-    planPads(ctx, pads, events, range.from, length / range.sampleRate)
+    planPads(ctx, pads, events, range.from, length / range.sampleRate, range.end)
     return ownCopy(await unlessAborted(ctx.startRendering(), signal))
   } finally {
     clearInterval(timer)

@@ -67,6 +67,10 @@ describe("Hall und Echo", () => {
     })
     for (const hz of [110, 205, 440, 1000, 3000, 9000]) for (const rate of [44100, 96000]) laut(rate, hz).forEach((v, i) => expect(Math.abs(v - laut(48000, hz)[i]), `${hz} Hz bei ${rate}`).toBeLessThan(0.2))
   })
+  it("Raum für andere Raten ist schnell gerechnet: Am Regler darf nichts haken", () => {
+    const wert = { length_s: 10, damping_hz: 6000 }, dauer = (rate: number) => { const t = performance.now(); room(wert, rate); return performance.now() - t }
+    dauer(44100); expect(Math.min(...[1, 2, 3].map(() => dauer(44100)))).toBeLessThan(250)
+  })
   it("Abstand im Takt, zu lange werden halbiert; Ausklang bis −60 dB", () => {
     expect([echoSeconds("1/8", 0.5), echoSeconds("1/4d", 0.5), echoSeconds("1/8t", 0.6), echoSeconds("1/1", 60 / 5)]).toEqual([0.25, 0.75, expect.closeTo(0.2), 12])
     expect([echoTail(0, 0.5), echoTail(0.5, 1)]).toEqual([0.5, expect.closeTo(10.97, 1)])

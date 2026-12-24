@@ -33,7 +33,7 @@ def test_hoechstens_60_minuten(client, auth_headers, song):
 
 
 def test_mehr_als_64_mb_in_echten_stuecken(client, auth_headers, monkeypatch, ws, song):
-    """Vier Minuten sind 69 MB. Kein Stück ist größer, als der nginx des Kerns durchlässt."""
+    """Vier Minuten sind 69 MB. Kein Stück ist größer als 16 MB."""
     from backend import export_parts, exports
     for modul in (exports, export_parts):
         monkeypatch.setattr(modul, "PART_BYTES", ECHT)

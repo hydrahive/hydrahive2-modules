@@ -9,6 +9,7 @@ import { renderOffline } from "../../engine/offline"
 import { decodedLimit, decoder, type MissingSource } from "../../engine/samples"
 import type { ExportFile, ExportOrder, Song } from "../../types"
 import { bankLoader, sampleRate, usePlayer } from "../player"
+import type { Loop } from "../../engine/timeline"
 import { samplesFor } from "../samples"
 import { useStudio } from "../store"
 import { exportRange, framesOf, leanSong, type ExportRange } from "./range"
@@ -19,8 +20,13 @@ export interface ExportOptions extends Pick<ExportOrder, "name" | "format" | "bi
   range: "song" | "loop"
   /** „wie im Mischpult“ oder „auf Zielwert bringen“ (`master.loudness_lufs`) */
   loudness: "mixer" | "target"
-  /** Trotz fehlender Dateien, nach der Rückfrage. Zu große gehen nie, sonst fehlte etwas, das es gibt. */
-  despiteMissing?: boolean
+}
+
+/** Was bestellt ist. Es bleibt stehen, bis das Ergebnis weggeklickt ist: Der Dialog darf dazwischen zu sein. */
+export interface Asked {
+  options: ExportOptions
+  songId: string | undefined
+  loop: Loop | null
 }
 
 /** Was in der Datei steht, bekannt ab dem Hochladen */
@@ -56,13 +62,14 @@ interface ExportState {
   /** `ExportError`, `EngineError` oder ein Fehler des Servers. Der Schritt ist dann `null`. */
   error: unknown
   missing: MissingSource[]
+  asked: Asked | null
   report: ExportReport | null
   /** Ergebnis bei `done` */
   file: ExportFile | null
   /** Alle Dateien des Projekts, neueste zuerst */
   files: ExportFile[]
 }
-const IDLE = { step: null, share: 0, error: null, missing: [] as MissingSource[], report: null, file: null }
+const IDLE = { step: null, share: 0, error: null, missing: [] as MissingSource[], asked: null, report: null, file: null }
 export const useExport = create<ExportState>()(() => ({ ...IDLE, projectId: "", files: [] }))
 const set = useExport.setState
 const here = (projectId: string) => useExport.getState().projectId === projectId
@@ -101,17 +108,32 @@ export async function removeExport(id: string): Promise<void> {
 export const downloadUrl = (id: string): string => exportUrl(useExport.getState().projectId, id)
 
 /** Es zählt der Song, wie er jetzt in `useStudio` steht: ohne Klick, ohne den Mix, der beim Vergleichen nur zu hören ist. */
-export async function startExport(options: ExportOptions): Promise<void> {
+export const startExport = (options: ExportOptions): Promise<void> =>
+  begin({ options, songId: useStudio.getState().song?.id, loop: usePlayer.getState().loop }, false)
+
+/** Antwort auf die Rückfrage: genau dieselbe Bestellung, nur ohne die fehlenden Dateien. Zu große gehen nie, sonst fehlte etwas, das es gibt. */
+export async function exportAnyway(): Promise<void> {
+  const { asked } = useExport.getState()
+  if (asked) await begin(asked, true)
+}
+
+// Die Rückfrage gilt dem Song, für den sie kam. Ein anderer hätte andere Lücken.
+useStudio.subscribe(({ song }) => {
+  const { asked, error } = useExport.getState()
+  if (error instanceof ExportError && error.code === "missing" && asked?.songId !== song?.id) set(IDLE)
+})
+
+async function begin(asked: Asked, despiteMissing: boolean): Promise<void> {
   const { song, projectId } = useStudio.getState()
   if (running) return
   enter(projectId)
   const job = running = new AbortController()
   // Nach einem Abbruch darf dieser Lauf nichts mehr melden.
   const tell = (state: Partial<ExportState>) => { if (running === job) set(state) }
-  set({ ...IDLE, step: "check" })
+  set({ ...IDLE, step: "check", asked })
   try {
     if (!song) throw new ExportError("no_song")
-    const file = await run(song, projectId, options, job.signal, tell)
+    const file = await run(song, projectId, asked, despiteMissing, job.signal, tell)
     tell({ step: "done", share: 1, file, files: [file, ...useExport.getState().files.filter((f) => f.export_id !== file.export_id)] })
   } catch (error) {
     tell({ step: null, error })
@@ -120,16 +142,17 @@ export async function startExport(options: ExportOptions): Promise<void> {
   }
 }
 
-async function run(song: Song, projectId: string, options: ExportOptions, signal: AbortSignal, tell: (state: Partial<ExportState>) => void): Promise<ExportFile> {
+async function run(
+  song: Song, projectId: string, { options, loop }: Asked, despiteMissing: boolean, signal: AbortSignal, tell: (state: Partial<ExportState>) => void,
+): Promise<ExportFile> {
   const { name, format, bits, bitrate, sample_rate: rate } = options
-  const { loop } = usePlayer.getState()
   if (options.range === "loop" && !loop) throw new ExportError("no_loop")
   const range = exportRange(song, options.range === "loop" ? loop : null)
   if (!range) throw new ExportError("empty")
   const target = options.loudness === "target" ? song.master.loudness_lufs : null
   if (tooLong(range, rate)) throw new ExportError("too_long")
 
-  const sides = await play(song, projectId, range, options, signal, tell)
+  const sides = await play(song, projectId, range, rate, despiteMissing, signal, tell)
   const frames = sides[0].length
 
   tell({ step: "adjust", share: 0 })
@@ -146,7 +169,7 @@ async function run(song: Song, projectId: string, options: ExportOptions, signal
 
 /** Dateien laden und rendern. Eigene Funktion, damit der Vorrat an Dateien danach frei wird. */
 async function play(
-  song: Song, projectId: string, range: ExportRange, { sample_rate: rate, despiteMissing }: ExportOptions, signal: AbortSignal, tell: (state: Partial<ExportState>) => void,
+  song: Song, projectId: string, range: ExportRange, rate: number, despiteMissing: boolean, signal: AbortSignal, tell: (state: Partial<ExportState>) => void,
 ): Promise<Float32Array[]> {
   const lean = leanSong(song, range)
   const live = sampleRate() || 48_000
@@ -161,7 +184,7 @@ async function play(
   tell({ step: "render", share: 0 })
   // Der Limiter der Summe gibt alles etwas später aus. Ein Loop begänne sonst mit einer Lücke und verlöre sein Ende.
   const late = song.master.limiter?.on ? limiterDelay(rate) : 0
-  const sound = await renderOffline(lean, { from: range.from, to: range.to + late / rate, sampleRate: rate }, bankLoader(projectId), (share) => tell({ share }), samples, signal)
+  const sound = await renderOffline(lean, { from: range.from, to: range.to + late / rate, sampleRate: rate, end: range.end }, bankLoader(projectId), (share) => tell({ share }), samples, signal)
   const sides = [0, 1].map((side) => sound.getChannelData(side).subarray(late))
   const frames = framesOf(sides, range, rate)
   return sides.map((side) => side.subarray(0, frames))
