@@ -81,8 +81,9 @@ async def _convert(project_id: str, clip: Path, filename: str, source: BinaryIO,
 
 
 def template_path(project_id: str, source_rel: str) -> Path | None:
+    """Nur Clips mit Herkunft ``template``. Aufnahmen vom Mikrofon nie, egal was in ihrer Begleitdatei steht oder wohin ``clips/`` zeigt."""
     path = storage.safe_under(storage.workspace_root(project_id), source_rel)
-    if path is None or path.parent != storage.clips_dir(project_id).resolve() or not path.is_file():
+    if path is None or storage.leads_to_recording(project_id, source_rel) or path.parent != storage.clips_dir(project_id).resolve() or not path.is_file():
         return None
     return path if _read_sidecar(path).get("origin") == "template" else None
 

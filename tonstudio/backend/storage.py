@@ -6,6 +6,7 @@
       clips/<clip_id>.<ext>      erzeugte oder hochgeladene Quellen (unveränderlich)
       clips/<clip_id>.json       Sidecar (Herkunft, Dauer)
       soundfonts/<id>.<sf2|sf3>  eigene Klangbänke, Begleitdatei <id>.json (soundfonts.py)
+      recordings/<id>.flac       Aufnahmen vom Mikrofon, Begleitdatei <id>.json (recordings.py)
       scores/<id>.mid            Originale importierter MIDI-Dateien, Begleitdatei <id>.json (scores.py)
 
 Zugriff nur für Projektmitglieder (``user_can_access``). Jeder Pfad wird gegen den Workspace geprüft
@@ -97,6 +98,28 @@ def safe_under(root: Path, rel: str) -> Path | None:
     except ValueError:
         return None
     return candidate
+
+
+RECORDINGS = ("tonstudio", "recordings")
+
+
+def is_recording(source_rel: str) -> bool:
+    """Stammt die Datei vom Mikrofon? Das sagt allein ihr Ordner, eine Begleitdatei ließe sich ändern. Umwege wie
+    ``clips/../recordings/`` zählen mit. Dieselbe Regel steht in frontend/core/recording.ts, tests/recording_paths.json prüft beide."""
+    parts: list[str] = []
+    for part in source_rel.lower().split("/"):
+        if part == "..":
+            del parts[-1:]
+        elif part not in ("", "."):
+            parts.append(part)
+    return len(parts) > 2 and tuple(parts[:2]) == RECORDINGS
+
+
+def leads_to_recording(project_id: str, source_rel: str) -> bool:
+    """Wie ``is_recording``, auch wenn der Pfad über eine Verknüpfung im Projekt dorthin führt"""
+    root = workspace_root(project_id)
+    path = safe_under(root, source_rel)
+    return is_recording(source_rel) or (path is not None and is_recording(str(path.relative_to(root.resolve()))))
 
 
 def _open(root: Path, parts: tuple[str, ...]) -> BinaryIO:

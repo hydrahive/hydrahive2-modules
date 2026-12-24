@@ -4,7 +4,7 @@
 - Namen: eigener Name (Umbenennen) → Sidecar ``<datei>.json`` → Titel-Tag → Dateiname (dann ``named=False``).
   Eigene Namen liegen in ``<workspace>/tonstudio/labels.json``. Projektdateien werden NIE verändert.
 - Duplikate: gleicher Inhalt (Größe + SHA-256) erscheint einmal; weitere Fundorte stehen in ``copies``. Vorrang hat
-  die frühere Gruppe (tonstudio, atelier, generated, media). Live 11.10.: media/audio enthielt Kopien von generated/.
+  eine Aufnahme vom Mikrofon (sonst verlöre sie als Kopie ihre Herkunft), dann die frühere Gruppe (tonstudio, atelier, generated, media). Live 11.10.: media/audio enthielt Kopien von generated/.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import storage
+from . import recordings, storage
 from ._meta import enrich
 from .nofollow import replace_file
 
@@ -59,6 +59,8 @@ def load_labels(project_id: str) -> dict[str, str]:
 
 
 def _in_library(project_id: str, rel: str) -> bool:
+    if storage.leads_to_recording(project_id, rel):
+        return recordings.exists(project_id, rel)
     root = storage.workspace_root(project_id)
     path = storage.safe_under(root, rel)
     if path is None or not path.is_file() or path.is_symlink() or not storage.audio_ext(path.name):
@@ -118,7 +120,7 @@ def dedupe(items: list[dict], paths: dict[str, Path]) -> list[dict]:
         if len(same) < 2:
             continue
         keep: dict[str, dict] = {}
-        for it in sorted(same, key=lambda i: (GROUP_ORDER.index(i["group"]), i["source_rel"])):
+        for it in sorted(same, key=lambda i: (i["origin"] != "recording", GROUP_ORDER.index(i["group"]), i["source_rel"])):
             p = paths.get(it["source_rel"])
             if p is None:
                 continue

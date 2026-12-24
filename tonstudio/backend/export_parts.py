@@ -32,6 +32,9 @@ class Goal(NamedTuple):
             raise ExportError(422, "part_unknown", f"Dieses Paket hat nur {len(names)} Dateien.", files=len(names))
         return folder, order, names[self.file], received(folder, order, names[self.file])
 
+    def gone(self) -> ExportError:
+        return not_found()
+
 
 def _expected(goal: Goal, n: int) -> tuple[int, int, Folder]:
     """Größe dieses Stücks, bisher empfangene Bytes und Ordner. Schon bekannte Stücke sind erlaubt."""
@@ -39,7 +42,7 @@ def _expected(goal: Goal, n: int) -> tuple[int, int, Folder]:
         folder, order, _, done = goal.open()
     parts = -(-order.file_bytes // PART_BYTES)
     if n >= parts:
-        raise ExportError(422, "part_unknown", f"Dieser Export hat nur {parts} Stücke.", parts=parts)
+        raise ExportError(422, "part_unknown", f"Angekündigt sind nur {parts} Stücke.", parts=parts)
     if n * PART_BYTES > done:
         raise ExportError(409, "part_order", "Es fehlt ein früheres Stück.", next_part=done // PART_BYTES)
     return min(PART_BYTES, order.file_bytes - n * PART_BYTES), done, folder
@@ -102,7 +105,7 @@ async def add_part(goal: Goal, n: int, announced: str, body: AsyncIterator[bytes
             await run_in_threadpool(part.write, waiting)
             return await run_in_threadpool(_append, goal, n, part, size)
     except FileNotFoundError as e:           # inzwischen gelöscht, im Papierkorb oder vertauscht
-        raise not_found() from e
+        raise goal.gone() from e
     except OSError as e:
         if e.errno in (errno.ENOSPC, errno.EDQUOT):
             raise ExportError(507, "disk_full", "Auf dem Server ist kein Platz mehr frei.") from e

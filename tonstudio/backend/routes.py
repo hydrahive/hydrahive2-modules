@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ValidationError
 from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query
 from hydrahive.api.middleware.errors import coded
 
-from . import generate, library, providers, routes_exports, routes_packages, routes_produce, routes_scores, routes_sound, routes_versions, songs, storage
+from . import generate, library, providers, recordings, routes_exports, routes_packages, routes_produce, routes_recordings, routes_scores, routes_sound, routes_versions, songs, storage
 from ._http import (
     Auth, OpenFileResponse, SongBody, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing,
     version_conflict)
@@ -28,6 +28,7 @@ router.include_router(routes_scores.router)
 router.include_router(routes_produce.router)
 router.include_router(routes_exports.router)
 router.include_router(routes_packages.router)
+router.include_router(routes_recordings.router)
 
 
 # ── Modelle ────────────────────────────────────────────────────────────────────
@@ -166,7 +167,8 @@ def get_file(
     if path is None or not storage.audio_ext(path.name):
         raise coded(status.HTTP_404_NOT_FOUND, "file_not_found")
     try:
-        file = storage.open_inside(project_id, rel)
+        # Aufnahmen gibt es nur unter ihrem eigenen Pfad, nie über einen Umweg: An ihm erkennt der Browser sie.
+        file = (recordings.open_audio if storage.leads_to_recording(project_id, rel) else storage.open_inside)(project_id, rel)
     except FileNotFoundError as e:
         raise coded(status.HTTP_404_NOT_FOUND, "file_not_found") from e
     return OpenFileResponse(file, media_type=mimetypes.guess_type(path.name)[0] or "audio/mpeg")

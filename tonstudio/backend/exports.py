@@ -101,7 +101,8 @@ def finished(project_id: str, export_id: str) -> tuple[BinaryIO, Entry] | None:
         return _open(place.song_id, place.folder) if place else None
 
 
-def _expired(folder: Folder, order: Order | None) -> bool:
+def expired(folder: Folder, order: Order | None) -> bool:
+    """Seit zwei Stunden angefangen und nicht in Arbeit"""
     if folder.name in busy:
         return False
     return time.time() - (order.started if order else os.fstat(folder.fileno()).st_mtime) > EXPIRES_S
@@ -111,7 +112,7 @@ def _drop_expired(project_id: str) -> None:
     """Auch im Papierkorb: Dort käme sonst niemand mehr an angefangene Exporte heran."""
     for trash in (False, True):
         for place in walk(project_id, unfinished=True, trash=trash):
-            if _expired(place.folder, read_order(place.folder)):
+            if expired(place.folder, read_order(place.folder)):
                 try:
                     place.parent.remove(place.folder.name)
                 except OSError:
@@ -199,7 +200,7 @@ def opened[T: Order](project_id: str, export_id: str, user: str, kind: type[T] =
     """Angefangener Export dieser Art. Weiterführen kann ihn nur, wer ihn begonnen hat."""
     place = find(project_id, export_id, unfinished=True)
     order = _read_order(place.folder, kind) if place else None
-    if place is None or order is None or order.created_by != user or _expired(place.folder, order):
+    if place is None or order is None or order.created_by != user or expired(place.folder, order):
         raise not_found()
     return place.folder, order
 

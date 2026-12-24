@@ -20,7 +20,7 @@ from .nofollow import Folder, reopen, same
 
 MAX_CONVERTING = 2
 _converting = asyncio.Semaphore(MAX_CONVERTING)          # weitere warten
-_running: dict[tuple, asyncio.Task[Entry]] = {}
+_running: dict[tuple, asyncio.Task[Any]] = {}
 
 
 @dataclass
@@ -51,13 +51,24 @@ def _command(order: Order, source: BinaryIO, target: BinaryIO) -> list[str]:
             codec += ["-af", "aresample=out_sample_fmt=s16:dither_method=triangular"]
         elif not wav:
             codec += ["-sample_fmt", "s32", "-bits_per_raw_sample", "24"]
-    return ["ffmpeg", "-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file", "-f", "s24le", "-ar", str(order.sample_rate), "-ac", "2",
-            "-i", f"file:{reopen(source)}", "-map", "0:a:0", "-map_metadata", "-1", *codec, "-metadata", f"title={exports.clean(order.name)}",
+    return ["ffmpeg", "-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file", "-f", "s24le", "-ar", str(order.sample_rate),
+            "-ac", str(order.frame_bytes // 3), "-i", f"file:{reopen(source)}", "-map", "0:a:0", "-map_metadata", "-1", *codec, "-metadata", f"title={exports.clean(order.name)}",
             "-f", order.format, f"file:{reopen(target)}"]
 
 
 def failed() -> ExportError:
     return ExportError(500, "export_failed", "Die Datei ließ sich nicht umwandeln. Bitte versuch es noch einmal.")
+
+
+def make_ready(folder: Folder, name: str) -> tuple[Folder, BinaryIO]:
+    """Ordner für das Ergebnis und darin die leere Zieldatei"""
+    try:
+        if "ready" in folder.names():
+            folder.remove("ready")          # Rest eines gescheiterten Versuchs
+        ready = folder.make("ready")
+        return ready, ready.new_file(name)
+    except OSError as e:
+        raise failed() from e
 
 
 def prepare(project_id: str, export_id: str, user: str, kind: type[Order] = Order) -> Entry | Job:
@@ -75,13 +86,7 @@ def prepare(project_id: str, export_id: str, user: str, kind: type[Order] = Orde
             source = folder.file("mix.pcm", size=order.total) if kind is Order else None
         except FileNotFoundError as e:
             raise exports.not_found() from e
-        try:
-            if "ready" in folder.names():
-                folder.remove("ready")          # Rest eines gescheiterten Versuchs
-            ready = folder.make("ready")
-            target = ready.new_file(audio_name(order))
-        except OSError as e:
-            raise failed() from e
+        ready, target = make_ready(folder, audio_name(order))
         exports.busy.add(export_id)
         return Job(order, folder, ready, target, source)
 
@@ -140,31 +145,34 @@ def slot() -> asyncio.Semaphore:
     return _converting
 
 
-async def _build(project_id: str, export_id: str, user: str) -> Entry:
-    job = await asyncio.to_thread(prepare, project_id, export_id, user)
-    if isinstance(job, Entry):
-        return job
+async def complete[T](project_id: str, export_id: str, job: Job, publish: Callable[[str, str, Job], T], gone: Callable[[], ExportError]) -> T:
+    """Wandelt die eine Datei des Auftrags um und veröffentlicht sie. ``gone``: Fehler, wenn er inzwischen gelöscht ist."""
     try:
         async with slot():
             if job.deleted():
-                raise exports.not_found()
+                raise gone()
             try:
                 await convert(job.order, job.source, job.target)
             except ExportError as e:
-                raise (exports.not_found() if job.deleted() else e) from e
+                raise (gone() if job.deleted() else e) from e
         return await asyncio.to_thread(publish, project_id, export_id, job)
     finally:
         exports.busy.discard(export_id)
         job.close()
 
 
-async def finish(project_id: str, export_id: str, user: str, build: Callable[[str, str, str], Coroutine[Any, Any, Entry]] = _build) -> Entry:
+async def _build(project_id: str, export_id: str, user: str) -> Entry:
+    job = await asyncio.to_thread(prepare, project_id, export_id, user)
+    return job if isinstance(job, Entry) else await complete(project_id, export_id, job, publish, exports.not_found)
+
+
+async def finish[T](project_id: str, export_id: str, user: str, build: Callable[[str, str, str], Coroutine[Any, Any, T]] = _build) -> T:
     key = (build, project_id, export_id, user)
     task = _running.get(key)
     if task is None:
         task = _running[key] = asyncio.create_task(build(project_id, export_id, user))
 
-        def forget(done: asyncio.Task[Entry]) -> None:
+        def forget(done: asyncio.Task[Any]) -> None:
             _running.pop(key, None)
             if not done.cancelled():
                 done.exception()             # Ist die Verbindung weg, fragt sonst niemand danach.

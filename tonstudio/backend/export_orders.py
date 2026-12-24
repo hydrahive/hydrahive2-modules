@@ -60,9 +60,14 @@ class Order(Settings):
         return ["mix.pcm"]
 
     @property
+    def frame_bytes(self) -> int:
+        """Ein Wert je Kanal, 24 Bit"""
+        return FRAME_BYTES
+
+    @property
     def file_bytes(self) -> int:
         """Rohdaten je Datei"""
-        return self.frames * FRAME_BYTES
+        return self.frames * self.frame_bytes
 
     @property
     def total(self) -> int:
