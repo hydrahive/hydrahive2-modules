@@ -36,6 +36,15 @@ export interface TimelineElements {
   cursors: HTMLElement[]
 }
 
+/** Zeichenfläche unter der Zeitachse mit demselben Ausschnitt und Abspielstrich (Automation) */
+export interface Follower {
+  /** Hier wird gerade gezogen. */
+  readonly active: boolean
+  readonly cursor: HTMLElement | null
+  /** Nach jedem Bild der Zeitachse */
+  paint(colors: Palette): void
+}
+
 /** `paused`: Der Nutzer hat beim Abspielen selbst gerollt. Der nächste Start läuft wieder mit. */
 export type Follow = "on" | "off" | "paused"
 
@@ -55,6 +64,7 @@ export class TimelineController {
   readonly sections = new SectionTool(this)
   /** Bedienung der Leisten für Akkorde, Tempo und Takt */
   readonly strips = new StripTool(this)
+  private follower: Follower | null = null
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
   private penOn = false
   private follow: Follow = "on"
@@ -170,6 +180,15 @@ export class TimelineController {
     if (before?.state !== "playing" && player?.state === "playing" && this.follow === "paused") this.setFollow("on")
     if (before?.loop !== player?.loop) this.invalidate()
     this.watch()
+  }
+
+  setFollower(follower: Follower | null): void {
+    this.follower = follower
+    this.invalidate()
+  }
+  /** Lage der Zeitachse im Fenster. `null`, solange sie nicht zu sehen ist */
+  place(): { left: number; width: number } | null {
+    return this.el && { left: this.el.box.getBoundingClientRect().left, width: this.el.box.clientWidth }
   }
 
   /** Beschreibt eine Stelle für Vorleser. */
@@ -373,6 +392,7 @@ export class TimelineController {
       this.barLeft = el.bar.scrollLeft
     }
     this.placeCursor()
+    this.follower?.paint(colors)
     if (this.blocks.pull()) this.invalidate()
   }
 
@@ -406,7 +426,7 @@ export class TimelineController {
     }
     const run = () => {
       this.playFrame = requestAnimationFrame(run)
-      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active && !this.sections.active && !this.strips.active) {
+      if (this.follow === "on" && this.scene && this.player && !this.drag && !this.blocks.active && !this.sections.active && !this.strips.active && !this.follower?.active) {
         const next = followView(this.view, this.player.position(), this.scene.end)
         if (next !== this.view) {
           this.view = next
@@ -422,7 +442,8 @@ export class TimelineController {
     const { el, player, scene, view } = this
     if (!el || !scene) return
     const tick = player?.position() ?? 0
-    for (const cursor of el.cursors) {
+    const cursors = this.follower?.cursor ? [...el.cursors, this.follower.cursor] : el.cursors
+    for (const cursor of cursors) {
       cursor.style.visibility = player ? "visible" : "hidden"
       cursor.style.transform = `translateX(${tickToX(view, tick).toFixed(2)}px)`
     }

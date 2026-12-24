@@ -12,6 +12,7 @@ import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
+import { CURVE_TOOLS } from "./studio/automation/automationStore"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
 import { TARGET_IDS } from "./studio/mixer/loudnessModel"
@@ -33,7 +34,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/launch/", "studio/mixer/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -96,6 +97,9 @@ const VORLAGEN: Record<string, string[]> = {
   "fx_chain_${id}": Object.keys(CHAINS),
   "sidechain_preset_${id}": Object.keys(SIDECHAIN_PRESETS),
   "loudness_target_${id}": [...TARGET_IDS],
+  "automation_tool_${name}": [...CURVE_TOOLS],
+  "automation_tool_hint_${name}": [...CURVE_TOOLS],
+  "fx_${resting}": [...FX_NAMES],
   "fx_${name}": [...FX_NAMES],
   "fx_${send}": [...SENDS],
   "fx_note_${note}": Object.keys(ECHO_NOTES),

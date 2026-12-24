@@ -2,6 +2,7 @@ import { memo } from "react"
 import { useTranslation } from "react-i18next"
 import type { Channel } from "../../edit/effects"
 import { setGroupGain, setGroupPan, setMasterGain, toggleGroupMute, toggleGroupSolo } from "../../edit/groups"
+import { FollowBadge, useFollows } from "../automation/FollowBadge"
 import { off, toggle } from "../rowStyle"
 import { Slider } from "../Slider"
 import { pickTrack } from "../slotView"
@@ -40,6 +41,9 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
   const { t, i18n } = useTranslation("tonstudio")
   const change = useStudio((s) => s.change)
   const key = keyOf(kind, id)
+  const owner = kind === "master" ? { kind } : { kind, id }
+  const panFollows = useFollows(owner, "pan")
+  const [gainName, panName] = kind === "group" ? [t("mixer_group_gain", { name }), t("mixer_group_pan", { name })] : [t("gain", { name }), t("pan", { name })]
   const clipped = useClipped((s) => s.keys.has(key))
   const db = gain <= GAIN_MIN ? t("gain_off") : gain.toLocaleString(i18n.language, { maximumFractionDigits: 1, signDisplay: "exceptZero" })
   const side = Math.round(Math.abs(pan ?? 0) * 100)
@@ -72,7 +76,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
     >
       <span aria-hidden className={`h-1 w-full rounded-b-[4px] ${quiet ? "opacity-30" : ""}`} style={{ backgroundColor: color }} />
       {pan === undefined ? <span aria-hidden className="h-4" /> : (
-        <Slider label={kind === "group" ? t("mixer_group_pan", { name }) : t("pan", { name })} value={pan} min={-1} max={1} step={0.05} reset={0} spoken={place} hint={t("pan_hint")} className="w-20" onChange={setSide} />
+        <span className="flex items-center gap-1"><FollowBadge owner={owner} param="pan" name={panName} /><Slider label={panName} value={pan} min={-1} max={1} step={0.05} reset={0} spoken={place} hint={t("pan_hint")} className={panFollows ? "w-[60px]" : "w-20"} onChange={setSide} /></span>
       )}
       {/* Ohne eigenes `aria-label`: Vorleser sollen den Wert nennen, der Tooltip erklärt ihn. */}
       <button
@@ -81,7 +85,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
       ><span data-peak /></button>
       <div className="flex min-h-[64px] flex-1 gap-1.5">
         <div className={`flex gap-1.5 ${quiet ? "opacity-55" : ""}`}>
-          <Fader label={kind === "group" ? t("mixer_group_gain", { name }) : t("gain", { name })} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} onChange={setDb} />
+          <Fader label={gainName} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} onChange={setDb} />
           <span aria-hidden className="relative my-[11px] w-2.5 overflow-hidden rounded-[2px] bg-[rgb(var(--hh-s-tief,13_20_32))]">
             <span data-bar className="absolute inset-0 origin-bottom scale-y-0 bg-[linear-gradient(to_top,#34d399_70%,#fbbf24_80%,#fb7185_90%)]" />
             <span data-hold className="absolute inset-0 border-b-2 border-white opacity-0" />
@@ -102,7 +106,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
           </span>
         )}
       </div>
-      <span className="text-[11px] tabular-nums text-[#e8eef8]">{db}</span>
+      <span className="flex h-4 items-center gap-1 text-[11px] tabular-nums text-[#e8eef8]"><FollowBadge owner={owner} param="gain_db" name={gainName} />{db}</span>
       {kind === "track"
         ? <button type="button" aria-pressed={chosen} title={name} onClick={() => pickTrack(id)} className="w-full truncate rounded-[4px] text-center text-xs font-bold text-[#e8eef8] outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]">{name}</button>
         : <b className="w-full truncate text-center text-xs text-[#e8eef8]" title={name}>{name}</b>}

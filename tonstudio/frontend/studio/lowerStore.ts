@@ -2,7 +2,7 @@
 import { create } from "zustand"
 import { recall, remember } from "./memory"
 
-export const LOWER_TABS = ["piano", "beat", "launch", "list", "score", "mixer", "produce"] as const
+export const LOWER_TABS = ["piano", "beat", "launch", "list", "score", "mixer", "automation", "produce"] as const
 export type LowerTab = (typeof LOWER_TABS)[number]
 /** Editoren für einen Block */
 export const EDITORS: readonly LowerTab[] = ["piano", "beat"]

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { EFFECTS, SENDS } from "../../edit/effectModel"
 import { applyChain, channelOf, setSend, type Channel } from "../../edit/effects"
+import { FollowBadge } from "../automation/FollowBadge"
 import { Frame } from "../piano/ToolWindow"
 import { useStudio } from "../store"
 import { FxCard } from "./FxCard"
@@ -45,6 +46,7 @@ export function FxWindow({ spot: { channel, strip: anchor }, name, onClose }: { 
             return (
               <DialRow
                 key={send} label={title} name={title} field="share" range={SHARE} value={strip.sends?.[send] ?? 0}
+                badge={<FollowBadge owner={channel} param={`sends.${send}`} name={title} />}
                 onChange={(share) => change("fx_send", (s) => setSend(s, channel, send, share), `fx_send ${channel.kind} ${channel.id} ${send}`)}
               />
             )

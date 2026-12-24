@@ -9,8 +9,8 @@ import { dialOf, fieldText, type FieldName, type FieldRange } from "./fxFields"
 import { presetIds } from "./fxPresets"
 
 /** Zeile mit Beschriftung, Regler oder Auswahl und Wert */
-export const Line = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="grid min-h-6 grid-cols-[5.25rem_minmax(0,1fr)_3.5rem] items-center gap-1.5"><span aria-hidden className="truncate" title={label}>{label}</span>{children}</div>
+export const Line = ({ label, badge, children }: { label: string; badge?: ReactNode; children: ReactNode }) => (
+  <div className="grid min-h-6 grid-cols-[5.25rem_minmax(0,1fr)_3.5rem] items-center gap-1.5"><span className="flex min-w-0 items-center gap-1"><span aria-hidden className="truncate" title={label}>{label}</span>{badge}</span>{children}</div>
 )
 
 interface DialProps {
@@ -23,14 +23,16 @@ interface DialProps {
   value: number
   /** Text für einen Pegel, der ganz abschaltet */
   off?: string
+  /** Zeichen hinter der Beschriftung */
+  badge?: ReactNode
   onChange: (value: number) => void
 }
-export function DialRow({ label, name, field, range, value, off, onChange }: DialProps) {
+export function DialRow({ label, name, field, range, value, off, badge, onChange }: DialProps) {
   const { t, i18n } = useTranslation("tonstudio")
   const dial = dialOf(field, range)
   const text = fieldText(field, value, i18n.language, off)
   return (
-    <Line label={label}>
+    <Line label={label} badge={badge}>
       <Slider
         label={name} value={dial.place(value)} min={dial.min} max={dial.max} step={dial.step} reset={dial.place(range[2])} spoken={text} hint={t("fx_dial_hint")}
         className="w-full min-w-0" onChange={(place) => onChange(dial.value(place))}

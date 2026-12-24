@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from "lucide-react"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
+import { AutomationPanel } from "./automation/AutomationPanel"
 import { BeatEditor } from "./beat/BeatEditor"
 import { fitLower, LOWER_DEFAULT, LOWER_MIN, lowerMax, parseLower } from "./lowerHeight"
 import { CAN_BE_BIG, EDITORS, LOWER_TABS, pickLower, setBig, showLower, useLower, type LowerTab } from "./lowerStore"
@@ -9,19 +10,20 @@ import { recall, remember } from "./memory"
 import { MixerPanel } from "./mixer/MixerPanel"
 import { PianoRoll } from "./piano/PianoRoll"
 import { ProducePanel } from "./produce/ProducePanel"
+import type { TimelineController } from "./timeline/controller"
 import { useWide } from "./wide"
 
 /** Diese brauchen Platz. Mischen und Produzieren soll später auch auf kleinen Bildschirmen gehen. */
-const NEED_SPACE: readonly LowerTab[] = ["piano", "beat", "list", "score"]
+const NEED_SPACE: readonly LowerTab[] = ["piano", "beat", "list", "score", "automation"]
 const KEY_STEP = 20
 
 const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff]"
 
 /**
- * Unteres Feld mit den Reitern der Editoren. Fertig sind Pianorolle, Beatcomputer, Launchpad, Mischpult und Produzieren, die übrigen Reiter sagen, was dort hinkommt.
+ * Unteres Feld mit den Reitern der Editoren. Fertig sind Pianorolle, Beatcomputer, Launchpad, Mischpult, Automation und Produzieren, die übrigen Reiter sagen, was dort hinkommt.
  * Das Feld beginnt eingeklappt, ein Doppelklick auf einen Block öffnet es.
  */
-export function LowerPanel() {
+export function LowerPanel({ controller }: { controller: TimelineController }) {
   const { t } = useTranslation("tonstudio")
   const wide = useWide()
   const { open, tab, big: wanted } = useLower()
@@ -80,7 +82,7 @@ export function LowerPanel() {
   const Icon = open ? ChevronDown : ChevronUp
   const toggleName = open ? t("lower_close") : t("lower_open")
   const small = !wide && NEED_SPACE.includes(tab)
-  const ready = EDITORS.includes(tab)
+  const ready = EDITORS.includes(tab) || tab === "automation"
   return (
     <section
       ref={panel} aria-label={t("lower")} style={open && wide && !big ? { height: shown, minHeight: LOWER_MIN } : undefined}
@@ -103,7 +105,8 @@ export function LowerPanel() {
           onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
         />
       )}
-      <div data-editor-head={open && ready && wide ? "" : undefined} className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 pb-1 pt-2">
+      {/* Automation: Ein Klick neben die Knöpfe behält den Fokus hier, sonst träfe Entf die Blöcke im Song. */}
+      <div data-editor-head={open && ready && wide ? "" : undefined} tabIndex={open && wide && tab === "automation" ? -1 : undefined} className="outline-none flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 pb-1 pt-2">
         <div ref={tabs} role="tablist" aria-label={t("lower")} className={`flex min-w-0 gap-0.5 overflow-x-auto min-[1800px]:gap-1 ${open && wide ? "" : "flex-1"}`} onKeyDown={tabKeys}>
           {/* Eng, solange der Platz knapp ist: Sonst brechen die Werkzeuge daneben um und nehmen den Noten die Höhe. */}
           {LOWER_TABS.map((id) => (
@@ -128,7 +131,7 @@ export function LowerPanel() {
       </div>
       {open && ready && wide && (
         <div id="lower-content" role="tabpanel" aria-labelledby={`lower-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
-          {tab === "beat" ? <BeatEditor tools={tools} /> : <PianoRoll tools={tools} />}
+          {tab === "automation" ? <AutomationPanel controller={controller} tools={tools} /> : tab === "beat" ? <BeatEditor tools={tools} /> : <PianoRoll tools={tools} />}
         </div>
       )}
       {open && tab === "produce" && <div id="lower-content" role="tabpanel" aria-labelledby="lower-tab-produce" className="flex min-h-0 flex-1 flex-col"><ProducePanel /></div>}
@@ -139,7 +142,7 @@ export function LowerPanel() {
           <div className="max-w-xl">
             <p className="text-sm font-black text-[#e8eef8]">{ready ? t(`lower_${tab}`) : t("lower_later", { name: t(`lower_${tab}`) })}</p>
             <p className="mt-1 text-sm text-[#9aa7bc]">{t(`lower_about_${tab}`)}</p>
-            {small && <p className="mt-2 text-sm text-[#c8f2ff]">{tab === "piano" ? t("piano_small") : tab === "beat" ? t("beat_small") : t("small_editor")}</p>}
+            {small && <p className="mt-2 text-sm text-[#c8f2ff]">{tab === "piano" ? t("piano_small") : tab === "beat" ? t("beat_small") : tab === "automation" ? t("automation_small") : t("small_editor")}</p>}
           </div>
         </div>
       )}

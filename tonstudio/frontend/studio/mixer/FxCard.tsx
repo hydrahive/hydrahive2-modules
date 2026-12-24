@@ -2,6 +2,8 @@ import { memo } from "react"
 import { useTranslation } from "react-i18next"
 import { BANDS, effectOf, FILTER_TYPES, RANGES, type AllEffects, type EffectName } from "../../edit/effectModel"
 import { applyPreset, channelOf, resetEffect, setEffect, switchEffect, type Channel, type EffectPatch } from "../../edit/effects"
+import type { AutomationParam } from "../../edit/automationModel"
+import { FollowBadge } from "../automation/FollowBadge"
 import { PICK } from "../piano/ToolWindow"
 import { useStudio } from "../store"
 import type { FieldName, FieldRange } from "./fxFields"
@@ -31,6 +33,7 @@ export const FxCard = memo(function FxCard({ channel, name }: { channel: Channel
     return (
       <DialRow
         key={field} label={label} name={`${spoken}: ${label}`} field={field} range={range} value={now}
+        badge={<FollowBadge owner={channel} param={`effects.${name}${name === "eq" ? `.${part}` : ""}.${field}` as AutomationParam} name={`${spoken}: ${label}`} />}
         onChange={(next) => { if (next !== now) turn(wrap({ [field]: next }), `${part} ${field}`) }}
       />
     )

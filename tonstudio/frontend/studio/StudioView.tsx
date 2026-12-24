@@ -168,7 +168,7 @@ export function StudioView(props: StudioProps) {
               {wide && <Inspector song={song} />}
             </div>
           )}
-          <LowerPanel />
+          <LowerPanel controller={timeline.controller} />
           <Keys song={song} />
         </>
       ) : (
