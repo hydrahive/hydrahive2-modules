@@ -80,7 +80,7 @@ const VORLAGEN: Record<string, string[]> = {
   "kind_${kind}": [...SECTION_KINDS],
   "kind_${s.kind}": [...SECTION_KINDS],
   "kind_${section.kind}": [...SECTION_KINDS],
-  "edit_hint_${hint}": ["paste", "paste_audio", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "mic_full", "mic_rate", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples", "record_none", "record_full", "live_record", "pads_full", "clip_bars"],
+  "edit_hint_${hint}": ["paste", "list_place", "paste_audio", "split", "glue", "release", "section", "frozen", "paste_bank", "paste_pads", "paste_bank_pads", "mic_full", "mic_rate", "tempo", "signature", "signature_same", "ramp", "audio_tempo", "chords_none", "chords_unclear", "chords_same", "notes_same", "notes_place", "notes_clip", "step_full", "step_tie", "step_back", "step_chord", "midi_samples", "record_none", "record_full", "live_record", "pads_full", "clip_bars"],
   "strip_${kind}": [...STRIPS],
   "strip_hint_${kind}": [...STRIPS],
   "strip_add_${kind}": [...STRIPS],

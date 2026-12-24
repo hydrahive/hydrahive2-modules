@@ -91,7 +91,7 @@ describe("Auswahl und Befehle", () => {
   it("hinzufügen an der Abspielstelle, gewählt, der Filter weicht; außerhalb und eingefroren nicht", () => {
     uhr.tick = 1920 + 700; useEventList.setState({ adding: "cc", filter: { ...NO_FILTER, kind: "note" } }); const neu = addHere(roll())
     expect([neu, [...chosenEvents("p")], useEventList.getState().filter]).toEqual([[700, "cc", 7, 100], [neu], NO_FILTER])
-    uhr.tick = 0; expect([addHere(roll()), useEditNotice.getState().hint]).toEqual([null, "notes_place"])
+    uhr.tick = 0; expect([addHere(roll()), useEditNotice.getState().hint]).toEqual([null, "list_place"])
     uhr.tick = 1920; useEventList.setState({ adding: "note" }); expect([addHere(roll()), p().notes.length, [...chosenEvents("p")]]).toEqual([NOTEN[0], 2, [NOTEN[0]]])          // dort beginnt schon ein C4
     auf({ frozen: true }); uhr.tick = 1920 + 50; expect(addHere(roll())).toBeNull(); expect([useEditNotice.getState().hint, p().notes.length]).toEqual(["frozen", 2])
   })

@@ -91,7 +91,7 @@ export function tickNow({ part, pattern, origin, loose }: Roll): number | null {
 /** Legt an der Abspielstelle ein Ereignis an und wählt es. Zeigt der Filter es nicht, geht er aus. */
 export function addHere(roll: Roll): SongEvent | null {
   const at = tickNow(roll), id = roll.part.pattern_id
-  if (at === null) { useEditNotice.setState({ error: null, hint: "notes_place", trackId: undefined }); return null }
+  if (at === null) { useEditNotice.setState({ error: null, hint: "list_place", trackId: undefined }); return null }
   const { adding, filter } = useEventList.getState()
   const tick = Math.min(roll.pattern.length - 1, Math.round(at)), controller = /^cc\d+$/.test(filter.kind) ? Number(filter.kind.slice(2)) : 7
   const x: SongEvent = adding === "note" ? [tick, PPQ / 4, roll.track.instrument.drums ? 36 : 60, VELOCITY]
