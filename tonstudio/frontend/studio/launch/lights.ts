@@ -37,8 +37,8 @@ const [RISE, HOLD, FALL] = [60, 90, 250]
 export const FLASH_MS = RISE + HOLD + FALL
 /** Länger dauert kein Anschlag. */
 export const EFFECT_MS = 1000
-/** Vier Wechsel hintereinander dauern damit mindestens eine Sekunde: hell, dunkel, wieder hell, wieder dunkel. */
-export const GAP = 1000 - RISE - HOLD
+/** Vier Wechsel hintereinander (hell, dunkel, hell, dunkel) dauern damit über eine Sekunde, auch wenn Licht vorzeitig ausgeht. */
+export const GAP = 1000
 /** So dicht beieinander gilt Licht als gleichzeitig */
 const TOGETHER = RISE
 
@@ -90,12 +90,12 @@ export function addHit(field: Field, hit: Hit): Field {
 }
 
 /** Helligkeit 0 bis 1 und Farbe eines Pads, `null`: dunkel */
-export function lightAt(flashes: readonly Flash[], time: number): { level: number; color: Rgb } | null {
+export function lightAt(flashes: readonly Flash[], time: number): { level: number; color: Rgb; start: number } | null {
   const flash = flashes.find((f) => time > f.start && time < f.start + FLASH_MS)
   if (!flash) return null
   const age = time - flash.start
   const share = age < RISE ? age / RISE : age < RISE + HOLD ? 1 : (FLASH_MS - age) / FALL
-  return { level: share * flash.peak, color: flash.color }
+  return { level: share * flash.peak, color: flash.color, start: flash.start }
 }
 
 export const isOver = (field: Field, time: number): boolean => field.every((flashes) => flashes.every((f) => time >= f.start + FLASH_MS))

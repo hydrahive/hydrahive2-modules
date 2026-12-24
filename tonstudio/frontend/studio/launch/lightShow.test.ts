@@ -50,6 +50,12 @@ describe("lightShow", () => {
     strike(1, null); bild(80); expect(helle().length).toBeGreaterThan(0); h.calm = true; bild(); expect([helle(), h.frames.length]).toEqual([[], 0])
     h.calm = false; h.now += 2000; strike(1, null); bild(80); chooseEffect("off"); bild(); expect([helle(), h.frames.length]).toEqual([[], 0])
   })
+  it("ändert sich ein Pad mitten im Licht, geht es dort aus und kommt erst mit dem nächsten Anschlag wieder", () => {
+    strike(27, null); bild(80); expect(helle()).toContain(27)
+    pads[27].dataset.light = "none"; bild(); expect(helle()).not.toContain(27)
+    pads[27].dataset.light = "full"; bild(); expect(helle()).not.toContain(27); expect(helle()).toContain(28)
+    h.now += 2000; bild(); strike(27, null); bild(80); expect(helle()).toContain(27)
+  })
   it("Takt-Puls: erst wenn die Zeile wirklich beginnt, und nur einmal", () => {
     usePlayer.setState({ state: "playing" }); useLive.setState({ tracks: { a: { now: "A", next: "B" } } })
     pulseWith("B"); expect(h.frames).toHaveLength(0)

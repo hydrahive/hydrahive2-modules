@@ -23,8 +23,11 @@ export function watchCalm(changed: () => void): () => void {
 
 let field: Field = DARKNESS
 let spots: readonly HTMLElement[] = []
-/** Pads, deren Fläche gerade nicht durchsichtig ist */
-const lit = new Set<number>()
+/**
+ * Pads, die gerade Licht bekommen, und wie sie bei dessen Beginn aussahen. Ändert sich ein Pad mittendrin (es blinkt, spielt oder
+ * hört auf), geht dieses Licht aus und kommt nicht wieder: Sonst spränge die Helligkeit zu oft.
+ */
+const lit = new Map<number, { start: number; base: Base }>()
 let frame = 0
 let count = 0
 
@@ -44,8 +47,10 @@ function draw(): void {
       if (lit.delete(pad)) spot.style.opacity = "0"
       return
     }
-    lit.add(pad)
-    const base = spot.dataset.light as Base
+    let held = lit.get(pad)
+    if (held?.start !== light.start) lit.set(pad, held = { start: light.start, base: spot.dataset.light as Base })
+    if (held.base !== spot.dataset.light) held.base = "none"
+    const { base } = held
     spot.style.backgroundColor = `rgb(${lightOn(base, light.color).map(Math.round).join(" ")})`
     spot.style.opacity = (light.level * STRENGTH[base]).toFixed(3)
   })
