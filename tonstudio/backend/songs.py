@@ -18,6 +18,7 @@ from pathlib import Path
 from . import soundfonts, storage, versions
 from .song_migrate import upgrade
 from .song_model import FORMAT, FORMAT_VERSION, OPTIONAL_FIELDS, SongFormatError, SongIn
+from .source_check import check_sources
 
 _READABLE = (1, FORMAT_VERSION)
 _SERVER_FIELDS = ("id", "format", "format_version", "version", "created_at", "updated_at")
@@ -185,6 +186,7 @@ def restore_version(project_id: str, song_id: str, version: int, *, expected_ver
             return None
         _check_format(old)
         content = _normalize(upgrade(old))
+        check_sources(project_id, content)       # der Stand kann älter als die Prüfung oder von Hand geändert sein
         replaced = _without_soundfont(project_id, content)
         for t in replaced:
             t["instrument"]["soundfont"] = "builtin"
