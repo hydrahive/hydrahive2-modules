@@ -21,8 +21,8 @@ export const FxCard = memo(function FxCard({ channel, name }: { channel: Channel
   const title = t(`fx_${name}`)
 
   /** Wer an einem ausgeschalteten Effekt dreht, will ihn hören: Er geht dabei an. */
-  function turn(field: string, patch: object) {
-    change("fx_value", (s) => setEffect(s, channel, name, { ...patch, on: true } as EffectPatch<typeof name>), `fx ${channel.kind} ${channel.id} ${name} ${field}`)
+  function turn(patch: object, field?: string) {
+    change("fx_value", (s) => setEffect(s, channel, name, { ...patch, on: true } as EffectPatch<typeof name>), field && `fx ${channel.kind} ${channel.id} ${name} ${field}`)
   }
   /** Regler eines Effekts oder eines Bands des EQ */
   const dials = (part: Part, values: Record<string, unknown>, spoken: string, wrap: (patch: object) => object) => fieldsOf(part).map(([field, range]) => {
@@ -31,7 +31,7 @@ export const FxCard = memo(function FxCard({ channel, name }: { channel: Channel
     return (
       <DialRow
         key={field} label={label} name={`${spoken}: ${label}`} field={field} range={range} value={now}
-        onChange={(next) => { if (next !== now) turn(`${part} ${field}`, wrap({ [field]: next })) }}
+        onChange={(next) => { if (next !== now) turn(wrap({ [field]: next }), `${part} ${field}`) }}
       />
     )
   })
@@ -48,7 +48,7 @@ export const FxCard = memo(function FxCard({ channel, name }: { channel: Channel
           <div className="grid items-center gap-x-4 gap-y-1.5 min-[600px]:grid-cols-2">
             <div>
               <Line label={t("fx_filter_type")}>
-                <select aria-label={`${title}: ${t("fx_filter_type")}`} value={(value as AllEffects["filter"]).type} onChange={(e) => turn("type", { type: e.target.value })} className={`${PICK} col-span-2`}>
+                <select aria-label={`${title}: ${t("fx_filter_type")}`} value={(value as AllEffects["filter"]).type} onChange={(e) => turn({ type: e.target.value })} className={`${PICK} col-span-2`}>
                   {FILTER_TYPES.map((type) => <option key={type} value={type}>{t(`fx_filter_${type}`)}</option>)}
                 </select>
               </Line>

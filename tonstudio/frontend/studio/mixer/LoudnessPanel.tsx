@@ -6,20 +6,18 @@ import { Slider } from "../Slider"
 import { useStudio } from "../store"
 import { ResetButton } from "./fxParts"
 import { distanceTo, levelText, TARGET_IDS, TARGET_MAX, TARGET_MIN, TARGET_START, targetId, TARGETS, type TargetId } from "./loudnessModel"
-import { NOTHING, runLoudness, type LoudnessRun } from "./loudnessRun"
+import type { LoudnessFeed } from "./loudnessRun"
 
 /** Lautheit der Ausgabe neben der Summe, dazu der Zielwert. Die Messwerte gehen zehnmal je Sekunde direkt in die Seite, ohne React. */
-export const LoudnessPanel = memo(function LoudnessPanel() {
+export const LoudnessPanel = memo(function LoudnessPanel({ feed }: { feed: LoudnessFeed }) {
   const { t, i18n } = useTranslation("tonstudio")
   const change = useStudio((s) => s.change)
   const target = useStudio((s) => s.song?.master.loudness_lufs ?? TARGET_START)
   const root = useRef<HTMLDivElement>(null)
-  const run = useRef<LoudnessRun | null>(null)
-  const last = useRef(NOTHING)
   const paint = useRef(() => undefined as void)
   useEffect(() => {
     paint.current = () => {
-      const { short, integrated, peak } = last.current
+      const { short, integrated, peak } = feed.last
       const write = (name: string, text: string) => {
         const el = root.current?.querySelector<HTMLElement>(`[data-loudness-${name}]`)
         if (el && el.textContent !== text) el.textContent = text
@@ -32,11 +30,11 @@ export const LoudnessPanel = memo(function LoudnessPanel() {
       write("words", kind === "none" ? t("loudness_none") : kind === "hit" ? t("loudness_hit") : kind === "louder" ? t("loudness_louder", { lu: amount }) : t("loudness_quieter", { lu: amount }))
     }
     paint.current()
-  }, [target, t, i18n.language])
+  }, [feed, target, t, i18n.language])
   useEffect(() => {
-    const now = run.current = runLoudness((step) => { last.current = step; paint.current() })
-    return () => now.dispose()
-  }, [])
+    feed.onStep = () => paint.current()
+    return () => { feed.onStep = null }
+  }, [feed])
   const row = (label: string, hint: string, value: "now" | "all" | "peak") => (
     <div title={hint} className="flex items-baseline justify-between gap-1">
       <dt>{label}</dt>
@@ -47,7 +45,7 @@ export const LoudnessPanel = memo(function LoudnessPanel() {
     <div ref={root} role="group" aria-label={t("loudness")} data-loudness className="flex w-[148px] shrink-0 flex-col gap-1 rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-kopf,31_42_61))] px-2 py-1 text-[11px] text-[#9aa7bc]">
       <div className="flex items-center justify-between">
         <b className="text-xs text-[#e8eef8]">{t("loudness")}</b>
-        <ResetButton name={t("loudness")} disabled={false} onClick={() => run.current?.reset()} />
+        <ResetButton name={t("loudness")} disabled={false} onClick={() => feed.run?.reset()} />
       </div>
       <dl className="flex flex-col">
         {row(t("loudness_now"), t("loudness_now_hint"), "now")}

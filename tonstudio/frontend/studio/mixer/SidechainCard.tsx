@@ -53,7 +53,7 @@ export const SidechainCard = memo(function SidechainCard({ channel }: { channel:
               {others.map((x) => <option key={x.id} value={x.id}>{x.name || t("track_unnamed")}</option>)}
             </select>
           </Line>
-          {source?.kind === "midi" && <PitchPick key={source.id} track={source} pitch={value.pitch} onPick={(pitch) => turn({ pitch }, "pitch")} />}
+          {source?.kind === "midi" && <PitchPick key={source.id} track={source} pitch={value.pitch} onPick={(pitch) => change("sidechain_value", (s) => setSidechain(s, channel, { pitch, on: true }))} />}
           {source?.kind === "audio" && <p className="py-1">{t("sidechain_audio")}</p>}
           {!source && <p data-rests className="py-1 text-[#e8eef8]">{value.source === null ? t("sidechain_rests") : t("sidechain_rests_lost")}</p>}
         </div>
