@@ -15,7 +15,8 @@ import { GAIN_MIN, setGain, setPan, toggleMute, toggleSolo } from "../trackEdits
 import { GREEN, litLevels, litPan, LEVELS, PADS, padState, PANS, RED, SIDE, spotOf, type Lane } from "./deviceModel"
 import { useDevice, type MixFunction } from "./deviceStore"
 import { showLoop, useLoopSpot } from "./loopActions"
-import { PadGrid, type PadLook } from "./PadGrid"
+import { strike } from "./lightShow"
+import { PadGrid, shownColor, type PadLook } from "./PadGrid"
 
 const nothing = () => undefined
 const FULL: readonly (MixFunction | null)[] = ["volume", "pan"]
@@ -91,6 +92,7 @@ export function SessionPads({ song, lanes, mix }: { song: Song; lanes: readonly 
     if (!lane) return
     const { track } = lane
     const { id, slots } = track
+    if (useDevice.getState().view === "session") strike(pad, shownColor(looks[pad]))
     if (mix === "volume") return change("gain", (s) => setGain(s, id, LEVELS[SIDE - 1 - row]), `gain ${id}`)
     if (mix === "pan") return change("pan", (s) => setPan(s, id, PANS[column]), `pan ${id}`)
     if (bottom && row === SIDE - 1) {

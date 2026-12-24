@@ -12,6 +12,7 @@ import { startRecording, stopRecording } from "../record/recorder"
 import { useRecorder } from "../record/recorderState"
 import { clampFrom, GREEN, movePitch, RED, type Lane, type Move, type NoteLayout } from "./deviceModel"
 import { MIX_FUNCTIONS, useDevice, type View } from "./deviceStore"
+import { pulseWith } from "./lightShow"
 import { freeFocus } from "./usePadKeys"
 
 /** Pulsieren und Blinken wie bei den Leuchten des Geräts. Wer Bewegung abgestellt hat, erkennt es am Zeichen auf dem Pad. */
@@ -100,7 +101,7 @@ export function Device({ song, lanes, armed, layout, scale, children }: Props) {
           return <Edge key={what} id={what} name={later ? t("launch_mix_later") : t(`launch_mix_${what}`)} on={mix === what} color="#ffffff" off={later} onPress={() => useDevice.setState({ mix: mix === what ? null : what })}>{t(`launch_mix_${what}`)}</Edge>
         })
         : SLOTS.map((slot) => (
-          <Edge key={slot} id={`scene-${slot}`} name={t("launch_scene", { slot })} on={playsRow(slot)} off={!song.tracks.some((x) => x.slots?.[slot] !== undefined)} onPress={() => startScene(slot)}>
+          <Edge key={slot} id={`scene-${slot}`} name={t("launch_scene", { slot })} on={playsRow(slot)} off={!song.tracks.some((x) => x.slots?.[slot] !== undefined)} onPress={() => { startScene(slot); pulseWith(slot) }}>
             <span><span className="text-[1.3em]">❯</span> {slot}</span>
           </Edge>
         ))}

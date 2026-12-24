@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { fillFromSong } from "../../edit/fillSlots"
@@ -21,6 +21,7 @@ import { Device } from "./Device"
 import { clampFrom, lanesOf, SIDE, type Lane } from "./deviceModel"
 import { playScale, useDevice } from "./deviceStore"
 import { addLoopTrack, loopAt, showLoop, useLoopSpot } from "./loopActions"
+import { chooseEffect, isCalm, LIGHT_CHOICES, useLights, watchCalm, type LightChoice } from "./lightShow"
 import { LoopPanel } from "./LoopPanel"
 import { NotePads } from "./NotePads"
 import { SessionPads } from "./SessionPads"
@@ -103,6 +104,21 @@ function Tracks({ all, shown, armed }: { all: readonly Lane[]; shown: readonly L
   )
 }
 
+function Lights() {
+  const { t } = useTranslation("tonstudio")
+  const effect = useLights((s) => s.effect)
+  const calm = useSyncExternalStore(watchCalm, isCalm)
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <label className="flex items-center gap-2">
+        <b className="text-[#e8eef8]">{t("launch_light")}</b>
+        <select data-lights value={effect} onChange={(e) => chooseEffect(e.target.value as LightChoice)} className={pick}>{LIGHT_CHOICES.map((x) => <option key={x} value={x}>{t(`launch_light_${x}`)}</option>)}</select>
+      </label>
+      {calm && effect !== "off" && <p>{t("launch_light_calm")}</p>}
+    </div>
+  )
+}
+
 function Settings({ song, notes, drums, armed }: { song: Song; notes: boolean; drums: boolean; armed: MidiTrack | null }) {
   const { t } = useTranslation("tonstudio")
   const onlyPads = useLaunchpad((s) => s.onlyPads)
@@ -158,6 +174,7 @@ function Settings({ song, notes, drums, armed }: { song: Song; notes: boolean; d
           </div>
         </div>
       )}
+      <Lights />
       <p>{keys ? t("launch_keys_taken") : notes ? t("launch_help_note") : t("launch_help_session")}</p>
     </div>
   )

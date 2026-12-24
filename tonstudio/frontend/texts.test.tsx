@@ -15,6 +15,7 @@ import { ROLL_TOOLS } from "./studio/piano/rollTool"
 import { LANE_KINDS } from "./studio/beat/laneModel"
 import { STRIPS } from "./studio/strips"
 import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
+import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { startBeats } from "./beats/startBeats"
@@ -90,6 +91,7 @@ const VORLAGEN: Record<string, string[]> = {
   "launch_mix_${what}": [...MIX_FUNCTIONS],
   "launch_note_${move}": ["up", "down", "left", "right"],
   "launch_layout_${x}": ["scale", "chromatic"],
+  "launch_light_${x}": ["off", ...EFFECTS],
   "scale_kind_${k}": [...SCALE_KINDS],
   "lower_${id}": [...LOWER_TABS],
   "lower_${tab}": [...LOWER_TABS],

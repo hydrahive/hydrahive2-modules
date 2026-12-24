@@ -9,6 +9,7 @@ import { pitchName, VELOCITY } from "../piano/roll"
 import { heardAt } from "../player"
 import { playIn, watchPlayed } from "../record/playIn"
 import { GREEN, padPitches, type NoteLayout } from "./deviceModel"
+import { strike } from "./lightShow"
 import { PadGrid, type PadLook } from "./PadGrid"
 
 const ACCENT = 127
@@ -25,8 +26,22 @@ export function NotePads({ track, layout, first, scale }: { track: MidiTrack; la
   const down = useRef(new Map<string | number, number>())
   const share = useRef<number | null>(null)
   const samples = useRowSamples(track)
+  const drums = layout === "drums"
+  const colorOf = (pitch: number) => (drums ? YELLOW : (pitch - scale.root) % 12 === 0 ? PURPLE : inScale(scale, pitch) ? BLUE : null)
+  /** Zuletzt gedrücktes Pad: Von dort geht das Licht aus, auch wenn sein Ton noch auf einem anderen liegt. */
+  const pressed = useRef<number | null>(null)
+  const shine = useRef<(pitch: number) => void>(() => undefined)
+  useEffect(() => {
+    shine.current = (pitch) => {
+      const pad = pressed.current !== null && pitches[pressed.current] === pitch ? pressed.current : pitches.lastIndexOf(pitch)
+      if (pad >= 0) strike(pad, colorOf(pitch))
+    }
+  })
+  // Alles, was auf der Spur gespielt wird: Pads, Klaviatur, PC-Tasten und MIDI-Geräte
   useEffect(() => watchPlayed((trackId, pitch, on) => {
-    if (trackId === id) setLit((now) => new Set(on ? [...now, pitch] : [...now].filter((p) => p !== pitch)))
+    if (trackId !== id) return
+    if (on) shine.current(pitch)
+    setLit((now) => new Set(on ? [...now, pitch] : [...now].filter((p) => p !== pitch)))
   }), [id])
 
   const lift = useCallback((from: string | number, stamp?: number) => {
@@ -47,14 +62,14 @@ export function NotePads({ track, layout, first, scale }: { track: MidiTrack; la
     share.current = null
     if (pitch === null) return
     down.current.set(from, pitch)
+    pressed.current = pad
     playIn(id, { type: "on", pitch, velocity: loud ? ACCENT : touched === null ? VELOCITY : touchVelocity(touched), time: heardAt(stamp) })
+    pressed.current = null
   }
   const looks = pitches.map((pitch): PadLook => {
     if (pitch === null) return { color: null, name: t("launch_no_note"), off: true }
-    const drums = layout === "drums"
     const name = drums ? samples(pitch).sample ?? rowName(pitch, true, i18n.language) : pitchName(pitch + track.transpose)
-    const color = drums ? YELLOW : (pitch - scale.root) % 12 === 0 ? PURPLE : inScale(scale, pitch) ? BLUE : null
-    return { color: lit.has(pitch) ? GREEN : color, name: t("pad_play", { name }), text: name, dim: drums && !lit.has(pitch) && (pitch < 35 || pitch > 81) && !samples(pitch).sample }
+    return { color: lit.has(pitch) ? GREEN : colorOf(pitch), name: t("pad_play", { name }), text: name, dim: drums && !lit.has(pitch) && (pitch < 35 || pitch > 81) && !samples(pitch).sample }
   })
   return <PadGrid notes label={t("launch_notes")} looks={looks} hit={hit} lift={lift} onTouch={(at) => { share.current = at }} />
 }
