@@ -8,7 +8,7 @@ import { cutTake, type AudioTakeTime, type TakePiece } from "../../engine/takeAu
 import { editSong } from "../blockActions"
 import { discardOnFailure, finish, send } from "../export/upload"
 import { useStudio } from "../store"
-import { useMic, type MicJob, type MicResult } from "./micState"
+import { isPlain, useMic, type MicJob, type MicResult } from "./micState"
 
 export interface MicTake {
   projectId: string
@@ -84,7 +84,10 @@ function enqueue(id: number): void {
     if (!job) return
     try {
       const result = await store(job)
-      if (jobs.has(id)) { drop(id); useMic.setState({ result }) }
+      if (!jobs.has(id)) return
+      drop(id)
+      // Eine ungelesene Warnung verdrängt nur eine neue Warnung.
+      useMic.setState((s) => (s.result && !isPlain(s.result) && isPlain(result) ? s : { result }))
     } catch (error) {
       show(id, { state: "failed", error })
     }

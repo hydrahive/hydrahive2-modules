@@ -50,7 +50,8 @@ export function MicOptions() {
       <p className={monitor ? "text-amber-200" : ""}>{t("mic_monitor_hint")}</p>
       <CockpitButton data-mic-test={testing} disabled={recording} aria-pressed={testing} tone={testing ? "danger" : "default"} className="px-2 py-1" onClick={() => (testing ? stopMicTest() : void startMicTest())}>{testing ? t("mic_test_stop") : t("mic_test")}</CockpitButton>
       {(testing || recording) && <Level />}
-      {error !== null && <p role="alert" className="text-rose-200">{micErrorText(error, i18n.language)}</p>}
+      {/* Angesagt wird der Fehler schon von `MicNotice`. */}
+      {error !== null && <p className="text-rose-200">{micErrorText(error, i18n.language)}</p>}
     </Group>
   )
 }

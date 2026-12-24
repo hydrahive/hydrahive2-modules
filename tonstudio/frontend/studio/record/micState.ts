@@ -28,6 +28,9 @@ export interface MicResult {
   ended: MicError | null
 }
 
+/** Alles gut: Das muss niemand wegklicken. */
+export const isPlain = ({ place, kept, missing, clipped, ended }: MicResult): boolean => place === "track" && kept.length === 0 && missing === 0 && !clipped && !ended
+
 interface MicState {
   settings: MicSettings
   /** Mithören. Wird nicht gemerkt: Über Lautsprecher pfeift es sofort. */

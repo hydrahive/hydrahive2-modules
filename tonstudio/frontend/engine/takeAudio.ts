@@ -47,6 +47,8 @@ export interface AudioTakeTime {
   clock: TempoClock
   /** Ein- und Ausstieg in Ticks */
   range?: { from: number; to: number }
+  /** Anfang des Loops in Ticks. Lief die Aufnahme schon davor und sprang dann zurück, ist der Anlauf ein eigenes Stück: Ihn überspielt der Loop nicht. */
+  loopFrom?: number
   /** Siehe `takeDelay`, in Sekunden */
   delay: number
 }
@@ -71,14 +73,25 @@ interface Stretch {
   second: number
 }
 
+/** Teilt den Abschnitt, der vor dem Loop begann, an dessen Anfang. Nur wenn danach wirklich dorthin gesprungen wurde. */
+function splitRunUp(spans: readonly Span[], loopFrom?: number): (Span & { fresh?: true })[] {
+  if (loopFrom === undefined) return [...spans]
+  return spans.flatMap((span, i) => {
+    const second = span.clock.toSeconds(loopFrom), at = span.at + second - span.second
+    const returns = spans.slice(i + 1).some((s) => s.jump && Math.abs(s.clock.toTicks(s.second) - loopFrom) < 1.5)
+    return returns && at > span.at + 1e-6 && at < span.until - 1e-6 ? [{ ...span, until: at }, { ...span, at, second, jump: false, fresh: true as const }] : [span]
+  })
+}
+
 /** Abschnitte ohne Bruch. Ein anderes Tempo im Lauf teilt, wenn danach andere Songstellen dran sind als ohne den Wechsel. */
-function stretchesOf({ spans, start, end, clock, range }: AudioTakeTime): Stretch[] {
+function stretchesOf({ spans, start, end, clock, range, loopFrom }: AudioTakeTime): Stretch[] {
+  const cut = splitRunUp(cutSpans(spans, start, end), loopFrom)
   const out: Stretch[] = []
   let round = 0
   let before: Span | null = null
-  for (const span of cutSpans(spans, start, end)) {
+  for (const span of cut) {
     if (before) {
-      const goesOn = !span.jump && span.at - before.until < 1e-6
+      const goesOn = !span.jump && !span.fresh && span.at - before.until < 1e-6
         && Math.abs(before.clock.toTicks(secondIn(before, before.until)) - span.clock.toTicks(span.second)) < 1.5
       if (!goesOn) round++
     }
