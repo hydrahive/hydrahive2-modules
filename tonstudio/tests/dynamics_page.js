@@ -80,7 +80,8 @@ window.run = {
     const [an, aus] = [mit(true), mit(false)], a = await aufbau(an, undefined, lager()); await a.t.loaded()
     if (fall === "loop") a.t.setLoop({ from: 0, to: 960 })
     const at = await start(a, 0); let neu = 0
-    if (fall === "sprung") { await a.bis(at + 0.7); a.t.seek(1320); while (a.t.position() < 1325) await wait(2); neu = a.ctx.currentTime - (a.t.position() - 1320) / 960 - at }
+    // Erst nach dem Messpunkt bei 0,7 s springen: Beim Sprung selbst wird kurz überblendet.
+    if (fall === "sprung") { await a.bis(at + 0.85); a.t.seek(1320); while (a.t.position() < 1325) await wait(2); neu = a.ctx.currentTime - (a.t.position() - 1320) / 960 - at }
     if (fall === "schalten") { await a.bis(at + 0.8); a.t.setSong(aus); await a.bis(at + 1.25); a.t.setSong(an) }
     await a.bis(at + 2.9); a.t.stop(); await wait(100); const d = a.rec.cut(at, 2.8)[0], fehlt = a.rec.missing(); await a.ende()
     // Schläge bei Tick 480, 960 und 1440, der Loop endet vor 960. Gemessen wird 12 ms und 0,2 s danach.
