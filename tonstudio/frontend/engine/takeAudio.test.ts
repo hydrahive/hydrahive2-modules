@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { MAX_RECORDING_BYTES, MAX_RECORDING_S } from "../core/recording"
 import { logSpans } from "../core/spanLog"
 import { tempoClock } from "../core/time"
 import { cutTake, takeDelay, type AudioTakeTime, type TapeFacts } from "./takeAudio"
@@ -8,7 +9,7 @@ const RATE = 48000
 /** 120 BPM: 960 Ticks je Sekunde */
 const clock = tempoClock([{ tick: 0, bpm: 120 }])
 /** Das Band beginnt bei Uhrzeit 8, die Wiedergabe bei 10 */
-const band = (sekunden = 60, more: Partial<TapeFacts> = {}): TapeFacts => ({ rate: RATE, startFrame: 8 * RATE, frames: sekunden * RATE, gaps: [], ...more })
+const band = (sekunden = 60, more: Partial<TapeFacts> = {}): TapeFacts => ({ rate: RATE, width: 3, startFrame: 8 * RATE, frames: sekunden * RATE, gaps: [], ...more })
 const lauf = (bis: number, loop: Loop | null = null, second = 0) => logSpans([], new Timeline(10, second, clock, loop), bis)
 const zeit = (end: number, more: Partial<AudioTakeTime> = {}): AudioTakeTime => ({ spans: lauf(end), start: 8, end, clock, delay: 0, ...more })
 /** Runde, Songstelle, Anfang und Länge auf dem Band in Sekunden */
@@ -29,6 +30,12 @@ describe("cutTake", () => {
     const [p] = cutTake(band(), zeit(15, { delay: 0.0123456 }))
     expect(p.second).toBeCloseTo((p.from + 8 * RATE) / RATE - 0.0123456 - 10, 12)
     expect(Math.abs(p.second)).toBeLessThanOrEqual(0.5 / RATE + 1e-12)
+  })
+  it.each([[48000, 3], [48000, 6], [96000, 3], [96000, 6], [44100, 6]])("teilt so, dass der Server jede Datei nimmt: %i Hz, %i Byte je Sample", (rate, width) => {
+    const teile = cutTake({ rate, width, startFrame: 10 * rate, frames: 1200 * rate, gaps: [] }, zeit(1210))
+    for (const p of teile) { expect(p.frames * width).toBeLessThanOrEqual(MAX_RECORDING_BYTES); expect(p.frames / rate).toBeLessThanOrEqual(MAX_RECORDING_S) }
+    teile.slice(1).forEach((p, i) => { expect(p.from).toBe(teile[i].from + teile[i].frames); expect(p.second).toBeCloseTo(teile[i].second + teile[i].frames / rate, 9) })
+    expect(teile.reduce((n, p) => n + p.frames, 0)).toBe(1200 * rate)
   })
   it("beachtet Ein- und Ausstieg", () => {
     const range = { from: 960, to: 2880 }

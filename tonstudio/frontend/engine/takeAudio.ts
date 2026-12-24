@@ -1,11 +1,12 @@
 // Aufnahme vom Mikrofon → Stücke mit Songstelle. Reine Rechnung: Das Zeitprotokoll (core/spanLog.ts) sagt, welche Songstelle
 // wann geplant war, das Band (tape.ts), wann welches Sample ankam. Dazwischen liegt der Weg über Lautsprecher und Mikrofon.
+import { MAX_RECORDING_BYTES } from "../core/recording"
 import { cutSpans } from "../core/spanLog"
 import type { TempoClock } from "../core/time"
 import type { Gap } from "./tape"
 import { convert, secondIn, type Span } from "./timeline"
 
-/** Längste Datei. Der Server nimmt etwas mehr. */
+/** Längste Datei. Der Server nimmt etwas mehr. In Stereo oder mit hoher Rate ist sie kürzer, siehe `MAX_RECORDING_BYTES`. */
 export const MAX_FILE_S = 300
 /** Kürzere Reste, etwa ein Stopp gleich nach dem Loop-Sprung, sind keine Aufnahme. */
 export const MIN_PIECE_S = 0.05
@@ -29,6 +30,8 @@ export function takeDelay({ base, output, input, adjustMs }: Latency): number {
 /** Was vom Band gebraucht wird. `Tape` passt. */
 export interface TapeFacts {
   rate: number
+  /** Bytes je Sample über alle Kanäle */
+  width: number
   startFrame: number | null
   frames: number
   gaps: readonly Gap[]
@@ -93,9 +96,9 @@ function stretchesOf({ spans, start, end, clock, range }: AudioTakeTime): Stretc
 }
 
 /** Schneidet das Band in Stücke: je Runde eines, lange in gleich große Dateien, die nahtlos aneinander passen. */
-export function cutTake({ rate, startFrame, frames, gaps }: TapeFacts, time: AudioTakeTime): TakePiece[] {
+export function cutTake({ rate, width, startFrame, frames, gaps }: TapeFacts, time: AudioTakeTime): TakePiece[] {
   if (startFrame === null) return []
-  const most = MAX_FILE_S * rate
+  const most = Math.min(MAX_FILE_S * rate, Math.floor(MAX_RECORDING_BYTES / width))
   const pieces: TakePiece[] = []
   const rounds: number[] = []
   const onTape = (at: number) => Math.min(frames, Math.max(0, Math.round((at + time.delay) * rate) - startFrame))

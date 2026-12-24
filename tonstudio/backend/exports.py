@@ -103,7 +103,7 @@ def finished(project_id: str, export_id: str) -> tuple[BinaryIO, Entry] | None:
 
 
 def expired(folder: Folder, order: Order | None) -> bool:
-    """Seit zwei Stunden angefangen und nicht in Arbeit"""
+    """Seit zwei Stunden kein neues Stück und nicht in Arbeit"""
     if folder.name in busy:
         return False
     now = time.time()
