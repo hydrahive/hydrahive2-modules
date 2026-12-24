@@ -331,7 +331,7 @@ Der Reiter **Mischpult** zeigt je Spur einen Kanalzug, dahinter die Gruppen und 
 | + / − / 0 in der Zeitachse | vergrößern, verkleinern, alles zeigen |
 | Pfeiltasten in der Klang-Auswahl | zum nächsten oder vorigen Klang |
 | V in der Klang-Auswahl | den Klang mit dem Fokus vorhören |
-| 0 oder Entf auf einem Regler der Spur | zurück auf 0 dB oder Mitte |
+| 0 oder Entf auf einem Regler oder Fader | zurück auf 0 dB oder Mitte |
 
 In der Pianorolle gelten diese Tasten für die Noten:
 

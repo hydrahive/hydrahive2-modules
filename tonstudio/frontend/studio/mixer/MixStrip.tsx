@@ -64,8 +64,9 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
       {pan === undefined ? <span aria-hidden className="h-4" /> : (
         <Slider label={kind === "group" ? t("mixer_group_pan", { name }) : t("pan", { name })} value={pan} min={-1} max={1} step={0.05} reset={0} spoken={place} hint={t("pan_hint")} className="w-20" onChange={setSide} />
       )}
+      {/* Ohne eigenes `aria-label`: Vorleser sollen den Wert nennen, der Tooltip erklärt ihn. */}
       <button
-        type="button" data-clipped={clipped || undefined} aria-label={peakName} title={peakName} onClick={() => resetPeak(key)}
+        type="button" data-clipped={clipped || undefined} title={peakName} onClick={() => resetPeak(key)}
         className={`h-5 w-full rounded-[4px] text-[11px] font-bold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff] ${clipped ? "bg-rose-600 text-white" : "bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#9aa7bc]"}`}
       ><span data-peak /></button>
       <div className="flex min-h-[64px] flex-1 gap-1.5">

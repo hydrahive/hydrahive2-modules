@@ -27,8 +27,8 @@ describe("Fader", () => {
     for (const db of [-60, -30, -6, 0, 12, 24]) expect(faderDb(faderShare(db))).toBeCloseTo(db, 9)
     expect([faderDb(-1), faderDb(2), faderShare(0) > 0.6]).toEqual([-60, 24, true])
   })
-  it("Tasten", () => {
-    expect(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Digit0", "Numpad0", "KeyA"].map((c) => stepDb(c, -3))).toEqual([-2.5, -3.5, 0, -6, 24, -60, 0, 0, null])
+  it("Tasten: Pos1 ist ganz unten, Ende ganz oben, 0 und Entf stellen 0 dB ein", () => {
+    expect(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Digit0", "Numpad0", "Delete", "Backspace", "KeyA"].map((c) => stepDb(c, -3))).toEqual([-2.5, -3.5, 0, -6, -60, 24, 0, 0, 0, null, null])
     expect([stepDb("ArrowUp", 24), stepDb("PageDown", -59)]).toEqual([24, -60])
   })
 })
