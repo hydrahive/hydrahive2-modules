@@ -138,18 +138,20 @@ function notesIn(song: Song, track: MidiTrack, { from, to }: Range, budget: Budg
   return out
 }
 
-/** Pattern, das genau den Bereich füllt. Bräuchte es dafür noch Regler am Anfang, klänge es allein anders. */
+/** Pattern, das genau den Bereich füllt. Bräuchte es dafür noch Regler am Anfang, klänge es auf dem Platz anders. */
 function wholePattern(song: Song, track: MidiTrack, { from, to }: Range, control: Control): string | undefined {
   const [part, other] = openParts(song, track).filter((p) => p.tick_start < to && endOf(p) > from)
   const { length, events } = song.patterns[part.pattern_id]
   const fits = !other && part.tick_start === from && endOf(part) === to && length === to - from && part.offset % length === 0
-  return fits && control.start.length === 0 && control.inside.length === events.length ? part.pattern_id : undefined
+  return fits && control.complete && control.inside.length === events.length ? part.pattern_id : undefined
 }
 
 /** Regler eines Bereichs: `start` stellt den Stand vom Anfang her, `inside` sind die eigenen. */
 interface Control {
   start: MidiEvent[]
   inside: FlatEvent[]
+  /** Die eigenen genügen: nach dem Umschalten, das Pedal und Tonhöhenrad selbst löst, und im nächsten Durchlauf. */
+  complete: boolean
 }
 
 /**
@@ -167,7 +169,11 @@ function controlIn(song: Song, track: MidiTrack, { from, to }: Range, events: Fl
     const stand = (all: FlatEvent[]) => controlsOf(track, stateAt(all, Infinity))
     return { before: stand(before), after: stand([...before, ...own]) }
   }
-  return { start: transition(moment(unknown(events)), moment(events.slice(0, at))), inside }
+  const before = events.slice(0, at)
+  const want = moment(before)
+  const [any, reset] = [unknown(events), { time: 0, type: "event", event: [0, "cc", CC_RESET, 0] } satisfies FlatEvent]
+  const complete = [[...any, reset], [...before, ...inside]].every((state) => transition(moment(state), want).length === 0)
+  return { start: transition(moment(any), want), inside, complete }
 }
 
 /** Alle Regler der Spur auf einem Wert, den es nicht gibt. Programme zuerst, sie setzen Einstellungen von Trommeln zurück. */

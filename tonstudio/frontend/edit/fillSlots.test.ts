@@ -3,11 +3,14 @@
 import { describe, expect, it } from "vitest"
 import type { FlatEvent } from "../core/flatten"
 import { Budget, placeTrack } from "../core/place"
+import { seededRandom } from "../core/random"
 import { isSong } from "../studio/songCheck"
+import { useStudio } from "../studio/store"
 import type { GridRow, MidiEvent, MidiTrack, Note, Part, Pattern, Section, SlotName, Song } from "../types"
 import { EditError } from "./errors"
 import { fillFromSong, fillSlots } from "./fillSlots"
 import { LIMITS, SLOTS } from "./limits"
+import { splitParts } from "./parts"
 import { synthStates } from "./synthState.test.helper"
 
 const T = 1920
@@ -85,6 +88,16 @@ describe("Zeilen", () => {
     for (const s of [lied({}, []), stumm, { ...stumm, sections: [] }]) expect(fillFromSong(s)).toEqual({ song: s, rows: 0, dropped: false })
     expect(fillSlots(stumm)).toBe(stumm)
   })
+  it("ein Schritt im Verlauf, Rückgängig bringt den Song von vorher zurück", () => {
+    const s = drei()
+    useStudio.setState({ song: s, past: [], future: [] })
+    useStudio.getState().change("test", fillSlots)
+    expect([plaetze(useStudio.getState().song!), useStudio.getState().past.length]).toEqual(["AB", 1])
+    useStudio.getState().change("test", fillSlots)
+    expect(useStudio.getState().past).toHaveLength(1)
+    useStudio.getState().undo()
+    expect(useStudio.getState().song).toEqual(s)
+  })
   it("zu viele Noten: EditError, der Song bleibt", () => {
     const s = lied({ a: pat(T, Array.from({ length: 1000 }, (_, i): Note => [i, 1, 60, 90])) }, [spur("t", [block("b1", "a", 0, 200 * T)])], [teil("Eins", 0, 101 * T)])
     let fehler: unknown
@@ -109,6 +122,25 @@ describe("klingt wie im Song", () => {
       { notes: [[0, 400, 36, 90, { r: 3, s: 25 }], [700, 700, 38, 90, { r: 7 }], [960, 200, 40, 90, { s: -30 }], [1300, 600, 41, 90, { r: 4 }]] }, {}],
   ])("%s", (_, parts, muster, felder) => {
     klingtWieImSong(lied({ a: pat(T, NOTEN, muster) }, [spur("t", parts, felder)], eins), "A", T, 3 * T)
+  })
+  it("300 zufällige Songs: Der Platz klingt wie die an den Grenzen des Abschnitts geteilten Blöcke", () => {
+    let verglichen = 0
+    for (let nr = 1; nr <= 300; nr++) {
+      const zufall = seededRandom(nr), bis = (n: number) => Math.floor(zufall() * n), oft = (p: number) => zufall() < p
+      const muster = () => pat([960, T, 2000, 2 * T][bis(4)], Array.from({ length: 1 + bis(12) }, (): Note => [bis(960), 1 + bis(700), 60 + bis(4), 1 + bis(127),
+        { ...(oft(0.4) && { r: 1 + bis(8) }), ...(oft(0.4) && { s: bis(200) - 100 }) }]), {
+        grid: { steps: [8, 12, 15, 16][bis(4)], swing: oft(0.5) ? zufall() : 0, ...(oft(0.4) && { rows: { 60: { mute: oft(0.5), solo: oft(0.3) }, 61: { swing: zufall() } } }) } })
+      const parts = Array.from({ length: 1 + bis(5) }, (_, i) => block(`b${i + 1}`, "ab"[bis(2)], bis(4000), 1 + bis(5000), { offset: bis(3000), mute: oft(0.2) }))
+      const from = bis(3000), to = from + 100 + bis(4000)
+      const s = lied({ a: muster(), b: muster() }, [spur("t", parts, { transpose: bis(9) - 4, velocity_offset: bis(41) - 20 })], [teil("Eins", from, to)])
+      const n = fillSlots(s), pattern_id = midi(n).slots?.A
+      const ids = parts.map((p) => p.id), links = splitParts(s, ids, from), geteilt = splitParts(links, midi(links).parts.map((p) => p.id), to)
+      const wie = klang(geteilt, midi(geteilt).parts, from, to)
+      expect(pattern_id === undefined ? [] : klang(n, [block("x", pattern_id, 0, to - from)], 0, to - from), `Song ${nr}`).toEqual(wie)
+      expect(isSong(n)).toBe(true)
+      verglichen += wie.length
+    }
+    expect(verglichen).toBeGreaterThan(1000)
   })
   it("Töne außerhalb von 0 bis 127 bleiben geschrieben, wie sie sind", () => {
     const s = lied({ a: pat(T, [[0, 100, 120, 90], [480, 100, 60, 90]]) }, [spur("t", [block("b1", "a", 0, 2 * T)], { transpose: 10 })], [teil("Eins", 0, 2 * T)])
@@ -154,6 +186,9 @@ describe("Regler", () => {
     const mit = (events: MidiEvent[]) => lied({ a: pat(T, NOTEN, { events: [[0, "cc", 7, 50]] }), b: pat(T, hoeher(2), { events }) },
       [spur("t", [block("b1", "a", 0), block("b2", "b", T)])], [teil("Eins", 0, T), teil("Zwei", T, 2 * T)])
     expect(midi(fillSlots(mit([[0, "cc", 7, 90]]))).slots).toEqual({ A: "a", B: "b" })
+    // Das Rad löst das Umschalten selbst, es muss nur am Ende wieder in der Mitte stehen.
+    const rad = (ende: number) => fillSlots(lied({ a: pat(T, NOTEN, { events: [[500, "bend", 9000], [900, "bend", ende]] }) }, [spur("t", [block("b1", "a", 0)])], [teil("Eins", 0, T)]))
+    expect([midi(rad(8192)).slots, midi(rad(9500)).slots, platz(rad(9500), "A").events[0]]).toEqual([{ A: "a" }, { A: "p1" }, [0, "bend", 8192]])
     const n = fillSlots(mit([]))
     expect([midi(n).slots, platz(n, "B").events, platz(n, "B").notes]).toEqual([{ A: "a", B: "p1" }, [[0, "cc", 7, 50]], hoeher(2)])
   })
