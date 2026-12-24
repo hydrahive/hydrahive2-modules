@@ -1,6 +1,7 @@
 // Rendert jede Spur einzeln, siehe stemPlan.ts. Ein Durchgang rechnet mehrere auf einmal, jede auf eigenen Ausgängen, und nur
 // die Spuren, die dafür nötig sind. Abgegeben wird eine nach der anderen, der nächste Durchgang beginnt erst danach.
-import type { Song } from "../types"
+import { SENDS, type SendName } from "../edit/effectModel"
+import type { Song, TrackGroup } from "../types"
 import { Buses, mixOf } from "./buses"
 import { lengthOf, playableSong, type RenderRange } from "./offline"
 import { inOwnFrame } from "./offlineFrame"
@@ -61,9 +62,21 @@ function desksFor(ctx: BaseAudioContext, song: Song, plans: readonly StemPlan[],
   const outputs = new ChannelMergerNode(ctx, { numberOfInputs: 2 * plans.length })
   outputs.connect(ctx.destination)
   const quarter = firstQuarter(song, from)
+  // Chromium schaltet Filter und Echo ab, sobald keine Quelle mehr läuft, und kappt ihren Ausklang. Im Mix hält meist eine andere
+  // Spur sie wach, hier diese Stille. Sie hat zwei Kanäle, denn auch ein Wechsel der Kanalzahl setzt einen Filter zurück.
+  const silence = new ConstantSourceNode(ctx, { offset: 0 }), awake = new GainNode(ctx, { channelCount: 2, channelCountMode: "explicit" })
+  silence.connect(awake)
+  silence.start()
   return plans.map(({ group, trackIds }, i) => {
     const split = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 })
     for (const side of [0, 1]) split.connect(outputs, side, 2 * i + side)
-    return { buses: new Buses(ctx, split, mixOf({ ...song, groups: group ? [group] : [] }), quarter), trackIds: new Set(trackIds) }
+    const buses = new Buses(ctx, split, mixOf({ ...song, groups: group ? [group] : [] }), quarter)
+    if (group) awake.connect(buses.input(group.id))
+    // Hall und Echo entstehen hier, nicht erst mit dem ersten Clip: Das Echo muss jeden Tempowechsel von Anfang an kennen.
+    for (const name of SENDS) if ([group, ...song.tracks.filter((t) => trackIds.includes(t.id))].some((x) => x && usesSend(x, name))) awake.connect(buses.send(name))
+    return { buses, trackIds: new Set(trackIds) }
   })
 }
+
+const usesSend = ({ sends, automation }: Pick<TrackGroup, "sends" | "automation">, name: SendName): boolean =>
+  (sends?.[name] ?? 0) > 0 || !!automation?.some((c) => c.on && c.param === `sends.${name}`)
