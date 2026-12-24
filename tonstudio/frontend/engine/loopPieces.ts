@@ -47,8 +47,8 @@ const inStep = (a: Piece, b: Piece) => a.buffer === b.buffer && near(a.offset - 
 export function clipPieces(clips: readonly Clip[], buffer: Buffers, stretched: StretchedOf = NOT_YET): Piece[] {
   const out: Piece[] = []
   for (const c of [...clips].sort((a, b) => a.t_start - b.t_start)) {
-    const own = c.tempo === undefined ? undefined : stretched(c)
-    const sound = c.tempo === undefined ? buffer(c.source_rel) : own?.buffer
+    const own = tempoOf(c) === 1 ? undefined : stretched(c)
+    const sound = tempoOf(c) === 1 ? buffer(c.source_rel) : own?.buffer
     const offset = own ? (c.src_start - own.from) / tempoOf(c) : c.src_start
     const length = own ? Math.min(lengthOf(c), own.buffer.duration - offset) : Math.min(c.src_end, sound?.duration ?? 0) - c.src_start
     if (!sound || length <= 0) continue

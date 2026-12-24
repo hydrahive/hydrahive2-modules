@@ -3,6 +3,7 @@ import { tempoClock } from "../core/time"
 import type { Song } from "../types"
 import type { ClipTracks } from "./clipTracks"
 import { FrozenPlayer } from "./frozenPlayer"
+import type { SampleStore } from "./samples"
 import { Timeline } from "./timeline"
 
 /** In solchen Stücken wird geplant, wie bei den eigenen Samples. Tausende Clips auf einmal machten das Rechnen langsam. */
@@ -13,8 +14,8 @@ const FIRST_S = 0.5
 const SPARE_S = 0.1
 
 /** Vor `startRendering` aufrufen. `from`: Songstelle in Sekunden am Anfang des Renders, `length`: seine Dauer */
-export function planClips(ctx: OfflineAudioContext, clips: ClipTracks, song: Song, buffer: (source: string) => AudioBuffer | undefined, from: number, length: number): void {
-  const sounds = clips.read(song, buffer)
+export function planClips(ctx: OfflineAudioContext, clips: ClipTracks, song: Song, samples: SampleStore | undefined, from: number, length: number): void {
+  const sounds = clips.read(song, (source) => samples?.get(source), samples?.stretched(song))
   if (sounds.every((s) => s.pieces.length === 0)) return
   const player = new FrozenPlayer(ctx, clips)
   const line = new Timeline(0, from, tempoClock(song.tempo_map), null)

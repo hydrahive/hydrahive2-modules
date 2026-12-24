@@ -2,9 +2,10 @@
 // wie eingefrorene Spuren, live und im Render. Ein Clip oder Loop, dessen Datei noch lädt oder fehlt, bleibt still.
 import { tempoClock } from "../core/time"
 import type { SendName } from "../edit/effectModel"
+import { tempoOf } from "../edit/clipTime"
 import type { Song } from "../types"
 import type { FrozenSound } from "./freeze"
-import { clipPieces, lanePieces, type LiveAudioTrack } from "./loopPieces"
+import { clipPieces, lanePieces, type LiveAudioTrack, type StretchedOf } from "./loopPieces"
 import { audibleIds, Strip } from "./strip"
 
 const audioTracks = (song: Song) => song.tracks.filter((t): t is LiveAudioTrack => t.kind === "audio")
@@ -24,7 +25,7 @@ export class ClipTracks {
   }
 
   /** Stellt die Kanalzüge ein und liefert die Klänge. Gleiches Eingangsmaterial liefert dieselben Objekte, sonst setzte die Wiedergabe neu an. */
-  read(song: Song, buffer: (source: string) => AudioBuffer | undefined): FrozenSound[] {
+  read(song: Song, buffer: (source: string) => AudioBuffer | undefined, stretched: StretchedOf = () => undefined): FrozenSound[] {
     const tracks = audioTracks(song)
     const audible = audibleIds(song.tracks, song.groups)
     const ids = new Set(tracks.map((t) => t.id))
@@ -45,10 +46,10 @@ export class ClipTracks {
       strip.send(t.sends, this.send, !old, song.groups?.find((g) => g.id === t.group)?.gain_db ?? 0)
       const { lane } = t
       const loops = lane?.spans.flatMap((s) => (s.loop ? [s.loop] : [])) ?? []
-      const inputs = [t.clips, lane, ...(lane ? [song.tempo_map, song.signature_map] : []), ...[...t.clips, ...loops].map((c) => buffer(c.source_rel))]
+      const inputs = [t.clips, lane, ...(lane ? [song.tempo_map, song.signature_map] : []), ...t.clips.map((c) => (tempoOf(c) === 1 ? buffer(c.source_rel) : stretched(c))), ...loops.map((c) => buffer(c.source_rel))]
       const made = this.made.get(t.id)
       if (made && made.inputs.length === inputs.length && made.inputs.every((v, i) => v === inputs[i])) return made
-      const pieces = lane ? lanePieces(lane, song, tempoClock(song.tempo_map), t.clips, buffer) : clipPieces(t.clips, buffer)
+      const pieces = lane ? lanePieces(lane, song, tempoClock(song.tempo_map), t.clips, buffer, stretched) : clipPieces(t.clips, buffer, stretched)
       const next: FrozenSound = { trackId: t.id, inputs, delay: 0, pieces, bytes: 0 }
       this.made.set(t.id, next)
       return next

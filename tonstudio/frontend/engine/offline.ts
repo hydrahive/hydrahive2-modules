@@ -99,7 +99,7 @@ async function render(
     }
     planTempo(buses, song.tempo_map, range.from, length / range.sampleRate)
     // Zuerst die Audiospuren: Seitenketten und Kurven brauchen ihre Kanalzüge.
-    planClips(ctx, clips, song, (source) => samples?.get(source), range.from, length / range.sampleRate)
+    planClips(ctx, clips, song, samples, range.from, length / range.sampleRate)
     planDucks(ctx, song, events, ({ kind, id }) => (kind === "group" ? buses.duck(id) : strips.get(id)?.duck ?? clips.duck(id)), (id) => clips.tap(id), { from: range.from, length: length / range.sampleRate })
     planCurves(ctx, song, (owner) => (owner.kind === "track" ? strips.get(owner.id) ?? clips.strip(owner.id) : buses.strip(owner.kind === "group" ? owner.id : undefined)), range.from, length / range.sampleRate)
     const pads = new PadPlayer(ctx, (id) => strips.get(id)?.input ?? null, (source) => samples?.get(source))
