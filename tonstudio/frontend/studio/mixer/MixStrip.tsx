@@ -76,7 +76,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
         type="button" data-clipped={clipped || undefined} aria-label={peakName} title={peakName} onClick={() => resetPeak(key)}
         className={`h-5 w-full rounded-[4px] text-[11px] font-bold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff] ${clipped ? "bg-rose-600 text-white" : "bg-[rgb(var(--hh-s-tief,13_20_32))] text-[#9aa7bc]"}`}
       ><span data-peak /></button>
-      <div className={`flex min-h-[80px] flex-1 gap-2 ${quiet ? "opacity-55" : ""}`}>
+      <div className={`flex min-h-[64px] flex-1 gap-2 ${quiet ? "opacity-55" : ""}`}>
         <Fader label={kind === "group" ? t("mixer_group_gain", { name }) : t("gain", { name })} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} onChange={setDb} />
         <span aria-hidden className="relative my-[11px] w-2.5 overflow-hidden rounded-[2px] bg-[rgb(var(--hh-s-tief,13_20_32))]">
           <span data-bar className="absolute inset-0 origin-bottom scale-y-0 bg-[linear-gradient(to_top,#34d399_70%,#fbbf24_80%,#fb7185_90%)]" />
