@@ -1,5 +1,5 @@
 """Vorschläge von Agenten zu einem Song: lesen und den Zustand melden (Paket R2). Abgelegt werden sie nur von Agenten
-(agent_tools/propose.py, propose_arrangement.py), übernommen wird im Browser."""
+(agent_tools/propose*.py), übernommen wird im Browser."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -33,7 +33,7 @@ def _answer(run: Callable[[], dict | None]) -> dict:
 
 @router.get(BASE)
 def list_proposals(project_id: str, song_id: str, auth: Auth) -> dict:
-    """``{proposals, unreadable}``, neueste zuerst, ohne die Noten selbst"""
+    """``{proposals, unreadable}``, neueste zuerst, ohne die Noten und Liedtexte selbst"""
     guard(auth[0], project_id)
     return _answer(lambda: proposals.listing(project_id, song_id))
 

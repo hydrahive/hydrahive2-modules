@@ -1,0 +1,11 @@
+[
+  {"text": "", "marks": {}},
+  {"text": "nur Text\n[Verse 1] mit Text\n[]\n[ ]\n[a]b]\n[[Verse]]", "marks": {}},
+  {"text": "vorweg\n[Verse 1]\nZeile\n\n  [Chorus]\t\nLa", "marks": {"verse 1": "Verse 1", "chorus": "Chorus"}},
+  {"text": "[Chorus]\n[ CHORUS ]\n[chorus]", "marks": {"chorus": "Chorus", "chorus #2": "CHORUS #2", "chorus #3": "chorus #3"}},
+  {"text": "[a #2]\n[a]\n[a]\n[a]", "marks": {"a #2": "a #2", "a": "a", "a #3": "a #3", "a #4": "a #4"}},
+  {"text": "\ufeff[Verse 1]\n\u00a0[Bru\u0308cke]\u3000", "marks": {"verse 1": "Verse 1", "br\u00fccke": "Bru\u0308cke"}},
+  {"text": "[ΟΔΟΣ]\n[Straße]\n[İ]", "marks": {"οδος": "ΟΔΟΣ", "straße": "Straße", "i\u0307": "İ"}},
+  {"text": "[🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵ab]",
+   "marks": {"🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵": "🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵🎵ab"}}
+]

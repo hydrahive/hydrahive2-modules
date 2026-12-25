@@ -1,12 +1,14 @@
-"""Format eines Vorschlags (``proposals/<id>.json`` im Song-Ordner): Noten (``Proposal``) oder ein neuer Songablauf
-(``Arrangement``), ``kind`` unterscheidet sie. Noten und Klang prüfen die Modelle des Songs."""
+"""Format eines Vorschlags (``proposals/<id>.json`` im Song-Ordner): Noten (``Proposal``), ein neuer Songablauf
+(``Arrangement``) oder ein neuer Liedtext (``Lyrics``), ``kind`` unterscheidet sie. Noten und Klang prüfen die Modelle des Songs."""
 from __future__ import annotations
 
+import re
 import unicodedata
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
+from .lyrics import clean
 from .song_model_base import MAX_TICK, Tick
 from .song_model_midi import Id, Length, Midi7, Pattern
 
@@ -141,9 +143,39 @@ class Arrangement(_Common):
         return self
 
 
-_ANY: TypeAdapter[Proposal | Arrangement] = TypeAdapter(Annotated[Proposal | Arrangement, Field(discriminator="kind")])
+# Drehen die Schreibrichtung um (Bidi_Control in Unicode): Damit zeigte eine Zeile etwas anderes, als in ihr steht. ZWJ und ZWNJ
+# bleiben, ohne sie zerfielen Emojis und persische Wörter.
+_TURNING = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def clean_lyrics(text: str) -> str:
+    """Mehrzeilig, mit Bereinigung und Grenze des gespeicherten Liedtexts. ``ValueError``: zu lang"""
+    return clean(_TURNING.sub("", text))
+
+
+def is_blank(text: str) -> bool:
+    return all(c.isspace() or unicodedata.category(c) in _INVISIBLE for c in text)
+
+
+class Lyrics(_Common):
+    """Neuer Liedtext, ``text`` ist immer der ganze. ``before`` galt beim Ablegen: Steht im Song inzwischen ein anderer, ginge der beim
+    Übernehmen verloren."""
+    kind: Literal["lyrics"]
+    text: Annotated[str, AfterValidator(clean_lyrics)]
+    before: Annotated[str, AfterValidator(clean_lyrics)]
+
+    @model_validator(mode="after")
+    def _fits(self) -> "Lyrics":
+        if is_blank(self.text):
+            raise ValueError("ist leer")
+        if self.text == self.before:
+            raise ValueError("ändert den Liedtext nicht")
+        return self
+
+
+_ANY: TypeAdapter[Proposal | Arrangement | Lyrics] = TypeAdapter(Annotated[Proposal | Arrangement | Lyrics, Field(discriminator="kind")])
 
 
 def checked(data: dict) -> dict:
-    """Geprüfter Vorschlag beider Arten, bereit zum Speichern. Passt etwas nicht: ``ValidationError``"""
+    """Geprüfter Vorschlag jeder Art, bereit zum Speichern. Passt etwas nicht: ``ValidationError``"""
     return _ANY.validate_python(data).model_dump(mode="json")
