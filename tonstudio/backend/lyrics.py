@@ -131,6 +131,23 @@ def get(project_id: str, song_id: str) -> dict | None:
         return _current(song) if song else None
 
 
+def peek(project_id: str, song_id: str) -> str | None:
+    """Der geltende Text, ohne etwas anzulegen: ``get`` hält einen von außen geänderten Text gleich als Version fest.
+    ``None``: Den Song gibt es nicht."""
+    with _song(project_id, song_id) as song:
+        if song is None:
+            return None
+        text, folder = _read(song, NAME), _versions(song)
+        if folder is None:
+            return text or ""
+        with folder:
+            number = max(_numbers(folder), default=0)
+            known = _read(folder, f"{number}.md") if number and text is None else text
+        if known is None and number:
+            raise LyricsUnreadable
+        return known or ""
+
+
 def save(project_id: str, song_id: str, body: object) -> dict | None:
     """Speichert als neue Version. ``ValidationError``, ``LyricsConflict`` oder ``LyricsUnreadable``: Dann bleibt alles, wie es war.
     Steht genau dieser Text schon da, ist es kein Konflikt: Vielleicht ging nur die letzte Antwort verloren."""
