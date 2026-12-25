@@ -6,10 +6,12 @@ import { useFolds } from "../folds"
 import { byMenuKey } from "../menuKey"
 import { selected, useSelection } from "../selection"
 import { useStudio } from "../store"
+import { useGhosts } from "../proposals/useGhosts"
+import { showProposal } from "../proposals/window"
 import { BlockMenu, type MenuPlace } from "./BlockMenu"
 import { clipSources, clipWave, loadWaves, watchWaves } from "./clipWaves"
 import { ZOOM_STEP, type TimelineController, type TimelinePlayer } from "./controller"
-import { barBeat } from "./grid"
+import { barBeat, barEnd } from "./grid"
 import { BAR_HEIGHT, HEAD_HEIGHT, ROW_GAP, ROW_PITCH, RULER_HEIGHT } from "./layout"
 import { buildScene, sameScene } from "./scene"
 import { SectionBar } from "./SectionBar"
@@ -37,7 +39,11 @@ const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-
 export const Timeline = memo(function Timeline({ song, controller, player }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const folds = useFolds((s) => s.ids)
-  const scene = useMemo(() => buildScene(song, folds), [song, folds])
+  const own = useMemo(() => buildScene(song, folds), [song, folds])
+  const ghosts = useGhosts(song, own)
+  // Ein Vorschlag darf hinter dem Songende stehen. Dieselbe Szene bleibt dieselbe, sonst bräche jedes Laden der Liste das Ziehen ab.
+  const end = Math.max(own.end, barEnd(own.bars, ghosts.end))
+  const scene = useMemo(() => (end > own.end ? { ...own, end } : own), [own, end])
   const root = useRef<HTMLDivElement>(null)
   const head = useRef<HTMLCanvasElement>(null)
   const ruler = useRef<HTMLDivElement>(null)
@@ -58,6 +64,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
   }, [])
 
   useEffect(() => controller.setScene(scene), [controller, scene])
+  useEffect(() => controller.setGhosts(ghosts, showProposal), [controller, ghosts])
   useEffect(() => useSelection.subscribe(() => controller.invalidate()), [controller])
   useBlockKeys(controller)
   const projectId = useStudio((s) => s.projectId)
@@ -158,7 +165,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
         <SectionBar controller={controller} />
       </div></div>
       <div
-        ref={box} role="application" tabIndex={0} aria-label={t("blocks")} title={t("blocks_hint")} className={`relative min-w-0 flex-1 touch-pan-y overflow-hidden ${focus}`} style={{ minHeight: scene.lanes.length * ROW_PITCH - ROW_GAP }}
+        ref={box} role="application" tabIndex={0} aria-label={t("blocks")} title={t("blocks_hint")} className={`relative min-w-0 flex-1 touch-pan-y overflow-hidden ${focus}`} style={{ minHeight: (scene.lanes.length + ghosts.rows) * ROW_PITCH - ROW_GAP }}
         onPointerDown={(e) => {
           if (e.pointerType === "touch") touch.current = { x: e.clientX, from: e.clientX }
           else if (e.button === 0) {

@@ -10,6 +10,7 @@ import { acceptProposal, discardProposal, restoreProposal } from "./actions"
 import { endListening, setAlone, useListen } from "./listen"
 import { ProposalRow } from "./ProposalRow"
 import { loadProposals, stateOf, useProposals } from "./store"
+import { useProposalsWindow } from "./window"
 
 interface Props {
   song: Song
@@ -22,12 +23,18 @@ export function ProposalsWindow({ song, anchor, onClose }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const { items, wanted, unreadable, loading, error, failed } = useProposals()
   const { id: heard, alone } = useListen()
+  const shown = useProposalsWindow((s) => s.shown)
   const [said, setSaid] = useState("")
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => endListening, [])
   useEffect(() => setSaid(""), [song.id])
   // Der Knopf mit dem Fokus verschwindet mit seiner Zeile. Ohne Fokus träfen Tasten die Blöcke im Song.
   useEffect(() => { if (document.activeElement === document.body) box.current?.focus({ preventScroll: true }) }, [items, wanted])
+
+  // Im Song angeklickt: seine Zeile ins Bild holen, auch beim zweiten Klick auf denselben
+  useEffect(() => {
+    if (shown) box.current?.querySelector(`[data-proposal="${CSS.escape(shown.id)}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [shown])
 
   const why = (e: unknown) => failureText(e, i18n.language, t("offline"))
   const all = (items ?? []).map((item) => ({ item, state: stateOf(item, wanted) }))
@@ -36,7 +43,7 @@ export function ProposalsWindow({ song, anchor, onClose }: Props) {
   const tell = (item: ProposalSummary, state: ProposalState) => setSaid(t(`proposal_said_${state}`, { title: item.title, interpolation: { escapeValue: false } }))
   const row = ({ item, state }: (typeof all)[number]) => (
     <ProposalRow
-      key={item.id} song={song} item={item} state={state} heard={heard === item.id}
+      key={item.id} song={song} item={item} state={state} heard={heard === item.id} shown={shown?.id === item.id}
       onAccept={() => void acceptProposal(item.id).then((ok) => { if (ok) tell(item, "accepted") })}
       onDiscard={() => { discardProposal(item.id); tell(item, "discarded") }}
       onRestore={() => { restoreProposal(item.id); tell(item, "open") }}

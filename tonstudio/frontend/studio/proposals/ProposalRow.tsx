@@ -13,13 +13,15 @@ interface Props {
   item: ProposalSummary
   state: ProposalState
   heard: boolean
+  /** Im Song angeklickt */
+  shown: boolean
   onAccept: () => void
   onDiscard: () => void
   onRestore: () => void
 }
 
 /** Ein Vorschlag. Titel, Begründung und Namen stammen vom Agenten und erscheinen nur als Text. */
-export function ProposalRow({ song, item, state, heard, onAccept, onDiscard, onRestore }: Props) {
+export function ProposalRow({ song, item, state, heard, shown, onAccept, onDiscard, onRestore }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const { title, reason, kind, target, origin } = item
   const plain = { interpolation: { escapeValue: false } }
@@ -50,7 +52,7 @@ export function ProposalRow({ song, item, state, heard, onAccept, onDiscard, onR
     ...(rounds > 1 ? [t("proposal_rounds", { count: rounds })] : []),
   ]
   return (
-    <li data-proposal={item.id} data-state={state} className={`flex flex-col gap-1 rounded-[4px] border px-2 py-1.5 ${heard ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}>
+    <li data-proposal={item.id} data-state={state} data-shown={shown || undefined} className={`flex flex-col gap-1 rounded-[4px] border px-2 py-1.5 ${shown ? "bg-[#69d7ff]/10" : ""} ${heard || shown ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}>
       {head}
       {reason && <p className="max-h-24 overflow-y-auto break-words">{reason}</p>}
       <p className="break-words text-[11px] text-[#e8eef8]">{facts.join(" · ")}</p>

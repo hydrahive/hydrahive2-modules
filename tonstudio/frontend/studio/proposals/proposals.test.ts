@@ -94,6 +94,18 @@ describe("Laden", () => {
   })
 })
 
+describe("Noten für die Zeitachse", () => {
+  it("holt die der offenen Vorschläge einmal, die der erledigten nicht", async () => {
+    server.states.b = "discarded"
+    const nichts = { addEventListener: () => undefined, removeEventListener: () => undefined }
+    vi.stubGlobal("document", { ...nichts, visibilityState: "visible" }); vi.stubGlobal("window", nichts)
+    const { watchProposals } = await import("./store"); const ende = watchProposals(); await ruhe(); await loadProposals(); await ruhe()
+    expect([server.calls.filter((c) => c.startsWith("get")), Object.keys(useProposals.getState().full)]).toEqual([["get a"], ["a"]])
+    restoreProposal("b"); await ruhe(); expect(Object.keys(useProposals.getState().full)).toEqual(["a", "b"])
+    useStudio.setState({ song: lied("zwei") }); expect(useProposals.getState().full).toEqual({}); await ruhe(); ende(); vi.unstubAllGlobals()
+  })
+})
+
 describe("Anhören", () => {
   const gehoert = () => (player.layer ? player.layer(st().song) : st().song) as Song
   it("klingt an seiner Stelle, ohne im Song zu stehen; derselbe Klick beendet es", async () => {

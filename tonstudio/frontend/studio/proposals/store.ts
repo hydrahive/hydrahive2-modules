@@ -22,8 +22,10 @@ interface ProposalsState {
   wanted: Readonly<Record<string, ProposalState>>
   /** Letzte Meldung, die nicht ankam. `waiting`: Sie wird von selbst wiederholt. */
   failed: { error: unknown; waiting: boolean } | null
+  /** Schon geholte Vorschläge mit Noten. Die ändern sich nach dem Ablegen nie, einmal geholt genügt. */
+  full: Readonly<Record<string, Proposal>>
 }
-const EMPTY: ProposalsState = { songId: null, items: null, unreadable: 0, loading: false, error: null, wanted: {}, failed: null }
+const EMPTY: ProposalsState = { songId: null, items: null, unreadable: 0, loading: false, error: null, wanted: {}, failed: null, full: {} }
 export const useProposals = create<ProposalsState>()(() => EMPTY)
 const set = useProposals.setState
 
@@ -34,8 +36,6 @@ export const openCount = ({ items, wanted }: ProposalsState): number => items?.f
 /** Zählt Anfragen und Songwechsel: Nur die letzte Antwort zählt. */
 let turn = 0
 let lastLoad = -Infinity
-/** Noten ändern sich nach dem Ablegen nie, einmal geholt genügt. */
-const full = new Map<string, Proposal>()
 
 export async function loadProposals(): Promise<void> {
   const { projectId, song } = useStudio.getState()
@@ -63,7 +63,7 @@ export function serverSaid(songId: string, item: ProposalSummary): void {
 export async function fullProposal(id: string, fresh = false): Promise<Proposal | null> {
   const { projectId, song } = useStudio.getState()
   if (!song) return null
-  const known = full.get(id)
+  const known = useProposals.getState().full[id] as Proposal | undefined
   if (known && !fresh) return known
   const found = await proposalsApi.get(projectId, song.id, id).catch((error: unknown) => {
     // Ohne Verbindung genügt, was schon da ist.
@@ -71,15 +71,34 @@ export async function fullProposal(id: string, fresh = false): Promise<Proposal 
     throw error
   })
   if (useStudio.getState().song?.id !== song.id) return null
-  full.set(id, found)
+  set(({ full }) => ({ full: { ...full, [id]: found } }))
   return found
+}
+
+let fetching = false
+/** Holt nacheinander die Noten der offenen Vorschläge, damit sie blass im Song stehen. Was nicht ankommt, versucht das nächste Laden wieder. */
+async function fetchNotes(): Promise<void> {
+  if (fetching) return
+  fetching = true
+  const tried = new Set<string>()
+  try {
+    for (;;) {
+      const { items, wanted, full } = useProposals.getState()
+      const next = items?.find((p) => stateOf(p, wanted) === "open" && !full[p.id] && !tried.has(p.id))
+      if (!next) return
+      tried.add(next.id)
+      // Ohne Noten bleibt der leere Rahmen stehen. Den Grund nennt das Fenster beim Anhören oder Übernehmen.
+      await fullProposal(next.id).catch(() => null)
+    }
+  } finally {
+    fetching = false
+  }
 }
 
 useStudio.subscribe(({ song }, { song: before }) => {
   if (song?.id === before?.id) return
   turn++
   lastLoad = -Infinity
-  full.clear()
   set({ ...EMPTY, songId: song?.id ?? null })
 })
 
@@ -89,6 +108,7 @@ export function watchProposals(): () => void {
   const since = () => Date.now() - lastLoad
   const back = () => { if (visible() && since() >= RETURN_GAP_MS) void loadProposals() }
   const stop = useStudio.subscribe(({ song }, { song: before }) => { if (song && song.id !== before?.id) void loadProposals() })
+  const stopNotes = useProposals.subscribe((now, old) => { if (now.items !== old.items || now.wanted !== old.wanted) void fetchNotes() })
   // Im verborgenen Fenster fragt niemand, beim Zurückkehren holt `back` es nach.
   const timer = setInterval(() => { if (visible() && since() >= POLL_MS / 2) void loadProposals() }, POLL_MS)
   document.addEventListener("visibilitychange", back)
@@ -96,6 +116,7 @@ export function watchProposals(): () => void {
   void loadProposals()
   return () => {
     stop()
+    stopNotes()
     clearInterval(timer)
     document.removeEventListener("visibilitychange", back)
     window.removeEventListener("focus", back)
