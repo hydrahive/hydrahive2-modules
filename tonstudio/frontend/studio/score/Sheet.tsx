@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
@@ -28,8 +28,6 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
   const [paused, setPaused] = useState(false)
   const [width, setWidth] = useState(0)
   const [busy, setBusy] = useState<number | null>(0)
-  /** Takt, zu dem zuletzt vom Blatt aus gesprungen wurde, für Vorleseprogramme */
-  const [jumped, setJumped] = useState<number | null>(null)
   const keysId = useId()
   /** Ein Knopf verschwindet gleich: Ohne neuen Platz für den Fokus träfe die nächste Taste die Zeitachse, Entf löschte dort Blöcke. */
   const focusSheet = () => scroller.current?.focus({ preventScroll: true })
@@ -81,8 +79,9 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
   useEffect(() => {
     if (made && width > 0) void made.view.show(scope, score, { zoom: zoom / 100, width, title }, position())
   }, [made, scope, score, zoom, width, title])
-  const { edit, said } = useSheetEdit(made?.view ?? null, made?.cursor ?? null, score)
-  const handle = useSheetCursor(made?.cursor ?? null, made?.view ?? null, edit, setJumped)
+  const { edit, said, say } = useSheetEdit(made?.view ?? null, made?.cursor ?? null, score)
+  const onJump = useCallback((bar: number) => say(t("score_at_bar", { bar })), [say, t])
+  const handle = useSheetCursor(made?.cursor ?? null, made?.view ?? null, edit, onJump)
 
   const state = failed ? "failed" : !draw ? "loading" : busy === null ? "ready" : "drawing"
   return (
@@ -104,7 +103,6 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
         <div className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden" aria-hidden><div ref={stage} style={{ width }} /></div>
       </div>
       <p id={keysId} hidden>{t("score_keys")}</p>
-      <p aria-live="polite" className="sr-only">{jumped !== null && t("score_at_bar", { bar: jumped })}</p>
       <p aria-live="polite" data-score-said className="sr-only">{said}</p>
       <SharedHint score={score} />
       {paused && (

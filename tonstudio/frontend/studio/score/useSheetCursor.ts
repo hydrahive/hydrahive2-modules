@@ -42,17 +42,18 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
 
   return useMemo(() => {
     const scrolled = () => now.current?.scrolled()
-    const jump = (tick: number) => {
+    const jump = (tick: number, quiet = false) => {
       seek(tick)
       const { song } = useStudio.getState()
       // `seek` begrenzt auf das Songende, darum zählt, wo es wirklich hinging.
-      if (song) onJump(barAt(song.signature_map, position()).bar)
+      if (song && !quiet) onJump(barAt(song.signature_map, position()).bar)
     }
     return {
       click: (e: MouseEvent<HTMLElement>) => {
         const { left, top } = e.currentTarget.getBoundingClientRect(), x = e.clientX - left, y = e.clientY - top
         const picked = edit.pick(x, y, e.shiftKey || e.ctrlKey || e.metaKey), tick = picked === undefined ? view?.songTick(x, y) ?? null : picked
-        if (tick !== null) jump(Math.round(tick))
+        // Ein getroffener Kopf ist schon mit seinem Takt angesagt.
+        if (tick !== null) jump(Math.round(tick), picked !== undefined)
       },
       scroller: {
         onWheel: (e: { ctrlKey: boolean }) => { if (!e.ctrlKey) scrolled() },

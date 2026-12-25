@@ -25,8 +25,8 @@ function pushOf(code: string, shift: boolean, alt: boolean): Push | null {
   return (code === "ArrowLeft" || code === "ArrowRight") && alt && !shift ? { time: direction } : null
 }
 
-/** Auswahl und Tasten für die Noten auf dem Blatt. `said`: was ein Vorleseprogramm dazu sagt */
-export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null, score: SongScore): { edit: SheetEdit; said: string } {
+/** Auswahl und Tasten für die Noten auf dem Blatt. `said`: was ein Vorleseprogramm zuletzt sagen soll, `say` setzt es */
+export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null, score: SongScore): { edit: SheetEdit; said: string; say: (text: string) => void } {
   const { t, i18n } = useTranslation("tonstudio")
   const [said, setSaid] = useState("")
 
@@ -84,5 +84,5 @@ export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null,
       },
     }
   }, [view, cursor, score, t, i18n.language])
-  return { edit, said }
+  return { edit, said, say: setSaid }
 }
