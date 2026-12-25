@@ -44,8 +44,9 @@ function Editor({ song, draft }: { song: Song; draft: LyricsDraft }) {
   return (
     <div data-lyrics className="flex min-w-0 flex-col gap-1.5 text-xs">
       <div role="group" aria-label={t("lyrics_markers")} className="flex flex-wrap items-center gap-1">
+        {/* Der Druck nimmt dem Textfeld den Fokus nicht: Sonst würde jede Marke eine eigene Version. */}
         {["Intro", nextVerse(blocks), "Pre-Chorus", "Chorus", "Bridge", "Outro"].map((name) => (
-          <CockpitButton key={name.replace(/\d+/, "")} className={small} aria-label={t("lyrics_insert", { name })} title={t("lyrics_insert", { name })} onClick={() => insert(name)}>[{name}]</CockpitButton>
+          <CockpitButton key={name.replace(/\d+/, "")} className={small} aria-label={t("lyrics_insert", { name })} title={t("lyrics_insert", { name })} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(name)}>[{name}]</CockpitButton>
         ))}
         <label className="ml-auto flex items-center gap-1">{t("lyrics_language")}
           <select value={language} onChange={(e) => useLyrics.setState({ language: e.target.value as SyllableLanguage })} className={PICK}>
