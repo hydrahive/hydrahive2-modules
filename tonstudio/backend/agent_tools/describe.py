@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 
 from ..sounding import Bars, Clock, clip_end, song_end
 from .foreign import ident, quote
+from .mixer import channel_words, group_lines, mix_text, switch_words
 from .names import GM_NAMES
 
 LYRIC_CHUNK = 500
@@ -51,11 +52,11 @@ def _tracks(song: dict) -> Iterable[str]:
         else:
             words.insert(0, "Audio")
             words.append(f"{len(t['clips'])} Clips")
-        words += [f"Panorama {t['pan']:+g}"] if t["pan"] else []
-        words += [w for w, on in (("STUMM", t["mute"]), ("SOLO", t["solo"]), ("eingefroren", t.get("frozen"))) if on]
+        words += [*channel_words(t), *switch_words(t), *(["eingefroren"] if t.get("frozen") else [])]
         if group := groups.get(t.get("group")):
-            words.append(f"Gruppe {quote(group['name'])}" + (" (stumm)" if group["mute"] else "") + (" (Solo)" if group["solo"] else ""))
+            words.append(f"Gruppe {ident(group['id'])} {quote(group['name'])}" + (" (stumm)" if group["mute"] else "") + (" (Solo)" if group["solo"] else ""))
         yield f"Spur {ident(t['id'])} {quote(t['name'])}: {', '.join(words)}"
+    yield from group_lines(song)
 
 
 def _sections(song: dict) -> Iterable[str]:
@@ -142,6 +143,8 @@ def proposal_lines(song: dict, found: list[dict]) -> list[str]:
             what = f"neuer Ablauf {', '.join(map(ident, order[:MAX_ORDER_SHOWN]))}{more}"
         elif p["kind"] == "lyrics":
             what = f"neuer Liedtext, {p['lines']} Zeilen statt bisher {p['lines_before']}"
+        elif p["kind"] == "mix":
+            what = mix_text(p["changes"])
         else:
             new = p["target"]["new_track"]
             where = f"neue Spur {quote(new['name'])}" if new else f"Spur {ident(p['target']['track_id'])}"

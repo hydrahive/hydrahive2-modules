@@ -3,6 +3,7 @@
 import { create } from "zustand"
 import { isArrangement, type AnyProposal, type ArrangementProposal } from "../../edit/arrangement"
 import { isLyrics, type LyricsProposal } from "../../edit/lyricsProposal"
+import { isMix, type MixProposal } from "../../edit/mixProposal"
 import type { Proposal, ProposalState } from "../../edit/proposals"
 import { useStudio } from "../store"
 import { proposalsApi, type FullProposal } from "./api"
@@ -68,8 +69,8 @@ export async function fullProposal(id: string, fresh = false): Promise<FullPropo
   const { projectId, song } = useStudio.getState()
   if (!song) return null
   const { full, texts, items } = useProposals.getState()
-  // Ein Ablauf hat keine Noten und steht schon ganz in der Liste.
-  const known = (full[id] as Proposal | undefined) ?? (texts[id] as LyricsProposal | undefined) ?? items?.find((p) => p.id === id && isArrangement(p)) as ArrangementProposal | undefined
+  // Ablauf und Mix haben keine Noten und stehen schon ganz in der Liste.
+  const known = (full[id] as Proposal | undefined) ?? (texts[id] as LyricsProposal | undefined) ?? items?.find((p) => p.id === id && (isArrangement(p) || isMix(p))) as ArrangementProposal | MixProposal | undefined
   if (known && !fresh) return known
   const found = await proposalsApi.get(projectId, song.id, id).catch((error: unknown) => {
     // Ohne Verbindung genügt, was schon da ist.
@@ -78,7 +79,7 @@ export async function fullProposal(id: string, fresh = false): Promise<FullPropo
   })
   if (useStudio.getState().song?.id !== song.id) return null
   if (isLyrics(found)) set({ texts: { ...useProposals.getState().texts, [id]: found } })
-  else if (!isArrangement(found)) set({ full: { ...useProposals.getState().full, [id]: found } })
+  else if (!isArrangement(found) && !isMix(found)) set({ full: { ...useProposals.getState().full, [id]: found } })
   return found
 }
 
@@ -91,7 +92,7 @@ async function fetchNotes(): Promise<void> {
   try {
     for (;;) {
       const { items, wanted, full } = useProposals.getState()
-      const next = items?.find((p) => !isArrangement(p) && !isLyrics(p) && stateOf(p, wanted) === "open" && !full[p.id] && !tried.has(p.id))
+      const next = items?.find((p) => !isArrangement(p) && !isLyrics(p) && !isMix(p) && stateOf(p, wanted) === "open" && !full[p.id] && !tried.has(p.id))
       if (!next) return
       tried.add(next.id)
       // Ohne Noten bleibt der leere Rahmen stehen. Den Grund nennt das Fenster beim Anhören oder Übernehmen.

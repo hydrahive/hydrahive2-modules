@@ -149,7 +149,7 @@ def count_lines(text: str) -> int:
 
 
 def summary(proposal: dict) -> dict:
-    """Für Listen: ohne die Noten und ohne den Liedtext selbst. Ein Songablauf bleibt, wie er ist."""
+    """Für Listen: ohne die Noten und ohne den Liedtext selbst. Songablauf und Mix bleiben, wie sie sind."""
     if proposal["kind"] == "lyrics":
         return {**{k: v for k, v in proposal.items() if k not in ("text", "before")},
                 "lines": count_lines(proposal["text"]), "lines_before": count_lines(proposal["before"])}

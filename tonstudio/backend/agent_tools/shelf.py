@@ -48,6 +48,11 @@ def store(pid: str, song: dict, ctx: ToolContext, body: dict) -> tuple[str, int]
     return made[0]["id"], made[1]
 
 
+def named(lines: list[str], most: int) -> list[str]:
+    """Die ersten Zeilen, der Rest nur als Zahl"""
+    return [*lines[:most], *([f"und {len(lines) - most} weitere"] if len(lines) > most else [])]
+
+
 def report(proposal_id: str, what: str, not_yet: str, remarks: list[str], count: int, where: str = "Am Song") -> str:
     """``not_yet``: was der Agent dem Nutzer nicht als schon geschehen melden darf"""
     return "\n".join([

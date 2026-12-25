@@ -1,5 +1,5 @@
 """Format eines Vorschlags (``proposals/<id>.json`` im Song-Ordner): Noten (``Proposal``), ein neuer Songablauf
-(``Arrangement``) oder ein neuer Liedtext (``Lyrics``), ``kind`` unterscheidet sie. Noten und Klang prüfen die Modelle des Songs."""
+(``Arrangement``), ein neuer Liedtext (``Lyrics``) oder ein neuer Mix (``MixProposal``), ``kind`` unterscheidet sie. Noten und Klang prüfen die Modelle des Songs."""
 from __future__ import annotations
 
 import re
@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from .lyrics import clean
+from .mix_changes import MixChanges
 from .song_model_base import MAX_TICK, Tick
 from .song_model_midi import Id, Length, Midi7, Pattern
 
@@ -173,7 +174,14 @@ class Lyrics(_Common):
         return self
 
 
-_ANY: TypeAdapter[Proposal | Arrangement | Lyrics] = TypeAdapter(Annotated[Proposal | Arrangement | Lyrics, Field(discriminator="kind")])
+class MixProposal(_Common):
+    """Neue Reglerstellungen. Was ``changes`` nicht nennt, bleibt beim Übernehmen, wie es ist."""
+    kind: Literal["mix"]
+    changes: MixChanges
+
+
+_Any = Proposal | Arrangement | Lyrics | MixProposal
+_ANY: TypeAdapter[_Any] = TypeAdapter(Annotated[_Any, Field(discriminator="kind")])
 
 
 def checked(data: dict) -> dict:

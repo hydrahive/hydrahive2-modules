@@ -55,9 +55,19 @@ def whole(args: dict, name: str, default: int, low: int, high: int) -> int:
     return value
 
 
+def by_id(items: list[dict], wanted: object) -> dict | None:
+    """Nach der Kennung, auch so geschrieben, wie tonstudio_song sie zeigt. Die genaue geht vor. ``Refused``: So geschrieben passen
+    mehrere, etwa weil sie sich nur in unsichtbaren Zeichen unterscheiden. Geraten wird nicht."""
+    exact = [x for x in items if x["id"] == wanted]
+    found = exact or [x for x in items if wanted in (ident(x["id"]), json.loads(quote(x["id"])))]
+    if len(found) > 1:
+        raise Refused("Diese ID passt zu mehreren Spuren oder Gruppen des Songs. Der Nutzer muss das zuerst im Tonstudio bereinigen.")
+    return found[0] if found else None
+
+
 def find_track(song: dict, track_id: object) -> dict:
-    """MIDI-Spur nach ihrer Kennung, auch so geschrieben, wie tonstudio_song sie zeigt"""
-    track = next((t for t in song["tracks"] if track_id in (t["id"], ident(t["id"]), json.loads(quote(t["id"])))), None)
+    """MIDI-Spur nach ihrer Kennung"""
+    track = by_id(song["tracks"], track_id)
     if track is None:
         raise Refused("Diese Spur gibt es in dem Song nicht. tonstudio_song mit what=\"tracks\" zeigt die Spuren mit ihrer ID.")
     if track["kind"] != "midi":

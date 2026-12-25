@@ -6,6 +6,8 @@ import { SENDS, type SendName } from "../../edit/effectModel"
 import type { Channel } from "../../edit/effects"
 import type { Song } from "../../types"
 import { trackColor } from "../facts"
+import { MixHint } from "../proposals/MixHint"
+import { useFaderGhosts } from "../proposals/useGhosts"
 import { useStudio } from "../store"
 import { chosenTrack, useTrackChoice } from "../trackChoice"
 import { useWide } from "../wide"
@@ -33,6 +35,7 @@ function Mixer({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   const { t, i18n } = useTranslation("tonstudio")
   const { tracks, groups } = song
   const audible = useMemo(() => audibleIds(tracks, groups), [tracks, groups])
+  const ghosts = useFaderGhosts(song)
   const chosen = chosenTrack(song, useTrackChoice((s) => s.id))?.id
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => runLevels(root.current!, i18n.language), [i18n.language])
@@ -72,29 +75,30 @@ function Mixer({ song, tools }: { song: Song; tools: HTMLElement | null }) {
       <div role="group" aria-label={t("mixer_strips")} className="flex min-h-[200px] min-w-0 flex-1 gap-1 overflow-x-auto pr-2">
         {tracks.length === 0 && <p className="m-auto text-sm text-[#9aa7bc]">{t("tracks_empty")}</p>}
         {tracks.map((x, i) => (
-          <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} fx={countOn(x)} fxOpen={open === keyOf("track", x.id)} onFx={onFx} />
+          <MixStrip key={x.id} kind="track" id={x.id} name={x.name || t("track_unnamed")} color={trackColor(x, i)} gain={x.gain_db} ghost={ghosts.get(keyOf("track", x.id))} pan={x.pan} mute={x.mute} solo={x.solo} quiet={!audible.has(x.id)} chosen={x.id === chosen} fx={countOn(x)} fxOpen={open === keyOf("track", x.id)} onFx={onFx} />
         ))}
         {groups?.map((g) => {
           const first = tracks.findIndex((x) => x.group === g.id)
           return (
             <MixStrip
               key={`g ${g.id}`} kind="group" id={g.id} name={g.name || t("group_unnamed")} color={g.color ?? (first < 0 ? "#9aa7bc" : trackColor(tracks[first], first))}
-              gain={g.gain_db ?? 0} pan={g.pan ?? 0} mute={g.mute} solo={g.solo} quiet={!tracks.some((x) => x.group === g.id && audible.has(x.id))}
+              gain={g.gain_db ?? 0} ghost={ghosts.get(keyOf("group", g.id))} pan={g.pan ?? 0} mute={g.mute} solo={g.solo} quiet={!tracks.some((x) => x.group === g.id && audible.has(x.id))}
               fx={countOn(g)} fxOpen={open === keyOf("group", g.id)} onFx={onFx}
             />
           )
         })}
         {!wide && returns}
         {!wide && <LoudnessPanel feed={feed} />}
+        {!wide && <MixHint />}
         {!wide && mixesButton}
       </div>
       <div data-fixed className="flex min-h-[200px] shrink-0 gap-1 border-l border-[rgb(var(--hh-s-rand,42_54_75))] pl-2">
         {/* Vor Hall und Echo: Sonst klappten deren Felder nach rechts auf und verdeckten die Summe. */}
         {wide && <LoudnessPanel feed={feed} />}
         {wide && returns}
-        <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} quiet={false} limiterOpen={back?.send === "limiter"} onLimiter={onLimiter} />
+        <MixStrip kind="master" id="" name={t("mixer_master")} color="#e8eef8" gain={song.master.gain_db} ghost={ghosts.get(keyOf("master", ""))} quiet={false} limiterOpen={back?.send === "limiter"} onLimiter={onLimiter} />
       </div>
-      {wide && tools && createPortal(mixesButton, tools)}
+      {wide && tools && createPortal(<div className="flex min-w-0 items-center gap-2"><MixHint />{mixesButton}</div>, tools)}
       {back && (back.send === "mixes" ? <MixesWindow song={song} strip={back.strip} onClose={closeBack} /> : back.send === "limiter" ? <LimiterWindow strip={back.strip} onClose={closeBack} /> : <ReturnWindow key={back.send} send={back.send} strip={back.strip} onClose={closeBack} />)}
       {spot && named && (
         <FxWindow

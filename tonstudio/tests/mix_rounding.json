@@ -1,0 +1,6 @@
+[
+  ["gain_db", 0.25, 0.3], ["gain_db", -0.25, -0.2], ["gain_db", -0.04, 0], ["gain_db", -6.05, -6], ["gain_db", -59.96, -60], ["gain_db", 24, 24], ["gain_db", -3.14159, -3.1],
+  ["pan", 0.125, 0.13], ["pan", -0.125, -0.12], ["pan", -0.004, 0], ["pan", 1, 1], ["pan", -1, -1], ["pan", 0.333333, 0.33],
+  ["sends.reverb", 0.0005, 0.001], ["sends.reverb", 0.0004, 0], ["sends.reverb", 0.33333, 0.333], ["sends.echo", 1, 1], ["sends.echo", 0.0625, 0.063],
+  ["mute", true, true], ["mute", false, false]
+]

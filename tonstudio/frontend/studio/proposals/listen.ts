@@ -4,13 +4,15 @@ import { create } from "zustand"
 import { barBefore } from "../../core/bars"
 import { isArrangement, placesOf, withArrangement, type ArrangementProposal, type Places } from "../../edit/arrangement"
 import { isLyrics } from "../../edit/lyricsProposal"
+import { isMix, movedSince, withMixProposal, type MixProposal } from "../../edit/mixProposal"
 import { heardProposal, type Proposal } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { useEditNotice } from "../blockActions"
 import { playEnd } from "../facts"
 import { useLaunchpad, useLive } from "../live"
+import { hearNow, heardMix, useMixes } from "../mixer/mixActions"
 import { padRecording, usePadRecorder } from "../padRecorder"
-import { attachSuggestion, loadAudio, play, resend, seekSounding, setSuggestion, soundingTick, stop, usePlayer } from "../player"
+import { attachSuggestion, loadAudio, play, position, resend, seekSounding, setSuggestion, soundingTick, stop, usePlayer } from "../player"
 import { useRecorder } from "../record/recorderState"
 import { useStudio } from "../store"
 import { fullProposal } from "./store"
@@ -25,7 +27,8 @@ export const useListen = create<ListenState>()(() => ({ id: null, alone: false }
 
 /** Zählt Klicks: Ein Vorschlag, dessen Noten noch laden, darf nach dem nächsten Klick nicht mehr losspielen. */
 let turn = 0
-let current: { proposal: Proposal | ArrangementProposal; layer: Layer } | null = null
+type Heard = Proposal | ArrangementProposal | MixProposal
+let current: { proposal: Heard; layer: Layer } | null = null
 /** Die Wiedergabe lief schon vorher und soll danach weiterlaufen. */
 let joined = false
 
@@ -39,12 +42,12 @@ interface Layer {
   places: Places | null
 }
 /** Legt den Vorschlag über den Song. Gleicher Song, gleiches Ergebnis: Sonst rechnete der Transport jedes Mal alles neu. */
-function layer(proposal: Proposal | ArrangementProposal, alone: boolean, places: Places | null): Layer {
+function layer(proposal: Heard, alone: boolean, places: Places | null): Layer {
   let last: { song: Song; out: Song; error: unknown } | null = null
   const read = (song: Song) => {
     if (last?.song === song) return last
     try {
-      last = { song, out: isArrangement(proposal) ? withArrangement(song, proposal) : heardProposal(song, proposal, alone), error: null }
+      last = { song, out: isArrangement(proposal) ? withArrangement(song, proposal) : isMix(proposal) ? withMixProposal(song, proposal) : heardProposal(song, proposal, alone), error: null }
     } catch (error) {
       // Passt nach einer Änderung am Song nicht mehr. Gleich endet das Anhören, bis dahin bleibt, was klang: Sonst läge die Stelle womöglich hinter dem Ende.
       last = { song, out: last?.out ?? song, error }
@@ -65,6 +68,14 @@ export function endListening(): void {
   const { state, loading } = usePlayer.getState()
   if (!joined && (state !== "stopped" || loading)) stop()
   setSuggestion(null)
+  resend()
+}
+
+/** Ein Mix klingt dort weiter, wo der Song gerade ist: So lassen sich alt und neu an derselben Stelle vergleichen. */
+function hearMix({ apply }: Layer, song: Song): void {
+  hearNow()          // Sonst läge er über einem Stand, der gerade zum Vergleich klingt.
+  // `position` zählt im Song, auch wenn bis eben ein vorgeschlagener Ablauf klang.
+  setSuggestion(apply, null, usePlayer.getState().state !== "stopped" && position() >= playEnd(song) ? 0 : undefined)
   resend()
 }
 
@@ -105,7 +116,8 @@ export async function listen(id: string, entry?: number): Promise<void> {
     const running = usePlayer.getState().state !== "stopped"
     joined = kept ?? running
     current = { proposal, layer: next }
-    setSuggestion(next.apply, next.places, isArrangement(proposal) ? next.places?.starts[entry ?? -1] ?? beginning(next, song) : proposal.tick_start)
+    if (isMix(proposal)) hearMix(next, song)
+    else setSuggestion(next.apply, next.places, isArrangement(proposal) ? next.places?.starts[entry ?? -1] ?? beginning(next, song) : proposal.tick_start)
     if (!running) await play()
   } catch (error) {
     if (mine !== turn) return
@@ -117,7 +129,7 @@ export async function listen(id: string, entry?: number): Promise<void> {
 export function setAlone(alone: boolean): void {
   useListen.setState({ alone })
   const { song } = useStudio.getState()
-  if (!current || !song || isArrangement(current.proposal)) return
+  if (!current || !song || isArrangement(current.proposal) || isMix(current.proposal)) return
   const { proposal } = current
   current.layer = layer(proposal, alone, null)
   // Allein ist es womöglich schon vorbei. Dann von vorn, sonst wäre gleich Schluss.
@@ -134,8 +146,12 @@ useStudio.subscribe(({ song }, { song: before }) => {
   if (!song || song.id !== before?.id) return endListening()
   if (!current) return
   // Passt nach dieser Änderung nicht mehr dazu, etwa weil die Spur weg ist, anders transponiert oder ein Abschnitt verschoben.
-  const error = current.layer.problem(song)
-  if (error === null) return
+  const { proposal } = current, error = current.layer.problem(song)
+  if (error === null) {
+    // Wer an einem dieser Regler dreht, will ihn hören, nicht den Vorschlag.
+    if (isMix(proposal) && knobs(song, proposal) !== knobs(before!, proposal)) handOver()
+    return
+  }
   endListening()
   useEditNotice.setState({ error, hint: null, trackId: undefined })
 })
@@ -146,6 +162,9 @@ function handOver(): void {
   endListening()
 }
 attachSuggestion(handOver)
+const knobs = (song: Song, proposal: MixProposal) => JSON.stringify(movedSince(song, proposal).map(({ change: { kind, id }, control, now }) => [kind, id, control, now]))
+/** Klingt ein gesicherter Stand zum Vergleich, endet das Anhören eines Mix. */
+useMixes.subscribe((state) => { if (current && isMix(current.proposal) && heardMix(useStudio.getState().song, state)) handOver() })
 const yieldTo = (): void => { if (busy()) handOver() }
 useRecorder.subscribe(yieldTo)
 usePadRecorder.subscribe(yieldTo)
