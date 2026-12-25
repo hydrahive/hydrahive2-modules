@@ -112,7 +112,7 @@ def _propose(args: dict, pid: str, ctx: ToolContext) -> str:
             "sections": [{k: s[k] for k in ("id", "name", "tick_start", "tick_end")} for s in sections]})
     clock = Clock(song["tempo_map"])
     seconds = [clock.seconds(end) - clock.seconds(start) for start, end in spans]
-    end = clock.seconds(_last_tick(song))
+    end = clock.seconds(max(song_end(song), sections[-1]["tick_end"]))
     dropped = len(sections) - len(set(order))
     remarks = [f"Der Song wäre danach {duration(end + sum(seconds[i] for i in order) - sum(seconds))} lang statt {duration(end)}."]
     remarks += [f"{dropped} von {len(sections)} Abschnitten kommen im neuen Ablauf nicht vor. Beim Übernehmen fällt ihr Inhalt auf allen Spuren "
