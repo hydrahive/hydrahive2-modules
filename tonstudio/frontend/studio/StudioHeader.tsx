@@ -59,7 +59,7 @@ export function StudioHeader({ projects, projectId, songs, busy, onProject, onSo
             if (file) onFile(file)
           }}
         />
-        <CockpitButton tone="primary" disabled={busy || !projectId} title={t("song_new_hint")} onClick={() => setStarting(true)}>{t("song_new")}</CockpitButton>
+        <CockpitButton tone="primary" data-new-song disabled={busy || !projectId} title={t("song_new_hint")} onClick={() => setStarting(true)}>{t("song_new")}</CockpitButton>
         <CockpitButton disabled={busy || !projectId} title={t("midi_open_hint")} onClick={() => input.current?.click()}>{t("midi_open")}</CockpitButton>
         <CockpitButton disabled={!song?.tracks.some((x) => x.kind === "midi")} aria-label={t("midi_save_song")} title={t("midi_save_song")} onClick={onSave}>{t("midi_save")}</CockpitButton>
         <ExportButton />

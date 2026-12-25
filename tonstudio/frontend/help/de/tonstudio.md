@@ -47,7 +47,9 @@ Gespeichert wird von selbst. Als Nächstes lohnt sich der **Beispielsong**: Er z
   Refrain und Schluss, dazu Schlagzeug, Bass, Akkorde und Melodie. Alles darin kannst du ändern oder löschen.
 - Der **Beispielsong** dauert gut eine Minute und ist weiter ausgearbeitet.
 - **Leerer Song** hat keine Spuren. Die legst du mit **+ MIDI**, **+ Audio** und **+ Schlagzeug** an.
-- Ein **Titel** ist freiwillig. Ohne ihn heißt der Song wie seine Vorlage, umbenennen geht jederzeit.
+- Ein **Titel** ist freiwillig. Ohne ihn heißt der Song wie seine Vorlage, ein leerer „Neuer Song“. Umbenennen geht jederzeit.
+- **Ausblenden am Ende:** Synthwave, Hip-Hop und der Beispielsong werden zum Schluss über eine Kurve an der **Summe** leiser, und dahinter
+  bleibt es leise. Willst du hinten etwas anfügen, öffne unten **Automation**, wähle die Summe und schalte **Kurve an** aus.
 - Vorlagen und Beispielsong haben wir selbst geschrieben, sie sind keinem bekannten Lied nachgebaut.
 
 ### Dateien öffnen, MIDI sichern

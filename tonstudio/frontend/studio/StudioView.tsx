@@ -40,6 +40,12 @@ export interface StudioProps {
   onChanged: () => void
 }
 
+/** Karte und Dialog sind nach der Wahl weg, der Fokus stünde sonst am Seitenanfang. Er geht zum Abspielen, ohne Spuren zu „Neuer Song“. */
+const keepFocus = () => requestAnimationFrame(() => {
+  if (document.activeElement && document.activeElement !== document.body) return
+  document.querySelector<HTMLElement>("[data-play]:enabled")?.focus()
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>("[data-new-song]")?.focus()
+})
 /** Ein offener Dialog liegt darüber: Was dort losgelassen wird, ist keine MIDI-Datei für das Studio. */
 const covered = () => document.querySelector("[aria-modal='true']") !== null
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files")
@@ -130,6 +136,7 @@ export function StudioView(props: StudioProps) {
   async function startSong(start: SongStart, title = "") {
     setError("")
     if (await beginSong(projectId, start, title || (start === "blank" ? t("song_new") : t(`template_${start}`)))) onChanged()
+    keepFocus()
   }
 
   /** Bleibt dieselbe Funktion, solange die Sprache gleich ist: Sonst zeichnet jeder Regler-Zug alle Spuren neu. */
@@ -187,7 +194,7 @@ export function StudioView(props: StudioProps) {
           <Keys song={song} />
         </>
       ) : (
-        <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">
+        <CockpitPanel className="flex-[1_0_auto]" bodyClassName="grid place-items-center">
           <div className="flex w-full max-w-4xl flex-col items-center gap-2 py-2 text-center">
             <img src={leerBild} alt="" draggable={false} className="h-28 w-28 select-none object-contain [@media(max-height:999px)]:h-14 [@media(max-height:999px)]:w-14" />
             <h2 className="text-lg font-black text-[#e8eef8]">{t("studio_empty_title")}</h2>
