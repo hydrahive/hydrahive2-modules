@@ -34,7 +34,8 @@ const SWALLOWS_DELETE = `${EDITORS}, [data-mixer], [data-mixes]`
  */
 class FocusTrace {
   private home: Element | null = null
-  readonly note = () => { if (!inside(document.activeElement, UNDO)) this.home = document.activeElement?.closest(SWALLOWS_DELETE) ?? null }
+  /** Safari gibt einem angeklickten Knopf keinen Fokus, darum zählt das Ziel des Klicks. */
+  readonly note = (e: Event) => { if (!inside(e.target, UNDO)) this.home = document.activeElement?.closest(SWALLOWS_DELETE) ?? null }
   readonly clear = (e: Event) => { if (!inside(e.target, UNDO)) this.home = null }
   lost = (target: EventTarget | null): boolean => (target === document.body || inside(target, UNDO)) && this.home?.isConnected === true
 }
