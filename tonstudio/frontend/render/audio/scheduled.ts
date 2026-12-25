@@ -44,10 +44,10 @@ export abstract class ScheduledSourceNode extends AudioNode {
     if (this.state === "new" || this.state === "done") return null
     const { currentFrame, sampleRate } = this.context
     const start = Math.ceil(framesAt(this.from, sampleRate)), stop = Math.ceil(framesAt(this.to, sampleRate)) - currentFrame
+    const late = this.state === "planned" ? start - this.from * sampleRate : 0
+    if (start < currentFrame + BLOCK) this.state = "playing"
     if (stop <= BLOCK) this.finish()
     if (stop <= 0 || start >= currentFrame + BLOCK) return null
-    const late = this.state === "playing" ? 0 : start - this.from * sampleRate
-    if (this.state === "planned") this.state = "playing"
     const first = Math.max(0, start - currentFrame), end = Math.min(BLOCK, stop)
     return first < end ? { first, end, late } : null
   }
