@@ -9,7 +9,8 @@ import { audibleIds } from "../engine/strip"
 import { exportRange, leanSong, type ExportRange } from "../studio/export/range"
 import { playEnd } from "../studio/facts"
 import type { AudioTrack, Song, Track } from "../types"
-import type { AudibleProposal, Job } from "./job"
+import type { Job } from "./job"
+import type { AudibleProposal } from "./jobProposal"
 import { RenderError } from "./renderError"
 
 /** Ein längeres Stück bräuchte zu viel Speicher. */
