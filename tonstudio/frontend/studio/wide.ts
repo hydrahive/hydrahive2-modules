@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react"
 
-/** Darunter bleibt das Anhören bedienbar, Zeitachse und Editoren zeigen einen Hinweis. Gleich `min-[900px]:` in den Klassen. */
-const QUERY = "(min-width: 900px)"
+/** Darunter bleibt das Anhören bedienbar, Zeitachse und Editoren zeigen einen Hinweis. Gleich `min-[900px]:` in den Klassen.
+ * Beim Drucken zählt sonst die Breite des Papiers: Der Reiter „Noten“ verschwände samt seiner Druckansicht. */
+const QUERY = "(min-width: 900px), print"
 
 function subscribe(changed: () => void): () => void {
   const list = window.matchMedia(QUERY)
