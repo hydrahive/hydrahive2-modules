@@ -23,7 +23,7 @@ export const hiphop: Template = {
     { kind: "intro", chords: "Dm7 Bbmaj7 Gm7 Am7", play: { drums: { beat: "boom_bap", only: [42, 46], fill: 4 }, keys: KEYS } },
     { kind: "verse", chords: "Dm7 Bbmaj7 Gm7 Am7", times: 2, play: {
       drums: { beat: "boom_bap" }, bass: LAZY, keys: KEYS,
-      melody: "-:8 D5:2 F5:2 A5:4 | -:16 | -:8 Bb4:2 D5:2 F5:4 | E5:4 C5:4 -:8",
+      melody: "-:8 A4:2 D5:2 F5:4 | -:16 | -:8 Bb4:2 D5:2 F5:4 | E5:4 C5:4 -:8",
     } },
     { kind: "chorus", chords: "Gm7 Am7 Bbmaj7 C", times: 2, play: {
       drums: { beat: "boom_bap", fill: 12 }, bass: BUSY, keys: CHOPS, strings: LONG,
