@@ -14,11 +14,11 @@ from .names import DRUMS, FIRST_DRUM
 from .scope import Refused
 
 MAX_ERRORS = 5
+MAX_LINE = 200          # Zeichen, eine gewöhnliche Zeile hat rund 30
 FORM = "Eine Note je Zeile: Takt.Schlag.Tick Klang Länge Anschlag, zum Beispiel 1.1.0 E2 480 96 oder 1.2.0 Snare 120 100."
 _POSITION = re.compile(r"([0-9]{1,8})\.([0-9]{1,3})(?:\.([0-9]{1,6}))?")
 _NUMBER = re.compile(r"[0-9]{1,10}")
 _TONE = re.compile(r"([A-H])([#b♯♭]?)(-?[0-9]{1,2})", re.IGNORECASE)
-_FLAGS = re.compile(r"\s*\[([^\[\]]*)\]\s*$")
 _CHANCE = re.compile(r"chance ([0-9]{1,3}(?:\.[0-9]{1,9})?) ?%")
 _STROKES = re.compile(r"wirbel ([1-8])")
 _SWING = re.compile(r"swing [0-9.]{1,12} ?%")
@@ -44,6 +44,17 @@ class Lines:
     notes: list[Line] = field(default_factory=list)
     doubles: int = 0        # derselbe Klang an derselben Stelle, der längere bleibt
     swing: bool = False     # Swing-Angaben kamen vor, sie gelten nicht je Note
+
+
+def _split(raw: str) -> tuple[list[str], str]:
+    """Wörter der Zeile und was in eckigen Klammern dahinter steht. Ohne Suchausdruck: Der bräuchte bei langem Leerraum Minuten."""
+    raw = raw.strip()
+    if len(raw) > MAX_LINE:
+        raise _Wrong(f"Die Zeile ist zu lang (höchstens {MAX_LINE} Zeichen). Jede Note braucht ihre eigene Zeile.")
+    if not raw.endswith("]"):
+        return raw.split(), ""
+    head, _, flags = raw[:-1].rpartition("[")
+    return head.split(), flags
 
 
 def _named(text: str, drums: bool) -> int | None:
@@ -117,8 +128,7 @@ def parse(text: str, bars: Bars, first: int, count: int, *, relative: bool, drum
         if not raw.strip():
             continue
         try:
-            flags = _FLAGS.search(raw)
-            words = (raw[:flags.start()] if flags else raw).split()
+            words, flags = _split(raw)
             if len(words) < 4:
                 raise _Wrong("Hier fehlt etwas, gebraucht werden Stelle, Klang, Länge und Anschlag.")
             tick = _position(words[0], bars, first, count, relative)
@@ -126,7 +136,7 @@ def parse(text: str, bars: Bars, first: int, count: int, *, relative: bool, drum
             if not playable(pitch):
                 raise _Wrong("Diesen Ton kann die Spur nicht spielen, er liegt außerhalb ihres Tonumfangs.")
             line = Line(tick, pitch, _whole(words[-2], "Die Länge in Ticks (480 = Viertel)", MAX_TICK),
-                        _whole(words[-1], "Der Anschlag", 127), _extra(flags[1], out) if flags else {})
+                        _whole(words[-1], "Der Anschlag", 127), _extra(flags, out))
             if (same := there.get((tick, pitch))) is not None:
                 out.doubles += 1
                 if line.length > same.length:
