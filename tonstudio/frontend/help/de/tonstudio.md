@@ -656,7 +656,8 @@ Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabu
 
 ### Agenten: deine Songs im Chat besprechen
 Ein Agent im Chat eines Projekts kann die Songs **dieses Projekts** lesen, wenn er die Werkzeuge `tonstudio_songs`, `tonstudio_song` und
-`tonstudio_notes` hat. Dann kannst du ihn zum Beispiel fragen, welche Akkorde in der Strophe stehen oder was der Bass in Takt 5 bis 8 spielt.
+`tonstudio_notes` hat. Kein Agent bekommt sie von selbst.
+Dann kannst du ihn zum Beispiel fragen, welche Akkorde in der Strophe stehen oder was der Bass in Takt 5 bis 8 spielt.
 
 - **Das sieht er:** Titel, Tempo, Takt, Tonart, Spuren mit Klang und Lautstärke, Abschnitte, Akkorde, Blöcke, Patterns, die Noten einer Spur,
   Texte aus der MIDI-Datei und den Liedtext.
@@ -751,4 +752,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.32.0, 25.12.2026*
+*Stand: Tonstudio 0.33.0, 25.12.2026*
