@@ -8,7 +8,7 @@ from collections.abc import Callable
 from hydrahive.tools.base import Tool, ToolContext, ToolResult
 
 from .. import lyrics, songs, storage
-from ..sounding import Bars, TooMuch, place, song_end
+from ..sounding import Bars, TooMuch, place, song_end, why_silent
 from .describe import PARTS, lyric_lines, summary
 from .foreign import HINT, answer, ident, quote
 from .names import sound_name
@@ -85,13 +85,13 @@ def _notes(args: dict, pid: str) -> str:
                      + (f" [{', '.join(flags)}]" if flags else ""))
     # Außerhalb der Kennzeichnung steht eine Kennung nur, wenn sie auch wie eine aussieht.
     shown = track["id"] if ident(track["id"]) == track["id"] else "<wie in diesem Aufruf>"
-    head = [f"Spur {shown}, Takte {first} bis {last} von {bars.count(song_end(song))}: {len(lines)} Noten, die dort beginnen.",
+    head = [f"Spur {shown}, Takte {first} bis {last} (der Song hat {bars.count(song_end(song))}): {len(lines)} Noten, die dort beginnen.",
             "Je Zeile: Takt.Schlag.Tick, Klang, MIDI-Nummer, Länge in Ticks (480 = Viertel), Anschlag 1–127. Wiederholungen und "
             "Transponieren sind eingerechnet. Chance, Wirbel und Swing stehen dabei, sind aber nicht eingerechnet."]
     omitted = [f"{count} {label}" for count, label in (
         (found.muted_blocks, "stumme Blöcke"), (found.silent_rows, "Noten in stummen Zeilen"), (found.out_of_range, "Noten außerhalb des Tonumfangs")) if count]
     head += [f"Nicht dabei, weil unhörbar: {', '.join(omitted)}."] if omitted else []
-    head += ["Die Spur selbst ist stumm geschaltet."] if track["mute"] else []
+    head += [reason] if (reason := why_silent(song, track)) else []
     call = f'tonstudio_notes(song_id="{song["id"]}", track_id="{shown}", from_bar={first}, to_bar={last}, offset={{offset}})'
     return answer(head, lines, offset, call)
 

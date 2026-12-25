@@ -97,6 +97,19 @@ def song_end(song: dict) -> int:
     return end
 
 
+def why_silent(song: dict, track: dict) -> str:
+    """Warum eine Spur im Song nicht zu hören ist, leer: Sie klingt (frontend/engine/strip.ts, ``audibleIds``)."""
+    groups = {g["id"]: g for g in song.get("groups") or []}
+
+    def switched(t: dict, name: str) -> bool:
+        return t[name] or groups.get(t.get("group"), {}).get(name, False)
+    if switched(track, "mute"):
+        return "Die Spur selbst ist stumm geschaltet." if track["mute"] else "Die Gruppe der Spur ist stumm geschaltet."
+    if not switched(track, "solo") and any(switched(t, "solo") for t in song["tracks"]):
+        return "Die Spur ist gerade nicht zu hören, weil andere Spuren auf Solo stehen."
+    return ""
+
+
 def silent_rows(pattern: dict) -> set[int]:
     """Tonhöhen im Pattern, die durch Stumm oder Solo ihrer Zeile schweigen"""
     rows = (pattern.get("grid") or {}).get("rows") or {}

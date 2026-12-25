@@ -89,10 +89,20 @@ def test_notes_sound_like_the_song():
     song = demo()
     answer = text("tonstudio_notes", {"song_id": song["id"], "track_id": "t1"})
     assert data(answer) == ["1.1.0 A1 33 480 90", "1.3.0 C2 36 240 70 [Chance 50 %]", "2.1.0 A1 33 480 90", "2.3.0 C2 36 240 70 [Chance 50 %]"]
-    assert "1 stumme Blöcke" in answer and "von 3: 4 Noten" in answer
+    assert "1 stumme Blöcke" in answer and "(der Song hat 3): 4 Noten" in answer
     drums = text("tonstudio_notes", {"song_id": song["id"], "track_id": "t2", "from_bar": 1, "to_bar": 1})
     assert data(drums) == ["1.1.0 Bassdrum 36 60 100", "1.2.0 Hi-Hat geschlossen 42 60 80", "1.3.0 Bassdrum 36 60 100", "1.4.0 Hi-Hat geschlossen 42 60 80"]
     assert "Die Spur selbst ist stumm geschaltet." in drums
+
+
+def test_solo_and_groups_silence_a_track():
+    def heard(own: dict, other: dict, group: dict) -> str:
+        song = demo(groups=[{"id": "g", "name": "G", **group}], tracks=[{"id": "t1", "kind": "midi", "group": "g", **own}, {"id": "t2", "kind": "midi", **other}])
+        return text("tonstudio_notes", {"song_id": song["id"], "track_id": "t1"})
+    assert "weil andere Spuren auf Solo stehen" in heard({}, {"solo": True}, {})
+    assert "Die Gruppe der Spur ist stumm geschaltet." in heard({"solo": True}, {}, {"mute": True})
+    for own, other, group in (({"solo": True}, {"solo": True}, {}), ({}, {"solo": True}, {"solo": True}), ({}, {"mute": True}, {})):
+        assert "Solo" not in (answer := heard(own, other, group)) and "stumm" not in answer
 
 
 def test_reading_on_gives_everything_once():
