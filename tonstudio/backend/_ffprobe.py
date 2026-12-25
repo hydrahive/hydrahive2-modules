@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from typing import BinaryIO
 
@@ -13,14 +14,26 @@ from .nofollow import reopen
 
 
 TIMEOUT_S = 60.0
+# Was hinter den Endungen in storage.AUDIO_EXT stecken darf. Nichts davon öffnet andere Dateien, Wiedergabelisten schon.
+FORMATS = "mp3,wav,flac,ogg,mov,aac"
 
 
-async def run(*args: str, timeout: float | None = None, files: tuple[BinaryIO, ...] = ()) -> tuple[int, bytes]:
+def step_back(pid: int) -> None:
+    try:
+        os.setpriority(os.PRIO_PROCESS, pid, 10)
+    except OSError:          # schon wieder beendet
+        pass
+
+
+async def run(*args: str, timeout: float | None = None, files: tuple[BinaryIO, ...] = (),
+              background: bool = False) -> tuple[int, bytes]:
     """Startet ein Programm und liefert Rückgabewert und Ausgabe. Dauert es zu lange oder bricht der Aufrufer ab, wird
     es beendet (``TimeoutError``). ``timeout`` in Sekunden, sonst ``TIMEOUT_S``.
-    ``files``: offene Dateien, die das Programm erbt (``nofollow.reopen``)."""
+    ``files``: offene Dateien, die das Programm erbt (``nofollow.reopen``). ``background``: weniger Vorrang als der Server"""
     proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                                                 pass_fds=tuple(f.fileno() for f in files))
+    if background:
+        step_back(proc.pid)
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), TIMEOUT_S if timeout is None else timeout)
     finally:
@@ -39,6 +52,11 @@ async def probe_open(file: BinaryIO, format: str) -> dict | None:
     """Wie ``probe_audio`` für eine geöffnete Datei. Das Format steht fest, geraten wird nichts."""
     file.seek(0)
     return await _probe("-f", format, reopen(file), files=(file,))
+
+
+async def probe_any(file: BinaryIO) -> dict | None:
+    """Wie ``probe_open``, wenn nur feststeht, dass es eines der Formate der Bibliothek sein muss (``FORMATS``)"""
+    return await _probe("-format_whitelist", FORMATS, reopen(file), files=(file,))
 
 
 async def _probe(*source: str, files: tuple[BinaryIO, ...] = ()) -> dict | None:

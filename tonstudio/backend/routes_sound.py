@@ -4,8 +4,6 @@ Der Browser hängt beim Laden die SHA-256 als ``?v=`` an, deshalb darf er die An
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 from fastapi import APIRouter, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
@@ -14,10 +12,10 @@ from hydrahive.api.middleware.errors import coded
 
 from . import soundfont_presets, soundfont_use, soundfonts
 from ._http import Auth, OpenFileResponse, guard
+from .soundfonts import BUILTIN
 from .uploads import UploadRejected, read_upload
 
 router = APIRouter()
-BUILTIN = Path(__file__).resolve().parent / "assets" / "FluidR3Mono_GM.sf3"
 BASE = "/projects/{project_id}/soundfonts"
 
 

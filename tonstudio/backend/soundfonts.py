@@ -4,6 +4,7 @@ Ablage: file_store.py. Wer welche Bank benutzt und das Löschen: soundfont_use.p
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import BinaryIO
 
 from . import storage
@@ -11,6 +12,7 @@ from .file_store import FileStore
 from .soundfont_check import check
 from .uploads import UploadRejected
 
+BUILTIN = Path(__file__).resolve().parent / "assets" / "FluidR3Mono_GM.sf3"
 EXTENSIONS = ("sf2", "sf3")
 MAX_BYTES = 60 * 1024 * 1024
 

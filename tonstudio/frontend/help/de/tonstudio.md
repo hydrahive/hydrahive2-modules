@@ -738,6 +738,22 @@ Lautstärke der Summe, zum Beispiel auf „Mach den Bass leiser und gib der Melo
 - **Übernehmen** stellt nur die genannten Regler um, als ein Schritt. **Rückgängig** holt den alten Mix zurück.
 - Gelb steht da, was du seit dem Vorschlag selbst bewegt hast, welcher Regler gerade einer Kurve folgt und ob etwas auf **Solo** steht.
 
+### Hörproben im Chat
+Mit dem Werkzeug `tonstudio_preview` schickt dir ein Agent einen Song als Player in den Chat, zum Beispiel auf „Spiel mir Takt 9 bis 16 vor“ oder
+„Wie klingt der Song mit deinem Bass?“. Das Tonstudio muss dafür nicht offen sein.
+
+- **Was geht:** der ganze Song oder ein Taktbereich, mit Ausklang höchstens 10 Minuten. Auf Wunsch steckt ein Vorschlag für Noten, Ablauf oder Mix darin.
+  Ist die Spur vorgeschlagener Noten gerade stumm, klingt sie in der Hörprobe trotzdem.
+- Dein Song bleibt, wie er ist, auch der Vorschlag wird dadurch nicht übernommen. Es kostet nichts, der Server rechnet selbst.
+- Gerechnet wird der **gespeicherte** Song mit denselben Klängen und Effekten wie im Studio. Ist der Mix zu laut, wird nur die Hörprobe leiser.
+- Der Agent selbst hört nichts. Er kann dir nicht sagen, ob es gut klingt.
+- Es bleiben die letzten 50 Hörproben je Projekt, unter `tonstudio/previews`. Ältere verschwinden, ihr Player im Chat spielt dann nicht mehr.
+- Klingt eine Aufnahme vom Mikrofon mit, liegt die Hörprobe bei den Aufnahmen, unter `tonstudio/recordings/previews`, auch davon die letzten 50. So
+  gilt sie weiter als Aufnahme, und das Tonstudio schickt sie an kein Musikmodell.
+- Je Nutzer laufen oder warten höchstens zwei zugleich, gerechnet wird immer nur eine.
+- Fehlt eine Audiodatei oder Klangbank, kommt keine Hörprobe, sondern eine Meldung mit der Nummer der Spur.
+
+### Vorschläge: gut zu wissen
 Neue Vorschläge erscheinen von selbst nach höchstens anderthalb Minuten, sofort mit **Neu laden**. Je Song sind höchstens 20 offen, von den erledigten bleiben die letzten 50.
 Noten lassen sich nicht auf eine eingefrorene Spur übernehmen, taue sie vorher auf. Ein neuer Ablauf nimmt eingefrorene Spuren mit, beim Anhören
 spielt sie solange der Synthesizer. Während einer Aufnahme und solange Pads live spielen, geht das Anhören nicht.
@@ -830,4 +846,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.38.0, 25.12.2026*
+*Stand: Tonstudio 0.39.0, 25.12.2026*

@@ -13,7 +13,7 @@ from conftest import OTHER_PROJECT_ID, PROJECT_ID
 from test_agent_tools import data, run, text
 
 pytestmark = pytest.mark.usefixtures("client")
-CALLS = [("tonstudio_songs", {}), ("tonstudio_song", {}), ("tonstudio_notes", {"track_id": "t1"})]
+CALLS = [("tonstudio_songs", {}), ("tonstudio_song", {}), ("tonstudio_notes", {"track_id": "t1"}), ("tonstudio_preview", {})]
 SECRET = "Geheimer Titel"
 
 

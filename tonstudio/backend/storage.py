@@ -7,6 +7,7 @@
       clips/<clip_id>.<ext>      erzeugte oder hochgeladene Quellen (unveränderlich)
       clips/<clip_id>.json       Sidecar (Herkunft, Dauer)
       soundfonts/<id>.<sf2|sf3>  eigene Klangbänke, Begleitdatei <id>.json (soundfonts.py)
+      previews/<id>.mp3          Hörproben für den Chat, mit Aufnahmen darin unter recordings/previews/ (preview.py)
       recordings/<id>.flac       Aufnahmen vom Mikrofon, Begleitdatei <id>.json (recordings.py)
       scores/<id>.mid            Originale importierter MIDI-Dateien, Begleitdatei <id>.json (scores.py)
       rules.json                 eigene Regeln des Logical-Editors (rules.py)

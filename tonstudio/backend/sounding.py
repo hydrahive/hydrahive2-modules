@@ -113,6 +113,20 @@ def song_end(song: dict) -> int:
     return end
 
 
+def play_end(song: dict) -> int:
+    """So weit reicht die Wiedergabe: auch bis zum Ende einer Kurve, die nach dem letzten Block noch ausblendet (studio/facts.ts)"""
+    end = song_end(song)
+    for owner in [*song["tracks"], *(song.get("groups") or []), song["master"]] if end else []:
+        for curve in owner.get("automation") or []:
+            points = curve["points"] if curve["on"] else []
+            i = len(points) - 1
+            while i > 0 and points[i]["value"] == points[i - 1]["value"]:
+                i -= 1
+            if i > 0:
+                end = max(end, points[i]["tick"])
+    return end
+
+
 def _switched(song: dict, name: str) -> list[bool]:
     """Je Spur, ob ``mute`` oder ``solo`` an ihr oder ihrer Gruppe an ist"""
     groups = {g["id"]: g for g in song.get("groups") or []}
