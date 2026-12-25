@@ -4,6 +4,7 @@ import { AnalyserNode } from "./analyser"
 import { BiquadFilterNode } from "./biquad"
 import { AudioBuffer } from "./buffer"
 import { DynamicsCompressorNode } from "./compressor"
+import { ConvolverNode } from "./convolver"
 import { AudioDestinationNode, OfflineAudioContext } from "./context"
 import { MISSING } from "./missing"
 import { AudioNode } from "./node"
@@ -16,7 +17,7 @@ import { enter, WORKLET_GLOBALS } from "./workletScope"
 
 const CLASSES = {
   AnalyserNode, AudioBuffer, AudioDestinationNode, AudioNode, AudioParam, AudioWorklet, AudioWorkletNode, BiquadFilterNode,
-  ChannelMergerNode, ChannelSplitterNode, ConstantSourceNode, DelayNode, DynamicsCompressorNode, GainNode, StereoPannerNode,
+  ChannelMergerNode, ChannelSplitterNode, ConstantSourceNode, ConvolverNode, DelayNode, DynamicsCompressorNode, GainNode, StereoPannerNode,
   OscillatorNode, WaveShaperNode, ...MISSING,
 }
 

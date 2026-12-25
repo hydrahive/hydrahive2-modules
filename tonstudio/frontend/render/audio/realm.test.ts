@@ -98,8 +98,8 @@ describe("Umgebung", () => {
     try {
       await expect(withWebAudio(async () => {
         void Promise.reject(new Error("beim Aufräumen"))
-        return new MISSING.ConvolverNode()
-      })).rejects.toThrow("Den Hall (ConvolverNode)")
+        return new MISSING.AudioBufferSourceNode()
+      })).rejects.toThrow("eigene Samples (AudioBufferSourceNode)")
       expect(process.listenerCount("unhandledRejection")).toBe(0)
     } finally {
       for (const other of others) process.on("unhandledRejection", other)

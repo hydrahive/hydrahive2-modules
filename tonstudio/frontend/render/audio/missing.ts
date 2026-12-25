@@ -11,6 +11,5 @@ function missing(name: string, what: string): new (...args: unknown[]) => never 
 }
 
 export const MISSING = {
-  ConvolverNode: missing("ConvolverNode", "Den Hall"),
   AudioBufferSourceNode: missing("AudioBufferSourceNode", "Audiospuren und eigene Samples"),
 }
