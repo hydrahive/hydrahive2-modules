@@ -24,11 +24,14 @@ export function TakeList({ jobs, song, projectId }: { jobs: readonly ProduceJob[
   const sketch = heard !== null && heard.trackId === null
   return (
     <section aria-label={t("produce_jobs")} className="flex min-w-0 flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-black text-[#e8eef8]">{t("produce_jobs")}</p>
-        {partner && <CockpitButton className={small} tone={sketch ? "primary" : "default"} aria-pressed={sketch} title={t("produce_sketch_hint")} onClick={() => hear(partner, true)}>{t("produce_sketch")}</CockpitButton>}
+      {/* Bleibt beim Rollen stehen: Was gerade lauter oder leiser gespielt wird, muss immer zu sehen sein. */}
+      <div data-takes-head className="sticky -top-3 z-10 -mt-3 flex flex-col gap-2 bg-[rgb(var(--hh-s-box,23_32_48))] pb-1 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-black text-[#e8eef8]">{t("produce_jobs")}</p>
+          {partner && <CockpitButton className={small} tone={sketch ? "primary" : "default"} aria-pressed={sketch} title={t("produce_sketch_hint")} onClick={() => hear(partner, true)}>{t("produce_sketch")}</CockpitButton>}
+        </div>
+        <EvenNote />
       </div>
-      <EvenNote />
       {jobs.length === 0 && <p>{t("produce_jobs_empty")}</p>}
       <ul className="flex flex-col gap-1.5">{jobs.map((j) => <Take key={j.job_id} job={j} song={song} projectId={projectId} />)}</ul>
       {jobs.some((j) => j.result) && <p data-score-about className="text-xs">{t("produce_score_about")}</p>}
