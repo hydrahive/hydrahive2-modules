@@ -1,53 +1,13 @@
 // Zeichnet das Notenblatt Blatt für Blatt, dazwischen kommt die Seite an die Reihe. Die alte Ansicht bleibt stehen, bis das neue Blatt
 // fertig ist, und ein Blatt, an dem sich nichts geändert hat, bleibt ganz. Weiß zu jedem fertigen Blatt, wo die Noten stehen. Ohne React.
-import { barIndex, type ScoreBar } from "../../score/bars"
-import { songAt, spotAt, type PageLayout } from "../../score/layout"
-import { pageBars, pageRanges, type PageRange } from "../../score/pages"
+import type { NoteSet } from "../../edit/noteList"
+import { barIndex } from "../../score/bars"
+import { songAt, spotAt } from "../../score/layout"
+import { pageBars, pageRanges } from "../../score/pages"
 import type { SongScore } from "../../score/songScore"
-import type { DrawPage } from "./osmd"
-
-interface Drawn {
-  /** Alles, wovon das Bild abhängt */
-  stamp: string
-  el: HTMLElement
-  range: PageRange
-  /** Die Takte, nach denen es gezeichnet ist */
-  bars: readonly ScoreBar[]
-  /** `null`: Die Bibliothek konnte es nicht zeichnen. */
-  layout: PageLayout | null
-  height: number
-  /** Oberkante auf dem Papier. Nur gerechnet, so muss beim Mitlaufen nichts gemessen werden. */
-  top: number
-}
-
-export interface SheetParts {
-  scroller: HTMLElement
-  /** Hier stehen die fertigen Blätter untereinander. */
-  host: HTMLElement
-  /** Unsichtbar, gleich breit: Hier entsteht das nächste. */
-  stage: HTMLElement
-}
-interface Reports {
-  /** 0 bis 1 beim Zeichnen, `null`: fertig */
-  busy(share: number | null): void
-  /** Text für ein Blatt, das die Bibliothek nicht zeichnen kann */
-  broken(range: PageRange): string
-  /** Ein Blatt ist neu oder hat seinen Platz geändert. `fresh`: Es ist das erste einer anderen Ansicht. */
-  moved(fresh: boolean): void
-}
-export interface SheetLook {
-  zoom: number
-  width: number
-  title: boolean
-}
-/** Eine Songstelle auf dem Papier. `line` ist für jede Zeile eine andere, `above`: so weit reicht, was zur Zeile gehört, nach oben. */
-export interface PaperSpot {
-  line: string
-  x: number
-  top: number
-  bottom: number
-  above: number
-}
+import type { DrawPage, PaperPage } from "./osmd"
+import { PageHeads } from "./pageHeads"
+import type { Drawn, HeadHit, PaperSpot, Reports, SheetLook, SheetParts } from "./sheetPage"
 
 /** Platz über den Notenlinien für Akkorde, Abschnitte und hohe Noten (Pixel bei 100 %) */
 const ROOM = 70
@@ -64,6 +24,9 @@ export class SheetView {
   private scope = ""
   private size = 0
   private zoom = 1
+  private chosen: NoteSet = new Set()
+  /** Die ausgewählten Noten sollen ins Bild, sobald ihr Blatt gezeichnet ist. */
+  private wanted = false
   /** Zählt Aufträge: Ein neuer bricht den laufenden ab. */
   private turn = 0
 
@@ -91,7 +54,14 @@ export class SheetView {
     const near = fresh ? Math.floor(barIndex(bars, tick) / size) : this.topPage()
     const isDone = (i: number) => !fresh && this.drawn[i]?.stamp === pages[i].stamp
     // Das Bild kann gleich bleiben, während seine Takte im Song woanders liegen.
-    pages.forEach((_, i) => { if (isDone(i)) this.drawn[i]!.bars = bars })
+    pages.forEach((_, i) => {
+      const page = this.drawn[i]
+      if (!page || !isDone(i)) return
+      page.bars = bars
+      page.heads?.renew(score)
+      page.heads?.paint(this.chosen)
+    })
+    this.bringIn()
     // Zuerst, was gerade zu sehen ist
     const todo = pages.map((_, i) => i).filter((i) => !isDone(i)).sort((a, b) => Math.abs(a - near) - Math.abs(b - near) || a - b)
     for (const [n, i] of todo.entries()) {
@@ -99,7 +69,7 @@ export class SheetView {
       await pause()
       if (mine !== this.turn) return
       const { range, xml, look, stamp } = pages[i], el = document.createElement("div")
-      let layout: PageLayout | null = null
+      let layout: PaperPage | null = null
       el.dataset.page = `${range.from + 1}-${range.to}`
       this.parts.stage.replaceChildren(el)
       try {
@@ -122,7 +92,10 @@ export class SheetView {
         this.parts.scroller.scrollTop = 0
       }
       this.zoom = zoom
-      this.keepPlace(() => this.put(i, { stamp, el, range, bars, layout, height, top: 0 }))
+      const heads = layout && new PageHeads(layout.heads, range, score)
+      heads?.paint(this.chosen)
+      this.keepPlace(() => this.put(i, { stamp, el, range, bars, layout, heads, height, top: 0 }))
+      this.bringIn()
       this.reports.moved(first)
     }
     for (const old of this.drawn.splice(pages.length)) old?.el.remove()
@@ -147,6 +120,31 @@ export class SheetView {
   songTick(x: number, y: number): number | null {
     const page = this.drawn.find((d) => d && y < d.top + d.height)
     return page?.layout ? songAt(page.layout, page.bars, page.range.from, x, y - page.top, NEAR) : null
+  }
+
+  /** Kopf an einem Punkt auf dem Papier, `null`: Dort ist keiner. */
+  headAt(x: number, y: number): HeadHit | null {
+    const page = this.drawn.find((d) => d && y < d.top + d.height), head = page?.heads?.at(x, y - page.top, this.zoom)
+    return page && head ? { head, tick: page.bars[head.bar].start + head.at } : null
+  }
+
+  /** Färbt genau die Köpfe dieser Noten. `reveal`: Sie kommen auch ins Bild, spätestens nach dem nächsten Zeichnen. */
+  choose(chosen: NoteSet, reveal = false): void {
+    this.chosen = chosen
+    this.wanted = reveal || (this.wanted && chosen.size > 0)
+    for (const page of this.drawn) page?.heads?.paint(chosen)
+    this.bringIn()
+  }
+
+  private bringIn(): void {
+    if (!this.wanted) return
+    const { scroller, host } = this.parts, { scrollTop, clientHeight } = scroller, room = ROOM * this.zoom
+    const spots = this.drawn.flatMap((page) => page?.heads?.of(this.chosen).map(({ y }) => host.offsetTop + page.top + y) ?? [])
+    if (spots.length === 0) return
+    this.wanted = false
+    // Dieselbe Note kann oft im Song stehen: Es zählt die Stelle, die am nächsten liegt.
+    const middle = scrollTop + clientHeight / 2, y = spots.reduce((a, b) => (Math.abs(b - middle) < Math.abs(a - middle) ? b : a))
+    if (y - room / 2 < scrollTop || y + room / 2 > scrollTop + clientHeight) scroller.scrollTop = y - clientHeight / 2
   }
 
   private put(i: number, next: Drawn): void {
