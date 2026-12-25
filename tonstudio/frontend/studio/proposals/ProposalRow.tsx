@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { barAt } from "../../core/bars"
 import { editErrorText } from "../../edit/errors"
-import { arrangementProblem, isArrangement, type AnyProposal } from "../../edit/arrangement"
+import { arrangementProblem, isArrangement, type ShownProposal } from "../../edit/arrangement"
 import { isLyrics } from "../../edit/lyricsProposal"
 import { targetProblem, type ProposalState, type ProposalSummary } from "../../edit/proposals"
 import type { Song } from "../../types"
@@ -14,7 +14,7 @@ import { listen } from "./listen"
 
 interface Props {
   song: Song
-  item: AnyProposal
+  item: ShownProposal
   state: ProposalState
   heard: boolean
   /** Im Song angeklickt */

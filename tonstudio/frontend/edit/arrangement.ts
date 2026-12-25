@@ -5,6 +5,7 @@ import { place, rearrange, type Piece, type Placed } from "./arrange"
 import { EditError } from "./errors"
 import { LIMITS } from "./limits"
 import type { LyricsSummary } from "./lyricsProposal"
+import type { MixProposal } from "./mixProposal"
 import type { ProposalBase, ProposalSummary } from "./proposals"
 
 /** Abschnitt, wie er beim Ablegen im Song stand */
@@ -19,7 +20,9 @@ export interface ArrangementProposal extends ProposalBase {
   order: string[]
 }
 /** Alles, was in der Liste des Servers stehen kann */
-export type AnyProposal = ProposalSummary | ArrangementProposal | LyricsSummary
+export type AnyProposal = ProposalSummary | ArrangementProposal | LyricsSummary | MixProposal
+/** Was das Studio schon zeigen, anhören und übernehmen kann. Der Mix fehlt noch. */
+export type ShownProposal = Exclude<AnyProposal, MixProposal>
 
 export const isArrangement = <T extends { kind: string }>(proposal: T | ArrangementProposal): proposal is ArrangementProposal => proposal.kind === "arrangement"
 
