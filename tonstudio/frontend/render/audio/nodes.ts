@@ -80,15 +80,17 @@ export class StereoPannerNode extends AudioNode {
         pan = pans[i]
         turn()
       }
+      // Erst beide lesen: Hängt der Knoten an sich selbst, sind Ein- und Ausgang dasselbe Feld.
+      const l = a[i], r = b ? b[i] : 0
       if (!b) {
-        left[i] = a[i] * near
-        right[i] = a[i] * far
+        left[i] = l * near
+        right[i] = l * far
       } else if (pan <= 0) {
-        left[i] = a[i] + b[i] * near
-        right[i] = b[i] * far
+        left[i] = l + r * near
+        right[i] = r * far
       } else {
-        left[i] = a[i] * near
-        right[i] = b[i] + a[i] * far
+        left[i] = l * near
+        right[i] = r + l * far
       }
     }
   }
