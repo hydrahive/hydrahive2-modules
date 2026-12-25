@@ -96,7 +96,7 @@ _SONG_ID = {"type": "string", "description": "ID des Songs (aus tonstudio_songs)
 _OFFSET = {"type": "integer", "minimum": 0, "description": "Weiterlesen: Wert aus dem Hinweis der letzten Antwort. Standard 0."}
 TOOLS = [
     tool("tonstudio_songs", "Songs im Tonstudio dieses Projekts: ID, Titel, Tempo, Takt, Tonart, Länge, Spurzahl.", {"offset": _OFFSET}, [], _songs),
-    tool("tonstudio_song", "Aufbau eines Songs: Spuren mit Klang, Lautstärke und Stumm, Abschnitte, Akkorde, Tempo- und Taktwechsel, Blöcke, "
+    tool("tonstudio_song", "Aufbau eines Songs: Spuren, Gruppen und Summe mit Klang und Mischpult, Abschnitte, Akkorde, Tempo- und Taktwechsel, Blöcke, "
           "Patterns, Texte aus der Datei, Liedtext und offene Vorschläge. Ändert nichts.",
           {"song_id": _SONG_ID, "what": {"type": "string", "enum": list(WHAT), "description": "Nur diesen Teil. Standard all."}, "offset": _OFFSET}, ["song_id"], _song),
     tool("tonstudio_notes", "Noten einer MIDI-Spur in einem Taktbereich, so wie sie klingen: Blöcke wiederholt, transponiert, ohne Stummes. Ändert nichts.",

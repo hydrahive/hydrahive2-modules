@@ -113,15 +113,23 @@ def song_end(song: dict) -> int:
     return end
 
 
+def _switched(song: dict, name: str) -> list[bool]:
+    """Je Spur, ob ``mute`` oder ``solo`` an ihr oder ihrer Gruppe an ist"""
+    groups = {g["id"]: g for g in song.get("groups") or []}
+    return [t[name] or groups.get(t.get("group"), {}).get(name, False) for t in song["tracks"]]
+
+
+def silent_by_solo(song: dict) -> list[dict]:
+    """Spuren, die nur schweigen, weil andere auf Solo stehen"""
+    solo = _switched(song, "solo")
+    return [t for t, muted, own in zip(song["tracks"], _switched(song, "mute"), solo) if any(solo) and not muted and not own]
+
+
 def why_silent(song: dict, track: dict) -> str:
     """Warum eine Spur im Song nicht zu hören ist, leer: Sie klingt (frontend/engine/strip.ts, ``audibleIds``)."""
-    groups = {g["id"]: g for g in song.get("groups") or []}
-
-    def switched(t: dict, name: str) -> bool:
-        return t[name] or groups.get(t.get("group"), {}).get(name, False)
-    if switched(track, "mute"):
+    if any(on and t is track for t, on in zip(song["tracks"], _switched(song, "mute"))):
         return "Die Spur selbst ist stumm geschaltet." if track["mute"] else "Die Gruppe der Spur ist stumm geschaltet."
-    if not switched(track, "solo") and any(switched(t, "solo") for t in song["tracks"]):
+    if any(t is track for t in silent_by_solo(song)):
         return "Die Spur ist gerade nicht zu hören, weil andere Spuren auf Solo stehen."
     return ""
 

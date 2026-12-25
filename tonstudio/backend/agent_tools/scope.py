@@ -55,9 +55,15 @@ def whole(args: dict, name: str, default: int, low: int, high: int) -> int:
     return value
 
 
+def by_id(items: list[dict], wanted: object) -> dict | None:
+    """Nach der Kennung, auch so geschrieben, wie tonstudio_song sie zeigt. Die genaue geht vor."""
+    exact = next((x for x in items if x["id"] == wanted), None)
+    return exact or next((x for x in items if wanted in (ident(x["id"]), json.loads(quote(x["id"])))), None)
+
+
 def find_track(song: dict, track_id: object) -> dict:
-    """MIDI-Spur nach ihrer Kennung, auch so geschrieben, wie tonstudio_song sie zeigt"""
-    track = next((t for t in song["tracks"] if track_id in (t["id"], ident(t["id"]), json.loads(quote(t["id"])))), None)
+    """MIDI-Spur nach ihrer Kennung"""
+    track = by_id(song["tracks"], track_id)
     if track is None:
         raise Refused("Diese Spur gibt es in dem Song nicht. tonstudio_song mit what=\"tracks\" zeigt die Spuren mit ihrer ID.")
     if track["kind"] != "midi":

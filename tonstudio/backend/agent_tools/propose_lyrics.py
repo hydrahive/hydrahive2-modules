@@ -11,7 +11,7 @@ from ..proposals import count_lines
 from .build import tool
 from .foreign import answer, ident, quote
 from .scope import Refused, load
-from .shelf import REASON, SONG_ID, TITLE, heading, report, store
+from .shelf import REASON, SONG_ID, TITLE, heading, named, report, store
 
 MAX_NAMED = 15          # Mehr Marken und Abschnitte zählt die Antwort nur.
 
@@ -40,10 +40,6 @@ def _before(pid: str, song_id: str) -> str:
     return clean_lyrics(found)
 
 
-def _named(lines: list[str]) -> list[str]:
-    return [*lines[:MAX_NAMED], *([f"und {len(lines) - MAX_NAMED} weitere"] if len(lines) > MAX_NAMED else [])]
-
-
 def _losses(song: dict, before: str, text: str) -> tuple[list[str], list[str]]:
     """Was mit dem neuen Text verloren geht: eigene Sätze mit Zahlen, dazu Zeilen mit fremden Namen für den gekennzeichneten Teil"""
     old, new = marks(before), marks(text)
@@ -52,8 +48,8 @@ def _losses(song: dict, before: str, text: str) -> tuple[list[str], list[str]]:
     said = [f"Marken, die es im neuen Text nicht mehr gibt: {len(gone)}."] if gone else []
     said += [f"Abschnitte des Songs, deren Liedtext-Teil dann fehlt: {len(loose)}. Der Nutzer muss sie nach dem Übernehmen neu zuordnen. "
              "Soll das nicht sein, lass die Marken stehen."] if loose else []
-    return said, [*_named([f"Marke {quote(name, 90)} fällt weg" for name in gone]),
-                  *_named([f"Abschnitt {ident(s['id'])} zeigt auf {quote(s['lyrics_section'], 90)}" for s in loose])]
+    return said, [*named([f"Marke {quote(name, 90)} fällt weg" for name in gone], MAX_NAMED),
+                  *named([f"Abschnitt {ident(s['id'])} zeigt auf {quote(s['lyrics_section'], 90)}" for s in loose], MAX_NAMED)]
 
 
 def _propose(args: dict, pid: str, ctx: ToolContext) -> str:
