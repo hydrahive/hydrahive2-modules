@@ -47,6 +47,10 @@ describe("Abgelehnt", () => {
     expect([code(() => readXml(deep(64))), code(() => readXml(deep(65))), code(() => readXml("<a>".repeat(400_000)))]).toEqual(["gelesen", "too_complex", "too_complex"])
     expect(code(() => readXml(`<r ${Array.from({ length: 65 }, (_, i) => `a${i}="1"`).join(" ")}/>`))).toBe("too_complex"); expect(code(() => readXml(`<r>${"x".repeat(100_001)}</r>`))).toBe("too_complex"); expect(code(() => readXml(`<r a="${"x".repeat(100_001)}"/>`))).toBe("too_complex")
   })
+  it("sehr langer Text wird abgelehnt, bevor Zeichenverweise ersetzt werden, Leerraum darf lang sein", () => {
+    const from = performance.now(); expect(code(() => readXml(`<r>${"&amp;".repeat(6_000_000)}</r>`))).toBe("too_complex"); expect(performance.now() - from).toBeLessThan(300)
+    expect(code(() => readXml(`<r>${" ".repeat(200_000)}<a/></r>`))).toBe("gelesen")
+  })
   it("Zahl der Elemente", () => { expect(code(() => readXml(`<r>${"<a/>".repeat(1_500_000)}</r>`))).toBe("too_complex") })
   it("Laufzeit wächst nur mit der Länge, auch bei bösartigem Aufbau", () => {
     const n = 300_000, from = performance.now()

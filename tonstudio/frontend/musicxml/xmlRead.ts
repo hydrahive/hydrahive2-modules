@@ -1,5 +1,5 @@
 // Kleiner XML-Leser für fremde MusicXML-Dateien. Er lädt nie etwas nach und kennt keine eigenen Entitäten: Verweise nach außen lehnt er
-// ab. Jedes Zeichen wird nur einmal angesehen, Verschachtelung liegt auf einem Stapel. Reine Funktionen.
+// ab, Verarbeitungsanweisungen überspringt er. Jedes Zeichen wird nur einmal angesehen, Verschachtelung liegt auf einem Stapel. Reine Funktionen.
 import { MusicXmlError } from "./errors"
 
 export interface XmlNode {
@@ -125,7 +125,10 @@ export function readXml(source: string): XmlNode {
   if (source[pos] !== "<") throw new MusicXmlError("not_musicxml")
   while (pos < source.length) {
     const next = source.indexOf("<", pos)
-    addText(resolve(next < 0 ? source.slice(pos) : source.slice(pos, next)))
+    const raw = next < 0 ? source.slice(pos) : source.slice(pos, next)
+    // Vor dem Ersetzen prüfen: Millionen Zeichenverweise kosten sonst Gigabytes. Leerraum darf lang sein.
+    if (raw.length > MAX_TEXT && raw.trim() !== "") throw new MusicXmlError("too_complex")
+    addText(resolve(raw))
     if (next < 0) break
     pos = next
     const kind = source[pos + 1]

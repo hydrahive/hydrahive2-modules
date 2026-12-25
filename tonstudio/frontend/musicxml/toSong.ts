@@ -6,7 +6,7 @@ import { MusicXmlError } from "./errors"
 import { readPart } from "./partRead"
 import { change, newReport, omit, type MusicXmlReport } from "./report"
 import { readPartList, type PartInfo } from "./sounds"
-import { layBars, layNotes, layPoints, MAX_NOTES } from "./timeline"
+import { checkWork, layBars, layNotes, layPoints, MAX_NOTES } from "./timeline"
 import { child, childrenOf, textIn, type XmlNode } from "./xmlRead"
 
 // Grenzen aus backend/song_model.py und song_model_midi.py
@@ -35,6 +35,7 @@ export function musicXmlToSong(root: XmlNode, fileName: string): { song: SongDra
     return info.drums || !onlyUnpitched(p) ? info : { ...info, drums: true, bank: 0, extra: 0 }
   })
   const parts = found.map((p, i) => readPart(p, infos[i], report)), { played, end, signatures } = layBars(parts, report)
+  checkWork(parts, played)
 
   const patterns: Record<string, Pattern> = {}
   const tracks = parts.map((bars, i): MidiTrack => {

@@ -29,23 +29,36 @@ export function loudMarks(name: string, at: number, staff: string, exact: number
 /** Spielraum in Ticks fürs Runden */
 const NEAR = 0.5
 
-/** Die späteste Angabe zählt, bei gleicher Stelle die des eigenen Systems: Ein `p` zwischen den Systemen eines Klaviers gilt für beide Hände. */
-function latest(marks: readonly LoudMark[], staff: string): LoudMark | undefined {
-  let best: LoudMark | undefined
-  for (const m of marks) if (!best || m.at > best.at + NEAR || (m.at > best.at - NEAR && (m.staff === staff || best.staff !== staff))) best = m
-  return best
+/** Was gerade gilt: alle Zeichen der spätesten Stelle, je System das letzte */
+class Current {
+  private at = -Infinity
+  private readonly own = new Map<string, LoudMark>()
+  private last: LoudMark | undefined
+  constructor(held: readonly LoudMark[]) { for (const m of held) this.put(m) }
+
+  add(mark: LoudMark): void {
+    if (mark.at > this.at + NEAR) {
+      this.own.clear()
+      this.at = mark.at
+    }
+    this.put(mark)
+  }
+  /** Ein `p` zwischen den Systemen eines Klaviers gilt für beide Hände, solange keine ihr eigenes hat. */
+  value(staff: string): number { return (this.own.get(staff) ?? this.last)?.value ?? DEFAULT_VELOCITY }
+  all(): LoudMark[] { return [...this.own.values()] }
+  private put(mark: LoudMark): void { this.own.set(mark.staff, mark); this.last = mark }
 }
 
 /** Verteilt die Zeichen eines Takts auf seine Noten. `held`: was vom Takt davor weitergilt. Ergibt, was in den nächsten geht. */
 export function applyLoudness(notes: readonly { at: number; staff: string; velocity: number | null }[], marks: readonly LoudMark[], held: readonly LoudMark[]): LoudMark[] {
-  const lasting = marks.filter((m) => !m.accent), accents = marks.filter((m) => m.accent)
-  for (const note of notes) {
-    if (note.velocity !== null) continue
-    const hit = accents.find((m) => m.staff === note.staff && Math.abs(m.at - note.at) <= NEAR)
-    note.velocity = (hit ?? latest(lasting.filter((m) => m.at <= note.at + NEAR), note.staff) ?? latest(held, note.staff))?.value ?? DEFAULT_VELOCITY
+  const lasting = marks.filter((m) => !m.accent).sort((a, b) => a.at - b.at), accents = new Map<string, number>(), now = new Current(held)
+  const place = ({ at, staff }: { at: number; staff: string }) => `${staff}/${Math.round(at)}`
+  for (const m of marks) if (m.accent && !accents.has(place(m))) accents.set(place(m), m.value)
+  let next = 0
+  for (const note of [...notes].sort((a, b) => a.at - b.at)) {
+    while (next < lasting.length && lasting[next].at <= note.at + NEAR) now.add(lasting[next++])
+    note.velocity ??= accents.get(place(note)) ?? now.value(note.staff)
   }
-  if (lasting.length === 0) return [...held]
-  const end = Math.max(...lasting.map((m) => m.at)), out = new Map<string, LoudMark>()
-  for (const m of lasting) if (m.at >= end - NEAR) out.set(m.staff, { ...m, at: 0 })
-  return [...out.values()]
+  while (next < lasting.length) now.add(lasting[next++])
+  return now.all()
 }

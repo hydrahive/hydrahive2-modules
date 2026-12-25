@@ -1,7 +1,7 @@
 // Eine Note aus MusicXML: Tonhöhe, Anschlag, Haltebogen und was sich nicht übernehmen lässt. Reine Funktionen bis auf den Bericht.
 import { change, omit, type MusicXmlReport, type Omitted } from "./report"
 import { drumAt, type PartInfo } from "./sounds"
-import { percentVelocity, pitchOf } from "./values"
+import { percentVelocity, pitchOf, wholeOf } from "./values"
 import { child, childrenOf, textIn, type XmlNode } from "./xmlRead"
 
 export interface ReadNote {
@@ -41,7 +41,7 @@ function drumPitch(node: XmlNode, unpitched: XmlNode, { pitches }: PartInfo): nu
 }
 
 /** System, zu dem eine Note oder Angabe gehört */
-export const staffOf = (node: XmlNode): string => textIn(node, "staff") || "1"
+export const staffOf = (node: XmlNode): string => `${wholeOf(textIn(node, "staff"), 1, 99) ?? 1}`
 
 /** `null`: Der Ton lässt sich nicht bestimmen, das steht dann im Bericht. `shift`: Halbtöne vom Geschriebenen zum Klang */
 export function readNote(node: XmlNode, at: number, length: number, info: PartInfo, shift: number, report: MusicXmlReport): ReadNote | null {

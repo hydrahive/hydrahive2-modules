@@ -50,6 +50,21 @@ export function layBars(parts: readonly ReadBar[][], report: MusicXmlReport): Ti
   return { played, end: tick, signatures }
 }
 
+/** So viel wird höchstens gespielt, bevor Gleiches zusammenfällt. Haltebögen teilen lange Noten, darum mehr, als ein Song fasst. */
+const MAX_VISITS = 4 * MAX_NOTES
+/** Zählt vorab, was alle Durchgänge zusammen ergeben: Wenige Takte, tausendmal wiederholt, würden sonst die Seite einfrieren. */
+export function checkWork(parts: readonly ReadBar[][], played: readonly Played[]): void {
+  let notes = 0, points = 0
+  for (const { bar } of played) for (const part of parts) {
+    const read = part[bar]
+    if (!read) continue
+    notes += read.notes.length
+    points += read.tempos.length + read.chords.length + read.sections.length
+  }
+  if (notes > MAX_VISITS) throw new MusicXmlError("too_many_notes", { count: notes, limit: MAX_NOTES })
+  if (points > MAX_VISITS) throw new MusicXmlError("too_many_points", { limit: MAX_POINTS })
+}
+
 /** Noten einer Stimme. Übergebundene werden zu einer. `room`: So viele passen noch in den Song. */
 export function layNotes(bars: readonly ReadBar[], played: readonly Played[], room: number, report: MusicXmlReport): Note[] {
   const out: Note[] = [], sorted = bars.map((b) => [...b.notes].sort((a, c) => a.at - c.at)), name = (tick: number, pitch: number) => `${tick}/${pitch}`

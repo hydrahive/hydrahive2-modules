@@ -97,6 +97,19 @@ describe("Aufbau", () => {
   })
 })
 
+describe("Aufwand", () => {
+  const oft = '<barline><repeat direction="backward" times="1000"/></barline>', schnell = (run: () => unknown, ms: number) => { const from = performance.now(), result = code(run); expect(performance.now() - from).toBeLessThan(ms); return result }
+  it("viele gleiche Töne oder Angaben mal viele Durchgänge: Fehler statt eingefrorener Seite", () => {
+    const akkord = note("C", 4, 4) + note("C", 4, 4).replace("<note>", "<note><chord/>").repeat(3000)
+    expect(schnell(() => read(score(part([akkord + oft]))), 500)).toBe("too_many_notes"); expect(schnell(() => read(score(part([note("C", 4, 4) + '<sound tempo="90"/>'.repeat(3000) + oft]))), 500)).toBe("too_many_points")
+  })
+  it("viele Lautstärkezeichen und viele Noten in einem Takt", () => {
+    const zeichen = "<direction><direction-type><dynamics><p/></dynamics></direction-type></direction>", sfz = zeichen.replace("<p/>", "<sfz/>")
+    let notes: ReturnType<typeof notesOf> = []; expect(schnell(() => { notes = notesOf((zeichen + sfz + note("C", 4, 1)).repeat(20_000)) }, 1500)).toBeUndefined(); expect([notes.length, notes[0][3], notes[19_999][3]]).toEqual([20_000, 112, 112])
+    expect(schnell(() => { notes = notesOf(zeichen.repeat(200_000) + note("C", 4, 4)) }, 1900)).toBeUndefined(); expect(notes[0][3]).toBe(49)
+  })
+})
+
 describe("Fremdtext und Fehler", () => {
   it("Titel, Namen und Urheber sind bereinigt und gekürzt, sonst gilt der Dateiname", () => {
     const { song, report } = read(score(part([note("C", 4, 16)]), `<score-part id="P1"><part-name>${"x".repeat(300)}</part-name></score-part>`, "<work><work-title>&lt;b&gt;A\u202e\n  B</work-title></work><identification><rights>© ich</rights></identification>"))
