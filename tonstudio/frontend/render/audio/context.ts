@@ -3,6 +3,8 @@ import { AudioBuffer } from "./buffer"
 import { AudioNode } from "./node"
 import type { RenderClock } from "./ports"
 import { BLOCK } from "./timeline"
+import type { AudioWorkletNode } from "./worklet"
+import { AudioWorklet } from "./workletScope"
 
 /** So lange rechnet er höchstens am Stück. Dazwischen kommen Zeitgeber und Nachrichten dran, etwa für den Fortschritt. */
 const BREATH_MS = 50
@@ -34,12 +36,16 @@ export class OfflineAudioContext implements RenderClock {
   readonly length: number
   readonly sampleRate: number
   readonly destination: AudioDestinationNode
+  readonly audioWorklet: AudioWorklet = new AudioWorklet(this)
   state: "suspended" | "running" | "closed" = "suspended"
   currentFrame = 0
   private readonly result: AudioBuffer
   private started = false
   /** Geplante Halte: Blockanfang → Bescheid geben */
   private readonly halts = new Map<number, () => void>()
+  private readonly worklets: AudioWorkletNode[] = []
+  /** Grund, aus dem der Render endet, siehe `stop` */
+  private broken: { reason: unknown } | null = null
   /** Lässt einen Halt weiterlaufen */
   private go: (() => void) | null = null
 
@@ -66,20 +72,38 @@ export class OfflineAudioContext implements RenderClock {
     this.started = true
     this.state = "running"
     try {
+      // Was schon an Worklets geschickt ist, kommt vor dem ersten Block an.
+      await pause()
       let breath = performance.now()
       while (this.currentFrame < this.length) {
         const reached = this.halts.get(this.currentFrame)
         if (reached) await this.halt(reached)
+        if (this.broken) break
         this.destination.pull()
+        for (const node of this.worklets) if (node.loose) node.pull()
         this.currentFrame += BLOCK
         if (performance.now() - breath < BREATH_MS) continue
-        await new Promise<void>((resolve) => setTimeout(resolve))
+        await pause()
         breath = performance.now()
       }
+      // Auch Meldungen aus den letzten Blöcken zustellen
+      await pause()
+      if (this.broken) throw this.broken.reason
     } finally {
       this.state = "closed"
     }
     return this.result
+  }
+
+  /** Beendet den Render vorzeitig, `startRendering` scheitert dann mit diesem Grund. Der erste gilt. */
+  stop(reason: unknown): void {
+    this.broken ??= { reason }
+    this.go?.()
+  }
+
+  /** Worklets rechnen auch, wenn nichts an ihnen hängt. */
+  alsoPull(node: AudioWorkletNode): void {
+    this.worklets.push(node)
   }
 
   private async halt(reached: () => void): Promise<void> {
@@ -109,3 +133,6 @@ export class OfflineAudioContext implements RenderClock {
     return Promise.resolve()
   }
 }
+
+/** Lässt Zeitgeber und Nachrichten dran */
+const pause = () => new Promise<void>((resolve) => { setTimeout(resolve) })
