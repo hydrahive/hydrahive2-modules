@@ -1,5 +1,5 @@
 // Produzierte Fassungen als Audiospuren. Reine Funktionen für `useStudio.change`.
-import type { AudioTrack, Clip, Song } from "../types"
+import type { AudioTrack, Clip, ProduceJob, Song } from "../types"
 import { addTrack } from "./tracks"
 import { freshIds } from "./parts"
 import { withinLimits } from "./limits"
@@ -39,3 +39,7 @@ export function hearOnly(song: Song, id: string | null): Song {
   const groups = song.groups?.some((g) => g.solo) ? song.groups.map((g) => (g.solo ? { ...g, solo: false } : g)) : song.groups
   return groups === song.groups && tracks.every((t, i) => t === song.tracks[i]) ? song : { ...song, tracks, ...(groups && { groups }) }
 }
+
+/** Spur, auf der die Fassung im Song liegt */
+export const takeTrack = (song: Song | null, job: ProduceJob): string | undefined =>
+  song?.tracks.find((t) => t.kind === "audio" && t.clips.some((c) => c.source_rel === job.result?.source_rel))?.id

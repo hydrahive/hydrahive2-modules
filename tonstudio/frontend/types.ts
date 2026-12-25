@@ -328,6 +328,8 @@ export interface ProduceOrder {
   name: string
   /** Songstelle in Sekunden, an der die Vorlage beginnt */
   from_s: number
+  /** So viel lauter als die Skizze im Song ist die hochgeladene Vorlage, in dB. Fehlt bei älteren Aufträgen. */
+  template_gain_db?: number | null
 }
 
 export interface ProduceJob extends ProduceOrder {

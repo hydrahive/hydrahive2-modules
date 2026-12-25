@@ -159,6 +159,13 @@ export function setFrozen(sounds: readonly FrozenSound[]): void {
   session?.transport?.setFrozen(sounds)
 }
 
+let listenDb = 0
+/** Pegel in dB nur zum Anhören, für den Vergleich von Fassungen (produce/compareStore.ts). Im Song steht davon nichts. */
+export function setListenGain(db: number): void {
+  listenDb = db
+  session?.engine?.listenGain(db)
+}
+
 let rate = 0
 /** Abtastrate der Ausgabe. 0, solange noch niemand auf die Seite geklickt hat: Vorher warnt der Browser nur. */
 export function sampleRate(): number {
@@ -314,6 +321,7 @@ function open(projectId: string): Session {
     // Während des Ladens geschlossen: `close` kannte den Motor noch nicht
     if (session !== s) return engine.dispose()
     s.engine = engine
+    if (listenDb !== 0) engine.listenGain(listenDb)
     const transport = s.transport = new Transport(ctx, engine, ctx.destination, samplesFor(projectId, ctx.sampleRate), new MidiOut(ctx))
     transport.subscribe((e) => {
       if (session !== s) return

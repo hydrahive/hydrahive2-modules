@@ -4,6 +4,7 @@ import type { MidiEvent } from "../types"
 import type { SendName } from "../edit/effectModel"
 import type { AutomationOwner } from "../edit/automation"
 import type { Channel } from "../edit/effects"
+import { dbToGain, ramp } from "./gain"
 import { Buses, NEUTRAL, type MixSettings } from "./buses"
 import { assignChannels, type ChannelSlot } from "./channelMap"
 import { EngineError } from "./errors"
@@ -66,6 +67,10 @@ class Engine implements StudioEngine {
     this.buses = new Buses(ctx, this.output)
     this.aborted = new Promise<never>((_, reject) => { this.abort = reject })
     this.aborted.catch(() => undefined)
+  }
+
+  listenGain(db: number): void {
+    ramp(this.ctx, this.output.gain, dbToGain(db))
   }
 
   setTracks(tracks: EngineTrack[], events?: readonly TrackEvents[], mix: MixSettings = NEUTRAL): Promise<boolean> {

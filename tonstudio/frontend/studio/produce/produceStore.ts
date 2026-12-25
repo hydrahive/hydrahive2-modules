@@ -1,17 +1,17 @@
 // Produzieren: Vorlage rechnen, hochladen, bestellen, abholen und in den Song legen. Der Auftrag läuft auf dem Server
 // weiter, auch wenn die Seite zugeht. Danach liegt die Fassung in der Bibliothek und unter „Aufträge“.
 import { create } from "zustand"
-import { fetchAudio, tonstudioApi } from "../../api"
+import { tonstudioApi } from "../../api"
 import { measureOffset } from "../../core/align"
-import { addTake, hearOnly } from "../../edit/takes"
+import { addTake, hearOnly, takeTrack } from "../../edit/takes"
 import { renderOffline } from "../../engine/offline"
-import { decoder } from "../../engine/samples"
-import { isSilent, toWav } from "../../engine/wav"
-import type { MusicModel, ProduceJob, Song } from "../../types"
+import { isSilent, toWav, wavScale } from "../../engine/wav"
+import type { MusicModel, ProduceJob } from "../../types"
 import { editSong } from "../blockActions"
 import { bankLoader, sampleRate, usePlayer } from "../player"
 import { samplesFor } from "../samples"
 import { useStudio } from "../store"
+import { loadSound } from "./loadSound"
 import { problemOf, templateOf } from "./range"
 
 const POLL_MS = 2500
@@ -85,6 +85,7 @@ export async function order(prompt: string, name: string, count: number): Promis
     for (let i = 0; i < count; i++) {
       const job = await tonstudioApi.produce(projectId, {
         job_id: crypto.randomUUID().replaceAll("-", ""), model: model.id, prompt, template_rel: source_rel, song_id: song.id, name: count > 1 ? `${name} ${i + 1}` : name, from_s: from,
+        template_gain_db: 20 * Math.log10(wavScale(sound)),
       })
       if (here(projectId)) set({ jobs: [job, ...useProduce.getState().jobs] })
     }
@@ -103,10 +104,6 @@ export class ProduceError extends Error {
   }
 }
 
-/** Spur, auf der die Fassung im Song liegt */
-export const takeTrack = (song: Song | null, job: ProduceJob): string | undefined =>
-  song?.tracks.find((t) => t.kind === "audio" && t.clips.some((c) => c.source_rel === job.result?.source_rel))?.id
-
 /** Legt eine fertige Fassung in den Song, den gemessenen Versatz ausgeglichen. */
 export async function place(job: ProduceJob): Promise<void> {
   const { song, projectId } = useStudio.getState()
@@ -115,7 +112,7 @@ export async function place(job: ProduceJob): Promise<void> {
   set({ placing: job.job_id, error: null })
   try {
     const rate = sampleRate() || 48_000
-    const [template, take] = await Promise.all([job.template_rel, result.source_rel].map((rel) => load(projectId, rel, rate)))
+    const [template, take] = await Promise.all([job.template_rel, result.source_rel].map((rel) => loadSound(projectId, rel, rate)))
     const { seconds } = measureOffset(template.getChannelData(0), take.getChannelData(0), rate)
     const now = useStudio.getState().song
     if (now?.id === job.song_id && !takeTrack(now, job)) {
@@ -125,12 +122,6 @@ export async function place(job: ProduceJob): Promise<void> {
     set({ error })
   }
   set({ placing: null })
-}
-
-async function load(projectId: string, rel: string, rate: number): Promise<AudioBuffer> {
-  const res = await fetchAudio(projectId, rel)
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return decoder(rate)(await res.arrayBuffer())
 }
 
 /** Umschalten beim Vergleichen, `null`: die eigene Skizze */
