@@ -378,7 +378,7 @@ Regel, rechts siehst du sofort, was sie täte. Am Song ändert sich erst etwas, 
 ### Noten: der Song als Notenblatt
 Der Reiter **Noten** zeigt deine MIDI-Spuren in Notenschrift, mit Akkorden, Abschnitten und Tempo. Schlagzeug steht in Schlagzeug-Notation:
 Becken und Hi-Hat mit dem Hals nach oben, Trommeln nach unten.
-Das Blatt ist zum Lesen da: Was du hier einstellst, ändert den Song nicht. Die Einstellungen merkt sich dein Browser.
+Die Einstellungen oben ändern nur das Blatt, nicht den Song. Dein Browser merkt sie sich.
 
 - **Zeigen:** eine einzelne Spur oder die **ganze Partitur** mit allen MIDI-Spuren untereinander. Wählst du links eine andere Spur, zeigt das Blatt diese.
 - **Glätten:** rundet Anfang und Länge der Noten auf ein Raster, zum Beispiel 1/16. Eingespielte Noten liegen selten genau auf dem Schlag, ohne
@@ -395,6 +395,16 @@ Pos1 und Ende an Anfang und Ende. Die Leertaste spielt ab und hält an.
 
 Auf dem Blatt steht, was auch erklingt: Stumme Blöcke und Schläge, die durch die Wahrscheinlichkeit ausfallen, fehlen. Swing ist mitgeschrieben,
 **Glätten** auf 1/16 oder gröber macht das Blatt meist wieder gerade. Stummgeschaltete Spuren stehen trotzdem da.
+
+**Noten ändern:** Ein Klick auf einen Notenkopf wählt die Note, sie wird orange. Mit Umschalt oder Strg nimmst du weitere dazu oder wieder heraus,
+solange sie im selben Block oder seinen Kopien stehen. Ein Klick daneben oder Esc hebt die Auswahl auf. Mit ausgewählten Noten gilt:
+
+- **Pfeil hoch und runter:** eine Stufe in der Tonart des Blatts, mit Umschalt eine Oktave, mit Alt ein Halbton. Beim Schlagzeug sind es immer Halbtöne.
+- **Alt mit Pfeil links und rechts:** ein Schritt im Raster von **Glätten**, bei **Aus** ein Sechzehntel. Was ungenau gespielt war, bleibt es.
+- **Entf** oder **Rücktaste:** löscht die Noten. Blöcke löschst du hier nie.
+
+Es sind dieselben Noten und dieselbe Auswahl wie in der Pianorolle. Wiederholt sich ein Block oder gibt es Geister-Kopien, ändern sich alle Stellen mit,
+das Blatt sagt dir, wie viele es sind.
 
 Änderst du Noten in der Pianorolle, zieht das Blatt nach. Lange Songs erscheinen Stück für Stück, unten rechts steht, wie weit es ist.
 
@@ -605,7 +615,7 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Im Notenblatt lassen sich Noten nicht ändern, und drucken oder als MusicXML sichern geht noch nicht. Der Liedtext steht nicht unter den Noten.
+Im Notenblatt lassen sich keine neuen Noten setzen, Längen nicht ändern und Noten nicht mit der Maus ziehen. Drucken oder als MusicXML sichern geht noch nicht. Der Liedtext steht nicht unter den Noten.
 Triolen erkennt das Blatt nur innerhalb eines Viertels.
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
 Vom Mikrofon lässt sich nicht direkt in ein Pad aufnehmen, und frühere Durchläufe im Loop lassen sich noch nicht auf der Spur durchschalten.
