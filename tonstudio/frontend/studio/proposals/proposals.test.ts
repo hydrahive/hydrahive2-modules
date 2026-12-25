@@ -28,7 +28,7 @@ vi.mock("../player", async () => {
   const { create } = await import("zustand")
   const usePlayer = create(() => ({ state: "stopped", loading: false }))
   return {
-    usePlayer, setSuggestion: (next: never, order: unknown = null) => { player.layer = next; player.order = order }, seekSounding: (tick: number) => { player.sought.push(tick) }, resend: () => undefined, seek: (tick: number) => { player.sought.push(tick) }, loadAudio: async () => null,
+    usePlayer, setSuggestion: (next: never, order: unknown = null, to?: number) => { player.layer = next; player.order = order; if (to !== undefined) player.sought.push(to) }, seekSounding: (tick: number) => { player.sought.push(tick) }, resend: () => undefined, seek: (tick: number) => { player.sought.push(tick) }, loadAudio: async () => null,
     play: async () => usePlayer.setState({ state: "playing" }), stop: () => { player.stops++; usePlayer.setState({ state: "stopped" }) },
     attachLive: () => undefined, attachWatch: () => undefined, setOpenEnd: () => undefined, position: () => 0, playedPosition: () => 0, setOverlay: () => undefined,
   }
@@ -141,6 +141,10 @@ describe("Songablauf", () => {
     await gespeichert(); expect(server.states.ablauf).toBe("accepted")
     st().undo(); await gespeichert(); expect([st().song!.sections.length, server.states.ablauf]).toEqual([1, "open"])
     st().redo(); await gespeichert(); expect(server.states.ablauf).toBe("accepted")
+  })
+  it("ändern sich dabei keine Spuren, gilt eine neue Änderung nach Rückgängig trotzdem nicht als Wiederholen", async () => {
+    await mitAblauf(); await acceptProposal("ablauf"); await gespeichert(); st().undo(); await gespeichert()
+    st().change("title", (x) => ({ ...x, title: "Neu" })); await gespeichert(); expect([server.states.ablauf, st().song!.sections.length]).toEqual(["open", 1])
   })
   it("nach dem Neuladen zählt, ob der Song umgestellt ist", async () => {
     const vorher = await mitAblauf(); await acceptProposal("ablauf"); const danach = st().song!, liegt = new Map(ablage)

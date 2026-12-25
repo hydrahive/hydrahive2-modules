@@ -686,7 +686,8 @@ Beispiel auf „Mach den Refrain am Ende doppelt“. Der Song braucht dafür Abs
 - Hast du seitdem Abschnitte umbenannt, verschoben, gelöscht oder neu angelegt, passt der Vorschlag nicht mehr. Bitte den Agenten dann um einen neuen.
 
 Neue Vorschläge erscheinen von selbst nach höchstens anderthalb Minuten, sofort mit **Neu laden**. Je Song sind höchstens 20 offen, von den erledigten bleiben die letzten 50.
-Auf eine eingefrorene Spur lässt sich nichts übernehmen, taue sie vorher auf. Während einer Aufnahme und solange Pads live spielen, geht das Anhören nicht.
+Noten lassen sich nicht auf eine eingefrorene Spur übernehmen, taue sie vorher auf. Ein neuer Ablauf nimmt eingefrorene Spuren mit, beim Anhören
+spielt sie solange der Synthesizer. Während einer Aufnahme und solange Pads live spielen, geht das Anhören nicht.
 Auf kleinen Bildschirmen ohne Zeitachse stehen die Vorschläge nur im Fenster.
 
 ### Was noch nicht geht

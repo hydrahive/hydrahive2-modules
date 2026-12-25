@@ -8,7 +8,7 @@ import type { Song } from "../../types"
 import { useEditNotice } from "../blockActions"
 import { useLaunchpad, useLive } from "../live"
 import { padRecording, usePadRecorder } from "../padRecorder"
-import { loadAudio, play, resend, seek, seekSounding, setSuggestion, stop, usePlayer } from "../player"
+import { loadAudio, play, resend, seekSounding, setSuggestion, stop, usePlayer } from "../player"
 import { useRecorder } from "../record/recorderState"
 import { useStudio } from "../store"
 import { fullProposal } from "./store"
@@ -44,8 +44,8 @@ function layer(proposal: Proposal | ArrangementProposal, alone: boolean, places:
     try {
       last = { song, out: isArrangement(proposal) ? withArrangement(song, proposal) : heardProposal(song, proposal, alone), error: null }
     } catch (error) {
-      // Passt nach einer Änderung am Song nicht mehr: Er klingt ohne ihn weiter, unten endet dann das Anhören.
-      last = { song, out: song, error }
+      // Passt nach einer Änderung am Song nicht mehr. Gleich endet das Anhören, bis dahin bleibt, was klang: Sonst läge die Stelle womöglich hinter dem Ende.
+      last = { song, out: last?.out ?? song, error }
     }
     return last
   }
@@ -103,10 +103,7 @@ export async function listen(id: string, entry?: number): Promise<void> {
     const running = usePlayer.getState().state !== "stopped"
     joined = kept ?? running
     current = { proposal, layer: next }
-    setSuggestion(next.apply, next.places)
-    resend()
-    if (isArrangement(proposal)) seekSounding(next.places?.starts[entry ?? -1] ?? beginning(next, song))
-    else seek(proposal.tick_start)
+    setSuggestion(next.apply, next.places, isArrangement(proposal) ? next.places?.starts[entry ?? -1] ?? beginning(next, song) : proposal.tick_start)
     if (!running) await play()
   } catch (error) {
     if (mine !== turn) return

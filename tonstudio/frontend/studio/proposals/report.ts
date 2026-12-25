@@ -98,10 +98,12 @@ export function accepted(id: string, trace: Trace): void {
   want(id, "accepted", trace)
 }
 
-/** Rückgängig und Wiederholen legen für jeden Schritt einen neuen an. Die Zuordnung wandert mit. Eine neue Änderung kürzt den Verlauf genauso wie Wiederholen, nur kommen dabei andere Spuren heraus. */
+/** Rückgängig und Wiederholen legen für jeden Schritt einen neuen an. Die Zuordnung wandert mit.
+ * Eine neue Änderung kürzt den Verlauf genauso wie Wiederholen, nur steht der Vorschlag danach nicht im Song. */
 function moved(from: Step | undefined, to: Step | undefined, state: ProposalState): void {
   const known = from && steps.get(from)
-  if (!known || !to) return
+  const { song } = useStudio.getState()
+  if (!known || !to || !song || (state === "accepted" && !holds(song, known.trace))) return
   steps.set(to, known)
   want(known.id, state, known.trace)
 }

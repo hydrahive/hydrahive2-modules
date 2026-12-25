@@ -17,9 +17,11 @@ function Hint({ item, more, sections }: { item: ArrangementProposal; more: numbe
   const { entries } = useOrder(item, sections)
   const plain = { interpolation: { escapeValue: false } }
   const { title } = item
+  const open = t("proposal_order_open", { title, ...plain })
+  const rest = more > 0 ? t("proposal_order_more", { count: more }) : ""
   return (
     <button
-      type="button" data-arrangement-hint={item.id} aria-label={t("proposal_order_open", { title, ...plain })} title={t("proposal_order_open", { title, ...plain })}
+      type="button" data-arrangement-hint={item.id} aria-label={rest ? `${open}, ${rest}` : open} title={open}
       onClick={() => showProposal(item.id)}
       className="flex shrink-0 items-center gap-2 rounded-[6px] border border-dashed border-[rgb(var(--hh-s-rand-hover,70_97_127))] px-3 py-1 text-left text-xs text-[#9aa7bc] outline-none hover:text-[#e8eef8] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff]"
     >
@@ -30,7 +32,7 @@ function Hint({ item, more, sections }: { item: ArrangementProposal; more: numbe
           <span key={i} style={{ borderLeftColor: color, backgroundColor: `${color}30` }} className="max-w-32 shrink-0 truncate rounded-[4px] border border-dashed border-l-4 border-white/20 px-1.5 text-[#e8eef8]">{name}</span>
         ))}
       </span>
-      {more > 0 && <span className="shrink-0">{t("proposal_order_more", { count: more })}</span>}
+      {rest && <span className="shrink-0">{rest}</span>}
     </button>
   )
 }

@@ -117,18 +117,29 @@ let otherMix: ((song: Song) => Song) | null = null
 export const setOtherMix = (next: typeof otherMix): void => { otherMix = next }
 /** Vorschlag eines Agenten zum Anhören (proposals/listen.ts). Er liegt über dem Mix, damit ihn kein Stand stumm schaltet. Danach `resend` aufrufen. */
 let suggestion: ((song: Song) => Song) | null = null
-/** `order`: Er stellt den Song um. Beim Wechsel geht es dort weiter, wo dieselbe Musik steht, und der Loop ruht so lange. */
-export function setSuggestion(next: typeof suggestion, order: Places | null = null): void {
+/**
+ * `order`: Er stellt den Song um, der Loop ruht so lange. `to`: Dort geht es weiter, eine Stelle wie von `soundingTick`. Ohne Angabe
+ * bleibt sie, bei einem Wechsel der Reihenfolge dort, wo dieselbe Musik steht.
+ */
+export function setSuggestion(next: typeof suggestion, order: Places | null = null, to?: number): void {
   const at = position()
   suggestion = next
-  if (places === order) return
+  if (places === order) {
+    if (to === undefined) return
+    resend()
+    return seekSounding(to)
+  }
+  // Bis zum Sprung zählt der Transport noch in der alten Reihenfolge. Die Stelle kann hinter dem neuen Ende liegen, dort hielte er an.
+  session?.transport?.setOpenEnd(true)
   places = order
   resend()
   session?.transport?.setLoop(heardLoop())
   // Ein Sprung, der noch wartet, gälte in der alten Reihenfolge.
   clearTimeout(seekTimer)
   seekTimer = undefined
-  seek(at)
+  if (to === undefined) seek(at)
+  else seekSounding(to)
+  session?.transport?.setOpenEnd(openEnd)
 }
 /** Ein Bereich des Songs liegt in einem anderen Ablauf nicht mehr am Stück. */
 const heardLoop = (): Loop | null => (places ? null : usePlayer.getState().loop)
@@ -360,8 +371,15 @@ function open(projectId: string): Session {
     })
     const { click } = usePlayer.getState()
     const now = useStudio.getState().song!
-    // Ein umgestellter Song sagt nicht, wo im echten etwas gespielt wurde: Für die Aufnahme läuft dann nichts.
-    transport.trace = (line) => { if (session === s) for (const watch of watches) watch.planned(places ? null : line, ctx.currentTime) }
+    // Ein umgestellter Song sagt nicht, wo im echten etwas gespielt wurde: Für die Aufnahme läuft dann nichts. Seine Zeitachse gilt noch
+    // einen Moment, wenn er schon wieder weg ist.
+    let foreign: Timeline | null = null
+    transport.trace = (line) => {
+      if (session !== s) return
+      if (places) foreign = line
+      const own = line === foreign ? null : line
+      for (const watch of watches) watch.planned(own, ctx.currentTime)
+    }
     transport.setSong(heardSong(now) ?? now)
     transport.setOpenEnd(openEnd)
     transport.setFrozen(frozen)
