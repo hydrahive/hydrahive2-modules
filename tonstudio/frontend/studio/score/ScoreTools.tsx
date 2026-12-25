@@ -38,11 +38,11 @@ export function ScoreTools({ song, track, score, tonality, onTonality, fresh }: 
     return <option key={i} value={tonalityText(each)}>{nameOf(each)}</option>
   })
   return (
-    <div data-score-tools className="flex w-full min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-[#9aa7bc]">
+    <div data-score-tools className="flex w-full min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1 min-[1600px]:gap-x-3 text-xs text-[#9aa7bc]">
       <NoteTools score={score} />
       <label title={t("score_show")} className="flex min-w-0 items-center gap-1.5"><span className={WORD}>{t("score_show")}</span>
         <select
-          aria-label={t("score_show")} value={whole ? WHOLE : track?.id ?? ""} className={`${PICK} max-w-36 min-[1760px]:max-w-52`}
+          aria-label={t("score_show")} value={whole ? WHOLE : track?.id ?? ""} className={`${PICK} max-w-32 min-[1600px]:max-w-36 min-[1760px]:max-w-52`}
           onChange={({ target }) => {
             setLook({ whole: target.value === WHOLE })
             if (target.value !== WHOLE) chooseTrack(target.value)
