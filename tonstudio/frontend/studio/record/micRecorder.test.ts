@@ -161,6 +161,10 @@ describe("Aufnehmen vom Mikrofon", () => {
     expect([zustand(), (mic().error as MicError).code, usePlayer.getState().state]).toEqual(["off", "not_allowed", "stopped"])
     await startMicRecording("g"); await lauf(0.2); expect([zustand(), mic().error]).toEqual(["recording", null]); stopAny()
   })
+  it("nach einer Ablehnung endet der laufende Song wieder von selbst", async () => {
+    await auf(); await play(); await lauf(1); vi.mocked(openMicrophone).mockRejectedValueOnce(new MicError("not_allowed")); await startMicRecording("g")
+    expect([zustand(), usePlayer.getState().state]).toEqual(["off", "playing"]); await lauf(9); expect(usePlayer.getState().state).toBe("stopped")
+  })
   it("nie zugleich mit Noten oder Mitschnitt, der Knopf richtet sich nach der Spur", async () => {
     await auf(); await startMicRecording("g"); await startRecording("m"); startCapture()
     expect([useRecorder.getState().trackId, useCapture.getState().running, useEditNotice.getState().hint]).toEqual(["g", false, "live_record"]); stopAny(); stop()

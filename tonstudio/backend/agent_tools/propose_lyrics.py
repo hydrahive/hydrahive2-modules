@@ -20,8 +20,9 @@ def _text(value: object) -> str:
     if not isinstance(value, str) or is_blank(value):
         raise Refused("text muss der ganze neue Liedtext sein, er darf nicht leer sein.")
     try:
-        value.encode()
-        return clean_lyrics(value)
+        text = clean_lyrics(value)
+        text.encode()
+        return text
     except UnicodeEncodeError as e:
         raise Refused("text enthält Zeichen, die sich nicht speichern lassen.") from e
     except ValueError as e:

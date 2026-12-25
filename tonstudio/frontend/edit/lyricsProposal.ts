@@ -25,8 +25,11 @@ export const isLyrics = <T extends { kind: string }>(proposal: T): proposal is E
 /** Zeichen, die die Schreibrichtung umdrehen (`_TURNING` in backend/proposal_model.py). In Vorschlägen fehlen sie. */
 const TURNING = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
 
+/** Der Text, wie ihn ein Vorschlag enthielte. Sonst gälten Zeilen als geändert, die genau gleich aussehen. */
+export const withoutTurning = (text: string): string => text.replace(TURNING, "")
+
 /** Steht im Song inzwischen ein anderer Liedtext als beim Ablegen? */
-export const lyricsMoved = (now: string, { before }: LyricsProposal): boolean => now.replace(TURNING, "") !== before
+export const lyricsMoved = (now: string, { before }: LyricsProposal): boolean => withoutTurning(now) !== before
 
 const marksOf = (text: string) => new Set(splitLyrics(text).flatMap(({ mark }) => (mark === null ? [] : [mark])))
 /** Abschnitte des Songs, deren Marke es im neuen Text nicht mehr gibt */

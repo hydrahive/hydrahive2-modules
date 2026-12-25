@@ -51,7 +51,7 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
     <li tabIndex={-1} aria-label={title} data-proposal={item.id} data-state={state} data-shown={shown || undefined} className={`flex flex-col gap-1 outline-none rounded-[4px] border px-2 py-1.5 ${shown ? "bg-[#69d7ff]/10" : ""} ${heard || shown ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}>
       {head}
       {reason && <p className="max-h-24 overflow-y-auto break-words">{reason}</p>}
-      {isLyrics(item) ? <LyricsChange song={song} item={item} /> : isArrangement(item) ? <ArrangementOrder song={song} item={item} heard={heard} problem={problem !== null} /> : <NoteFacts song={song} item={item} />}
+      {isLyrics(item) ? <LyricsChange song={song} item={item} why={why} /> : isArrangement(item) ? <ArrangementOrder song={song} item={item} heard={heard} problem={problem !== null} /> : <NoteFacts song={song} item={item} />}
       <p className="break-words text-[11px]">{t("proposal_from", { agent: origin.agent || t("proposal_agent"), ...plain })} · {whenText(origin.created_at, i18n.language)}</p>
       {problem && <p id={why} className="text-amber-200">{editErrorText(problem, i18n.language)}</p>}
       <span className="flex flex-wrap gap-1.5 pt-0.5">
@@ -60,7 +60,7 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
           aria-label={t(heard ? "proposal_listen_stop_name" : "proposal_listen_name", { title, ...plain })} onClick={() => { if (!problem) void listen(item.id) }}
         >{heard ? <Square size={11} aria-hidden /> : <Play size={11} aria-hidden />}{t(heard ? "proposal_listen_stop" : "proposal_listen")}</CockpitButton>}
         <CockpitButton
-          data-accept className={`${small} aria-disabled:opacity-40`} tone="primary" aria-disabled={problem !== null || waits} aria-describedby={problem ? why : undefined} aria-label={t("proposal_accept_name", { title, ...plain })}
+          data-accept className={`${small} aria-disabled:opacity-40`} tone="primary" aria-disabled={problem !== null || waits} aria-describedby={problem || waits ? why : undefined} aria-label={t("proposal_accept_name", { title, ...plain })}
           onClick={() => { if (!problem && !waits) onAccept() }}
         >{t("proposal_accept")}</CockpitButton>
         <CockpitButton data-discard className={small} aria-label={t("proposal_discard_name", { title, ...plain })} onClick={onDiscard}>{t("proposal_discard")}</CockpitButton>

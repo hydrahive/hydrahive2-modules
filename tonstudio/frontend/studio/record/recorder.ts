@@ -57,6 +57,7 @@ export async function startRecording(trackId: string): Promise<void> {
   if (run || !song || !track) return
   if (track.frozen) return refuseFrozen(trackId)
   if (padRecording() || useRecorder.getState().source === "mic") return refuseLocked()
+  setOpenEnd(true)
   dropSuggestion()
   const { mode, range, quantize, delayMs } = useRecorder.getState()
   // Der Versatz der Spur gehört dazu: Ihre Noten klingen um ihn später, als sie geschrieben stehen.
@@ -68,7 +69,6 @@ export async function startRecording(trackId: string): Promise<void> {
     started: state === "stopped" && !loading,
   }
   keepLogFrom(mine.start)
-  setOpenEnd(true)
   set({ state: playing ? "recording" : "waiting", trackId, takes: null })
   lockLive(trackId)
   if (usePlayer.getState().state !== "stopped") return

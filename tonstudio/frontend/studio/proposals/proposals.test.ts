@@ -13,13 +13,14 @@ const vorschlag = (id: string, state = "open"): Proposal => ({
 const ablauf = () => ({ id: "ablauf", state: server.states.ablauf ?? "open", kind: "arrangement", title: "Kürzer", reason: "", song_version: 1, sections: [{ id: "s1", name: "", tick_start: 0, tick_end: 1920 }], order: ["s1", "s1"], origin: vorschlag("x").origin, updated_at: "" })
 /** Liedtext in der Liste: nur Zeilenzahlen, weder Spur noch Ablauf */
 const liedtext = () => ({ id: "liedtext", state: server.lyrics, kind: "lyrics", title: "Vers", reason: "", song_version: 1, lines: 2, lines_before: 1, origin: vorschlag("x").origin, updated_at: "" })
-const text = vi.hoisted(() => ({ version: 1, text: "Alt", fail: 0, hold: null as Promise<void> | null }))
+const text = vi.hoisted(() => ({ version: 1, text: "Alt", fail: 0, lost: false, hold: null as Promise<void> | null }))
 vi.mock("../../api", () => ({ tonstudioApi: {
   lyrics: async () => ({ version: text.version, text: text.text }),
   saveLyrics: async (_p: string, _s: string, next: string, expected: number) => {
     await text.hold
     if (text.fail) throw Object.assign(new Error("kaputt"), { status: text.fail })
     if (next !== text.text) { if (expected !== text.version) throw Object.assign(new Error("Konflikt"), { status: 409 }); text.version++; text.text = next }
+    if (text.lost) throw new TypeError("weg")
     return { version: text.version, text: text.text }
   },
 } }))
@@ -73,7 +74,7 @@ vi.stubGlobal("localStorage", {
 
 beforeEach(async () => {
   vi.useFakeTimers(); ablage.clear()
-  Object.assign(server, { states: { a: "open", b: "open" }, down: false, hold: null, lyrics: "" }); Object.assign(text, { version: 1, text: "Alt", fail: 0, hold: null }); useLyrics.setState({ songs: {} })
+  Object.assign(server, { states: { a: "open", b: "open" }, down: false, hold: null, lyrics: "" }); Object.assign(text, { version: 1, text: "Alt", fail: 0, lost: false, hold: null }); useLyrics.setState({ songs: {} })
   useStudio.setState({ song: null, status: "saved", past: [], future: [] }); useStudio.setState({ projectId: "p", song: lied() })
   usePlayer.setState({ state: "stopped" }); useRecorder.setState({ state: "off" }); setAlone(false)
   await loadProposals(); server.calls = []; player.sought = []; player.stops = 0
@@ -276,6 +277,11 @@ describe("Vorgeschlagener Liedtext", () => {
   it("antwortet der Server nicht, gilt nichts als übernommen", async () => {
     text.fail = 500; expect([await acceptProposal("liedtext"), entwurf().text, entwurf().saving, entwurf().replacing, server.lyrics]).toEqual([false, "Alt", false, false, "open"])
     expect((useEditNotice.getState().error as Error).message).toBe("kaputt")
+  })
+  it("geht nur die Antwort verloren, steht der neue Text danach im Feld, und noch einmal übernehmen meldet ihn", async () => {
+    text.lost = true; expect(await acceptProposal("liedtext")).toBe(false); await ruhe()
+    expect([entwurf().text, entwurf().version, server.lyrics]).toEqual(["Neu\nZwei", 2, "open"])
+    text.lost = false; expect(await acceptProposal("liedtext")).toBe(true); await ruhe(); expect([text.version, server.lyrics]).toEqual([2, "accepted"])
   })
   it("wer währenddessen speichern will, wartet, und ein Songwechsel verschluckt die Meldung nicht", async () => {
     let los = () => {}; text.hold = new Promise((r) => { los = r })

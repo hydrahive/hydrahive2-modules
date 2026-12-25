@@ -12,7 +12,7 @@ import { placeNow, promiseSlot, refuseLocked, switchTracks, trackOf } from "./li
 import { secondsToSwitch, STOP } from "./livePlan"
 import { PAD_OFF, usePadRecorder } from "./padRecorder"
 import { endTime, startTime } from "./padTiming"
-import { attachWatch, audio, dropSuggestion, heardAt, resend, setOverlay, stop, usePlayer } from "./player"
+import { attachWatch, audio, dropSuggestion, heardAt, resend, setOpenEnd, setOverlay, stop, usePlayer } from "./player"
 import type { PlayEvent } from "./record/playEvents"
 import { attachRecorder, forgetPlayed } from "./record/playIn"
 import { MAX_PLAYED } from "./record/recorder"
@@ -65,6 +65,7 @@ export function recordPad(trackId: string, slot: SlotName): void {
   if (!song || !track || track.slots?.[slot] !== undefined) return
   if (track.frozen) return refuseFrozen(trackId)
   if (run || useRecorder.getState().state !== "off") return refuseLocked()
+  setOpenEnd(true, "pads")
   dropSuggestion()
   const { state, loading } = usePlayer.getState()
   const playing = state === "playing"

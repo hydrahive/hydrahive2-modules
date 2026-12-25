@@ -141,7 +141,8 @@ let endSuggestion: (() => void) | null = null
 export const attachSuggestion = (end: () => void): void => { endSuggestion = end }
 /**
  * Beendet das Anhören eines Vorschlags, die Wiedergabe läuft im Song weiter. Aufnahme und Live rufen das auf, bevor sie Stelle und Uhr
- * lesen: Danach läuft eine andere Zeitachse.
+ * lesen: Danach läuft eine andere Zeitachse. Wer über das Songende hinaus spielt, ruft vorher `setOpenEnd` auf: Ein Vorschlag kann
+ * dahinter stehen, dort hielte die Wiedergabe sonst an.
  */
 export const dropSuggestion = (): void => endSuggestion?.()
 /** Ein Bereich des Songs liegt in einem anderen Ablauf nicht mehr am Stück. */

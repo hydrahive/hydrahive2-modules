@@ -114,7 +114,11 @@ async function put(songId: string, { projectId, version }: LyricsDraft, text: st
     show(await tonstudioApi.saveLyrics(projectId, songId, text, version))
     return "saved"
   } catch (e) {
-    if ((e as { status?: number }).status !== 409) throw e
+    if ((e as { status?: number }).status !== 409) {
+      // Vielleicht ging nur die Antwort verloren und der Text steht schon da.
+      queueMicrotask(() => void loadLyrics(projectId, songId))
+      throw e
+    }
     show(await tonstudioApi.lyrics(projectId, songId))
     return "changed"
   } finally {
