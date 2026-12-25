@@ -1,5 +1,5 @@
 // Filter zweiter Ordnung in allen acht Arten, Formeln der Web-Audio-Norm. Rundung und Grenzfälle wie in Chromium (biquad.cc,
-// Copyright (C) 2010 Google Inc., BSD-3-Clause). Der Code ist eigener, die Werte sind in effects.test.ts verglichen.
+// Copyright (C) 2010 Google Inc., BSD-3-Clause). Der Code ist eigener, die Werte sind in biquad.test.ts verglichen.
 import { AudioNode, type NodeOptions } from "./node"
 import { AudioParam } from "./param"
 import type { RenderClock } from "./ports"
