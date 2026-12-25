@@ -12,7 +12,7 @@ import {
 import { liveSong, type LiveCache } from "./liveSong"
 import { pruned, windowAt, windowFits } from "./liveWindow"
 import { useEditNotice } from "./blockActions"
-import { attachLive, playedPosition, position, resend, setOpenEnd, usePlayer } from "./player"
+import { attachLive, dropSuggestion, playedPosition, position, resend, setOpenEnd, usePlayer } from "./player"
 import { useStudio } from "./store"
 
 export interface LiveTrack {
@@ -112,6 +112,7 @@ export const refuseLocked = (): void => useEditNotice.setState({ error: null, hi
 
 /** Schaltet mehrere Spuren im selben Takt um und gibt dem Transport einmal den neuen Stand. Prüft nichts mehr. */
 export function switchTracks(song: Song, wishes: ReadonlyMap<string, LiveSlot>): void {
+  dropSuggestion()
   tellCapture()
   const all = [...wishes].flatMap(([id, slot]) => { const track = trackOf(song, id); return track ? [{ id, slot, at: place(song, track) }] : [] })
   // Spuren mit Zeitversatz stehen an verschiedenen Stellen. Es gilt das Taktende, das die vorderste noch schafft.

@@ -6,9 +6,10 @@ import { isArrangement, placesOf, withArrangement, type ArrangementProposal, typ
 import { heardProposal, type Proposal } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { useEditNotice } from "../blockActions"
+import { playEnd } from "../facts"
 import { useLaunchpad, useLive } from "../live"
 import { padRecording, usePadRecorder } from "../padRecorder"
-import { loadAudio, play, resend, seekSounding, setSuggestion, stop, usePlayer } from "../player"
+import { attachSuggestion, loadAudio, play, resend, seekSounding, setSuggestion, soundingTick, stop, usePlayer } from "../player"
 import { useRecorder } from "../record/recorderState"
 import { useStudio } from "../store"
 import { fullProposal } from "./store"
@@ -114,10 +115,13 @@ export async function listen(id: string, entry?: number): Promise<void> {
 
 export function setAlone(alone: boolean): void {
   useListen.setState({ alone })
-  if (!current) return
-  const { proposal, layer: { places } } = current
-  current.layer = layer(proposal, alone, places)
-  setSuggestion(current.layer.apply, places)
+  const { song } = useStudio.getState()
+  if (!current || !song || isArrangement(current.proposal)) return
+  const { proposal } = current
+  current.layer = layer(proposal, alone, null)
+  // Allein ist es womöglich schon vorbei. Dann von vorn, sonst wäre gleich Schluss.
+  const over = soundingTick() >= playEnd(current.layer.apply(song))
+  setSuggestion(current.layer.apply, null, over ? proposal.tick_start : undefined)
   resend()
 }
 
@@ -135,11 +139,13 @@ useStudio.subscribe(({ song }, { song: before }) => {
   useEditNotice.setState({ error, hint: null, trackId: undefined })
 })
 /** Aufnahme und Live brauchen den Song, wie er ist. Die Wiedergabe gehört dann ihnen. */
-function yieldTo(): void {
-  if (useListen.getState().id === null || !busy()) return
+function handOver(): void {
+  if (useListen.getState().id === null) return
   joined = true
   endListening()
 }
+attachSuggestion(handOver)
+const yieldTo = (): void => { if (busy()) handOver() }
 useRecorder.subscribe(yieldTo)
 usePadRecorder.subscribe(yieldTo)
 useLaunchpad.subscribe(yieldTo)

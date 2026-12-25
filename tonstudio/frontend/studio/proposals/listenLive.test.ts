@@ -32,12 +32,18 @@ vi.mock("../../engine/engine", () => ({
 vi.mock("./api", () => ({ proposalsApi: { list: vi.fn(), get: vi.fn(), report: vi.fn() } }))
 
 import type { ArrangementProposal } from "../../edit/arrangement"
-import type { Note, Song } from "../../types"
-import { close, play, position, seek, setLoop, soundingTick, stop, usePlayer } from "../player"
-import "../record/recorder"
+import type { Proposal } from "../../edit/proposals"
+import type { MidiTrack, Note, Song } from "../../types"
+import { recordPad, stopPadRecording, usePadRecorder } from "../launchRecord"
+import { startPad, stopAllPads } from "../launchpad"
+import { useLive } from "../live"
+import { close, heardAt, play, position, seek, setLoop, soundingTick, stop, usePlayer } from "../player"
+import { startRecording, stopRecording } from "../record/recorder"
+import { playIn } from "../record/playIn"
+import { useRecorder } from "../record/recorderState"
 import { timeLog } from "../record/timeLog"
 import { useStudio } from "../store"
-import { listen, useListen } from "./listen"
+import { listen, setAlone, useListen } from "./listen"
 import { useProposals } from "./store"
 
 const T = 1920
@@ -53,6 +59,11 @@ const vorschlag = (id: string, order: string): ArrangementProposal => ({
   id, state: "open", kind: "arrangement", title: id, reason: "", song_version: 1, order: [...order], updated_at: "",
   origin: { agent_id: "", agent: "", session_id: "", user: "", created_at: "" }, sections: lied().sections.map(({ id, name, tick_start, tick_end }) => ({ id, name, tick_start, tick_end })),
 })
+/** Ein Takt Noten auf der Spur `t` */
+const noten = (id: string, takt: number): Proposal => ({
+  ...vorschlag(id, "a"), kind: "bass", target: { track_id: "t", new_track: null, transpose: 0, velocity_offset: 0 }, tick_start: (takt - 1) * T, length: T,
+  pattern: { name: id, kind: "notes", length: T, grid: { steps: 16, swing: 0 }, events: [], notes: [[0, 240, 40, 90]] },
+}) as unknown as Proposal
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
 async function lauf(s: number) {
   const bis = h.ctx.currentTime + s
@@ -74,7 +85,7 @@ beforeEach(async () => {
   vi.stubGlobal("AudioContext", class { get currentTime() { return h.ctx.currentTime } sampleRate = 48000; destination = {}; async resume() {} async close() {} })
   close(); useListen.setState({ id: null, alone: false }); h.ticks.clear(); h.ctx.currentTime = 10; h.notes.length = 0
   useStudio.setState({ song: null, past: [], future: [], status: "saved" }); useStudio.setState({ projectId: "p", song: lied() }); setLoop(null)
-  useProposals.setState({ songId: "s1", items: [vorschlag("kurz", "ab"), vorschlag("lang", "abcdabcd"), vorschlag("ohne", "abc")] })
+  useProposals.setState({ songId: "s1", items: [vorschlag("kurz", "ab"), vorschlag("lang", "abcdabcd"), vorschlag("ohne", "abc")], full: { vorn: noten("vorn", 1), hinten: noten("hinten", 12) } })
 })
 
 describe("Ablauf anhören, während der Song läuft", () => {
@@ -102,5 +113,44 @@ describe("Ablauf anhören, während der Song läuft", () => {
     expect(timeLog().filter((s) => s.until > von + 0.05 && s.at < bis - 0.05)).toEqual([])
     const letzter = timeLog().at(-1)!; expect(letzter.at).toBeGreaterThanOrEqual(bis - 0.05)
     expect(letzter.clock.toTicks(letzter.second + h.ctx.currentTime - letzter.at)).toBeCloseTo(position(), 0)
+  })
+})
+
+describe("Noten anhören, während der Song läuft", () => {
+  it("allein, von weit hinten nach vorn und mit dem Haken mittendrin: Es hält nie an", async () => {
+    setAlone(true); await laeuft(7); await listen("vorn"); await lauf(0.5); expect([stand(), takt()]).toEqual([["playing", "vorn"], 1]); setAlone(false)
+    await listen("hinten"); await lauf(0.5); expect([stand(), takt()]).toEqual([["playing", "hinten"], 12])
+    await listen("vorn"); await lauf(0.5); expect([stand(), takt()]).toEqual([["playing", "vorn"], 1])
+    seek(5 * T); await lauf(0.5); setAlone(true); await lauf(0.5); expect([stand(), takt()]).toEqual([["playing", "vorn"], 1])
+    setAlone(false); await lauf(0.3); expect([stand(), takt()]).toEqual([["playing", "vorn"], 1])
+  })
+})
+
+describe("Aufnahme und Pads beenden das Anhören eines Ablaufs, ohne davon gestört zu werden", () => {
+  const spur = () => useStudio.getState().song!.tracks[0] as MidiTrack
+  const spielen = (pitch: number, type: "on" | "off") => playIn("t", type === "on" ? { type, pitch, velocity: 90, time: heardAt() } : { type, pitch, time: heardAt() })
+  /** Ton in der Mitte des Takts, der an dieser Songstelle beginnt */
+  async function tonIn(ziel: number) { while (position() < (ziel - 0.5) * T) await lauf(0.025); spielen(77, "on"); await lauf(0.25); spielen(77, "off") }
+  it("Tasten: Die Aufnahme läuft, und der Ton steht an seiner Stelle im Song", async () => {
+    await laeuft(1); await listen("lang", 6); await lauf(0.5); expect(takt()).toBe(5)
+    void startRecording("t"); await lauf(0.3); expect([stand(), useRecorder.getState().state, takt()]).toEqual([["playing", null], "recording", 5])
+    await tonIn(6); await lauf(0.2); stopRecording(); await flush()
+    const { song } = useStudio.getState(); const neu = spur().parts.flatMap((p) => song!.patterns[p.pattern_id].notes.filter((n) => n[2] === 77).map((n) => (n[0] + p.tick_start) / T))
+    expect(neu).toHaveLength(1); expect(neu[0]).toBeCloseTo(5.5, 1)
+  })
+  it("Pad: Die Aufnahme beginnt am nächsten Takt und behält, was gespielt wurde", async () => {
+    await laeuft(1); await listen("lang", 6); await lauf(0.5)
+    recordPad("t", "A"); await flush(); expect([stand(), usePadRecorder.getState().state]).toEqual([["playing", null], "waiting"])
+    await lauf(0.2); expect(usePadRecorder.getState().state).toBe("waiting"); while (position() < 5.02 * T) await lauf(0.025); expect(usePadRecorder.getState().state).toBe("recording")
+    await tonIn(6); stopPadRecording(); await lauf(2.2); expect(usePadRecorder.getState().state).toBe("off")
+    const { song } = useStudio.getState(), platz = spur().slots?.A; expect(platz).toBeDefined()
+    const [ton] = song!.patterns[platz!].notes; expect([ton[2], song!.patterns[platz!].length]).toEqual([77, T]); expect(ton[0] / T).toBeCloseTo(0.5, 1); stop()
+  })
+  it("Pad starten: Der Platz spielt ab dem nächsten Takt des Songs", async () => {
+    useStudio.getState().change("slot", (s) => ({ ...s, patterns: { ...s.patterns, q: { ...s.patterns.p, length: T, notes: [[0, 240, 99, 90]] } }, tracks: s.tracks.map((t) => ({ ...t, slots: { B: "q" } }) as MidiTrack) }))
+    await laeuft(1); await listen("lang", 6); await lauf(0.5); h.notes.length = 0; startPad("t", "B"); await lauf(0.4)
+    expect([stand(), Object.keys(useLive.getState().tracks), h.notes.filter((n) => n[1] === 99)]).toEqual([["playing", null], ["t"], []])
+    while (position() < 5.1 * T) await lauf(0.025)
+    expect(h.notes.filter((n) => n[1] === 99 && n[3])).toHaveLength(1); stopAllPads(); stop()
   })
 })

@@ -8,7 +8,7 @@ import type { MidiTrack, Song } from "../../types"
 import { editSong, refuseFrozen, useEditNotice } from "../blockActions"
 import { lockLive, refuseLocked } from "../live"
 import { padRecording } from "../padRecorder"
-import { attachWatch, audio, heardAt, play, position, resend, setOpenEnd, setOverlay, stop, usePlayer } from "../player"
+import { attachWatch, audio, dropSuggestion, heardAt, play, position, resend, setOpenEnd, setOverlay, stop, usePlayer } from "../player"
 import { attachSettle, useStudio } from "../store"
 import { LoopRounds } from "./loopRounds"
 import type { PlayEvent } from "./playEvents"
@@ -57,6 +57,7 @@ export async function startRecording(trackId: string): Promise<void> {
   if (run || !song || !track) return
   if (track.frozen) return refuseFrozen(trackId)
   if (padRecording() || useRecorder.getState().source === "mic") return refuseLocked()
+  dropSuggestion()
   const { mode, range, quantize, delayMs } = useRecorder.getState()
   // Der Versatz der Spur gehört dazu: Ihre Noten klingen um ihn später, als sie geschrieben stehen.
   const delay = delayMs + track.delay_ms

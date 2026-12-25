@@ -124,23 +124,26 @@ let suggestion: ((song: Song) => Song) | null = null
 export function setSuggestion(next: typeof suggestion, order: Places | null = null, to?: number): void {
   const at = position()
   suggestion = next
-  if (places === order) {
-    if (to === undefined) return
-    resend()
-    return seekSounding(to)
-  }
-  // Bis zum Sprung zählt der Transport noch in der alten Reihenfolge. Die Stelle kann hinter dem neuen Ende liegen, dort hielte er an.
+  if (places === order && to === undefined) return
+  // Bis zum Sprung steht der Transport noch an der alten Stelle. Liegt sie hinter dem neuen Ende, hielte er an.
   session?.transport?.setOpenEnd(true)
   places = order
   resend()
   session?.transport?.setLoop(heardLoop())
-  // Ein Sprung, der noch wartet, gälte in der alten Reihenfolge.
+  // Ein Sprung, der noch wartet, gälte dem Stand davor.
   clearTimeout(seekTimer)
   seekTimer = undefined
   if (to === undefined) seek(at)
   else seekSounding(to)
   session?.transport?.setOpenEnd(openEnd)
 }
+let endSuggestion: (() => void) | null = null
+export const attachSuggestion = (end: () => void): void => { endSuggestion = end }
+/**
+ * Beendet das Anhören eines Vorschlags, die Wiedergabe läuft im Song weiter. Aufnahme und Live rufen das auf, bevor sie Stelle und Uhr
+ * lesen: Danach läuft eine andere Zeitachse.
+ */
+export const dropSuggestion = (): void => endSuggestion?.()
 /** Ein Bereich des Songs liegt in einem anderen Ablauf nicht mehr am Stück. */
 const heardLoop = (): Loop | null => (places ? null : usePlayer.getState().loop)
 /** Letzte Stelle der Wiedergabe: Ein Vorschlag darf hinter dem Songende stehen. */

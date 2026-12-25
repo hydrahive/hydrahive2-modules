@@ -30,7 +30,7 @@ vi.mock("../player", async () => {
   return {
     usePlayer, setSuggestion: (next: never, order: unknown = null, to?: number) => { player.layer = next; player.order = order; if (to !== undefined) player.sought.push(to) }, seekSounding: (tick: number) => { player.sought.push(tick) }, resend: () => undefined, seek: (tick: number) => { player.sought.push(tick) }, loadAudio: async () => null,
     play: async () => usePlayer.setState({ state: "playing" }), stop: () => { player.stops++; usePlayer.setState({ state: "stopped" }) },
-    attachLive: () => undefined, attachWatch: () => undefined, setOpenEnd: () => undefined, position: () => 0, playedPosition: () => 0, setOverlay: () => undefined,
+    attachSuggestion: () => undefined, dropSuggestion: () => undefined, soundingTick: () => 0, attachLive: () => undefined, attachWatch: () => undefined, setOpenEnd: () => undefined, position: () => 0, playedPosition: () => 0, setOverlay: () => undefined,
   }
 })
 const { useStudio } = await import("../store")

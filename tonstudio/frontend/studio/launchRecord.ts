@@ -12,7 +12,7 @@ import { placeNow, promiseSlot, refuseLocked, switchTracks, trackOf } from "./li
 import { secondsToSwitch, STOP } from "./livePlan"
 import { PAD_OFF, usePadRecorder } from "./padRecorder"
 import { endTime, startTime } from "./padTiming"
-import { attachWatch, audio, heardAt, resend, setOverlay, stop, usePlayer } from "./player"
+import { attachWatch, audio, dropSuggestion, heardAt, resend, setOverlay, stop, usePlayer } from "./player"
 import type { PlayEvent } from "./record/playEvents"
 import { attachRecorder, forgetPlayed } from "./record/playIn"
 import { MAX_PLAYED } from "./record/recorder"
@@ -65,13 +65,16 @@ export function recordPad(trackId: string, slot: SlotName): void {
   if (!song || !track || track.slots?.[slot] !== undefined) return
   if (track.frozen) return refuseFrozen(trackId)
   if (run || useRecorder.getState().state !== "off") return refuseLocked()
+  dropSuggestion()
   const { state, loading } = usePlayer.getState()
   const playing = state === "playing"
   const now = audio()
-  const start = playing && now ? now.ctx.currentTime + secondsToSwitch(placeNow(song)) : Infinity
+  const line = playing && now ? now.transport.timeline : null
+  // Gleich nach einem Sprung beginnt die Zeitachse erst in einem Augenblick, bis dahin steht die Stelle.
+  const start = line && now ? Math.max(now.ctx.currentTime, line.start) + secondsToSwitch(placeNow(song)) : Infinity
   run = {
     songId: song.id, trackId, slot, events: [], start, end: Infinity, fresh: !playing, started: state === "stopped" && !loading,
-    line: playing && now ? now.transport.timeline : null, basis: basisOf(song), unsettled: 0, ready: false,
+    line, basis: basisOf(song), unsettled: 0, ready: false,
   }
   keepLogFrom(heardAt())
   promiseSlot({ trackId, slot })
