@@ -272,7 +272,13 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
 - Der Knopf **Produzieren** zeigt vorher den Preis für alle gewählten **Fassungen**. Eine dauert meist unter einer Minute.
   Du kannst weiterarbeiten oder die Seite schließen.
 - Die Fassung liegt danach als oberste Spur im Song und ist allein zu hören. **Anhören** und **Meine Skizze** schalten
-  beim Abspielen um. Deine Noten bleiben, wie sie sind.
+  beim Abspielen um, die Stelle im Song bleibt dabei. Deine Noten bleiben, wie sie sind.
+- **Gleich laut:** Was lauter ist, klingt oft besser. Deshalb gleicht das Studio beim Umschalten die Lautstärke aus und schreibt das
+  über die Fassungen. **Ausschalten** hebt es auf. Es wirkt nur beim Vergleichen in diesem Reiter, nicht auf Song und Export. Es endet,
+  wenn du den Reiter wechselst oder an Solo und Stumm etwas änderst. Bei älteren Aufträgen fehlt eine Angabe dafür, dann steht das dort.
+- **Töne** und **Rhythmus** zeigen von 0 bis 100, wie nah eine Fassung an deiner Vorlage bleibt. Gemessen wird beim ersten **Anhören** oder
+  mit **Messen**, **Abbrechen** hält es an. **Zufall** ist dieselbe Rechnung mit zeitlich verschobener Vorlage: Liegt eine Zahl kaum
+  darüber, sagt sie nichts. Das sind Anhaltspunkte. Ob eine Fassung gut ist, entscheiden deine Ohren.
 - Warst du auf einer anderen Seite, legst du die Fassung mit **In den Song legen** selbst hinein. Der Pfeil lädt sie als
   MP3 herunter. Alle Fassungen stehen auch in der Bibliothek, dort bleiben sie auch nach einem Neustart von HydraHive.
 - Bekannte Stücke lehnt das Modell oft ab. Mit eigenen Melodien klappt es.
@@ -640,4 +646,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.24.1, 24.12.2026*
+*Stand: Tonstudio 0.25.0, 25.12.2026*

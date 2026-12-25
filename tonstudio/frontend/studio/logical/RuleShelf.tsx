@@ -6,7 +6,7 @@ import { MAX_RULE_NAME, MAX_RULES, type Rule } from "../../edit/logicalRule"
 import { PICK } from "../piano/ToolWindow"
 import { useStudio } from "../store"
 import { editDraft, NEW_RULE, useLogical } from "./logicalStore"
-import { deleteRule, fitsIn, loadRules, saveRule, useRules } from "./rulesStore"
+import { BROKEN_RULES, deleteRule, fitsIn, loadRules, saveRule, useRules } from "./rulesStore"
 
 const isPreset = (id: string): id is PresetId => (PRESET_IDS as readonly string[]).includes(id)
 
@@ -80,8 +80,8 @@ export function RuleShelf() {
       <p role="status" className="min-h-4 text-[#c8f2ff]">{done}</p>
       {error !== null && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-rose-200">
-          <span className="min-w-0 flex-1">{error}</span>
-          {status === "failed" && <CockpitButton className="px-1.5 py-0.5" onClick={() => void loadRules(projectId)}>{t("logical_reload")}</CockpitButton>}
+          <span className="min-w-0 flex-1">{error === BROKEN_RULES ? t("logical_broken") : error}</span>
+          {status === "failed" && <CockpitButton className="px-1.5 py-0.5" onClick={() => { name.current?.focus(); void loadRules(projectId) }}>{t("logical_reload")}</CockpitButton>}
         </div>
       )}
     </div>
@@ -93,7 +93,7 @@ function Ask({ name, onYes, onNo }: { name: string; onYes: () => void; onNo: () 
   const no = useRef<HTMLButtonElement>(null)
   useEffect(() => no.current?.focus(), [])
   return (
-    <div role="group" aria-label={t("logical_delete_ask", { name })} className="flex flex-wrap items-center justify-end gap-1.5">
+    <div role="group" aria-label={t("logical_delete_ask", { name })} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onNo() } }} className="flex flex-wrap items-center justify-end gap-1.5">
       <span className="min-w-0 flex-1 text-[#e8eef8]">{t("logical_delete_ask", { name })}</span>
       <CockpitButton ref={no} className="px-1.5 py-0.5" onClick={onNo}>{t("export_delete_no")}</CockpitButton>
       <CockpitButton tone="danger" className="px-1.5 py-0.5" onClick={onYes}>{t("export_delete_yes")}</CockpitButton>

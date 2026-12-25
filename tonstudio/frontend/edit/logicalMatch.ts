@@ -3,6 +3,7 @@ import type { Note, Pattern } from "../types"
 import { isNoteEvent, kindOf, readField, type SongEvent } from "./eventFields"
 import { orderedEvents, type EventChoice } from "./eventList"
 import { eventField, type Condition, type Group, type RuleBody } from "./logicalRule"
+import { CHORD_TICKS } from "./noteTransform"
 
 /** Takte aus Sicht des Patterns. `BarStretch` passt. */
 export interface RuleBar {
@@ -16,9 +17,6 @@ export interface RulePlace {
   /** Nur diese, `null`: alle */
   only: EventChoice | null
 }
-
-/** So viele Ticks dürfen die Töne eines gespielten Akkords auseinanderliegen, bei 120 BPM rund 16 ms. */
-export const CHORD_TICKS = 15
 
 const wrap = (value: number, by: number) => ((value % by) + by) % by
 export function barOf(bars: readonly RuleBar[], tick: number): RuleBar {
@@ -36,7 +34,7 @@ function chordsOf(notes: readonly Note[]): Map<SongEvent, Chord> {
   const out = new Map<SongEvent, Chord>(), sorted = [...notes].sort((a, b) => a[0] - b[0])
   for (let i = 0; i < sorted.length;) {
     let end = i, low = 127, high = 0
-    for (; end < sorted.length && sorted[end][0] - sorted[i][0] <= CHORD_TICKS; end++) { low = Math.min(low, sorted[end][2]); high = Math.max(high, sorted[end][2]) }
+    for (; end < sorted.length && sorted[end][0] - sorted[i][0] < CHORD_TICKS; end++) { low = Math.min(low, sorted[end][2]); high = Math.max(high, sorted[end][2]) }
     if (high > low) for (let k = i; k < end; k++) out.set(sorted[k], { low, high })
     i = end
   }

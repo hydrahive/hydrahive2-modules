@@ -36,6 +36,8 @@ class OrderIn(BaseModel):
     from_s: float = Field(default=0.0, ge=0, allow_inf_nan=False)
     # Welche Version des Liedtexts gesungen wird (lyrics.py), ``None``: keine gespeicherte
     lyrics_version: int | None = Field(default=None, ge=1, le=MAX_VERSION, strict=True)
+    # So viel lauter als die Skizze im Song ist die Vorlage. Der Browser braucht es beim Vergleichen, ältere Aufträge haben es nicht.
+    template_gain_db: float | None = Field(default=None, ge=-200, le=200, allow_inf_nan=False)
 
 
 @router.post(BASE)

@@ -99,6 +99,14 @@ def test_unsinnige_textversion_wird_nicht_bestellt(client, auth_headers, anbiete
     assert anbieter["calls"] == [] and client.get(f"{P}/produce", headers=auth_headers).json() == []
 
 
+def test_auftrag_merkt_sich_die_aussteuerung_der_vorlage(client, auth_headers, anbieter):
+    rel = _template(client, auth_headers).json()["source_rel"]
+    assert _order(client, auth_headers, rel).json()["template_gain_db"] is None, "ältere Seiten schicken das Feld nicht"
+    assert _order(client, auth_headers, rel, job="2" * 32, template_gain_db=7.25).json()["template_gain_db"] == 7.25
+    assert _order(client, auth_headers, rel, job="3" * 32, template_gain_db=1000).status_code == 422
+    assert [j["template_gain_db"] for j in _fertig(client, auth_headers)] == [7.25, None]
+
+
 def test_dieselbe_bestellung_kostet_nur_einmal(client, auth_headers, anbieter):
     rel = _template(client, auth_headers).json()["source_rel"]
     anbieter["warten"] = 0.1

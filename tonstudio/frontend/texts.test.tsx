@@ -27,6 +27,7 @@ import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { CHOICES, stepsOf } from "./studio/export/exportModel"
+import { EVEN_HINTS } from "./studio/produce/compareStore"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
 import { CHAINS, PRESETS } from "./edit/effectPresets"
@@ -68,6 +69,7 @@ const VORLAGEN: Record<string, string[]> = {
   "produce_faith_${f}": ["close", "free"],
   "produce_voice_${v}": [...VOICES],
   "produce_problem_${problem}": ["empty", "short", "long"],
+  "produce_even_${hint}": [...EVEN_HINTS],
   "produce_step_${step}": ["render", "upload", "order"],
   "produce_error_${job.code}": ["recitation", "prohibited", "credit", "timeout", "no_key", "empty"],
   "midi_step_${step}": ["read", "upload", "create"],

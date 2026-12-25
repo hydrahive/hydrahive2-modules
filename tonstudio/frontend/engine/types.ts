@@ -30,6 +30,8 @@ export interface EngineTrack {
 export interface StudioEngine {
   /** Ende der Summe, nach ihrem Regler. Hängt bereits am Ausgang des Kontexts. */
   readonly output: AudioNode
+  /** Pegel in dB, nur zum Anhören: Er sitzt in `output` hinter der Summe. Beim Rendern gibt es ihn nicht. */
+  listenGain(db: number): void
   /**
    * Lautstärke, Panorama, Stumm und Solo wirken sofort, auch wenn noch eine Klangbank lädt. Bei mehreren Aufrufen
    * hintereinander gilt der letzte, überholte werden übersprungen. Fehlt eine Klangbank, werden trotzdem alle Spuren

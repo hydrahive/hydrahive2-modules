@@ -6,6 +6,7 @@ import { isNoteEvent, readField, writeField, type SongEvent } from "./eventField
 import { editEvents, type EventEdit } from "./eventList"
 import { barOf, findHits, type RulePlace } from "./logicalMatch"
 import { eventField, type Action, type ActionField, type RuleBody } from "./logicalRule"
+import { nextChords } from "./noteTransform"
 
 export interface RuleResult extends EventEdit {
   /** Treffer nach Zeit */
@@ -61,8 +62,7 @@ function perform(action: Action, slots: Live[], { length }: Pattern, { bars }: R
       return inside >= 0 && inside < length ? inside : old
     }); break
     case "legato": {
-      const starts = [...new Set(slots.filter((s) => isNoteEvent(s.now)).map((s) => s.now[0]))].sort((a, b) => a - b)
-      const next = new Map(starts.map((tick, i) => [tick, starts[i + 1]]))
+      const next = nextChords(slots.filter((s) => isNoteEvent(s.now)).map((s) => s.now[0]))
       each("length", (old, x) => { const until = next.get(x[0]); return until === undefined ? old : until - x[0] })
       break
     }
