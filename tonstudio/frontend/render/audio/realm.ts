@@ -1,5 +1,6 @@
 // Stellt für einen Render alles bereit, was der Klangmotor sonst vom Browser bekommt, und räumt danach genau auf.
 import { AnalyserNode } from "./analyser"
+import { BiquadFilterNode } from "./biquad"
 import { AudioBuffer } from "./buffer"
 import { AudioDestinationNode, OfflineAudioContext } from "./context"
 import { MISSING } from "./missing"
@@ -10,8 +11,8 @@ import { AudioWorklet, AudioWorkletNode } from "./worklet"
 import { enter, WORKLET_GLOBALS } from "./workletScope"
 
 const CLASSES = {
-  AnalyserNode, AudioBuffer, AudioDestinationNode, AudioNode, AudioParam, AudioWorklet, AudioWorkletNode, ChannelMergerNode,
-  ChannelSplitterNode, ConstantSourceNode, DelayNode, GainNode, StereoPannerNode, ...MISSING,
+  AnalyserNode, AudioBuffer, AudioDestinationNode, AudioNode, AudioParam, AudioWorklet, AudioWorkletNode, BiquadFilterNode,
+  ChannelMergerNode, ChannelSplitterNode, ConstantSourceNode, DelayNode, GainNode, StereoPannerNode, ...MISSING,
 }
 
 let busy = false
