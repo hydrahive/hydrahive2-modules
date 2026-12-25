@@ -88,7 +88,7 @@ const drawWith = ({ OpenSheetMusicDisplay }: Library): DrawPage => async (into, 
   })
   const rules = display.EngravingRules
   rules.PageLeftMargin = rules.PageRightMargin = 3
-  rules.PageTopMargin = first ? 3 : 1
+  rules.PageTopMargin = title ? 3 : 1
   rules.PageBottomMargin = last ? 5 : 1
   await display.load(xml)
   display.Zoom = zoom

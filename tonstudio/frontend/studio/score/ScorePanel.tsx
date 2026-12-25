@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { songToScore, type SongScore } from "../../score/songScore"
 import type { Song } from "../../types"
+import { useLower } from "../lowerStore"
 import { recall, remember } from "../memory"
 import { useStudio } from "../store"
 import { chosenTrack, useTrackChoice } from "../trackChoice"
@@ -23,6 +24,8 @@ export function ScorePanel({ tools }: { tools: HTMLElement | null }) {
 function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   const { t, i18n } = useTranslation("tonstudio")
   const { whole, grid, zoom } = useScoreLook()
+  /** Im normal hohen Feld gehört der Platz den Noten. */
+  const title = useLower((s) => s.big)
   const chosenId = useTrackChoice((s) => s.id)
   const track = chosenTrack(song, chosenId)
   const [keyText, setKeyText] = useState(() => recall(`score-key-${song.id}`))
@@ -66,7 +69,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
         </div>
       )}
       {!empty && score?.cut && <p role="status" className="shrink-0 px-3 py-1 text-xs text-[#fbbf24]">{t("score_cut", { bars: count(score.bars.length) })}</p>}
-      {!empty && made && score && <Sheet scope={made.scope} score={score} zoom={zoom} label={t("score_label", { name, notes: count(score.notes), bars: count(score.bars.length) })} />}
+      {!empty && made && score && <Sheet scope={made.scope} score={score} zoom={zoom} title={title} label={t("score_label", { name, notes: count(score.notes), bars: count(score.bars.length) })} />}
     </div>
   )
 }
