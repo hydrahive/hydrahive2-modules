@@ -26,6 +26,10 @@ Alles am 22./23.12.2026 selbst gemessen, je **ein** Lauf, wenn nichts anderes da
 | Lyria 4 über OpenRouter nimmt Audio an | ja: `google/lyria-4`, `input_audio` (MP3, base64), 0,10 USD je Anfrage, ca. 22 s |
 | Es hält sich an die Vorlage | Rockband: Akkord-Ähnlichkeit 0,92 (Zufall 0,52). Mit Gesang freier: 0,73 (Zufall 0,57) |
 | Einzelspur-Änderung über OpenRouter | ja: Ergebnis erneut geschickt, „Schlagzeug entfernen“: Höhen über 7 kHz −42,9 dB, Mitten +0,6 dB |
+| Nachbearbeiten (25.12.2026, eine Rock-Fassung, meist je ein Lauf) | Entfernen: Höhen über 7 kHz −20 dB, Akkorde 0,96. Hinzufügen und Tauschen: Akkorde 0,98. Verlängern um 20 s: 92,0 statt 96,4 s, Schluss klingt aus. Versatz je Schritt 47 ms |
+| Abschnitt neu | zwei Wortlaute: davor und danach unverändert (Akkorde 1,00), der Abschnitt selbst nur wenig anders (Klangfarbe 2 statt 0,8 dB) |
+| Ein Instrument herauslösen | viermal von vier `RECITATION` (Bass zweimal, Schlagzeug, Bass mit anderem Wortlaut), kein Audio |
+| Song mit Gesang erneut schicken | ein Lauf, HTTP 403 `PROHIBITED_CONTENT`, kein Audio. Mehrstufig mit Gesprächsverlauf ist nicht erprobt |
 | Bekannte Stücke | „March from 1941“ zweimal abgelehnt, `native_finish_reason: RECITATION`, kein Audio |
 | Klang im Browser | SpessaSynth 4.4.13 + FluidR3Mono (23,6 MB) rendert in Chromium mit nachgestellter CSP und Permissions-Policy des Kerns |
 | Tempo beim Rendern | 74 s Musik in 0,7 s; 4:23 mit 15 Stimmen + Schlagzeug in 3,7 s |
@@ -33,7 +37,7 @@ Alles am 22./23.12.2026 selbst gemessen, je **ein** Lauf, wenn nichts anderes da
 | Mehr als 16 Spuren | 20 Spuren über zwei MIDI-Ports klingen alle (am Summen-Ausgang) |
 
 **Nicht geprüft** (steht als Probe im jeweiligen Paket): Einspiel-Verzögerung mit echtem Keyboard, Einzelausgänge
-jenseits von 16 Kanälen, Safari/iPad, mehrstufiges Bearbeiten von Songs **mit Gesang** über OpenRouter,
+jenseits von 16 Kanälen, Safari/iPad, Bearbeiten von Songs **mit Gesang** über einen Gesprächsverlauf statt erneutem Senden,
 Rendern auf dem Server mit Node.
 
 Vorgaben von Google für Lyria 4 (Doku „Generate and edit music with Lyria“): genau eine WAV/MP3 je Anfrage, 3 bis

@@ -71,6 +71,7 @@ export function EditTake({ job, song, onClose }: { job: ProduceJob; song: Song; 
           <select value={wish.seconds} onChange={(e) => change({ seconds: Number(e.target.value) })} className={PICK}>{LONGER.map((n) => <option key={n} value={n} disabled={!fitsLonger(duration, n)}>{t("edit_seconds", { n, total: fmtDuration(duration + n) })}</option>)}</select>
         </label>
       )}
+      {(wish.kind === "isolate" || wish.kind === "section") && <p data-edit-doubt className="text-amber-200">{wish.kind === "isolate" ? t("edit_doubt_isolate") : t("edit_doubt_section")}</p>}
       {(wish.kind === "isolate" || wish.kind === "extend") && <p>{wish.kind === "isolate" ? t("edit_scores_isolate") : t("edit_scores_extend")}</p>}
       {problem && own === null && <p role="status" className="text-amber-200">{t(`edit_problem_${problem}`)}</p>}
       <label className="flex flex-col gap-1">{t("edit_prompt")}

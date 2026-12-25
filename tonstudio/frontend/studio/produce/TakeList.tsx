@@ -78,7 +78,7 @@ function Take({ job, song, projectId }: { job: ProduceJob; song: Song; projectId
       {job.result && job.vocals === false && !editing && <CockpitButton className="px-1.5 py-0.5 text-xs" aria-label={t("edit_title", { name: job.name || t("produce_take") })} onClick={() => setEditing(true)}>{t("edit_open")}</CockpitButton>}
       {job.result && job.vocals !== false && <p data-edit-refused className="w-full text-xs">{job.vocals ? t("edit_not_vocals") : t("edit_not_known")}</p>}
       {editing && <EditTake job={job} song={song} onClose={() => setEditing(false)} />}
-      {job.state === "error" && <p className="w-full text-xs text-rose-200">{job.code && ERRORS.includes(job.code) ? t(`produce_error_${job.code}`) : job.message}</p>}
+      {job.state === "error" && <p className="w-full text-xs text-rose-200">{job.edit && job.code === "recitation" ? t("edit_error_recitation") : job.code && ERRORS.includes(job.code) ? t(`produce_error_${job.code}`) : job.message}</p>}
     </li>
   )
 }
