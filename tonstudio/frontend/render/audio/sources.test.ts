@@ -1,5 +1,7 @@
 // Quellen gegen Werte, die Chromium 145 für dieselben Aufbauten gerechnet hat
 import { describe, expect, it } from "vitest"
+import { AudioBuffer } from "./buffer"
+import { AudioBufferSourceNode, type BufferSourceOptions } from "./bufferSource"
 import { OfflineAudioContext } from "./context"
 import { ConstantSourceNode } from "./nodes"
 import { OscillatorNode, type OscillatorOptions } from "./oscillator"
@@ -57,5 +59,43 @@ describe("Ende einer Quelle", () => {
     })
     const out = (await ctx.startRendering()).getChannelData(0)
     expect([ends, out[199], out[200]]).toEqual([[512], 1, 0])
+  })
+})
+
+describe("Puffer als Quelle", () => {
+  /** Links eine Gerade von 0,001 bis 1, rechts Zacken. Ergibt Werte links und rechts, erste und letzte klingende Stelle, Zahl der `onended`. */
+  async function play(options: BufferSourceOptions, go: (node: AudioBufferSourceNode) => void, places: number[], sampleRate = RATE): Promise<number[][]> {
+    const ctx = new OfflineAudioContext(2, 4096, RATE), buffer = new AudioBuffer({ length: 1000, sampleRate, numberOfChannels: 2 })
+    for (let i = 0; i < 1000; i++) {
+      buffer.getChannelData(0)[i] = (i + 1) / 1000
+      buffer.getChannelData(1)[i] = ((i * 37) % 101) / 101
+    }
+    const node = new AudioBufferSourceNode(ctx, { buffer, ...options })
+    let ends = 0
+    node.onended = () => { ends++ }
+    go(node)
+    node.connect(ctx.destination)
+    const out = await ctx.startRendering(), [left, right] = [0, 1].map((c) => out.getChannelData(c))
+    return [places.flatMap((i) => [left[i], right[i]]), [left.findIndex((v) => v !== 0), left.findLastIndex((v) => v !== 0), ends]]
+  }
+  const at = (frames: number) => frames / RATE
+  const cases: [name: string, options: BufferSourceOptions, go: (node: AudioBufferSourceNode) => void, places: number[], wanted: number[], span: number[], rate?: number][] = [
+    ["ganz", {}, (n) => n.start(at(100)), [100, 599, 1099, 1100], [0.001, 0, 0.5, 0.801980197429657, 1, 0.9702970385551453, 0, 0], [100, 1099, 1]],
+    ["krumme Startzeit", {}, (n) => n.start(at(100.3)), [101, 102, 600, 1100, 1101], [0.0017000000225380063, 0.25643566250801086, 0.0027000000700354576, 0.6227722764015198, 0.5006999969482422, 0.3584158420562744, 1.0006999969482422, 1.2267327308654785, 0, 0], [101, 1100, 1]],
+    ["Ausschnitt", {}, (n) => n.start(0, at(200), at(300)), [0, 150, 299, 300], [0.20100000500679016, 0.2673267424106598, 0.35100001096725464, 0.21782177686691284, 0.5, 0.801980197429657, 0, 0], [0, 299, 1]],
+    ["halbes Tempo", { playbackRate: 0.5 }, (n) => n.start(at(10), at(100.5), at(200)), [10, 11, 300, 409, 410], [0.10199999809265137, 0, 0.10249999910593033, 0.18316832184791565, 0.24699999392032623, 0.11881188303232193, 0.30149999260902405, 0.5841584205627441, 0, 0], [10, 409, 1]],
+    ["doppeltes Tempo", { playbackRate: 2 }, (n) => n.start(at(10)), [11, 300, 509, 510], [0.003000000026077032, 0.7326732873916626, 0.5809999704360962, 0.4752475321292877, 0.9990000128746033, 0.603960394859314, 0, 0], [10, 509, 1]],
+    ["drei Halbtöne höher", { playbackRate: 2 ** (3 / 12) }, (n) => n.start(at(50.6), at(20), at(700)), [51, 52, 400, 639], [0.02147568203508854, 0.5009927153587341, 0.022664889693260193, 0.2717529237270355, 0.4365089535713196, 0.5428836941719055, 0.7207294702529907, 0.6632617115974426], [51, 639, 1]],
+    ["fünf Halbtöne tiefer", { detune: -500 }, (n) => n.start(), [1, 700, 1300], [0.0017491535982117057, 0.2744424045085907, 0.5254074931144714, 0.7021905779838562, 0.9748996496200562, 0.7751034498214722], [0, 1334, 1]],
+    ["Schleife", { loop: true, loopStart: at(100), loopEnd: at(300) }, (n) => { n.start(); n.stop(at(2000.5)) }, [299, 300, 1999, 2000, 2001], [0.30000001192092896, 0.5346534848213196, 0.10100000351667404, 0.6336633563041687, 0.20000000298023224, 0.9009901285171509, 0.20100000500679016, 0.2673267424106598, 0, 0], [0, 2000, 1]],
+    ["krumme Schleife mit Dauer", { loop: true, loopStart: at(100.5), loopEnd: at(300.25), playbackRate: 1.3 }, (n) => n.start(0, at(50), at(2000)), [100, 192, 193, 1000, 1539], [0.1809999942779541, 0.940592348575592, 0.30059999227523804, 0.754452109336853, 0.10214998573064804, 0.054947126656770706, 0.1524999439716339, 0.4999825060367584, 0.25394994020462036, 0.6648246049880981], [0, 1999, 1]],
+    ["44,1 kHz", {}, (n) => n.start(at(20)), [21, 500, 1107, 1108, 1109], [0.0019187501166015863, 0.3365717828273773, 0.44200000166893005, 0.5544554591178894, 0.9996812343597412, 0.8535272479057312, 1.000599980354309, 1.1900990009307861, 0, 0], [20, 1108, 1], 44100],
+    ["96 kHz", {}, (n) => n.start(at(20), 0.002), [20, 21, 423, 424], [0.19300000369548798, 0.3366336524486542, 0.19499999284744263, 0.06930693238973618, 0.9990000128746033, 0.603960394859314, 0, 0], [20, 423, 1], 96000],
+    ["stop vor dem Ende", {}, (n) => { n.start(); n.stop(at(400)) }, [399, 400], [0.4000000059604645, 0.1683168262243271, 0, 0], [0, 399, 1]],
+  ]
+  it.each(cases)("%s", async (_, options, go, places, wanted, span, rate) => {
+    const [got, marks] = await play(options, go, places, rate)
+    same(got, wanted, 2e-6)
+    expect(marks).toEqual(span)
   })
 })

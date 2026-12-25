@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import { inOwnFrame } from "../../engine/offlineFrame"
 import type { OfflineAudioContext } from "./context"
 import type { PortEvent } from "./messagePort"
-import { MISSING } from "./missing"
 import { withWebAudio } from "./realm"
 import { AudioWorkletNode } from "./worklet"
 
@@ -98,8 +97,8 @@ describe("Umgebung", () => {
     try {
       await expect(withWebAudio(async () => {
         void Promise.reject(new Error("beim Aufräumen"))
-        return new MISSING.AudioBufferSourceNode()
-      })).rejects.toThrow("eigene Samples (AudioBufferSourceNode)")
+        return new globalThis.OscillatorNode(open(1) as never, { type: "square" })
+      })).rejects.toThrow("nicht „square“")
       expect(process.listenerCount("unhandledRejection")).toBe(0)
     } finally {
       for (const other of others) process.on("unhandledRejection", other)
@@ -118,11 +117,4 @@ describe("Umgebung", () => {
     expect((await first).length).toBe(4800)
     expect(await withWebAudio(async () => 2)).toBe(2)
   })
-
-  it("fehlende Bausteine melden sich beim Anlegen", () => withWebAudio(async () => {
-    for (const name of Object.keys(MISSING) as (keyof typeof MISSING)[]) {
-      expect(globalThis[name].name).toBe(name)
-      expect(() => new MISSING[name](open(1))).toThrow(`(${name}) kann der Render ohne Browser noch nicht`)
-    }
-  }))
 })
