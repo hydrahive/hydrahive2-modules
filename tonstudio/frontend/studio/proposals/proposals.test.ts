@@ -9,9 +9,11 @@ const vorschlag = (id: string, state = "open"): Proposal => ({
   id, state: state as ProposalState, kind: "bass", title: id, reason: "", target: { track_id: "t1", new_track: null, transpose: 0, velocity_offset: 0 }, tick_start: 1920, length: 1920, song_version: 1,
   pattern: { name: id, kind: "notes", length: 1920, grid: { steps: 16, swing: 0 }, notes: [[0, 480, 40, 90]], events: [] }, origin: { agent_id: "", agent: "A", session_id: "", user: "", created_at: "" }, updated_at: "",
 })
+/** Die neue Art, wie der Server sie in die Liste stellt: ohne Spur, Stelle und Noten */
+const ablauf = { id: "ablauf", state: "open", kind: "arrangement", title: "Kürzer", reason: "", song_version: 1, sections: [{ id: "s1", name: "", tick_start: 0, tick_end: 1920 }], order: ["s1", "s1"], origin: vorschlag("x").origin, updated_at: "" }
 const kurz = (id: string) => { const { pattern, ...rest } = vorschlag(id, server.states[id]); return { ...rest, notes: pattern.notes.length, pattern_length: pattern.length } }
 vi.mock("./api", () => ({ proposalsApi: {
-  list: async (_: string, song: string) => { server.calls.push(`list ${song}`); const now = Object.keys(server.states).map(kurz); await server.hold; if (server.down) throw new TypeError("weg"); return { proposals: song === "s" ? now : [], unreadable: 0 } },
+  list: async (_: string, song: string) => { server.calls.push(`list ${song}`); const now = Object.keys(server.states).map(kurz); await server.hold; if (server.down) throw new TypeError("weg"); return { proposals: song === "s" ? [ablauf, ...now] : [], unreadable: 0 } },
   get: async (_: string, song: string, id: string) => { server.calls.push(`get ${id}`); if (server.down) throw new TypeError("weg"); await server.hold; return { ...vorschlag(id, server.states[id]), song } },
   report: async (_: string, __: string, id: string, state: string) => {
     server.calls.push(`${id} ${state}`)
@@ -127,6 +129,13 @@ describe("Meldungen nach dem Neuladen", () => {
 })
 
 describe("Laden", () => {
+  it("ein Vorschlag für den Ablauf steht noch nicht in der Liste, zählt nicht und wird nicht geholt", async () => {
+    const nichts = { addEventListener: () => undefined, removeEventListener: () => undefined }
+    vi.stubGlobal("document", { ...nichts, visibilityState: "visible" }); vi.stubGlobal("window", nichts)
+    const { watchProposals } = await import("./store"); const ende = watchProposals(); await ruhe(); ende(); vi.stubGlobal("document", undefined); vi.stubGlobal("window", undefined)
+    expect([useProposals.getState().items!.map((p) => p.id), openCount(useProposals.getState()), server.calls.includes("get ablauf")]).toEqual([["a", "b"], 2, false])
+    expect([await acceptProposal("ablauf"), bloecke(), server.calls.filter((c) => c.startsWith("get")).sort()]).toEqual([false, 0, ["get a", "get b"]])
+  })
   it("eine verspätete Antwort des vorigen Songs zählt nicht, ein Fehler lässt die Liste stehen", async () => {
     let los = () => {}
     server.hold = new Promise((r) => { los = r }); const alt = loadProposals()

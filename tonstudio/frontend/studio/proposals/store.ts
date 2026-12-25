@@ -1,6 +1,7 @@
 // Liste der Vorschläge zum offenen Song. Geladen wird beim Öffnen eines Songs, beim Zurückkehren ins Fenster, auf Knopfdruck
 // und sonst höchstens jede Minute, solange das Studio zu sehen ist. Gemeldet wird in report.ts.
 import { create } from "zustand"
+import { isArrangement } from "../../edit/arrangement"
 import type { Proposal, ProposalState, ProposalSummary } from "../../edit/proposals"
 import { useStudio } from "../store"
 import { proposalsApi } from "./api"
@@ -12,7 +13,7 @@ export const RETURN_GAP_MS = 5_000
 interface ProposalsState {
   /** Song, zu dem die Liste gehört */
   songId: string | null
-  /** Wie vom Server, `null`: noch nicht geladen */
+  /** Wie vom Server, `null`: noch nicht geladen. Vorschläge für den Ablauf fehlen, bis die Oberfläche sie zeigen kann. */
   items: readonly ProposalSummary[] | null
   unreadable: number
   loading: boolean
@@ -45,7 +46,8 @@ export async function loadProposals(): Promise<void> {
   set({ loading: true })
   try {
     const { proposals, unreadable } = await proposalsApi.list(projectId, song.id)
-    if (mine === turn) set({ songId: song.id, items: proposals, unreadable, loading: false, error: null })
+    const items = proposals.filter((p) => !isArrangement(p))
+    if (mine === turn) set({ songId: song.id, items, unreadable, loading: false, error: null })
   } catch (error) {
     if (mine === turn) set({ loading: false, error })
   }

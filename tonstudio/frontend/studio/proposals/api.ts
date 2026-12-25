@@ -1,5 +1,6 @@
 // Vorschläge von Agenten auf dem Server (backend/routes_proposals.py)
 import { api } from "@/shared/api-client"
+import type { AnyProposal } from "../../edit/arrangement"
 import type { Proposal, ProposalState, ProposalSummary } from "../../edit/proposals"
 
 const at = (projectId: string, songId: string) => `/modules/tonstudio/projects/${encodeURIComponent(projectId)}/songs/${songId}/proposals`
@@ -7,7 +8,7 @@ const STEP: Record<ProposalState, string> = { accepted: "accept", discarded: "di
 
 export interface ProposalList {
   /** Neueste zuerst */
-  proposals: ProposalSummary[]
+  proposals: AnyProposal[]
   /** So viele Dateien ließen sich nicht lesen. */
   unreadable: number
 }
