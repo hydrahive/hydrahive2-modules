@@ -5,6 +5,7 @@ Clips erzeugen Ã¼ber austauschbare Anbieter (providers/, erster Adapter: Lyria Ã
 """
 from __future__ import annotations
 
+from .agent_tools import TOOLS
 from .routes import router
 
 __all__ = ["register", "router"]
@@ -12,3 +13,5 @@ __all__ = ["register", "router"]
 
 def register(ctx) -> None:
     ctx.register_router(router)
+    for tool in TOOLS:
+        ctx.register_tool(tool)

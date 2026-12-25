@@ -66,7 +66,7 @@ def _load(d: Path) -> dict | None:
         data = json.loads(storage.read_own(f).decode())
     except FileNotFoundError:
         return None
-    except ValueError as e:
+    except (ValueError, RecursionError) as e:
         raise SongFormatError("Die Song-Datei ist nicht lesbar") from e
     if not isinstance(data, dict):
         raise SongFormatError("Die Song-Datei ist nicht lesbar")
@@ -205,9 +205,11 @@ def _summaries(base: Path) -> list[dict]:
         except (SongFormatError, OSError):
             continue
         if s:
-            out.append({k: s.get(k) for k in ("id", "title", "version", "bpm", "key", "updated_at", "created_at")}
-                       | {"tracks": len(s.get("tracks") or [])})
-    out.sort(key=lambda x: (x.get("updated_at") or "", x["id"]), reverse=True)
+            # Der Ordner heißt wie der Song. Was in einer von Hand geänderten Datei steht, kann alles sein.
+            tracks = s.get("tracks")
+            out.append({k: s.get(k) for k in ("title", "version", "bpm", "key", "updated_at", "created_at")}
+                       | {"id": d.name, "tracks": len(tracks) if isinstance(tracks, list) else 0})
+    out.sort(key=lambda x: (str(x.get("updated_at") or ""), x["id"]), reverse=True)
     return out
 
 
