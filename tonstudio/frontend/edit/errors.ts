@@ -20,6 +20,7 @@ const de = {
   proposal_audio: "Dieser Vorschlag braucht eine MIDI-Spur, seine Spur ist aber eine Audiospur.",
   proposal_frozen: "Die Spur dieses Vorschlags ist eingefroren. Bitte taue sie zuerst auf.",
   proposal_pitch: "Die Spur ist inzwischen anders eingestellt. Mindestens ein Ton dieses Vorschlags lässt sich dort nicht mehr spielen.",
+  proposal_sections: "Die Abschnitte des Songs haben sich geändert, seit dieser Ablauf vorgeschlagen wurde. Bitte den Agenten um einen neuen Vorschlag.",
 }
 export type EditCode = keyof typeof de
 /** Alles, was eine Zahl als Grenze hat */
@@ -46,6 +47,7 @@ const en: Record<EditCode, string> = {
   proposal_audio: "This suggestion needs a MIDI track, but its track is an audio track.",
   proposal_frozen: "The track of this suggestion is frozen. Please unfreeze it first.",
   proposal_pitch: "The track has different settings by now. At least one note of this suggestion can no longer be played there.",
+  proposal_sections: "The sections of the song have changed since this arrangement was suggested. Please ask the agent for a new suggestion.",
 }
 
 /** Das Zeichen kann aus einer Eingabe stammen, deshalb eine Funktion: „$&“ hätte als Ersatztext eine Bedeutung. */
