@@ -1,6 +1,6 @@
 // Druckansicht: zeichnet die Partitur unabhängig vom Fenster neu, Block für Block, und verteilt ihre Zeilen auf Seiten. Sie liegt
 // unsichtbar neben dem Studio, erst beim Drucken tauscht ein Stil beide aus. Ohne React.
-import { blockEnd, FOOT, GAP, HEAD, MARGIN, paginate, roomOf, type Paper } from "../../score/printPages"
+import { blockEnd, FOOT, GAP, HEAD, MARGIN, paginate, roomOf, tighten, type Paper } from "../../score/printPages"
 import type { SongScore } from "../../score/songScore"
 import type { DrawPage } from "./osmd"
 
@@ -72,6 +72,8 @@ export class PrintJob {
   private readonly root: HTMLElement
   private readonly stage: HTMLElement
   private stopped = false
+  /** Ob zwei Zeilen auf eine Seite passen, entscheidet sich am ersten Block. */
+  private tightened = false
   pages = 0
 
   constructor(score: SongScore, draw: DrawPage, paper: Paper, text: PrintText) {
@@ -94,18 +96,15 @@ export class PrintJob {
   /** `false`: abgebrochen. `progress`: 0 bis 1 */
   async prepare(progress: (share: number) => void): Promise<boolean> {
     const room = roomOf(this.paper)
-    let zoom = this.score.staves.length > 2 ? ZOOM.full : ZOOM.single, strips = await this.strips(zoom, room.width, progress, room.rest)
-    // Passt eine Zeile nicht auf die Seite, werden alle Noten kleiner, nicht nur diese.
-    while (strips === "tall" && zoom > LEAST_ZOOM) {
-      zoom *= 0.8
-      strips = await this.strips(zoom, room.width, progress, zoom * 0.8 > LEAST_ZOOM ? room.rest : Infinity)
-    }
-    if (!strips || strips === "tall") return false
-    this.lay(strips, room)
+    let made: Strip[] | number | null = this.score.staves.length > 2 ? ZOOM.full : ZOOM.single
+    // Eine Zahl heißt: noch einmal in dieser Größe.
+    while (typeof made === "number") made = await this.strips(made, room, progress)
+    if (!made) return false
+    this.lay(made, room)
     return true
   }
 
-  private async strips(zoom: number, width: number, progress: (share: number) => void, most: number): Promise<Strip[] | "tall" | null> {
+  private async strips(zoom: number, { width, rest }: { width: number; rest: number }, progress: (share: number) => void): Promise<Strip[] | number | null> {
     const { weights } = this.score, end = weights.length, out: Strip[] = []
     this.stage.style.width = `${width}px`
     for (let from = 0, grow = 1; from < end;) {
@@ -123,7 +122,11 @@ export class PrintJob {
       // Die letzte Zeile ist nur zufällig zu Ende: Mit ihr beginnt der nächste Block, sonst stünden dort zu wenige Takte.
       const count = last || lines.length === 1 ? lines.length : lines.length - 1
       const made = stripsOf(into.querySelector("svg")!, lines, count)
-      if (made.some((s) => s.height > most)) return "tall"
+      const highest = Math.max(...made.map((s) => s.height)), factor = this.tightened ? 1 : tighten(highest, rest)
+      // Passt eine Zeile nicht auf die Seite, werden alle Noten kleiner, nicht nur diese.
+      if (highest > rest && zoom * 0.8 > LEAST_ZOOM) return zoom * 0.8
+      this.tightened = true
+      if (factor < 1) return zoom * factor
       out.push(...made)
       from = count === lines.length ? to : from + bars.findIndex((b) => b.line === count)
       grow = 1

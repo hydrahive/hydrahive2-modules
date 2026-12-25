@@ -37,6 +37,14 @@ export function paginate(heights: readonly number[], first: number, rest: number
   return pages
 }
 
+/** Kleiner als auf diesen Anteil werden Noten nicht, nur um Papier zu sparen. */
+const TIGHTEST = 0.72
+/** Passen zwei Zeilen dieser Höhe knapp nicht untereinander: Faktor, mit dem sie es tun, sonst 1. Spätere Zeilen sind oft etwas höher. */
+export function tighten(height: number, room: number): number {
+  const factor = (room - GAP) / (2 * height)
+  return factor < 1 && factor * 0.92 >= TIGHTEST ? factor * 0.92 : 1
+}
+
 /** So viele Noten und Pausen zeichnen wir am Stück, dazwischen kommt die Seite an die Reihe. */
 const MOST = 400
 /** Takte ab `from`, die zusammen gezeichnet werden. `grow` verdoppelt, wenn nur eine Zeile herauskam. */
