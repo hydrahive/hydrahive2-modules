@@ -5,7 +5,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 
 from ..sounding import Bars, Clock, clip_end, song_end
-from .foreign import quote
+from .foreign import ident, quote
 from .names import GM_NAMES
 
 LYRIC_CHUNK = 500
@@ -45,7 +45,7 @@ def _tracks(song: dict) -> Iterable[str]:
             words.append(f"{len([p for p in t['parts'] if not is_state(song['patterns'], p)])} Blöcke")
             words += [f"{label} {t[name]:+g}{unit}" for name, label, unit in (
                 ("transpose", "transponiert", " Halbtöne"), ("velocity_offset", "Anschlag", ""), ("delay_ms", "Zeitversatz", " ms")) if t[name]]
-            words += [f"Plätze {', '.join(f'{slot}={p}' for slot, p in sorted(t['slots'].items()))}"] if t.get("slots") else []
+            words += [f"Plätze {', '.join(f'{slot}={ident(p)}' for slot, p in sorted(t['slots'].items()))}"] if t.get("slots") else []
             words += [f"eigene Samples auf {', '.join(sorted(t['pads'], key=int))}"] if t.get("pads") else []
         else:
             words.insert(0, "Audio")
@@ -54,7 +54,7 @@ def _tracks(song: dict) -> Iterable[str]:
         words += [w for w, on in (("STUMM", t["mute"]), ("SOLO", t["solo"]), ("eingefroren", t.get("frozen"))) if on]
         if group := groups.get(t.get("group")):
             words.append(f"Gruppe {quote(group['name'])}" + (" (stumm)" if group["mute"] else "") + (" (Solo)" if group["solo"] else ""))
-        yield f"Spur {t['id']} {quote(t['name'])}: {', '.join(words)}"
+        yield f"Spur {ident(t['id'])} {quote(t['name'])}: {', '.join(words)}"
 
 
 def _sections(song: dict) -> Iterable[str]:
@@ -85,13 +85,13 @@ def _blocks(song: dict) -> Iterable[str]:
                 hidden += 1
                 continue
             length = (song["patterns"].get(p["pattern_id"]) or {"length": p["length"]})["length"]
-            words = [f"Pattern {p['pattern_id']}"]
+            words = [f"Pattern {ident(p['pattern_id'])}"]
             words += [f"{p['length'] / length:.3g}-mal so lang wie das Pattern"] if p["length"] != length else []
             words += [f"beginnt {p['offset'] % length} Ticks im Pattern"] if p["offset"] % length else []
             words += ["STUMM"] if p["mute"] else []
-            yield f"Block {p['id']} auf {t['id']}: {bars.text(p['tick_start'])} bis {bars.text(p['tick_start'] + p['length'])}, {', '.join(words)}"
+            yield f"Block {ident(p['id'])} auf {ident(t['id'])}: {bars.text(p['tick_start'])} bis {bars.text(p['tick_start'] + p['length'])}, {', '.join(words)}"
         for c in t.get("clips") or []:
-            yield f"Clip {c['id']} auf {t['id']}: {c['t_start']:.2f} s bis {clip_end(c):.2f} s, Datei {quote(c['source_rel'])}"
+            yield f"Clip {ident(c['id'])} auf {ident(t['id'])}: {c['t_start']:.2f} s bis {clip_end(c):.2f} s, Datei {quote(c['source_rel'])}"
     if hidden:
         yield f"Dazu {hidden} technische Blöcke ohne Noten, die nur Reglerstände setzen."
 
@@ -106,7 +106,7 @@ def _patterns(song: dict) -> Iterable[str]:
         words += [f"Swing {grid['swing'] * 100:g} %"] if grid["swing"] else []
         words += [f"{label} {', '.join(sorted(on, key=int))}" for label, on in (
             ("Zeilen stumm:", [r for r, x in rows.items() if x.get("mute")]), ("Zeilen Solo:", [r for r, x in rows.items() if x.get("solo")])) if on]
-        yield f"Pattern {pid} {quote(p['name'])}: {', '.join(words)}"
+        yield f"Pattern {ident(pid)} {quote(p['name'])}: {', '.join(words)}"
 
 
 def _texts(song: dict) -> Iterable[str]:

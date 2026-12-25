@@ -33,6 +33,14 @@ def quote(text: object, limit: int = MAX_TEXT) -> str:
     return f"{json.dumps(clean[:limit], ensure_ascii=False)} (gekürzt, ganz {len(clean)} Zeichen)"
 
 
+_PLAIN_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
+
+
+def ident(value: str) -> str:
+    """Kennung aus dem Song. Das Format erlaubt dort jeden Text: Was nicht wie eine Kennung aussieht, ist Fremdtext."""
+    return value if _PLAIN_ID.fullmatch(value) else quote(value)
+
+
 def answer(head: Sequence[str], lines: Sequence[str], offset: int, more: str) -> str:
     """``head`` ist unser eigener Text. Von ``lines`` kommt ab ``offset``, was in die Obergrenze passt. ``more`` sagt, wie es
     weitergeht, mit ``{offset}`` als Platzhalter, und steht oben: Dort überlebt es auch, wenn jemand die Antwort kürzt."""

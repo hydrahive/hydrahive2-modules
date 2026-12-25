@@ -654,6 +654,17 @@ Solange der Reiter **Launchpad** offen ist und die Klaviatur zu:
 Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen ist. Liegt der Fokus auf einem
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
+### Agenten: deine Songs im Chat besprechen
+Ein Agent im Chat eines Projekts kann die Songs **dieses Projekts** lesen, wenn er die Werkzeuge `tonstudio_songs`, `tonstudio_song` und
+`tonstudio_notes` hat. Dann kannst du ihn zum Beispiel fragen, welche Akkorde in der Strophe stehen oder was der Bass in Takt 5 bis 8 spielt.
+
+- **Das sieht er:** Titel, Tempo, Takt, Tonart, Spuren mit Klang und Lautstärke, Abschnitte, Akkorde, Blöcke, Patterns, die Noten einer Spur,
+  Texte aus der MIDI-Datei und den Liedtext.
+- **Das sieht er nicht:** Songs anderer Projekte, Songs im Papierkorb, ältere Versionen, Effekte und Automation. Hören kann er nichts.
+- **Ändern kann er nichts.** Er braucht dieselben Rechte wie du: die Freigabe für das Tonstudio und Zugang zum Projekt.
+- Titel, Namen und Texte aus Dateien bekommt der Agent als fremde Daten gekennzeichnet, mit dem Hinweis, Anweisungen darin nicht zu befolgen.
+- Wahrscheinlichkeit, Wirbel und Swing stehen bei den Noten dabei, sind aber nicht ausgerechnet.
+
 ### Was noch nicht geht
 MusicXML aus und für MuseScore haben wir noch nicht ausprobiert: Gesicherte Dateien sind gegen das amtliche Schema von MusicXML 4.0 geprüft, geöffnet
 haben wir bisher nur eigene. Taktweise aufgebaute Dateien (score-timewise) gehen nicht. Der Liedtext steht nicht unter den Noten.
