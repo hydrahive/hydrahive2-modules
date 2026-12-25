@@ -6,6 +6,7 @@ import { position, seek, usePlayer } from "../player"
 import { useStudio } from "../store"
 import type { SheetCursor } from "./sheetCursor"
 import type { SheetView } from "./sheetView"
+import type { SheetEdit } from "./useSheetEdit"
 
 /** Diese Tasten rollen das Blatt. */
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown"])
@@ -22,8 +23,8 @@ function keyTarget(code: string): number | null {
   return null
 }
 
-/** Verbindet Strich und Papier mit der Wiedergabe. Die Griffe gehören an den Rollbereich, `click` an das Papier. `onJump` bekommt den neuen Takt und muss gleich bleiben. */
-export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | null, onJump: (bar: number) => void) {
+/** Verbindet Strich und Papier mit der Wiedergabe. Die Griffe gehören an den Rollbereich, `click` an das Papier. `edit` kommt zuerst dran: Ausgewählte Noten haben eigene Tasten. `onJump` bekommt den neuen Takt und muss gleich bleiben. */
+export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | null, edit: SheetEdit, onJump: (bar: number) => void) {
   const now = useRef(cursor)
   useEffect(() => {
     now.current = cursor
@@ -41,16 +42,18 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
 
   return useMemo(() => {
     const scrolled = () => now.current?.scrolled()
-    const jump = (tick: number) => {
+    const jump = (tick: number, quiet = false) => {
       seek(tick)
       const { song } = useStudio.getState()
       // `seek` begrenzt auf das Songende, darum zählt, wo es wirklich hinging.
-      if (song) onJump(barAt(song.signature_map, position()).bar)
+      if (song && !quiet) onJump(barAt(song.signature_map, position()).bar)
     }
     return {
       click: (e: MouseEvent<HTMLElement>) => {
-        const { left, top } = e.currentTarget.getBoundingClientRect(), tick = view?.songTick(e.clientX - left, e.clientY - top) ?? null
-        if (tick !== null) jump(Math.round(tick))
+        const { left, top } = e.currentTarget.getBoundingClientRect(), x = e.clientX - left, y = e.clientY - top
+        const picked = edit.pick(x, y, e.shiftKey || e.ctrlKey || e.metaKey), tick = picked === undefined ? view?.songTick(x, y) ?? null : picked
+        // Ein getroffener Kopf ist schon mit seinem Takt angesagt.
+        if (tick !== null) jump(Math.round(tick), picked !== undefined)
       },
       scroller: {
         onWheel: (e: { ctrlKey: boolean }) => { if (!e.ctrlKey) scrolled() },
@@ -58,6 +61,7 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
         // Der Rollbalken gehört zum Rollbereich selbst, das Papier liegt darin.
         onPointerDown: (e: { target: EventTarget; currentTarget: EventTarget; button: number }) => { if (e.target === e.currentTarget || e.button === 1) scrolled() },
         onKeyDown: (e: KeyboardEvent) => {
+          if (edit.keyDown(e)) return
           const { code } = e
           if (e.ctrlKey || e.metaKey || e.altKey) return
           if (SCROLL_KEYS.has(code)) return scrolled()
@@ -68,5 +72,5 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
         },
       },
     }
-  }, [view, onJump])
+  }, [view, edit, onJump])
 }

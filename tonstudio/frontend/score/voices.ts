@@ -1,7 +1,7 @@
 // Verteilt die Noten eines Systems auf höchstens zwei Stimmen je Takt, bündelt Akkorde, füllt Pausen und teilt an Taktstrichen mit
 // Bindebogen. Eingabe ist, was fit.ts liefert. Reine Funktionen.
 import type { ScoreBar } from "./bars"
-import type { ScoreNote } from "./smooth"
+import type { ScoreNote, Source } from "./smooth"
 import { writeSpan, type TripletRange, type Value } from "./values"
 
 export interface Head {
@@ -9,6 +9,7 @@ export interface Head {
   /** Bindebogen vom vorigen und zum nächsten Kopf derselben Tonhöhe */
   tieIn: boolean
   tieOut: boolean
+  sources?: readonly Source[]
 }
 export interface Entry extends Value {
   /** Leer: Pause. Sonst nach Tonhöhe, von unten */
@@ -86,7 +87,7 @@ function writeVoice(bar: ScoreBar, triplets: readonly TripletRange[], chords: re
     const sorted = [...pieces].sort((a, b) => a.note.pitch - b.note.pitch), values = writeSpan(bar, triplets, from, to, false)
     values.forEach((v, i) => out.push({
       ...v, wholeBar: false,
-      heads: sorted.map(({ note }) => ({ pitch: note.pitch, tieIn: i > 0 || note.start < bar.at + from, tieOut: i < values.length - 1 || (to === bar.length && note.end > bar.at + to) })),
+      heads: sorted.map(({ note }) => ({ pitch: note.pitch, sources: note.sources, tieIn: i > 0 || note.start < bar.at + from, tieOut: i < values.length - 1 || (to === bar.length && note.end > bar.at + to) })),
     }))
     for (const { note } of pieces) if (to < bar.length) cut.add(note)
     at = to

@@ -15,6 +15,9 @@ export interface PlacedNote {
   velocity: number
   /** Tonhöhe, wie sie im Pattern steht. Danach richten sich Samples. */
   written: number
+  /** Herkunft: die gespeicherte Note und der Block, aus dem sie kommt. Alle Schläge eines Wirbels zeigen auf dieselbe Note. */
+  note: Note
+  part: Part
 }
 
 export interface PlacedTrack {
@@ -62,7 +65,7 @@ export function placeTrack(patterns: Song["patterns"], track: MidiTrack, budget:
         for (let k = 0; k < count; k++) {
           const at = start + Math.round((k * duration) / count)
           if (at >= partEnd) break
-          out.notes.push({ start: at, end: Math.min(start + Math.round(((k + 1) * duration) / count), partEnd), pitch: transposed, velocity: loud, written: pitch })
+          out.notes.push({ start: at, end: Math.min(start + Math.round(((k + 1) * duration) / count), partEnd), pitch: transposed, velocity: loud, written: pitch, note, part })
         }
       }
       for (const event of pattern.events) {

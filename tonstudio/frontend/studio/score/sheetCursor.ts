@@ -34,6 +34,11 @@ export class SheetCursor {
     this.onPaused = onPaused
   }
 
+  /** Die Wiedergabe blättert gerade selbst. */
+  get following(): boolean {
+    return this.playing && !this.paused
+  }
+
   setPlaying(playing: boolean): void {
     if (playing === this.playing) return
     this.playing = playing

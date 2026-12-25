@@ -1,6 +1,7 @@
 // Lädt OpenSheetMusicDisplay einmal, beim ersten Öffnen des Reiters. Die Bibliothek ist kein ES-Modul, darum kommt sie über ein
 // Skript von der eigenen Seite und legt ihren Namen an `window` ab. Hier stehen nur die Typen, die das Studio benutzt.
 import { PPQ } from "../../core/time"
+import { headIds, type HeadSpot } from "../../score/heads"
 import { tidyStops, type PageLayout } from "../../score/layout"
 import { osmdUrl } from "../../workletUrl"
 
@@ -18,6 +19,19 @@ interface StaffLine {
   PositionAndShape: Box
   StaffHeight: number
 }
+interface GraphicalNote {
+  PositionAndShape: Box
+  /** Platz im Akkord, danach ordnet die Bibliothek auch die gezeichneten Köpfe */
+  vfnoteIndex: number
+  getNoteheadSVGs(): Element[]
+  sourceNote: {
+    IsWholeMeasureRest: boolean
+    isRest(): boolean
+    /** Eine Oktave unter der MIDI-Tonhöhe. Beim Schlagzeug zählt der Platz auf den Linien. */
+    halfTone: number
+    ParentVoiceEntry: { ParentVoice: { VoiceId: number } }
+  }
+}
 interface Measure {
   PositionAndShape: Box
   /** Platz für Schlüssel und Vorzeichen vor der ersten Note */
@@ -27,7 +41,7 @@ interface Measure {
     PositionAndShape: Box
     /** Anteil einer ganzen Note ab Taktanfang */
     relInMeasureTimestamp: { RealValue: number }
-    graphicalVoiceEntries: { notes: { sourceNote: { IsWholeMeasureRest: boolean } }[] }[]
+    graphicalVoiceEntries: { notes: GraphicalNote[] }[]
   }[]
 }
 interface Display {
@@ -54,8 +68,15 @@ export interface PageLook {
   last: boolean
   title: boolean
 }
+/** Ein gezeichneter Kopf. `el` bekommt Farbe, wenn die Note ausgewählt ist. */
+export interface PaperHead extends HeadSpot {
+  el: Element | undefined
+}
+export interface PaperPage extends PageLayout {
+  heads: PaperHead[]
+}
 /** Zeichnet ein Blatt in ein Element, das schon im Dokument steht: Die Breite kommt von dort. Ergibt, wo die Takte und Noten stehen. */
-export type DrawPage = (into: HTMLElement, xml: string, look: PageLook) => Promise<PageLayout>
+export type DrawPage = (into: HTMLElement, xml: string, look: PageLook) => Promise<PaperPage>
 
 let loading: Promise<DrawPage> | null = null
 /** Scheitert es, lädt der nächste Aufruf neu. */
@@ -93,7 +114,8 @@ const drawWith = ({ OpenSheetMusicDisplay }: Library): DrawPage => async (into, 
   await display.load(xml)
   display.Zoom = zoom
   display.render()
-  return layoutOf(display.GraphicSheet.MeasureList, UNIT * zoom)
+  const { MeasureList } = display.GraphicSheet, scale = UNIT * zoom
+  return { ...layoutOf(MeasureList, scale), heads: headsOf(MeasureList, scale) }
 }
 
 /** Pixel je Maßeinheit der Bibliothek (Abstand zweier Notenlinien) bei 100 % */
@@ -117,4 +139,24 @@ function layoutOf(list: readonly (Measure | undefined)[][], scale: number): Page
     layout.bars.push({ line, left: x * scale, right, stops: tidyStops(stops, start, right) })
   }
   return layout
+}
+
+const HALF_TONES = 12
+/** Liest die Köpfe in derselben Reihenfolge und mit denselben Kennungen aus, wie score/heads.ts sie rechnet. */
+function headsOf(list: readonly (Measure | undefined)[][], scale: number): PaperHead[] {
+  const out: PaperHead[] = [], idOf = headIds()
+  list.forEach((staves, bar) => staves.forEach((measure, row) => {
+    for (const { relInMeasureTimestamp, graphicalVoiceEntries } of measure?.staffEntries ?? []) {
+      const at = Math.round(relInMeasureTimestamp.RealValue * PPQ * 4)
+      for (const { notes } of graphicalVoiceEntries) {
+        for (const note of notes) {
+          const { sourceNote, PositionAndShape: { AbsolutePosition: { x, y } } } = note
+          if (sourceNote.isRest()) continue
+          const id = idOf(bar, row, sourceNote.ParentVoiceEntry.ParentVoice.VoiceId, at, sourceNote.halfTone + HALF_TONES)
+          out.push({ id, x: x * scale, y: y * scale, el: note.getNoteheadSVGs()[note.vfnoteIndex] })
+        }
+      }
+    }
+  }))
+  return out
 }

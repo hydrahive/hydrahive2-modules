@@ -1,7 +1,7 @@
 // Schreibt die Takte einer Stimme der Partitur als MusicXML. Ein Tick ist eine `division`, so bleibt jede Dauer ganzzahlig. Reine Funktionen.
 import { PPQ } from "../core/time"
 import type { ScoreBar } from "./bars"
-import { drumPlace } from "./drums"
+import { drawnHeads, voiceNumber, type DrawnHead } from "./heads"
 import type { Mark } from "./marks"
 import { spell, type Clef, type Tonality } from "./spelling"
 import type { BarVoices, Entry } from "./voices"
@@ -26,19 +26,11 @@ function tupletEdges(entries: readonly Entry[]): Map<Entry, ("start" | "stop")[]
   return out
 }
 
-/** Köpfe, die auf dem Blatt an derselben Stelle stünden, etwa zwei Bassdrums, nur einmal */
-function headsOf(entry: Entry, tonality: Tonality | null) {
-  const seen = new Set<string>()
-  return entry.heads.flatMap(({ pitch, tieIn, tieOut }) => {
-    if (tonality) {
-      const { step, alter, octave } = spell(pitch, tonality)
-      return [{ place: el("pitch", [leaf("step", step), alter === 0 ? "" : leaf("alter", alter), leaf("octave", octave)]), shape: "", tieIn, tieOut }]
-    }
-    const { step, octave, head } = drumPlace(pitch), name = step + octave + head
-    if (seen.has(name)) return []
-    seen.add(name)
-    return [{ place: el("unpitched", [leaf("display-step", step), leaf("display-octave", octave)]), shape: head === "normal" ? "" : leaf("notehead", head), tieIn: false, tieOut: false }]
-  })
+/** Platz des Kopfs auf den Notenlinien. Schlagzeug hat keine Tonart. */
+function placeXml({ pitch, drum }: DrawnHead, tonality: Tonality | null): string {
+  if (drum) return el("unpitched", [leaf("display-step", drum.step), leaf("display-octave", drum.octave)])
+  const { step, alter, octave } = spell(pitch, tonality!)
+  return el("pitch", [leaf("step", step), alter === 0 ? "" : leaf("alter", alter), leaf("octave", octave)])
 }
 
 function entryXml(entry: Entry, voice: number, staff: string, stem: string, tonality: Tonality | null, edges: readonly ("start" | "stop")[]): string {
@@ -48,11 +40,12 @@ function entryXml(entry: Entry, voice: number, staff: string, stem: string, tona
   const triplet = entry.triplet ? el("time-modification", [leaf("actual-notes", 3), leaf("normal-notes", 2)]) : ""
   const tuplets = edges.map((type) => el("tuplet", "", { type, number: 1, bracket: type === "start" ? "yes" : undefined }))
   if (entry.heads.length === 0) return el("note", [el("rest"), duration, number, value, triplet, staff, tuplets.length > 0 ? el("notations", tuplets) : ""], { "print-object": entry.hidden ? "no" : undefined })
-  return headsOf(entry, tonality).map(({ place, shape, tieIn, tieOut }, i) => {
+  return drawnHeads(entry, tonality === null).map((head, i) => {
+    const { tieIn, tieOut, drum } = head, shape = !drum || drum.head === "normal" ? "" : leaf("notehead", drum.head)
     const ties = [tieIn && "stop", tieOut && "start"].filter((x): x is string => x !== false)
     const notations = [...ties.map((type) => el("tied", "", { type })), ...(i === 0 ? tuplets : [])]
     return el("note", [
-      i > 0 ? el("chord") : "", place, duration, ties.map((type) => el("tie", "", { type })).join(""), number, value, triplet, entry.stem ? leaf("stem", entry.stem) : stem, shape, staff, notations.length > 0 ? el("notations", notations) : "",
+      i > 0 ? el("chord") : "", placeXml(head, tonality), duration, ties.map((type) => el("tie", "", { type })).join(""), number, value, triplet, entry.stem ? leaf("stem", entry.stem) : stem, shape, staff, notations.length > 0 ? el("notations", notations) : "",
     ])
   }).join("")
 }
@@ -86,7 +79,7 @@ export function measuresXml(bars: readonly ScoreBar[], staves: readonly Staff[],
         const edges = tupletEdges(entries), stem = voices.length > 1 ? leaf("stem", v === 0 ? "up" : "down") : ""
         for (const e of entries) {
           if (s === 0 && v === 0 && marks[i]?.length) parts.push(marksBefore(marks[i], e))
-          parts.push(entryXml(e, s * 4 + v + 1, staff, stem, tonality, edges.get(e) ?? []))
+          parts.push(entryXml(e, voiceNumber(s, v), staff, stem, tonality, edges.get(e) ?? []))
         }
       })
     })

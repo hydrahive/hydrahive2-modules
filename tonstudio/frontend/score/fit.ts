@@ -28,7 +28,7 @@ class Leaning {
 
 export function fitNotes(notes: readonly ScoreNote[], bars: readonly ScoreBar[]): Fitted {
   const last = bars[bars.length - 1], sheetEnd = last.at + last.length
-  const placed = notes.map(({ start, end, pitch }) => ({ start: Math.min(sheetEnd - 1, toSheet(bars, start)), end: Math.min(sheetEnd, toSheet(bars, end)), pitch }))
+  const placed = notes.map(({ start, end, pitch, sources }) => ({ start: Math.min(sheetEnd - 1, toSheet(bars, start)), end: Math.min(sheetEnd, toSheet(bars, end)), pitch, sources }))
   const starts = new Map<string, Leaning>(), ends = new Map<string, Leaning>()
   /** Viertel, in dem die Stelle liegt. `null`: Dort gibt es keine Triolen. */
   const beatOf = (tick: number) => {
@@ -62,10 +62,10 @@ export function fitNotes(notes: readonly ScoreNote[], bars: readonly ScoreBar[])
     return range ? { step: TRIPLET_STEP, from: bar.at + range.from } : { step: SMALLEST, from: bar.at }
   }
   const snap = (tick: number) => { const { step, from } = gridAt(tick); return from + Math.round((tick - from) / step) * step }
-  const fitted = placed.map(({ start, end, pitch }): ScoreNote => {
+  const fitted = placed.map(({ start, end, pitch, sources }): ScoreNote => {
     let from = snap(start)
     if (from >= sheetEnd) from = sheetEnd - gridAt(sheetEnd - 1).step
-    return { start: from, end: Math.max(end >= sheetEnd ? sheetEnd : snap(end), from + gridAt(from).step), pitch }
+    return { start: from, end: Math.max(end >= sheetEnd ? sheetEnd : snap(end), from + gridAt(from).step), pitch, sources }
   })
   return { notes: singleNotes(fitted), triplets }
 }
