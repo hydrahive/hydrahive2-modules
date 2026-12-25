@@ -89,8 +89,9 @@ const zufall = (seed: number, count: number, spuren = 3, laenge = 23_040) => {
 }
 const raster = [null, ...Object.keys(SMOOTH_GRIDS)] as (SmoothGrid | null)[]
 
-it("Zufall: 120 Songs mit allen Rastern sind wohlgeformt, jeder Takt ist voll", () => {
-  for (let seed = 1; seed <= 120; seed++) { const { root, bars } = blatt(zufall(seed, 50), { grid: raster[seed % raster.length] }); pruefe(root, bars.map((b) => b.length)) }
+// In vier Teilen: Auf einem langsamen Rechner dauern alle 120 zusammen länger, als ein Test darf.
+it.each([1, 31, 61, 91])("Zufall: 30 Songs ab Startwert %i mit allen Rastern sind wohlgeformt, jeder Takt ist voll", (first) => {
+  for (let seed = first; seed < first + 30; seed++) { const { root, bars } = blatt(zufall(seed, 50), { grid: raster[seed % raster.length] }); pruefe(root, bars.map((b) => b.length)) }
 })
 it("N2: Glätten ändert nur das Blatt, Song und Patterns bleiben dieselben und unverändert", () => {
   const song = zufall(5, 80), davor = JSON.stringify(song), { patterns, tracks } = song, noten = Object.values(patterns).map((p) => p.notes)
