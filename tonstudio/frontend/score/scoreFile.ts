@@ -32,7 +32,7 @@ const HEAD = `<?xml version="1.0" encoding="UTF-8"?>
 
 /** Schlagzeugklänge, die in den Noten vorkommen */
 const drumPitches = (staves: readonly Staff[]): number[] =>
-  [...new Set(staves.flatMap((s) => s.bars.flatMap((voices) => voices.flatMap((entries) => entries.flatMap((e) => drawnHeads(e, true).map((h) => h.pitch))))))].sort((a, b) => a - b)
+  [...new Set(staves.flatMap((s) => s.bars.flatMap((voices) => voices.flatMap((entries) => entries.flatMap((e) => drawnHeads(e, true, true).map((h) => h.pitch))))))].sort((a, b) => a - b)
 
 /** Tonhöhen stehen klingend da, das Transponieren der Spur ist schon eingerechnet. Darum braucht die Datei kein `transpose`. */
 export function scoreFile(title: string, bars: readonly ScoreBar[], parts: readonly WrittenPart[], last: number | null, { software, date, copyright, drumName }: FileInfo): string {

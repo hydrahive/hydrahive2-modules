@@ -40,7 +40,8 @@ function entryXml(entry: Entry, voice: number, staff: string, stem: string, tona
   const triplet = entry.triplet ? el("time-modification", [leaf("actual-notes", 3), leaf("normal-notes", 2)]) : ""
   const tuplets = edges.map((type) => el("tuplet", "", { type, number: 1, bracket: type === "start" ? "yes" : undefined }))
   if (entry.heads.length === 0) return el("note", [el("rest"), duration, number, value, triplet, staff, tuplets.length > 0 ? el("notations", tuplets) : ""], { "print-object": entry.hidden ? "no" : undefined })
-  return drawnHeads(entry, tonality === null).map((head, i) => {
+  // In der Datei hat jeder Klang seine Note, sonst fehlte dort der zweite von zweien auf derselben Linie.
+  return drawnHeads(entry, tonality === null, instrument !== undefined).map((head, i) => {
     const { tieIn, tieOut, drum } = head, shape = !drum || drum.head === "normal" ? "" : leaf("notehead", drum.head)
     const ties = [tieIn && "stop", tieOut && "start"].filter((x): x is string => x !== false)
     const notations = [...ties.map((type) => el("tied", "", { type })), ...(i === 0 ? tuplets : [])]

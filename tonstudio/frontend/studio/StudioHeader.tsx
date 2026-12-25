@@ -23,7 +23,7 @@ interface Props extends StudioProps {
   onSave: () => void
 }
 
-/** Kopfzeile: Projekt, Song, Titel, Rückgängig, Speicherstand, MIDI öffnen und sichern, Exportieren. */
+/** Kopfzeile: Projekt, Song, Titel, Rückgängig, Speicherstand, Datei öffnen, MIDI sichern, Exportieren. */
 export function StudioHeader({ projects, projectId, songs, busy, onProject, onSong, onFile, onSave, onChanged }: Props) {
   const { t } = useTranslation("tonstudio")
   const song = useStudio((s) => s.song)
@@ -46,14 +46,14 @@ export function StudioHeader({ projects, projectId, songs, busy, onProject, onSo
       <SaveState onChanged={onChanged} />
       <div className="ml-auto flex flex-wrap justify-end gap-2">
         <input
-          ref={input} type="file" accept=".mid,.midi,.kar,audio/midi" hidden
+          ref={input} type="file" accept=".mid,.midi,.kar,audio/midi,.musicxml,.mxl,.xml" hidden
           onChange={(e) => {
             const file = e.target.files?.[0]
             e.target.value = ""           // sonst meldet dieselbe Datei beim zweiten Mal nichts
             if (file) onFile(file)
           }}
         />
-        <CockpitButton tone="primary" disabled={busy || !projectId} onClick={() => input.current?.click()}>{t("midi_open")}</CockpitButton>
+        <CockpitButton tone="primary" disabled={busy || !projectId} title={t("midi_open_hint")} onClick={() => input.current?.click()}>{t("midi_open")}</CockpitButton>
         <CockpitButton disabled={!song?.tracks.some((x) => x.kind === "midi")} aria-label={t("midi_save_song")} title={t("midi_save_song")} onClick={onSave}>{t("midi_save")}</CockpitButton>
         <ExportButton />
       </div>

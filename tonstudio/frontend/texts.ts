@@ -58,10 +58,10 @@ export const de = {
   export_problem_silent: "In diesem Bereich ist nichts zu hören. Sind alle Spuren stumm, oder steht der Loop an einer leeren Stelle?",
   export_too_large: "Diese Dateien sind zu groß für den Export. Erlaubt sind 50 MB und 5:30 Minuten je Datei, alle zusammen je nach Gerät 256 MB bis 1 GB im Speicher.",
   export_offline: "Die Verbindung zum Server ist abgerissen. Wurde die Datei gerade schon erstellt, steht sie später unten in der Liste.", export_server: "Der Server hat einen Fehler gemeldet. Bitte versuch es noch einmal.",
-  midi_open: "MIDI öffnen", midi_save: "MIDI sichern", midi_save_song: "Ganzen Song als MIDI-Datei sichern", midi_save_track: "Spur „{{name}}“ als MIDI-Datei sichern",
-  midi_drop: "MIDI-Datei hier loslassen", midi_one: "Bitte nur eine Datei auf einmal öffnen.",
+  midi_open: "Datei öffnen", midi_open_hint: "MIDI (.mid, .midi, .kar) oder Noten als MusicXML (.musicxml, .mxl, .xml)", midi_save: "MIDI sichern", midi_save_song: "Ganzen Song als MIDI-Datei sichern", midi_save_track: "Spur „{{name}}“ als MIDI-Datei sichern",
+  midi_drop: "MIDI- oder MusicXML-Datei hier loslassen", midi_one: "Bitte nur eine Datei auf einmal öffnen.",
   midi_step_read: "„{{name}}“ wird gelesen …", midi_step_upload: "Das Original wird im Projekt abgelegt …", midi_step_create: "Der Song wird angelegt …",
-  import_done: "MIDI-Datei geöffnet", import_not_shown: "Als Song angelegt, aber nicht geöffnet: Der bisherige Song ist noch nicht gespeichert.",
+  import_done: "MIDI-Datei geöffnet", import_done_score: "Noten geöffnet", import_not_shown: "Als Song angelegt, aber nicht geöffnet: Der bisherige Song ist noch nicht gespeichert.",
   offline: "Keine Verbindung zum Server.", close: "Schließen", ok: "Alles klar",
   save_saved: "Gespeichert", save_dirty: "Noch nicht gespeichert", save_saving: "Speichert …", save_error: "Nicht gespeichert: {{error}}", save_retry: "Erneut speichern", save_halted: "Speichern angehalten", save_decide: "Entscheiden",
   conflict_title: "Der Song wurde woanders geändert", conflict_text: "Zum Beispiel in einem zweiten Fenster. Deine Änderungen hier sind noch da, aber nicht gespeichert. Was soll gelten?",
@@ -457,7 +457,7 @@ export const de = {
   copyright: "Urheberhinweis", copyright_none: "In der Datei steht kein Urheberhinweis.", copyright_hint: "Steht in der Datei und bleibt im Song und beim Sichern als MIDI erhalten.",
   startbeat_rock: "Rock", startbeat_pop: "Pop", startbeat_house: "Disco / House", startbeat_techno: "Techno", startbeat_boom_bap: "Hip-Hop (Boom Bap)", startbeat_trap: "Trap", startbeat_funk: "Funk", startbeat_reggae: "Reggae (One Drop)",
   startbeat_bossa: "Bossa Nova", startbeat_swing: "Swing / Jazz", startbeat_shuffle: "Shuffle-Blues", startbeat_drum_and_bass: "Drum and Bass", startbeat_march: "Marsch", startbeat_waltz: "Walzer (3/4)", startbeat_seven_eight: "Progressive (7/8)",
-  studio_empty_title: "Womit fangen wir an?", studio_empty_text: "Öffne eine MIDI-Datei (.mid, .midi oder .kar) über den Knopf oder zieh sie einfach in dieses Fenster. Daraus wird ein Song mit allen Spuren. Vorhandene Songs findest du oben in der Auswahl.",
+  studio_empty_title: "Womit fangen wir an?", studio_empty_text: "Öffne eine MIDI-Datei (.mid, .midi oder .kar) oder Noten als MusicXML (.musicxml, .mxl) über den Knopf oder zieh sie einfach in dieses Fenster. Daraus wird ein Song mit allen Spuren. Vorhandene Songs findest du oben in der Auswahl.",
 }
 export const en = {
   project: "Project", library_count_one: "{{count}} clip", library_count_other: "{{count}} clips", select_project: "Select a project", no_projects: "No projects",
@@ -516,10 +516,10 @@ export const en = {
   export_problem_silent: "There is nothing to hear in this range. Are all tracks muted, or is the loop over an empty part?",
   export_too_large: "These files are too large to export. The limits are 50 MB and 5:30 minutes per file, and 256 MB to 1 GB in memory for all of them, depending on the device.",
   export_offline: "The connection to the server was lost. If the file was already being created, it will appear in the list below later.", export_server: "The server reported an error. Please try again.",
-  midi_open: "Open MIDI", midi_save: "Save MIDI", midi_save_song: "Save the whole song as a MIDI file", midi_save_track: "Save track “{{name}}” as a MIDI file",
-  midi_drop: "Drop the MIDI file here", midi_one: "Please open only one file at a time.",
+  midi_open: "Open file", midi_open_hint: "MIDI (.mid, .midi, .kar) or sheet music as MusicXML (.musicxml, .mxl, .xml)", midi_save: "Save MIDI", midi_save_song: "Save the whole song as a MIDI file", midi_save_track: "Save track “{{name}}” as a MIDI file",
+  midi_drop: "Drop the MIDI or MusicXML file here", midi_one: "Please open only one file at a time.",
   midi_step_read: "Reading “{{name}}” …", midi_step_upload: "Storing the original in the project …", midi_step_create: "Creating the song …",
-  import_done: "MIDI file opened", import_not_shown: "Created as a song but not opened: the current song is not saved yet.",
+  import_done: "MIDI file opened", import_done_score: "Sheet music opened", import_not_shown: "Created as a song but not opened: the current song is not saved yet.",
   offline: "No connection to the server.", close: "Close", ok: "Got it",
   save_saved: "Saved", save_dirty: "Not saved yet", save_saving: "Saving …", save_error: "Not saved: {{error}}", save_retry: "Save again", save_halted: "Saving paused", save_decide: "Decide",
   conflict_title: "The song was changed elsewhere", conflict_text: "For example in a second window. Your changes are still here but not saved. Which version should count?",
@@ -913,7 +913,7 @@ export const en = {
   copyright: "Copyright notice", copyright_none: "The file contains no copyright notice.", copyright_hint: "It is part of the file and stays with the song and with every saved MIDI file.",
   startbeat_rock: "Rock", startbeat_pop: "Pop", startbeat_house: "Disco / House", startbeat_techno: "Techno", startbeat_boom_bap: "Hip-Hop (Boom Bap)", startbeat_trap: "Trap", startbeat_funk: "Funk", startbeat_reggae: "Reggae (One Drop)",
   startbeat_bossa: "Bossa nova", startbeat_swing: "Swing / Jazz", startbeat_shuffle: "Shuffle blues", startbeat_drum_and_bass: "Drum and bass", startbeat_march: "March", startbeat_waltz: "Waltz (3/4)", startbeat_seven_eight: "Progressive (7/8)",
-  studio_empty_title: "Where do we start?", studio_empty_text: "Open a MIDI file (.mid, .midi or .kar) with the button, or simply drag it into this window. It becomes a song with all its tracks. Existing songs are in the selection above.",
+  studio_empty_title: "Where do we start?", studio_empty_text: "Open a MIDI file (.mid, .midi or .kar) or sheet music as MusicXML (.musicxml, .mxl) with the button, or simply drag it into this window. It becomes a song with all its tracks. Existing songs are in the selection above.",
 }
 
 /** Beide Sprachen anmelden. Muss vor dem ersten Rendern der Seite laufen, sonst blitzen Schlüssel auf. */

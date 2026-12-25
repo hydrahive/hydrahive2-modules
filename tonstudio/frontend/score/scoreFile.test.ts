@@ -41,6 +41,10 @@ describe("MusicXML-Datei", () => {
     expect(striche(file(song))).toEqual(["4", "4"]); const spare = songToScore(song, { trackId: null, grid: null, spare: true })!
     expect([striche(spare.xml), spare.bars.length, striche(spare.write(0, 2))]).toEqual([["4", "4"], 5, []]); expect(file(song)).not.toContain("transpose"); expect(file(song)).toContain("<step>D</step>")
   })
+  it("zwei Klänge auf derselben Linie stehen beide in der Datei, auf dem Blatt ist es ein Kopf", () => {
+    const song = songOf([track("d", {}, true)], { d: [[0, 60, 35, 90], [0, 60, 36, 90], [0, 60, 60, 90], [0, 60, 81, 90]] }), anschlaege = (xml: string) => all(readXml(xml.replace(/<!DOCTYPE[^>]*>\n/, "")), "unpitched").length
+    expect([anschlaege(file(song)), anschlaege(songToScore(song, { trackId: null, grid: null })!.xml)]).toEqual([4, 2]); expect(file(song)).toContain('<instrument id="P1-I82"/>')
+  })
   it("Töne unter der tiefsten Oktave des Formats stehen in der Datei eine höher, auf dem Blatt nicht", () => {
     const song = songOf([track("a")], { a: [[0, 480, 5, 90]] }); expect(all(readXml(file(song).replace(/<!DOCTYPE[^>]*>\n/, "")), "octave").map((o) => o.text)).toEqual(["0"]); expect(songToScore(song, { trackId: null, grid: null })!.xml).toContain("<octave>-1</octave>")
     for (const key of ["C# major", "A# minor", "Cb major", "C major"]) for (let pitch = 0; pitch < 24; pitch++) expect(file(songOf([track("a")], { a: [[0, 480, pitch, 90]] }, { key })), `${key} ${pitch}`).not.toContain("<octave>-")

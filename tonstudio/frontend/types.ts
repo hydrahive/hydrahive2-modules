@@ -238,7 +238,7 @@ export type ScoreText = [tick: number, kind: "text" | "name" | "instrument" | "l
 /** Herkunft der Noten. `ref` ist der Pfad des Originals im Projekt. */
 export interface Score {
   ref: unknown
-  format?: "midi"
+  format?: "midi" | "musicxml"
   file_name?: string
   copyright?: string
   texts?: ScoreText[]
