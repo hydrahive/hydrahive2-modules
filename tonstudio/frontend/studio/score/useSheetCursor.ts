@@ -22,8 +22,8 @@ function keyTarget(code: string): number | null {
   return null
 }
 
-/** Verbindet Strich und Papier mit der Wiedergabe. Die Griffe gehören an den Rollbereich, `click` an das Papier. */
-export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | null) {
+/** Verbindet Strich und Papier mit der Wiedergabe. Die Griffe gehören an den Rollbereich, `click` an das Papier. `onJump` bekommt den neuen Takt und muss gleich bleiben. */
+export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | null, onJump: (bar: number) => void) {
   const now = useRef(cursor)
   useEffect(() => {
     now.current = cursor
@@ -41,10 +41,16 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
 
   return useMemo(() => {
     const scrolled = () => now.current?.scrolled()
+    const jump = (tick: number) => {
+      seek(tick)
+      const { song } = useStudio.getState()
+      // `seek` begrenzt auf das Songende, darum zählt, wo es wirklich hinging.
+      if (song) onJump(barAt(song.signature_map, position()).bar)
+    }
     return {
       click: (e: MouseEvent<HTMLElement>) => {
         const { left, top } = e.currentTarget.getBoundingClientRect(), tick = view?.songTick(e.clientX - left, e.clientY - top) ?? null
-        if (tick !== null) seek(Math.round(tick))
+        if (tick !== null) jump(Math.round(tick))
       },
       scroller: {
         onWheel: (e: { ctrlKey: boolean }) => { if (!e.ctrlKey) scrolled() },
@@ -58,9 +64,9 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
           const tick = keyTarget(code)
           if (tick === null) return
           e.preventDefault()
-          seek(tick)
+          jump(tick)
         },
       },
     }
-  }, [view])
+  }, [view, onJump])
 }

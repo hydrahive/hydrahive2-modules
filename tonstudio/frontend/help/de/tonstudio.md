@@ -387,10 +387,14 @@ Das Blatt ist zum Lesen da: Was du hier einstellst, ändert den Song nicht. Die 
 - **Größe:** von 50 bis 150 %. Mit **Editor groß** bekommt das Blatt auch den Platz der Zeitachse.
 
 **Mitlaufen:** Ein blauer Strich zeigt, wo der Song gerade ist, und das Blatt blättert Zeile für Zeile mit. Rollst du selbst, hält das Mitlaufen an.
-Mit **Weiter mitlaufen** unten links oder beim nächsten Abspielen geht es weiter.
+Mit **Weiter mitlaufen** unten links oder beim nächsten Abspielen geht es weiter. Sind die Noten zu Ende und läuft nur noch Audio, verschwindet der Strich.
+Passen bei einer großen Partitur nicht alle Spuren ins Feld, hilft **Editor groß** oder eine kleinere **Größe**.
 
 **Springen:** Ein Klick aufs Blatt springt an diese Stelle, auch während der Song läuft. Ist das Blatt angewählt, gehen Pfeil links und rechts taktweise,
 Pos1 und Ende an Anfang und Ende. Die Leertaste spielt ab und hält an.
+
+Auf dem Blatt steht, was auch erklingt: Stumme Blöcke und Schläge, die durch die Wahrscheinlichkeit ausfallen, fehlen. Swing ist mitgeschrieben,
+**Glätten** auf 1/16 oder gröber macht das Blatt meist wieder gerade. Stummgeschaltete Spuren stehen trotzdem da.
 
 Änderst du Noten in der Pianorolle, zieht das Blatt nach. Lange Songs erscheinen Stück für Stück, unten rechts steht, wie weit es ist.
 

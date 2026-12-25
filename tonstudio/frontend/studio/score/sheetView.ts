@@ -130,12 +130,12 @@ export class SheetView {
     this.reports.moved(false)
   }
 
-  /** `null`: Das Blatt mit dieser Songstelle ist noch nicht gezeichnet. */
+  /** `null`: Das Blatt mit dieser Songstelle ist noch nicht gezeichnet, oder die Noten sind zu Ende und nur Audio läuft weiter. */
   locate(tick: number): PaperSpot | null {
     const last = this.drawn.length - 1
     for (const [i, page] of this.drawn.entries()) {
       if (!page || (i < last && tick >= page.bars[page.range.to - 1].end)) continue
-      const spot = page.layout && tick >= page.bars[page.range.from].start ? spotAt(page.layout, page.bars, page.range.from, tick) : null
+      const spot = page.layout && tick >= page.bars[page.range.from].start && tick <= page.bars[page.range.to - 1].end ? spotAt(page.layout, page.bars, page.range.from, tick) : null
       if (!spot) return null
       const { lines } = page.layout!, { top, bottom } = lines[spot.line], before = lines[spot.line - 1]
       return { line: `${i} ${spot.line}`, x: spot.x, top: page.top + top, bottom: page.top + bottom, above: page.top + Math.max(before ? before.bottom + 4 : 0, top - ROOM * this.zoom) }

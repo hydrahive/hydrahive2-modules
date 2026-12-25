@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
+import { EngineError } from "../../engine/errors"
 import { songToScore, type SongScore } from "../../score/songScore"
 import type { Song } from "../../types"
 import { useLower } from "../lowerStore"
@@ -29,20 +30,25 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   const chosenId = useTrackChoice((s) => s.id)
   const track = chosenTrack(song, chosenId)
   const [keyText, setKeyText] = useState(() => recall(`score-key-${song.id}`))
-  const [made, setMade] = useState<{ scope: string; score: SongScore | null } | null>(null)
+  const [made, setMade] = useState<{ scope: string; score: SongScore | null; tooMany?: boolean } | null>(null)
   const scope = whole ? "all" : `track ${track?.id ?? ""}`
   const asked = `${scope} ${grid} ${keyText}`
-  const last = useRef("")
+  const last = useRef(""), root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     // Auch „sofort“ lässt erst die Seite zeichnen: Bei sehr großen Songs dauert das Umrechnen spürbar.
     const timer = window.setTimeout(() => {
       last.current = asked
-      const score = songToScore(song, {
-        trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText),
-        trackName: (x) => x.name || t("track_unnamed"), sectionName: (s) => s.name || t(`kind_${s.kind}`),
-      })
-      setMade({ scope, score })
+      try {
+        const score = songToScore(song, {
+          trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText),
+          trackName: (x) => x.name || t("track_unnamed"), sectionName: (s) => s.name || t(`kind_${s.kind}`),
+        })
+        setMade({ scope, score })
+      } catch (e) {
+        if (!(e instanceof EngineError) || e.code !== "too_many_events") throw e
+        setMade({ scope, score: null, tooMany: true })
+      }
     }, last.current === asked ? CALM : 0)
     return () => window.clearTimeout(timer)
   }, [song, asked, scope, whole, track?.id, grid, keyText, t])
@@ -53,18 +59,18 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   }
 
   const hasMidi = song.tracks.some((x) => x.kind === "midi"), score = made?.score ?? null
-  const empty = !hasMidi ? "none" : !whole && track?.kind !== "midi" ? "audio" : score?.notes === 0 ? "silent" : null
+  const empty = !hasMidi ? "none" : !whole && track?.kind !== "midi" ? "audio" : made?.tooMany ? "many" : score?.notes === 0 ? "silent" : null
   const count = (n: number) => n.toLocaleString(i18n.language)
   const name = whole ? t("score_whole") : track?.name || t("track_unnamed")
   return (
-    <div data-score className="flex min-h-0 flex-1 flex-col">
+    <div ref={root} data-score tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
       {tools && createPortal(<ScoreTools song={song} track={track} score={score} tonality={parseTonality(keyText)} onTonality={pickTonality} />, tools)}
       {empty && (
         <div data-score-empty={empty} className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">
           <div>
             <p className="text-sm font-black text-[#e8eef8]">{t(`score_empty_${empty}`)}</p>
             <p className="mt-1 text-sm text-[#9aa7bc]">{t(`score_empty_${empty}_text`)}</p>
-            {hasMidi && !whole && <CockpitButton className="mt-3" onClick={() => setLook({ whole: true })}>{t("score_show_whole")}</CockpitButton>}
+            {hasMidi && !whole && empty !== "many" && <CockpitButton className="mt-3" onClick={() => { root.current?.focus(); setLook({ whole: true }) }}>{t("score_show_whole")}</CockpitButton>}
           </div>
         </div>
       )}
