@@ -31,6 +31,18 @@ const VIEWS = ["studio", "library"] as const
 /** `start`: die erste Seite, `easy`: der einfache Weg. Studio und Bibliothek zeigen alles. */
 type View = (typeof VIEWS)[number] | "start" | "easy"
 
+/** Studio oder Bibliothek bleiben offen, wenn man die Seite neu lädt. Wer sie verlässt und wiederkommt, beginnt auf der Startseite. */
+const OPEN = "tonstudio-open"
+function recallOpen(): View | undefined {
+  try { return VIEWS.find((v) => v === sessionStorage.getItem(OPEN)) } catch { return undefined }
+}
+function rememberOpen(view: View | null): void {
+  try {
+    if (VIEWS.some((v) => v === view)) sessionStorage.setItem(OPEN, view!)
+    else sessionStorage.removeItem(OPEN)
+  } catch { /* gesperrter Speicher: dann eben die Startseite */ }
+}
+
 /** Das Tonstudio beginnt immer mit einer Frage (easy/StartPage). Studio und Bibliothek liegen dahinter.
  *  Cockpit-Seite (nav cockpit:true → der Kern rendert ohne Theme-Rahmen, das Gerüst kommt von hier:
  *  CockpitShell + CockpitTopbar + Raster links/Mitte/rechts wie Projekt-Cockpit). Umschalter: Studio (Songs mit
@@ -47,7 +59,7 @@ export function TonstudioPage() {
   /** Projekt, zu dem die Listen gehören */
   const [loadedFor, setLoadedFor] = useState("")
   const [error, setError] = useState("")
-  const [view, setView] = useState<View>("start")
+  const [view, setView] = useState<View>(() => recallOpen() ?? "start")
   const [goal, setGoal] = useState<EasyGoal>({ to: "build" })
   const waiting = useStudio((s) => s.status !== "saved")
   const importing = useImport((s) => s.step !== null)
@@ -62,6 +74,9 @@ export function TonstudioPage() {
       setProjectId((cur) => cur || wanted || ps[0]?.id || "")
     }).catch((e) => setError(errText(e)))
   }, [])
+
+  // Beim Neuladen läuft das Aufräumen nicht, beim Wechsel auf eine andere Seite schon.
+  useEffect(() => { rememberOpen(view); return () => rememberOpen(null) }, [view])
 
   const reload = useCallback(async (pid: string) => {
     if (!pid) return
