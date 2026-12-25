@@ -36,6 +36,8 @@ export interface TemplateSection {
 export interface Template {
   bpm: number
   key: string
+  /** Wie `Pattern.grid.swing`, für Bass, Akkorde und Melodie. Die Beats bringen ihren eigenen mit, beide sollten gleich sein. */
+  swing?: number
   tracks: readonly TemplateTrack[]
   sections: readonly TemplateSection[]
   /** So viele Takte lang wird der Song am Ende leiser */
@@ -63,7 +65,7 @@ function notes(track: TemplateTrack, what: string | Beat, chords: string): Patte
 
 /** Der Titel kommt vom Aufrufer, er hängt an der Sprache. Eine Vorlage enthält als Text nur die Namen ihrer Spuren. */
 export function buildSong(template: Template, title: string): SongDraft {
-  const { bpm, key, fadeBars = 0 } = template
+  const { bpm, key, swing = 0, fadeBars = 0 } = template
   const patterns: Record<string, Pattern> = {}
   const known = new Map<string, string>()
   /** Gleicher Inhalt auf derselben Spur teilt sich ein Pattern: Eine Änderung wirkt dann überall. */
@@ -92,7 +94,8 @@ export function buildSong(template: Template, title: string): SongDraft {
     for (const { section, start, length } of placed) {
       const what = section.play[track.id]
       if (what === undefined) continue
-      const pattern = notes(track, what, section.chords)
+      const plainNotes = notes(track, what, section.chords)
+      const pattern = track.part === "drums" ? plainNotes : { ...plainNotes, grid: { ...plainNotes.grid, swing } }
       if (length % pattern.length !== 0) throw new Error(`${track.id}: Das Pattern geht im Abschnitt ${section.kind} nicht auf`)
       const seed = typeof what === "string" ? undefined : what.fill
       const plain = seed === undefined ? length : length - pattern.length
