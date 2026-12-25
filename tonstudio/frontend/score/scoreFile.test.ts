@@ -39,6 +39,7 @@ describe("MusicXML-Datei", () => {
   })
   it("Töne unter der tiefsten Oktave des Formats stehen in der Datei eine höher, auf dem Blatt nicht", () => {
     const song = songOf([track("a")], { a: [[0, 480, 5, 90]] }); expect(all(readXml(file(song).replace(/<!DOCTYPE[^>]*>\n/, "")), "octave").map((o) => o.text)).toEqual(["0"]); expect(songToScore(song, { trackId: null, grid: null })!.xml).toContain("<octave>-1</octave>")
+    for (const key of ["C# major", "A# minor", "Cb major", "C major"]) for (let pitch = 0; pitch < 24; pitch++) expect(file(songOf([track("a")], { a: [[0, 480, pitch, 90]] }, { key })), `${key} ${pitch}`).not.toContain("<octave>-")
   })
   it("Noten und Takte sind dieselben wie auf dem Blatt, das Blatt bleibt ohne die Zusätze", () => {
     const score = songToScore(songOf([track("a"), track("d", {}, true)], { a: [[0, 480, 60, 90], [700, 100, 64, 90]], d: KIT }), { trackId: null, grid: "1/8" })!

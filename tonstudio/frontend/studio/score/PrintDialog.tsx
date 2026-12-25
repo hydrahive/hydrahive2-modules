@@ -19,12 +19,15 @@ export function PrintDialog({ score, name, onClose }: { score: SongScore; name: 
   const [share, setShare] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
   const job = useRef<PrintJob | null>(null)
+  /** Hört auf das Ende des Druckens, nur solange dieser Dialog offen ist */
+  const printed = useRef<AbortController | null>(null)
   const title = score.song.title || t("score_untitled")
 
   // Schließen und Abbrechen räumen die Druckansicht weg, auch mitten im Zeichnen.
   useEffect(() => () => {
     job.current?.stop()
     job.current = null
+    printed.current?.abort()
   }, [])
 
   async function print() {
@@ -37,7 +40,8 @@ export function PrintDialog({ score, name, onClose }: { score: SongScore; name: 
       const ready = await mine.prepare(setShare)
       if (!ready || job.current !== mine) return
       // Safari druckt im Hintergrund weiter: Weg darf die Ansicht erst, wenn der Browser fertig ist.
-      window.addEventListener("afterprint", onClose, { once: true })
+      printed.current = new AbortController()
+      window.addEventListener("afterprint", onClose, { once: true, signal: printed.current.signal })
       window.print()
     } catch {
       mine?.stop()

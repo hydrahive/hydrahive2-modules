@@ -425,8 +425,8 @@ das Blatt sagt dir, wie viele es sind.
 **Sichern und drucken:** Der Knopf **Sichern oder drucken** ganz rechts öffnet ein Menü. Beides nimmt genau das, was das Blatt zeigt: die Spur oder die
 ganze Partitur, mit **Glätten** und **Tonart** von oben. Der Song ändert sich dabei nicht.
 
-- **MusicXML sichern:** eine Datei für andere Notenprogramme, sie heißt wie der Song. Die Töne stehen so da, wie sie klingen. Die elf tiefsten
-  MIDI-Töne kennt das Format nicht, sie stehen in der Datei eine Oktave höher.
+- **MusicXML sichern:** eine Datei für andere Notenprogramme, sie heißt wie der Song. Die Töne stehen so da, wie sie klingen. Die zwölf tiefsten
+  MIDI-Töne kennt das Format nicht, sie stehen in der Datei höher.
 - **Drucken oder PDF:** Wähl das **Papier** (A4 hoch, A4 quer oder Letter) und drück **Drucken**. Das Studio bereitet die Seiten vor, dann öffnet sich
   der Druckdialog deines Browsers. Für ein PDF wählst du dort „Als PDF speichern“. Die **Größe** oben gilt nur für das Fenster, nicht fürs Papier.
   Bei großen Partituren siehst du, wie weit es ist, und kannst abbrechen.
@@ -725,4 +725,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.30.0, 25.12.2026*
+*Stand: Tonstudio 0.31.0, 25.12.2026*

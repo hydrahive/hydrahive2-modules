@@ -24,8 +24,8 @@ export interface FileInfo {
   drumName: (pitch: number) => string
 }
 
-/** Das Format kennt keine Oktave unter 0. Die elf tiefsten Töne, die kaum ein Instrument hat, stehen in der Datei eine Oktave höher. */
-const TOO_LOW = leaf("octave", -1), LOWEST = leaf("octave", 0)
+/** Das Format kennt keine Oktave unter 0. Die zwölf tiefsten Töne, die kaum ein Instrument hat, stehen in der Datei höher. Das His in Cis-Dur zählt sogar zur Oktave −2. */
+const TOO_LOW = /<octave>-\d+<\/octave>/g, LOWEST = leaf("octave", 0)
 const HEAD = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 `
