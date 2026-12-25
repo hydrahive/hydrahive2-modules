@@ -11,7 +11,6 @@ function missing(name: string, what: string): new (...args: unknown[]) => never 
 }
 
 export const MISSING = {
-  DynamicsCompressorNode: missing("DynamicsCompressorNode", "Den Kompressor"),
   WaveShaperNode: missing("WaveShaperNode", "Den Verzerrer"),
   ConvolverNode: missing("ConvolverNode", "Den Hall"),
   OscillatorNode: missing("OscillatorNode", "Den Oszillator"),

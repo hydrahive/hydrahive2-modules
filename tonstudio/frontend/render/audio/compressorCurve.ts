@@ -83,3 +83,23 @@ export class Curve {
     return k
   }
 }
+
+/** Loslassen: Kurve vierten Grades durch vier Stufen. Je mehr abgesenkt ist, desto schneller. */
+const ZONES = [0.09, 0.16, 0.42, 0.98].map(f)
+const RELEASE = [
+  [0.9999999999999998, 1.8432219684323923e-16, -1.9373394351676423e-16, 8.824516011816245e-18],
+  [-1.5788320352845888, 2.3305837032074286, -0.9141194204840429, 0.1623677525612032],
+  [0.5334142869106424, -1.272736789213631, 0.9258856042207512, -0.18656310191776226],
+  [0.08783463138207234, -0.1694162967925622, 0.08588057951595272, -0.00429891410546283],
+  [-0.042416883008123074, 0.1115693827987602, -0.09764676325265872, 0.028494263462021576],
+].map((row) => row.reduce((sum, v, i) => f(sum + f(f(v) * ZONES[i])), 0))
+
+/** Faktor je Wert beim Loslassen. `apart`: Abstand zum Ziel in dB, negativ; `frames`: eingestellte Zeit in Werten */
+export function releaseRate(apart: number, frames: number): number {
+  const x = f(0.25 * f(Math.min(0, Math.max(-12, apart)) + 12)), x2 = f(x * x)
+  const [c0, c1, c2, c3, c4] = RELEASE.map((v) => f(frames * v))
+  return toLinear(f(5 / f(f(f(f(c0 + f(c1 * x)) + f(c2 * x2)) + f(c3 * f(x2 * x))) + f(c4 * f(x2 * x2)))))
+}
+
+/** Anteil, um den er sich je Wert dem Ziel nähert. `apart`: größter Abstand in dB */
+export const attackRate = (apart: number, frames: number): number => f(1 - f(f(0.25 / Math.max(0.5, apart)) ** f(1 / frames)))
