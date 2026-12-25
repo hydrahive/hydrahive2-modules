@@ -52,6 +52,20 @@ class Bars:
         tick = start + (max(1, bar) - first) * length
         return min(tick, self._starts[i + 1]) if i + 1 < len(self._rows) else tick
 
+    def _size(self, bar: int) -> int:
+        """Länge eines Schlags in diesem Takt"""
+        return self._rows[max(0, bisect_right(self._bars, bar) - 1)][3]
+
+    def meter(self, bar: int) -> tuple[int, int]:
+        """Schläge dieses Takts und ihre Länge in Ticks. Vor einem Taktwechsel kann der letzte Schlag kürzer sein."""
+        return math.ceil((self.start(bar + 1) - self.start(bar)) / self._size(bar)), self._size(bar)
+
+    def tick(self, bar: int, beat: int, inside: int) -> int | None:
+        """Gegenstück zu ``at``. ``None``: Diese Stelle gibt es in dem Takt nicht."""
+        size = self._size(bar)
+        at = self.start(bar) + (beat - 1) * size + inside
+        return at if bar >= 1 and beat >= 1 and 0 <= inside < size and at < self.start(bar + 1) else None
+
     def count(self, end: int) -> int:
         """Takte bis zum Songende, 0 beim leeren Song"""
         return self.at(end - 1)[0] if end > 0 else 0

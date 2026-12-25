@@ -18,10 +18,9 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from . import storage
+from . import song_folder
 from .export_orders import MAX_LYRICS
 from .nofollow import Folder, Untrusted
-from .songs import LOCK
 
 NAME = "lyrics.md"
 FOLDER = "lyrics"
@@ -58,24 +57,11 @@ class LyricsIn(BaseModel):
 
 @contextmanager
 def _song(project_id: str, song_id: str) -> Iterator[Folder | None]:
-    """Ordner des Songs, ``None`` wenn es ihn nicht gibt oder er im Papierkorb liegt. Die Sperre teilt er sich mit
-    dem Papierkorb, sonst landete ein Text in einem Ordner, der gerade verschoben wird."""
-    with LOCK:
-        folder = None
-        if storage.is_valid_id(song_id):
-            try:
-                with Folder.at(storage.workspace_root(project_id).resolve()) as root:
-                    folder = root.sub("tonstudio", "songs", song_id)
-            except FileNotFoundError:          # auch ``Untrusted``: So hält es das Lesen eines Songs ebenfalls.
-                pass
-        if folder is None:
-            yield None
-            return
-        with folder:
-            try:
-                yield folder if folder.size("song.json") is not None else None
-            except Untrusted as e:
-                raise LyricsUnreadable from e
+    try:
+        with song_folder.opened(project_id, song_id) as song:
+            yield song
+    except Untrusted as e:
+        raise LyricsUnreadable from e
 
 
 def _read(folder: Folder, name: str) -> str | None:

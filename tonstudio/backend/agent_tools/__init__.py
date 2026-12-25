@@ -1,6 +1,10 @@
-"""Werkzeuge für Agenten im Chat eines Projekts (Paket R). R1: nur lesen, nur das Projekt des Laufs, Fremdtext gekennzeichnet."""
+"""Werkzeuge für Agenten im Chat eines Projekts (Paket R): nur das Projekt des Laufs, Fremdtext gekennzeichnet. Lesen (R1) und
+Vorschläge ablegen (R2). Übernehmen, verwerfen oder löschen kann nur der Mensch."""
 from __future__ import annotations
 
-from .read import TOOLS
+from .propose import PROPOSE_NOTES
+from .read import TOOLS as READ_TOOLS
+
+TOOLS = [*READ_TOOLS, PROPOSE_NOTES]
 
 __all__ = ["TOOLS"]

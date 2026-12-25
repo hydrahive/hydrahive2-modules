@@ -217,5 +217,5 @@ def test_tools_are_registered_and_take_no_project():
         def register_router(self, router): pass
         def register_tool(self, tool): self.tools.append(tool)
     backend.register(Ctx())
-    assert [t.name for t in Ctx.tools] == ["tonstudio_songs", "tonstudio_song", "tonstudio_notes"]
+    assert [t.name for t in Ctx.tools] == ["tonstudio_songs", "tonstudio_song", "tonstudio_notes", "tonstudio_propose_notes"]
     assert all("project" not in json.dumps(t.schema) for t in Ctx.tools)
