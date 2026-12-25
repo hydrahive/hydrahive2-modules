@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { span, tickOf } from "../../edit/noteEdits"
 import type { SongScore } from "../../score/songScore"
@@ -7,7 +7,7 @@ import { deleteNotes } from "../piano/noteActions"
 import { clearNotes, useNoteSelection } from "../piano/noteSelection"
 import { useStudio } from "../store"
 import { useScoreLook } from "./scoreLook"
-import { barOf, chosenOn, pickHead, push, type Push } from "./sheetEdits"
+import { barOf, chosenOn, pickHead, push, roundOf, type Push } from "./sheetEdits"
 import type { SheetCursor } from "./sheetCursor"
 import type { SheetView } from "./sheetView"
 
@@ -29,6 +29,8 @@ function pushOf(code: string, shift: boolean, alt: boolean): Push | null {
 export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null, score: SongScore): { edit: SheetEdit; said: string; say: (text: string) => void } {
   const { t, i18n } = useTranslation("tonstudio")
   const [said, setSaid] = useState("")
+  /** Der angeklickte Durchlauf eines Blocks. Die Note selbst gibt es nur einmal, angesagt wird der Takt, in dem geklickt wurde. */
+  const clicked = useRef({ partId: "", round: 0 })
 
   // Auch was in der Pianorolle gewählt wird oder nach Rückgängig wieder gilt, ist auf dem Blatt farbig.
   useEffect(() => {
@@ -46,7 +48,7 @@ export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null,
       if (!now) return t("score_none_chosen")
       const { notes, track } = now, count = notes.size, [first] = notes
       const name = rowName(Math.min(127, Math.max(0, first[2] + track.transpose)), track.instrument.drums, i18n.language)
-      return count > 1 ? t("notes_selected", { count }) : t("score_chosen", { name, bar: barOf(now) })
+      return count > 1 ? t("notes_selected", { count }) : t("score_chosen", { name, bar: barOf(now, clicked.current.partId === now.part.id ? clicked.current.round : 0) })
     }
     return {
       pick: (x, y, more) => {
@@ -59,6 +61,8 @@ export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null,
           return undefined
         }
         pickHead(hit.head, more)
+        const [source] = hit.head.sources, { song } = useStudio.getState()
+        if (source && song) clicked.current = { partId: source.part.id, round: roundOf(hit.head, song.patterns, hit.tick) }
         setSaid(describe())
         return more ? null : hit.tick
       },

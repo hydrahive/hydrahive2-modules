@@ -70,9 +70,15 @@ export function push({ pattern, track, part, notes }: Chosen, { time = 0, steps 
   return pushNotes(part.pattern_id, (p) => (scale ? moveInScale(p, notes, scale, steps) : moveNotes(p, notes, by)), (pitch, velocity) => { if (loud) void audition(track.id, pitch, velocity) })
 }
 
-/** Takt der ersten ausgewählten Note, in dem Block, um den es geht */
-export function barOf({ song, part, notes }: Chosen): number {
-  return barAt(song.signature_map, Math.max(0, part.tick_start - part.offset + span([...notes], tickOf)[0])).bar
+/** Takt der ersten ausgewählten Note, in dem Block und dem Durchlauf (ab 0), um den es geht */
+export function barOf({ song, part, pattern, notes }: Chosen, round = 0): number {
+  return barAt(song.signature_map, Math.max(0, part.tick_start - part.offset + round * pattern.length + span([...notes], tickOf)[0])).bar
+}
+
+/** Durchlauf eines Blocks, in dem ein Kopf steht. `tick`: seine Songstelle, durch das Glätten bis zu einem halben Viertel zu früh */
+export function roundOf({ sources: [source] }: ScoreHead, patterns: Song["patterns"], tick: number): number {
+  const length = source && patterns[source.part.pattern_id]?.length
+  return length ? Math.max(0, Math.floor((tick + PPQ / 2 - (source.part.tick_start - source.part.offset) - source.note[0]) / length)) : 0
 }
 
 /** So oft steht ein Pattern im Song: jeder Block, jede Wiederholung darin */

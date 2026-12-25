@@ -16,7 +16,7 @@ import { selected } from "../selection"
 import { useStudio } from "../store"
 import { useTrackChoice } from "../trackChoice"
 import { PageHeads } from "./pageHeads"
-import { barOf, chosenOn, patternScale, pickHead, push, timesUsed, type Push } from "./sheetEdits"
+import { barOf, chosenOn, patternScale, pickHead, push, roundOf, timesUsed, type Push } from "./sheetEdits"
 
 const A: Note = [7, 460, 60, 90], B: Note = [960, 480, 64, 90, { p: 1 }], KICK: Note = [0, 100, 36, 90]
 const track = (id: string, pattern_id: string, more: object, drums = false) => ({
@@ -46,6 +46,11 @@ describe("Auswahl auf dem Blatt", () => {
     pickHead(kick, true); expect([chosen(), [...selected()], s().past.length]).toEqual([[notes("d")[0]], ["d1"], 0])
   })
   it("was auf dem Blatt nicht vorkommt, ist von hier aus nicht zu ändern", () => { chooseNotes("p", notes()); expect(chosenOn(["d"])).toBeNull(); expect(barOf(chosenOn(["a"])!)).toBe(1) })
+  it("nennt den Takt des angeklickten Durchlaufs", () => {
+    const { bars } = score(), again = heads().filter((h) => h.trackId === "a" && !h.tieIn)
+    expect(again.map((h) => { pickHead(h, false); return barOf(chosenOn(["a"])!, roundOf(h, s().song!.patterns, bars[h.bar].start + h.at)) })).toEqual(again.map((h) => h.bar + 1))
+    expect(new Set(again.map((h) => h.bar))).toEqual(new Set([0, 1]))
+  })
   it("zählt Blöcke und Wiederholungen", () => { expect([timesUsed(s().song!, "p"), timesUsed(s().song!, "weg")]).toEqual([2, 0]) })
 })
 
