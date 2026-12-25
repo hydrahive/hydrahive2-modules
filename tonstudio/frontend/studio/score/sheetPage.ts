@@ -3,6 +3,7 @@ import type { ScoreBar } from "../../score/bars"
 import type { PageLayout } from "../../score/layout"
 import type { PageRange } from "../../score/pages"
 import type { PageHeads, PlacedHead } from "./pageHeads"
+import type { Written } from "./sheetWrite"
 
 export interface Drawn {
   /** Alles, wovon das Bild abhängt */
@@ -51,4 +52,12 @@ export interface PaperSpot {
 export interface HeadHit {
   head: PlacedHead
   tick: number
+}
+/** Texte aus der Oberfläche */
+export interface HandTexts {
+  name(pitch: number, drums: boolean): string
+  /** Nach einer Änderung: was jetzt ausgewählt ist, `tick`: wo im Song */
+  changed(tick: number): void
+  refused(why: Written): void
+  cancelled(): void
 }

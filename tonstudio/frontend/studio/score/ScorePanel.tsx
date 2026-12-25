@@ -11,6 +11,7 @@ import { useStudio } from "../store"
 import { chosenTrack, useTrackChoice } from "../trackChoice"
 import { parseTonality, setLook, useScoreLook } from "./scoreLook"
 import { ScoreTools } from "./ScoreTools"
+import { setPen, useSheetTool } from "./sheetTool"
 import { Sheet } from "./Sheet"
 
 /** Beim Bearbeiten wartet das Blatt, bis die Hand ruht (ms). Eine andere Auswahl zeigt es sofort. */
@@ -27,12 +28,13 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   const { whole, grid, zoom } = useScoreLook()
   /** Im normal hohen Feld gehört der Platz den Noten. */
   const title = useLower((s) => s.big)
+  const pen = useSheetTool((s) => s.pen)
   const chosenId = useTrackChoice((s) => s.id)
   const track = chosenTrack(song, chosenId)
   const [keyText, setKeyText] = useState(() => recall(`score-key-${song.id}`))
   const [made, setMade] = useState<{ scope: string; score: SongScore | null; tooMany?: boolean } | null>(null)
   const scope = whole ? "all" : `track ${track?.id ?? ""}`
-  const asked = `${scope} ${grid} ${keyText}`
+  const asked = `${scope} ${grid} ${keyText} ${pen}`
   const last = useRef(""), root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -41,7 +43,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
       last.current = asked
       try {
         const score = songToScore(song, {
-          trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText),
+          trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText), spare: pen,
           trackName: (x) => x.name || t("track_unnamed"), sectionName: (s) => s.name || t(`kind_${s.kind}`),
         })
         setMade({ scope, score })
@@ -51,7 +53,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
       }
     }, last.current === asked ? CALM : 0)
     return () => window.clearTimeout(timer)
-  }, [song, asked, scope, whole, track?.id, grid, keyText, t])
+  }, [song, asked, scope, whole, track?.id, grid, keyText, pen, t])
 
   function pickTonality(text: string) {
     remember(`score-key-${song.id}`, text)
@@ -59,7 +61,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   }
 
   const hasMidi = song.tracks.some((x) => x.kind === "midi"), score = made?.score ?? null
-  const empty = !hasMidi ? "none" : !whole && track?.kind !== "midi" ? "audio" : made?.tooMany ? "many" : score?.notes === 0 ? "silent" : null
+  const empty = !hasMidi ? "none" : !whole && track?.kind !== "midi" ? "audio" : made?.tooMany ? "many" : score?.notes === 0 && !pen ? "silent" : null
   const count = (n: number) => n.toLocaleString(i18n.language)
   const name = whole ? t("score_whole") : track?.name || t("track_unnamed")
   return (
@@ -70,6 +72,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
           <div>
             <p className="text-sm font-black text-[#e8eef8]">{t(`score_empty_${empty}`)}</p>
             <p className="mt-1 text-sm text-[#9aa7bc]">{t(`score_empty_${empty}_text`)}</p>
+            {empty === "silent" && <CockpitButton className="mt-3 mr-2" tone="primary" onClick={() => { root.current?.focus(); setPen(true) }}>{t("score_write")}</CockpitButton>}
             {hasMidi && !whole && empty !== "many" && <CockpitButton className="mt-3" onClick={() => { root.current?.focus(); setLook({ whole: true }) }}>{t("score_show_whole")}</CockpitButton>}
           </div>
         </div>

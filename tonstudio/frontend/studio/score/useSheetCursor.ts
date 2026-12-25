@@ -5,6 +5,7 @@ import { playEnd } from "../facts"
 import { position, seek, usePlayer } from "../player"
 import { useStudio } from "../store"
 import type { SheetCursor } from "./sheetCursor"
+import type { SheetHand } from "./sheetHand"
 import type { SheetView } from "./sheetView"
 import type { SheetEdit } from "./useSheetEdit"
 
@@ -24,7 +25,7 @@ function keyTarget(code: string): number | null {
 }
 
 /** Verbindet Strich und Papier mit der Wiedergabe. Die Griffe gehören an den Rollbereich, `click` an das Papier. `edit` kommt zuerst dran: Ausgewählte Noten haben eigene Tasten. `onJump` bekommt den neuen Takt und muss gleich bleiben. */
-export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | null, edit: SheetEdit, onJump: (bar: number) => void) {
+export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | null, hand: SheetHand | null, edit: SheetEdit, onJump: (bar: number) => void) {
   const now = useRef(cursor)
   useEffect(() => {
     now.current = cursor
@@ -50,6 +51,7 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
     }
     return {
       click: (e: MouseEvent<HTMLElement>) => {
+        if (hand?.click(e)) return
         const { left, top } = e.currentTarget.getBoundingClientRect(), x = e.clientX - left, y = e.clientY - top
         const picked = edit.pick(x, y, e.shiftKey || e.ctrlKey || e.metaKey), tick = picked === undefined ? view?.songTick(x, y) ?? null : picked
         // Ein getroffener Kopf ist schon mit seinem Takt angesagt.
@@ -72,5 +74,5 @@ export function useSheetCursor(cursor: SheetCursor | null, view: SheetView | nul
         },
       },
     }
-  }, [view, edit, onJump])
+  }, [view, hand, edit, onJump])
 }

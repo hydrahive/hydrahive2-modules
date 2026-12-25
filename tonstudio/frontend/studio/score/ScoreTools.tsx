@@ -5,6 +5,7 @@ import type { Tonality } from "../../score/spelling"
 import type { Song, Track } from "../../types"
 import { PICK } from "../piano/ToolWindow"
 import { chooseTrack } from "../trackChoice"
+import { NoteTools } from "./NoteTools"
 import { GRIDS, setLook, tonalityText, useScoreLook, ZOOMS } from "./scoreLook"
 
 /** Mehr als sieben Vorzeichen gibt es nicht. */
@@ -33,6 +34,7 @@ export function ScoreTools({ song, track, score, tonality, onTonality }: Props) 
   })
   return (
     <div data-score-tools className="flex w-full min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-[#9aa7bc]">
+      <NoteTools score={score} />
       <label className="flex min-w-0 items-center gap-1.5">{t("score_show")}
         <select
           aria-label={t("score_show")} value={whole ? WHOLE : track?.id ?? ""} className={`${PICK} max-w-52`}
