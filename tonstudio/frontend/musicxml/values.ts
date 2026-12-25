@@ -62,9 +62,6 @@ export function metronomeBpm(node: XmlNode): number | null {
   return units.length !== 1 || unit === undefined || perMinute === null || dots > 3 ? null : perMinute * unit * (2 - 0.5 ** dots)
 }
 
-/** Anschlag zu Lautstärke-Zeichen, wie Notenprogramme sie spielen */
-export const DYNAMICS: Record<string, number> = { pppp: 10, ppp: 20, pp: 33, p: 49, mp: 64, mf: 80, f: 96, ff: 112, fff: 122, ffff: 127, fp: 96, sf: 112, sfz: 112, fz: 112, rf: 104, rfz: 104, sfp: 112, sffz: 120 }
-export const DEFAULT_VELOCITY = 90
 /** `dynamics="…"` zählt in Prozent von 90. */
 export const percentVelocity = (text: string): number | null => {
   const percent = numberOf(text, 0, 1000)

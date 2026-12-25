@@ -1,10 +1,11 @@
 // Eine Stimme aus MusicXML, Takt für Takt, noch so, wie sie geschrieben steht. Reine Funktionen bis auf den Bericht.
 import { MusicXmlError } from "./errors"
-import { countExtras, readNote, type ReadNote } from "./noteRead"
+import { applyLoudness, loudMarks, type LoudMark } from "./loudness"
+import { countExtras, readNote, staffOf, type ReadNote } from "./noteRead"
 import type { RepeatMarks } from "./repeats"
 import { change, omit, type MusicXmlReport } from "./report"
 import type { PartInfo } from "./sounds"
-import { chordName, DEFAULT_VELOCITY, DYNAMICS, metronomeBpm, numberOf, percentVelocity, tonalityName, wholeOf } from "./values"
+import { chordName, metronomeBpm, numberOf, percentVelocity, tonalityName, wholeOf } from "./values"
 import { child, childrenOf, textIn, type XmlNode } from "./xmlRead"
 
 const PPQ = 480
@@ -38,11 +39,15 @@ function timeOf(node: XmlNode): ReadBar["time"] {
   return num >= 1 && num <= 99 ? { num, den } : null
 }
 
+/** Zeichen, die schon in Tonhöhe, Tempo oder Lautstärke stecken. Bei `octave-shift` steht die Note so da, wie sie klingt. */
+const COVERED = new Set(["metronome", "octave-shift"])
 const JUMPS = ["dacapo", "dalsegno", "tocoda", "fine", "segno", "coda"]
 
 /** Liest alle Takte einer Stimme. Notenwerte, Transponieren und Lautstärke gelten über Taktstriche hinweg, bis etwas anderes dasteht. */
 export function readPart(part: XmlNode, info: PartInfo, report: MusicXmlReport): ReadBar[] {
-  let divisions = 0, shift = 0, velocity = DEFAULT_VELOCITY, nominal = 4 * PPQ
+  let divisions = 0, nominal = 4 * PPQ, held: LoudMark[] = []
+  /** Halbtöne vom Geschriebenen zum Klang, je System. Unter `""` steht, was für alle gilt. */
+  const shifts = new Map<string, number>(), shiftOf = (staff: string) => shifts.get(staff) ?? shifts.get("") ?? 0
   const ticks = (text: string): number => {
     const value = numberOf(text, 0, 1e9)
     if (value === null) throw new MusicXmlError("damaged")
@@ -62,6 +67,7 @@ export function readPart(part: XmlNode, info: PartInfo, report: MusicXmlReport):
       notes: [], tempos: [], chords: [], sections: [], time: null, tonality: null, repeat: { forward: false, times: 0, ending: null, endingStop: false }, length: 0, implicit: measure.attributes.get("implicit") === "yes",
     }
     let pos = 0, last = 0
+    const loud: LoudMark[] = []
     const reach = (to: number) => {
       if (to > LAST_TICK) throw new MusicXmlError("too_long")
       bar.length = Math.max(bar.length, to)
@@ -73,24 +79,24 @@ export function readPart(part: XmlNode, info: PartInfo, report: MusicXmlReport):
     /** `true`: Hier stand ein Tempo. */
     const readSound = (node: XmlNode, at: number): boolean => {
       if (JUMPS.some((j) => node.attributes.has(j))) omit(report, "jumps")
-      const loud = node.attributes.get("dynamics"), bpm = numberOf(node.attributes.get("tempo") ?? "", 1, 100_000)
-      if (loud !== undefined) velocity = percentVelocity(loud) ?? velocity
+      const bpm = numberOf(node.attributes.get("tempo") ?? "", 1, 100_000)
       if (bpm !== null) tempo(at + offsetOf(node), bpm)
       else if (node.attributes.has("tempo")) omit(report, "metronome")
       return node.attributes.has("tempo")
     }
     const readDirection = (node: XmlNode) => {
-      const at = Math.max(0, pos + offsetOf(node)), sound = child(node, "sound")
-      for (const { name, text, children } of childrenOf(node, "direction-type").flatMap((d) => d.children)) {
+      const at = Math.max(0, pos + offsetOf(node)), sound = child(node, "sound"), staff = staffOf(node), exact = percentVelocity(sound?.attributes.get("dynamics") ?? ""), before = loud.length
+      for (const { name, text, children, attributes } of childrenOf(node, "direction-type").flatMap((d) => d.children)) {
         if (name === "rehearsal") bar.sections.push({ at, value: text })
         else if (name === "dynamics") {
-          const known = children.find((c) => Object.hasOwn(DYNAMICS, c.name))
-          if (known) velocity = DYNAMICS[known.name]
+          const marks = children.map((c) => loudMarks(c.name, at, staff, exact)).find((m) => m !== null)
+          if (marks) loud.push(...marks)
           else omit(report, "marks")
         } else if (name === "segno" || name === "coda") {
           if (!sound || !JUMPS.some((j) => sound.attributes.has(j))) omit(report, "jumps")
-        } else if (name !== "metronome") omit(report, "marks")
+        } else if (!COVERED.has(name) && attributes.get("type") !== "stop") omit(report, "marks")
       }
+      if (exact !== null && loud.length === before) loud.push({ at, staff, value: exact, accent: false })
       if (sound && readSound(sound, at)) return
       for (const mark of childrenOf(node, "direction-type").flatMap((d) => childrenOf(d, "metronome"))) {
         const bpm = metronomeBpm(mark)
@@ -99,15 +105,19 @@ export function readPart(part: XmlNode, info: PartInfo, report: MusicXmlReport):
       }
     }
     const readAttributes = (node: XmlNode) => {
-      const own = numberOf(textIn(node, "divisions"), 0.001, 1e6), move = child(node, "transpose"), time = child(node, "time"), signs = child(node, "key")
+      const own = numberOf(textIn(node, "divisions"), 0.001, 1e6), time = child(node, "time"), signs = child(node, "key")
       if (own !== null) divisions = own
-      if (move) shift = Math.round(numberOf(textIn(move, "chromatic"), -48, 48) ?? 0) + 12 * (wholeOf(textIn(move, "octave-change"), -5, 5) ?? 0)
+      for (const move of childrenOf(node, "transpose")) {
+        const staff = move.attributes.get("number") ?? ""
+        if (staff === "") shifts.clear()
+        shifts.set(staff, Math.round(numberOf(textIn(move, "chromatic"), -48, 48) ?? 0) + 12 * (wholeOf(textIn(move, "octave-change"), -5, 5) ?? 0))
+      }
       if (time) {
         bar.time = timeOf(time)
         if (bar.time) nominal = (bar.time.num * PPQ * 4) / bar.time.den
         else change(report, "times")
       }
-      if (signs && !info.drums) bar.tonality = tonalityName(signs, shift)
+      if (signs && !info.drums) bar.tonality = tonalityName(signs, shiftOf(signs.attributes.get("number") ?? "1"))
     }
     const readBarline = (node: XmlNode) => {
       const repeat = child(node, "repeat")?.attributes, ending = child(node, "ending")?.attributes
@@ -136,7 +146,7 @@ export function readPart(part: XmlNode, info: PartInfo, report: MusicXmlReport):
         countExtras(node, report)
         if (child(node, "cue")) omit(report, "cue")
         else {
-          const note = readNote(node, at, length, info, shift, velocity, report)
+          const note = readNote(node, at, length, info, shiftOf(staffOf(node)), report)
           if (note) bar.notes.push(note)
         }
       } else if (node.name === "backup") pos = Math.max(0, pos - ticks(textIn(node, "duration")))
@@ -145,14 +155,19 @@ export function readPart(part: XmlNode, info: PartInfo, report: MusicXmlReport):
         reach(pos)
       } else if (node.name === "attributes") readAttributes(node)
       else if (node.name === "direction") readDirection(node)
-      else if (node.name === "sound") readSound(node, pos)
+      else if (node.name === "sound") {
+        const exact = percentVelocity(node.attributes.get("dynamics") ?? "")
+        if (exact !== null) loud.push({ at: pos, staff: "1", value: exact, accent: false })
+        readSound(node, pos)
+      }
       else if (node.name === "barline") readBarline(node)
       else if (node.name === "harmony") {
-        const name = chordName(node, shift)
+        const name = chordName(node, shiftOf(staffOf(node)))
         if (name === null) omit(report, "chord_names")
         else bar.chords.push({ at: Math.max(0, pos + offsetOf(node)), value: name })
       } else if (node.name === "figured-bass") omit(report, "marks")
     }
+    held = applyLoudness(bar.notes, loud, held)
     return bar
   })
 }

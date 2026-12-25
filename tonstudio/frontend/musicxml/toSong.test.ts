@@ -37,6 +37,22 @@ describe("Noten", () => {
   })
 })
 
+describe("Lautstärke", () => {
+  const zeichen = (name: string, more = "", vor = "") => `<direction>${vor}<direction-type><dynamics><${name}/></dynamics></direction-type>${more}</direction>`, laut = (...m: string[]) => notesOf(...m).map(([at, , pitch, v]) => [at / 480, pitch, v])
+  const links = "<staff>2</staff>", zurueck = "<backup><duration>16</duration></backup>"
+  it("folgt der Zeit, nicht der Reihenfolge in der Datei, auch über den Taktstrich", () => {
+    expect(laut(zeichen("p") + note("C", 5, 8) + zeichen("f") + note("D", 5, 8) + zurueck + note("C", 3, 8, links) + note("D", 3, 8, links), note("E", 5, 16) + zurueck + note("E", 3, 16, links)))
+      .toEqual([[0, 48, 49], [0, 72, 49], [2, 50, 96], [2, 74, 96], [4, 52, 96], [4, 76, 96]])
+  })
+  it("jede Hand mit eigenem Zeichen, ein einzelnes gilt für beide", () => {
+    expect(laut(zeichen("f") + zeichen("p", links) + note("C", 5, 16) + zurueck + note("C", 3, 16, links), note("C", 5, 16) + zurueck + note("C", 3, 16, links), zeichen("mf") + note("C", 5, 16) + zurueck + note("C", 3, 16, links)).map((n) => n[2])).toEqual([49, 96, 49, 96, 80, 80])
+  })
+  it("sfz trifft nur seine Note, nach fp geht es leise weiter, die genaue Zahl des Programms geht vor", () => {
+    expect(laut(zeichen("p") + note("C", 4, 4) + zeichen("sfz") + note("D", 4, 4) + note("E", 4, 8), zeichen("ff") + note("F", 4, 4) + zeichen("fp") + note("G", 4, 4) + note("A", 4, 8)).map((n) => n[2])).toEqual([49, 112, 49, 112, 96, 49])
+    expect(laut(zeichen("p", '<sound dynamics="50"/>') + note("C", 4, 8) + '<sound dynamics="100"/>' + note("D", 4, 8)).map((n) => n[2])).toEqual([45, 90])
+  })
+})
+
 describe("Aufbau", () => {
   it("Auftakt: der zweite Takt beginnt nach einem Viertel, dort beginnt die Taktart neu", () => {
     const { song, report } = read(score(part([`<measure number="0" implicit="yes"><attributes><divisions>4</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>${note("G", 4, 4)}</measure>`, note("C", 5, 12), note("D", 5, 12)])))
@@ -47,6 +63,19 @@ describe("Aufbau", () => {
     expect(folge(a, b + BACK, c)).toBe("CDCDE"); expect(folge(a, '<barline><repeat direction="forward"/></barline>' + b, c + BACK, d)).toBe("CDEDEF")
     expect(folge(a, house("1") + b + BACK, house("2") + c + house("2", "stop"), d)).toBe("CDCEF"); expect(folge(a + '<barline><repeat direction="backward" times="3"/></barline>', b)).toBe("CCCD")
     expect(folge(a, house("1,2") + b + BACK, house("3") + c + house("3", "stop"), d)).toBe("CDCDCEF"); expect(folge(a, house("1") + b + house("1", "stop") + BACK, c)).toBe("CDCE")
+  })
+  it("Häuser ohne Ende-Zeichen, auch mit einem weiteren Teil dahinter", () => {
+    const [a, b, c, d, e] = ["C", "D", "E", "F", "G"].map((x) => note(x, 4, 16)), folge = (...m: string[]) => starts(...m).map(([, p]) => "C.D.EF.G"[p - 60]).join("")
+    expect(folge(a, house("1") + b + BACK, house("2") + c, d + BACK, e)).toBe("CDCEFFG"); expect(folge(a, house("1") + b, c + BACK, house("2") + d, e)).toBe("CDECFG")
+  })
+  it("Transponieren je System, 8va-Zeichen stehen nicht als fehlend im Bericht", () => {
+    const { song, report } = read(score(part([`<attributes><divisions>4</divisions><transpose number="2"><chromatic>0</chromatic><octave-change>-1</octave-change></transpose></attributes><direction><direction-type><octave-shift type="down" size="8"/></direction-type></direction>${note("C", 5, 16)}<backup><duration>16</duration></backup>${note("C", 4, 16, "<staff>2</staff>")}`])))
+    expect([song.patterns.p1.notes.map((n) => n[2]), report.omitted]).toEqual([[48, 72], {}])
+  })
+  it("Schlagzeug: ein einziges Instrument ohne Verweis klingt richtig, ohne MIDI-Angaben zeigen es die Noten", () => {
+    const schlag = '<note><unpitched><display-step>C</display-step><display-octave>5</display-octave></unpitched><duration>16</duration></note>', kit = (midi: string) => read(score(part([schlag]), `<score-part id="P1"><part-name>Tamburin</part-name>${midi}</score-part>`)).song
+    expect(kit('<midi-instrument id="X"><midi-unpitched>55</midi-unpitched></midi-instrument>').patterns.p1.notes[0][2]).toBe(54)
+    const ohne = kit(""); expect([ohne.patterns.p1.kind, ohne.patterns.p1.notes[0][2], ohne.tracks[0].kind === "midi" && ohne.tracks[0].instrument.drums]).toEqual(["drums", 38, true])
   })
   it("nach dem Rücksprung gilt wieder das Tempo von dort, nicht das Ritardando am Ende", () => {
     const tempo = (n: number) => `<sound tempo="${n}"/>`, { song } = read(score(part([note("C", 4, 16).replace("<note>", `${tempo(120)}<note>`), note("D", 4, 16), tempo(60) + note("E", 4, 16) + BACK, note("F", 4, 16)])))

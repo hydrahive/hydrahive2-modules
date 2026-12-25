@@ -9,7 +9,10 @@ export interface ReadNote {
   at: number
   length: number
   pitch: number
-  velocity: number
+  /** `null`: Es gilt, was die Lautstärkezeichen sagen (loudness.ts). */
+  velocity: number | null
+  /** System eines Instruments, ab 1 */
+  staff: string
   tieIn: boolean
   tieOut: boolean
 }
@@ -32,11 +35,16 @@ export function countExtras(node: XmlNode, report: MusicXmlReport): void {
 
 function drumPitch(node: XmlNode, unpitched: XmlNode, { pitches }: PartInfo): number | null {
   const id = child(node, "instrument")?.attributes.get("id"), own = id === undefined ? undefined : pitches.get(id)
+  // Bei nur einem Instrument muss die Note es nicht nennen, und die Linie sagt dann nichts über den Klang.
+  if (id === undefined && pitches.size === 1) return [...pitches.values()][0]
   return own ?? drumAt(textIn(unpitched, "display-step"), textIn(unpitched, "display-octave")) ?? (pitches.size === 1 ? [...pitches.values()][0] : null)
 }
 
+/** System, zu dem eine Note oder Angabe gehört */
+export const staffOf = (node: XmlNode): string => textIn(node, "staff") || "1"
+
 /** `null`: Der Ton lässt sich nicht bestimmen, das steht dann im Bericht. `shift`: Halbtöne vom Geschriebenen zum Klang */
-export function readNote(node: XmlNode, at: number, length: number, info: PartInfo, shift: number, velocity: number, report: MusicXmlReport): ReadNote | null {
+export function readNote(node: XmlNode, at: number, length: number, info: PartInfo, shift: number, report: MusicXmlReport): ReadNote | null {
   const unpitched = child(node, "unpitched"), written = child(node, "pitch")
   let pitch: number | null
   if (unpitched) pitch = drumPitch(node, unpitched, info)
@@ -56,5 +64,5 @@ export function readNote(node: XmlNode, at: number, length: number, info: PartIn
   // Fehlt `tie`, zählt der gezeichnete Bogen.
   const own = childrenOf(node, "tie"), ties = own.length > 0 ? own : childrenOf(child(node, "notations"), "tied")
   const has = (type: string) => ties.some((t) => t.attributes.get("type") === type)
-  return { at, length, pitch, velocity: percentVelocity(node.attributes.get("dynamics") ?? "") ?? velocity, tieIn: has("stop"), tieOut: has("start") }
+  return { at, length, pitch, velocity: percentVelocity(node.attributes.get("dynamics") ?? ""), staff: staffOf(node), tieIn: has("stop"), tieOut: has("start") }
 }

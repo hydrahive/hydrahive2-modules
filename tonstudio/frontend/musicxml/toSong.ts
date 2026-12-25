@@ -21,10 +21,19 @@ function clean(text: string, max: number, report: MusicXmlReport): string {
   return chars.slice(0, max).join("").trim()
 }
 
+function onlyUnpitched(part: XmlNode): boolean {
+  const notes = childrenOf(part, "measure").flatMap((m) => childrenOf(m, "note"))
+  return notes.some((n) => child(n, "unpitched")) && !notes.some((n) => child(n, "pitch"))
+}
+
 export function musicXmlToSong(root: XmlNode, fileName: string): { song: SongDraft; report: MusicXmlReport } {
   const report = newReport(), list = readPartList(root), found = childrenOf(root, "part")
   if (found.length > MAX_TRACKS) throw new MusicXmlError("too_many_tracks", { count: found.length, limit: MAX_TRACKS })
-  const infos = found.map((p): PartInfo => list.get(p.attributes.get("id") ?? "") ?? { id: "", name: "", drums: false, program: null, bank: 0, pitches: new Map(), extra: 0 })
+  const infos = found.map((p): PartInfo => {
+    const info = list.get(p.attributes.get("id") ?? "") ?? { id: "", name: "", drums: false, program: null, bank: 0, pitches: new Map(), extra: 0 }
+    // Ohne MIDI-Angaben verraten es die Noten.
+    return info.drums || !onlyUnpitched(p) ? info : { ...info, drums: true, bank: 0, extra: 0 }
+  })
   const parts = found.map((p, i) => readPart(p, infos[i], report)), { played, end, signatures } = layBars(parts, report)
 
   const patterns: Record<string, Pattern> = {}

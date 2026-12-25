@@ -19,7 +19,7 @@ gehört zu einem Projekt.
 
 ## Das Studio
 
-### MIDI öffnen und sichern
+### Dateien öffnen, MIDI sichern
 - **Datei öffnen** liest eine MIDI-Datei mit der Endung .mid, .midi oder .kar. Du kannst sie auch einfach in das Fenster
   ziehen. Daraus entsteht ein neuer Song, die Originaldatei wird im Projekt abgelegt.
 - Danach zeigt ein Bericht, wie viele Spuren und Noten übernommen wurden, was nicht übernommen oder angepasst wurde und
@@ -37,6 +37,8 @@ Derselbe Knopf **Datei öffnen** liest auch Noten aus anderen Notenprogrammen: M
   werden Abschnitte.
 - **Wiederholungen und Häuser** spielt das Studio aus: Aus zweimal vier Takten werden acht.
 - Bei transponierenden Instrumenten wie der Klarinette stehen Noten, Akkorde und Tonart so da, wie sie klingen.
+- **sfz** und ähnliche Akzente treffen nur ihre Note, nach **fp** geht es leise weiter. An- und Abschwellen (Gabeln) spielt das Studio nicht nach.
+- Lautstärke und Panorama je Instrument kommen nicht mit, dafür gibt es das Mischpult.
 - Nicht übernommen werden Liedtext, Vorschlagsnoten, Verzierungen, Bögen und Sprünge wie Da Capo oder Coda. Der Bericht zählt auf, was fehlt.
 - Die Datei wird nur in deinem Browser gelesen und nicht im Projekt abgelegt. Heb sie auf, wenn du sie noch brauchst.
 - Grenzen: 48 MB entpackt, 64 Stimmen, 100.000 Noten. Dateien, die auf fremde Dateien verweisen, öffnet das Studio aus Sicherheitsgründen nicht.

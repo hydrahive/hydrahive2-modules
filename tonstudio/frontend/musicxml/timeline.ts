@@ -1,6 +1,7 @@
 // Legt die geschriebenen Takte aller Stimmen in gespielter Reihenfolge auf die Zeitachse des Songs. Reine Funktionen bis auf den Bericht.
 import type { Note } from "../types"
 import { MusicXmlError } from "./errors"
+import { DEFAULT_VELOCITY } from "./loudness"
 import { LAST_TICK, type At, type ReadBar } from "./partRead"
 import { playOrder, type RepeatMarks } from "./repeats"
 import { change, omit, type MusicXmlReport } from "./report"
@@ -67,7 +68,7 @@ export function layNotes(bars: readonly ReadBar[], played: readonly Played[], ro
       if (note) going.set(here, note)
       else if ((note = (tieIn ? going.get(here) : undefined) ?? struck.get(here))) change(report, "unisons")
       else {
-        note = [from, to - from, pitch, velocity]
+        note = [from, to - from, pitch, velocity ?? DEFAULT_VELOCITY]
         out.push(note)
         struck.set(here, note)
         if (out.length > room) throw new MusicXmlError("too_many_notes", { count: MAX_NOTES - room + out.length, limit: MAX_NOTES })
