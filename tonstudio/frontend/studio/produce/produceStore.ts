@@ -34,6 +34,12 @@ interface ProduceState {
 const EMPTY = { projectId: "", model: null, modelError: null, jobs: [], step: null, share: 0, error: null, placing: null } as const
 export const useProduce = create<ProduceState>()(() => ({ ...EMPTY, jobs: [] }))
 const set = useProduce.setState
+
+/** Kommt eine fertige Fassung von selbst in den Song? In der einfachen Ansicht nicht: Dort klänge der Song sonst plötzlich ganz anders. */
+let placing = true
+export const setPlacing = (on: boolean): void => { placing = on }
+/** Dort bestellte Fassungen kommen auch später nie von selbst hinein, egal welche Ansicht offen ist, wenn sie fertig werden. */
+const aside = new Set<string>()
 const here = (projectId: string) => useProduce.getState().projectId === projectId
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -64,11 +70,12 @@ async function refresh(projectId: string): Promise<void> {
   set({ jobs })
   if (jobs.some((j) => j.state === "running")) timer = setTimeout(() => void refresh(projectId), POLL_MS)
   // Nur was hier gerade fertig wurde, kommt von selbst in den Song. Älteres holt man mit dem Knopf.
-  for (const job of jobs) if (job.state === "done" && before.some((b) => b.job_id === job.job_id && b.state === "running")) await place(job)
+  if (!placing) return
+  for (const job of jobs) if (job.state === "done" && !aside.has(job.job_id) && before.some((b) => b.job_id === job.job_id && b.state === "running")) await place(job)
 }
 
-/** `count` Fassungen bestellen. Jede kostet Geld, darum genau eine Bestellung je Kennung. */
-export async function order(prompt: string, name: string, count: number): Promise<void> {
+/** `count` Fassungen bestellen. Jede kostet Geld, darum genau eine Bestellung je Kennung. `beside`: Sie bleiben neben dem Song. */
+export async function order(prompt: string, name: string, count: number, beside = false): Promise<void> {
   const { song, projectId } = useStudio.getState()
   const { step, model } = useProduce.getState()
   if (!song || step || !model) return
@@ -87,8 +94,10 @@ export async function order(prompt: string, name: string, count: number): Promis
     const { source_rel } = await tonstudioApi.produceTemplate(projectId, new File([toWav(sound)], `${song.title.slice(0, 80) || "Song"}.wav`, { type: "audio/wav" }))
     set({ step: "order" })
     for (let i = 0; i < count; i++) {
+      const job_id = newJobId()
+      if (beside) aside.add(job_id)
       const job = await tonstudioApi.produce(projectId, {
-        job_id: newJobId(), model: model.id, prompt, template_rel: source_rel, song_id: song.id, name: count > 1 ? `${name} ${i + 1}` : name, from_s: from,
+        job_id, model: model.id, prompt, template_rel: source_rel, song_id: song.id, name: count > 1 ? `${name} ${i + 1}` : name, from_s: from,
         template_gain_db: 20 * Math.log10(wavScale(sound)), lyrics_version, vocals: vocalsIn(prompt),
       })
       if (here(projectId)) set({ jobs: [job, ...useProduce.getState().jobs] })

@@ -45,14 +45,21 @@ import { NAMED_LANES } from "./studio/piano/lanes/laneModel"
 import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
+import { STYLES } from "./easy/easyStore"
+import { STEPS } from "./easy/EasyStudio"
+import { MORE } from "./easy/MoreDialog"
+import { PAD_PIECES } from "./easy/padSong"
+import { TRACK_KEYS } from "./easy/trackNames"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/list/", "studio/lyrics/", "studio/logical/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const MORE_IDS = Object.values(MORE).flatMap((all) => all.map((x) => x.id))
+
+const DATEIEN = ["", "easy/", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/list/", "studio/lyrics/", "studio/logical/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
 const QUELLEN = DATEIEN.filter(({ text }) => text.includes('useTranslation("tonstudio")'))
 /** Bezeichnungen aller Änderungen am Song, `change("…"`: Jede steht im Tooltip von Rückgängig. */
-const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (n.startsWith("studio/") ? [...text.matchAll(/\b(?:change|editParts|editSong|added|runNotes|change|deleteNotes|enter)\("(\w+)"/g)].map((m) => m[1]) : [])))]
+const SCHRITTE = [...new Set(DATEIEN.flatMap(({ n, text }) => (/^(studio|easy)\//.test(n) ? [...text.matchAll(/\b(?:change|editParts|editSong|added|runNotes|change|deleteNotes|enter)\("(\w+)"/g)].map((m) => m[1]) : [])))]
 
 // Zusammengesetzte Schlüssel: jede Vorlage im Code braucht hier ihre möglichen Werte.
 const VORLAGEN: Record<string, string[]> = {
@@ -60,6 +67,7 @@ const VORLAGEN: Record<string, string[]> = {
   "origin_${item.origin}": ["generated", "upload", "project", "template", "recording"],
   "produce_style_${wish.style}": STYLE_IDS,
   "produce_style_${id}": STYLE_IDS,
+  "produce_style_${style}": STYLE_IDS,
   "export_about_${value.format}": [...CHOICES.format],
   "export_loudness_about_${value.loudness}": [...CHOICES.loudness],
   "export_step_${step}": stepsOf("package"),
@@ -68,6 +76,7 @@ const VORLAGEN: Record<string, string[]> = {
   "export_kind_${x}": [...CHOICES.kind],
   "export_kind_about_${value.kind}": [...CHOICES.kind],
   "export_over_${report.over}": ["clipped", "between"],
+  "export_problem_${e.code}": ["no_song", "empty", "no_loop", "missing", "too_long", "silent"],
   "export_problem_${error.code}": ["no_song", "empty", "no_loop", "missing", "too_long", "silent"],
   "produce_faith_${f}": ["close", "free"],
   "produce_voice_${v}": [...VOICES],
@@ -172,6 +181,12 @@ const VORLAGEN: Record<string, string[]> = {
   "lower_${tab}": [...LOWER_TABS],
   "lower_about_${tab}": [...LOWER_TABS],
   "view_${v}": ["studio", "library"],
+  "easy_step_${step}": [...STEPS], "easy_step_${next}": [...STEPS],
+  "easy_title_${page}": [...STEPS, "pads"], "easy_text_${page}": [...STEPS, "pads"], "easy_more_${page}": [...STEPS, "pads"],
+  "easy_do_${more.id}": MORE_IDS, "easy_do_${more.id}_text": MORE_IDS,
+  "easy_style_${style}": STYLES, "easy_style_about_${style}": STYLES, "easy_song_${x}": STYLES,
+  "easy_track_${key}": TRACK_KEYS, "easy_part_${s.kind}": [...SECTION_KINDS],
+  "easy_pad_${id}": ["drums", "bass", "keys", "melody", "file"], "easy_piece_${id}": [...PAD_PIECES],
 }
 
 function benutzt(): string[] {

@@ -10,7 +10,7 @@ let TonstudioPage: typeof import("./TonstudioPage").TonstudioPage
 // Das Laden der ganzen Oberfläche dauert auf langsamen Rechnern länger als ein Test darf. Geprüft wird das Rendern danach.
 beforeAll(async () => {
   await i18nReady
-  expect(i18n.exists("m1_hint", { ns: "tonstudio", lng: "de" })).toBe(false);
+  expect(i18n.exists("easy_start_title", { ns: "tonstudio", lng: "de" })).toBe(false);
   ({ TonstudioPage } = await import("./TonstudioPage"))
 }, 60_000)
 
@@ -18,8 +18,7 @@ it("schon das erste Rendern zeigt Texte statt Schlüssel, auch nach dem Sprachwe
   for (const [lng, texte] of [["de", de], ["en", en], ["de", de]] as const) {
     await changeLanguage(lng)
     const seite = renderToStaticMarkup(<MemoryRouter><TonstudioPage /></MemoryRouter>)
-    expect(seite).toContain(texte.no_projects)
-    expect(seite).toContain(texte.m1_hint)
-    expect(seite).not.toMatch(/m1_hint|no_projects|select_project/)
+    for (const text of [texte.easy_start_title, texte.easy_build, texte.easy_pads]) expect(seite).toContain(text)
+    expect(seite).not.toMatch(/easy_\w+/)
   }
 })
