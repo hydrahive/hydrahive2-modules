@@ -73,7 +73,7 @@ export function seek(tick: number): void {
   const { song } = useStudio.getState()
   if (!song) return
   // Das Launchpad spielt hinter dem Songende weiter, dort darf man auch springen.
-  target = Math.min(Math.max(0, tick), openFor.has("pads") ? Infinity : playEnd(song))
+  target = Math.min(Math.max(0, tick), openFor.has("pads") ? Infinity : lastTick(song))
   if (usePlayer.getState().state === "stopped" || seekTimer === undefined) jump()
   set({ jumps: usePlayer.getState().jumps + 1 })
 }
@@ -105,10 +105,16 @@ export const setOverlay = (next: typeof overlay): void => { overlay = next }
 /** Anderer Mix zum Anhören (mixer/mixActions.ts). Der Song in `useStudio` bleibt, wie er ist. Danach `resend` aufrufen. */
 let otherMix: ((song: Song) => Song) | null = null
 export const setOtherMix = (next: typeof otherMix): void => { otherMix = next }
+/** Vorschlag eines Agenten zum Anhören (proposals/listen.ts). Er liegt über dem Mix, damit ihn kein Stand stumm schaltet. Danach `resend` aufrufen. */
+let suggestion: ((song: Song) => Song) | null = null
+export const setSuggestion = (next: typeof suggestion): void => { suggestion = next }
+/** Letzte Stelle der Wiedergabe: Ein Vorschlag darf hinter dem Songende stehen. */
+const lastTick = (song: Song): number => playEnd(suggestion ? suggestion(song) : song)
 /** Live-Umschalten baut auf dem auf, was die Aufnahme dazulegt, und auf dem Mix, der gerade zu hören ist. */
 function heardSong(song: Song | null): Song | null {
   const taken = song && overlay ? overlay(song) : song
-  const all = taken && otherMix ? otherMix(taken) : taken
+  const mixed = taken && otherMix ? otherMix(taken) : taken
+  const all = mixed && suggestion ? suggestion(mixed) : mixed
   return live ? live.song(all) : all
 }
 
@@ -197,7 +203,7 @@ export async function play(): Promise<void> {
     await s.opened
     if (mine !== turn) return
     // Live reicht über das Songende hinaus. Der Song beginnt dort trotzdem von vorn, wie sonst auch.
-    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= playEnd(useStudio.getState().song ?? song)) seek(0)
+    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= lastTick(useStudio.getState().song ?? song)) seek(0)
     await s.transport!.play()
     if (mine === turn) set({ ready: true, loading: false })
   } catch (error) {

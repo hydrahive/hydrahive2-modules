@@ -136,7 +136,7 @@ export const withProposal = (song: Song, proposal: Proposal): Song => placePropo
 
 /**
  * Nur zum Anhören: der Vorschlag im Song, auch wenn seine Spur gerade stumm ist oder andere Spuren Solo haben.
- * `alone`: Sonst klingt nichts, auch nicht die übrigen Blöcke der Spur, und der Song endet mit dem Vorschlag.
+ * `alone`: Sonst klingt nichts, auch nicht die übrigen Blöcke der Spur.
  */
 export function heardProposal(song: Song, proposal: Proposal, alone: boolean): Song {
   const { song: placed, trackId, part } = placeProposal(song, proposal)
