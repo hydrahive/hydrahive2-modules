@@ -24,7 +24,12 @@ export interface ScoreOptions {
   sectionName?: (section: Section) => string
 }
 export interface SongScore {
-  xml: string
+  /** Der ganze Song. Wird bei jedem Lesen neu geschrieben. */
+  readonly xml: string
+  /** Nur die Takte `from` bis vor `to`, gezählt ab 0, als eigenes Blatt */
+  write(from: number, to: number): string
+  /** So viele Noten und Pausen stehen in jedem Takt, über alle Systeme. Danach richtet sich die Größe der Blätter. */
+  weights: number[]
   /** Zu jedem geschriebenen Takt seine Lage im Song. `toSheet` und `toSong` rechnen um. */
   bars: ScoreBar[]
   tonality: Tonality
@@ -63,9 +68,13 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
     const clefs = drums ? [PERCUSSION] : clefsFor(fit.notes)
     const staves = drums ? [staff(drumHits(fit.notes, bars, fit.triplets), PERCUSSION)]
       : clefs.length === 1 ? [staff(fit.notes, clefs[0])] : [staff(fit.notes.filter((n) => n.pitch >= SPLIT_PITCH), clefs[0]), staff(fit.notes.filter((n) => n.pitch < SPLIT_PITCH), clefs[1])]
-    return el("part", measuresXml(bars, staves, drums ? null : tonality, i === 0 ? marks : []), { id: `P${i + 1}` })
+    return { staves, tonality: drums ? null : tonality, marks: i === 0 ? marks : [] }
   })
   const list = parts.map(({ track }, i) => el("score-part", leaf("part-name", trackName(track)), { id: `P${i + 1}` }))
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${el("score-partwise", [el("work", leaf("work-title", song.title)), el("part-list", list), ...written], { version: "4.0" })}`
-  return { xml, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
+  const write = (from: number, to: number) => {
+    const body = written.map((p, i) => el("part", measuresXml(bars, p.staves, p.tonality, p.marks, from, to), { id: `P${i + 1}` }))
+    return `<?xml version="1.0" encoding="UTF-8"?>\n${el("score-partwise", [el("work", leaf("work-title", song.title)), el("part-list", list), ...body], { version: "4.0" })}`
+  }
+  const weights = bars.map((_, i) => written.reduce((sum, p) => p.staves.reduce((n, s) => s.bars[i].reduce((m, voice) => m + voice.length, n), sum), 0))
+  return { get xml() { return write(0, bars.length) }, write, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
 }

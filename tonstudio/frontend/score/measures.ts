@@ -62,9 +62,11 @@ function marksBefore(marks: readonly Mark[], entry: Entry): string {
   return marks.filter((m) => m.at >= entry.at && m.at < entry.at + entry.length).map((m) => m.xml(m.at - entry.at)).join("")
 }
 
-function attributesXml(bar: ScoreBar, before: ScoreBar | undefined, staves: readonly Staff[], tonality: Tonality | null): string {
-  const time = !before || before.num !== bar.num || before.den !== bar.den ? el("time", [leaf("beats", bar.num), leaf("beat-type", bar.den)]) : ""
-  if (before) return time === "" ? "" : el("attributes", time)
+/** `first`: erster Takt eines Blatts. Die Bibliothek braucht dort alle Angaben, eine unveränderte Taktart steht aber nicht noch einmal da. */
+function attributesXml(bar: ScoreBar, before: ScoreBar | undefined, first: boolean, staves: readonly Staff[], tonality: Tonality | null): string {
+  const changed = !before || before.num !== bar.num || before.den !== bar.den
+  const time = changed || first ? el("time", [leaf("beats", bar.num), leaf("beat-type", bar.den)], { "print-object": changed ? undefined : "no" }) : ""
+  if (!first) return time === "" ? "" : el("attributes", time)
   const many = staves.length > 1
   return el("attributes", [
     leaf("divisions", PPQ), tonality ? el("key", [leaf("fifths", tonality.fifths), leaf("mode", tonality.minor ? "minor" : "major")]) : "", time, many ? leaf("staves", staves.length) : "",
@@ -72,10 +74,10 @@ function attributesXml(bar: ScoreBar, before: ScoreBar | undefined, staves: read
   ])
 }
 
-/** Alle Takte eines Instruments. `tonality` ist `null` beim Schlagzeug, `marks` leer außer beim obersten Instrument. */
-export function measuresXml(bars: readonly ScoreBar[], staves: readonly Staff[], tonality: Tonality | null, marks: readonly Mark[][]): string {
-  return bars.map((bar, i) => {
-    const parts = [attributesXml(bar, bars[i - 1], staves, tonality)]
+/** Takte `from` bis vor `to` eines Instruments. `tonality` ist `null` beim Schlagzeug, `marks` leer außer beim obersten Instrument. */
+export function measuresXml(bars: readonly ScoreBar[], staves: readonly Staff[], tonality: Tonality | null, marks: readonly Mark[][], from = 0, to = bars.length): string {
+  return bars.slice(from, to).map((bar, k) => {
+    const i = from + k, parts = [attributesXml(bar, bars[i - 1], k === 0, staves, tonality)]
     staves.forEach(({ bars: written }, s) => {
       const voices = written[i], staff = staves.length > 1 ? leaf("staff", s + 1) : ""
       voices.forEach((entries, v) => {

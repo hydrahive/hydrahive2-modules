@@ -19,7 +19,7 @@ export function readXml(source: string): Node {
   const head = /^<\?xml version="1\.0" encoding="UTF-8"\?>\n/.exec(source)
   if (!head) throw new Error("Kopf fehlt")
   const root: Node = { name: "", attributes: {}, children: [], text: "" }, open = [root]
-  const token = /<(\/?)([a-z][a-z-]*)((?: [a-z]+="[^"<]*")*)(\/?)>|([^<]+)/gy
+  const token = /<(\/?)([a-z][a-z-]*)((?: [a-z-]+="[^"<]*")*)(\/?)>|([^<]+)/gy
   token.lastIndex = head[0].length
   while (token.lastIndex < source.length) {
     const from = token.lastIndex, m = token.exec(source)
@@ -32,7 +32,7 @@ export function readXml(source: string): Node {
       if (top.name !== name || attributes || empty) throw new Error(`</${name}> schließt <${top.name}>`)
       open.pop()
     } else {
-      const node: Node = { name, attributes: Object.fromEntries([...attributes.matchAll(/ ([a-z]+)="([^"]*)"/g)].map((a) => [a[1], plain(a[2])])), children: [], text: "" }
+      const node: Node = { name, attributes: Object.fromEntries([...attributes.matchAll(/ ([a-z-]+)="([^"]*)"/g)].map((a) => [a[1], plain(a[2])])), children: [], text: "" }
       top.children.push(node)
       if (!empty) open.push(node)
     }

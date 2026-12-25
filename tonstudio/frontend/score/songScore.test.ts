@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { seededRandom } from "../core/random"
 import type { Note, Song } from "../types"
 import { toSheet, toSong } from "./bars"
+import { pageBars, pageRanges } from "./pages"
 import { all, child, readXml, textOf, type Node } from "./readXml.test.helper"
 import { SMOOTH_GRIDS, type SmoothGrid } from "./smooth"
 import { songToScore, type ScoreOptions } from "./songScore"
@@ -96,6 +97,21 @@ it("N2: Glätten ändert nur das Blatt, Song und Patterns bleiben dieselben und 
   const blaetter = raster.map((grid) => songToScore(song, { trackId: null, grid })!.xml)
   expect(new Set(blaetter).size).toBe(raster.length); expect(JSON.stringify(song)).toBe(davor)
   expect([song.patterns === patterns, song.tracks === tracks, Object.values(song.patterns).every((p, i) => p.notes === noten[i])]).toEqual([true, true, true])
+})
+it("Blätter: zusammen genau der ganze Song, jedes für sich vollständig, die Taktart nur beim Wechsel sichtbar", () => {
+  const score = songToScore(zufall(4, 60), { trackId: null, grid: null })!, ohne = (m: Node) => JSON.stringify(m.children.filter((c) => c.name !== "attributes"))
+  const ganz = all(readXml(score.xml), "part"), size = pageBars(score.weights), blaetter = pageRanges(score.bars.length, size).map(({ from, to }) => all(readXml(score.write(from, to)), "part"))
+  expect(blaetter.length).toBeGreaterThan(1)
+  ganz.forEach((part, p) => {
+    const takte = blaetter.flatMap((b) => b[p].children); expect(takte.map((m) => m.attributes.number)).toEqual(part.children.map((m) => m.attributes.number)); expect(takte.map(ohne)).toEqual(part.children.map(ohne))
+    for (const b of blaetter) expect([all(b[p].children[0], "divisions").length, all(b[p].children[0], "clef").length > 0]).toEqual([1, true])
+    const zeigt = (m: Node[]) => m.flatMap((x) => all(x, "time")).filter((x) => x.attributes["print-object"] !== "no").length; expect(zeigt(takte)).toBe(zeigt(part.children))
+  })
+})
+it("Größe der Blätter: feste Stufen, bleibt bei kleinen Änderungen", () => {
+  expect([pageBars(Array(100).fill(4)), pageBars(Array(100).fill(90)), pageBars(Array(100).fill(9999)), pageBars([])]).toEqual([32, 4, 2, 32])
+  expect([pageBars(Array(100).fill(18), 32), pageBars(Array(100).fill(90), 32), pageBars(Array(100).fill(2), 4)]).toEqual([32, 4, 4])
+  expect(pageRanges(5, 2)).toEqual([{ from: 0, to: 2 }, { from: 2, to: 4 }, { from: 4, to: 5 }])
 })
 it("große Songs bleiben schnell", () => {
   const zeiten = [5000, 20_000].map((n) => { const song = zufall(3, n / 4, 4, 1920 * 120), von = performance.now(), { notes, xml } = songToScore(song, { trackId: null, grid: "1/16" })!; return { gewollt: n, notes, ms: Math.round(performance.now() - von), kb: Math.round(xml.length / 1024) } })
