@@ -67,7 +67,7 @@ export class SheetView {
       el.dataset.page = `${range.from + 1}-${range.to}`
       this.parts.stage.replaceChildren(el)
       try {
-        await this.draw(el, xml, look)
+        await this.draw(el, xml, { ...look, title: false })
       } catch {
         el.replaceChildren()
         el.textContent = this.reports.broken(range)
