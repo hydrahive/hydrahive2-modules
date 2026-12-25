@@ -59,7 +59,7 @@ gehört zu einem Projekt.
   Summen-Regler und Limiter fehlen darin, zusammen ergeben sie also den Mix, bevor beides wirkt. Stumme Spuren haben keine Datei.
   Hat eine Gruppe einen Kompressor oder eine Verzerrung, kommen ihre Spuren zusammen als eine Datei.
 - `score.mid`: die Noten aller MIDI-Spuren im gewählten Umfang, auch der stummen. Ohne MIDI-Spuren fehlt sie.
-- `lyrics.md`: der ganze Liedtext, wenn der Song aus einer MIDI-Datei mit Text stammt.
+- `lyrics.md`: der Liedtext, den du unter **Produzieren** geschrieben hast. Ohne eigenen ist es der aus der MIDI-Datei, falls sie einen hat.
 - `markers.json` und `manifest.json`: die Abschnitte mit ihren Zeiten und die Eckdaten des Songs, für andere Programme.
 
 Ein Paket gibt es als WAV oder FLAC, nicht als MP3. Es dauert länger als eine einzelne Datei, weil jede Spur für sich gerechnet
@@ -269,6 +269,7 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
   Aufnahme stärker von deinem Song ab.
 - **Liedtext schreiben:** Marken wie [Verse 1] und [Chorus] stehen allein in ihrer Zeile, die Knöpfe darüber fügen sie ein. Was in
   runden Klammern steht, ist Hintergrundgesang. Rechts neben jeder Zeile steht ihre Silbenzahl. Sie ist geschätzt, bei **Silben** wählst du die Sprache.
+  Wird es eng, gibt dir **Editor groß** rechts oben im Feld mehr Platz.
 - **Gespeichert** wird der Text zum Song, sobald du das Feld verlässt, und vor dem Bestellen. Jede Änderung ist eine neue Version.
   Unter **Frühere Versionen** siehst du alte an und holst sie zurück. Hat jemand den Text inzwischen woanders geändert, bleibt deiner im
   Feld stehen, und du entscheidest, welcher gilt.
