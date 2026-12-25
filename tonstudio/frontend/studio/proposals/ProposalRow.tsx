@@ -3,18 +3,20 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { barAt } from "../../core/bars"
 import { editErrorText } from "../../edit/errors"
-import { arrangementProblem, isArrangement, type ShownProposal } from "../../edit/arrangement"
+import { arrangementProblem, isArrangement, type AnyProposal } from "../../edit/arrangement"
 import { isLyrics } from "../../edit/lyricsProposal"
+import { isMix, mixIsSet, mixProblem } from "../../edit/mixProposal"
 import { targetProblem, type ProposalState, type ProposalSummary } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { whenText } from "../mixer/mixActions"
 import { ArrangementOrder } from "./ArrangementRow"
 import { LyricsChange, useLyricsReady } from "./LyricsRow"
+import { MixChanges } from "./MixRow"
 import { listen } from "./listen"
 
 interface Props {
   song: Song
-  item: ShownProposal
+  item: AnyProposal
   state: ProposalState
   heard: boolean
   /** Im Song angeklickt */
@@ -30,7 +32,7 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
   const { title, reason, kind, origin } = item
   const plain = { interpolation: { escapeValue: false } }
   const small = "shrink-0 px-2 py-0.5"
-  const ready = useLyricsReady(song.id), waits = isLyrics(item) && !ready
+  const ready = useLyricsReady(song.id), same = isMix(item) && mixIsSet(song, item), waits = same || (isLyrics(item) && !ready)
   const head = (
     <span className="flex min-w-0 items-baseline gap-2">
       <b className="min-w-0 flex-1 break-words text-[#e8eef8]">{title}</b>
@@ -45,15 +47,16 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
       </li>
     )
   }
-  const problem = isLyrics(item) ? null : isArrangement(item) ? arrangementProblem(song, item) : targetProblem(song, item.target)
+  const problem = isLyrics(item) ? null : isMix(item) ? mixProblem(song, item) : isArrangement(item) ? arrangementProblem(song, item) : targetProblem(song, item.target)
   const why = `proposal-problem-${item.id}`
   return (
     <li tabIndex={-1} aria-label={title} data-proposal={item.id} data-state={state} data-shown={shown || undefined} className={`flex flex-col gap-1 outline-none rounded-[4px] border px-2 py-1.5 ${shown ? "bg-[#69d7ff]/10" : ""} ${heard || shown ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}>
       {head}
       {reason && <p className="max-h-24 overflow-y-auto break-words">{reason}</p>}
-      {isLyrics(item) ? <LyricsChange song={song} item={item} why={why} /> : isArrangement(item) ? <ArrangementOrder song={song} item={item} heard={heard} problem={problem !== null} /> : <NoteFacts song={song} item={item} />}
+      {isLyrics(item) ? <LyricsChange song={song} item={item} why={why} /> : isArrangement(item) ? <ArrangementOrder song={song} item={item} heard={heard} problem={problem !== null} /> : isMix(item) ? <MixChanges song={song} item={item} /> : <NoteFacts song={song} item={item} />}
       <p className="break-words text-[11px]">{t("proposal_from", { agent: origin.agent || t("proposal_agent"), ...plain })} · {whenText(origin.created_at, i18n.language)}</p>
       {problem && <p id={why} className="text-amber-200">{editErrorText(problem, i18n.language)}</p>}
+      {same && <p id={why}>{t("proposal_mix_same")}</p>}
       <span className="flex flex-wrap gap-1.5 pt-0.5">
         {!isLyrics(item) && <CockpitButton
           data-listen={heard ? "on" : "off"} className={`${small} flex items-center gap-1 aria-disabled:opacity-40`} tone={heard ? "primary" : "default"} aria-disabled={problem !== null} aria-describedby={problem ? why : undefined}

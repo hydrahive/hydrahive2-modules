@@ -2,12 +2,13 @@
 import { api } from "@/shared/api-client"
 import type { AnyProposal, ArrangementProposal } from "../../edit/arrangement"
 import type { LyricsProposal } from "../../edit/lyricsProposal"
+import type { MixProposal } from "../../edit/mixProposal"
 import type { Proposal, ProposalState } from "../../edit/proposals"
 
 const at = (projectId: string, songId: string) => `/modules/tonstudio/projects/${encodeURIComponent(projectId)}/songs/${songId}/proposals`
 const STEP: Record<ProposalState, string> = { accepted: "accept", discarded: "discard", open: "restore" }
 
-export type FullProposal = Proposal | ArrangementProposal | LyricsProposal
+export type FullProposal = Proposal | ArrangementProposal | LyricsProposal | MixProposal
 
 export interface ProposalList {
   /** Neueste zuerst */

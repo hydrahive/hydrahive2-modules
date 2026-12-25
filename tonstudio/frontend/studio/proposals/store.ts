@@ -1,9 +1,9 @@
 // Liste der Vorschläge zum offenen Song. Geladen wird beim Öffnen eines Songs, beim Zurückkehren ins Fenster, auf Knopfdruck
 // und sonst höchstens jede Minute, solange das Studio zu sehen ist. Gemeldet wird in report.ts.
 import { create } from "zustand"
-import { isArrangement, type AnyProposal, type ArrangementProposal, type ShownProposal } from "../../edit/arrangement"
+import { isArrangement, type AnyProposal, type ArrangementProposal } from "../../edit/arrangement"
 import { isLyrics, type LyricsProposal } from "../../edit/lyricsProposal"
-import { isMix } from "../../edit/mixProposal"
+import { isMix, type MixProposal } from "../../edit/mixProposal"
 import type { Proposal, ProposalState } from "../../edit/proposals"
 import { useStudio } from "../store"
 import { proposalsApi, type FullProposal } from "./api"
@@ -15,8 +15,8 @@ export const RETURN_GAP_MS = 5_000
 interface ProposalsState {
   /** Song, zu dem die Liste gehört */
   songId: string | null
-  /** Wie vom Server, `null`: noch nicht geladen. Vorschläge für den Mix fehlen, bis die Oberfläche sie zeigen kann. */
-  items: readonly ShownProposal[] | null
+  /** Wie vom Server, `null`: noch nicht geladen */
+  items: readonly AnyProposal[] | null
   unreadable: number
   loading: boolean
   /** Laden ging schief. Eine schon geladene Liste bleibt stehen. */
@@ -50,7 +50,7 @@ export async function loadProposals(): Promise<void> {
   set({ loading: true })
   try {
     const { proposals, unreadable } = await proposalsApi.list(projectId, song.id)
-    if (mine === turn) set({ songId: song.id, items: proposals.filter((p): p is ShownProposal => !isMix(p)), unreadable, loading: false, error: null })
+    if (mine === turn) set({ songId: song.id, items: proposals, unreadable, loading: false, error: null })
   } catch (error) {
     if (mine === turn) set({ loading: false, error })
   }
@@ -69,8 +69,8 @@ export async function fullProposal(id: string, fresh = false): Promise<FullPropo
   const { projectId, song } = useStudio.getState()
   if (!song) return null
   const { full, texts, items } = useProposals.getState()
-  // Ein Ablauf hat keine Noten und steht schon ganz in der Liste.
-  const known = (full[id] as Proposal | undefined) ?? (texts[id] as LyricsProposal | undefined) ?? items?.find((p) => p.id === id && isArrangement(p)) as ArrangementProposal | undefined
+  // Ablauf und Mix haben keine Noten und stehen schon ganz in der Liste.
+  const known = (full[id] as Proposal | undefined) ?? (texts[id] as LyricsProposal | undefined) ?? items?.find((p) => p.id === id && (isArrangement(p) || isMix(p))) as ArrangementProposal | MixProposal | undefined
   if (known && !fresh) return known
   const found = await proposalsApi.get(projectId, song.id, id).catch((error: unknown) => {
     // Ohne Verbindung genügt, was schon da ist.
@@ -79,7 +79,7 @@ export async function fullProposal(id: string, fresh = false): Promise<FullPropo
   })
   if (useStudio.getState().song?.id !== song.id) return null
   if (isLyrics(found)) set({ texts: { ...useProposals.getState().texts, [id]: found } })
-  else if (!isArrangement(found)) set({ full: { ...useProposals.getState().full, [id]: found } })
+  else if (!isArrangement(found) && !isMix(found)) set({ full: { ...useProposals.getState().full, [id]: found } })
   return found
 }
 
@@ -92,7 +92,7 @@ async function fetchNotes(): Promise<void> {
   try {
     for (;;) {
       const { items, wanted, full } = useProposals.getState()
-      const next = items?.find((p) => !isArrangement(p) && !isLyrics(p) && stateOf(p, wanted) === "open" && !full[p.id] && !tried.has(p.id))
+      const next = items?.find((p) => !isArrangement(p) && !isLyrics(p) && !isMix(p) && stateOf(p, wanted) === "open" && !full[p.id] && !tried.has(p.id))
       if (!next) return
       tried.add(next.id)
       // Ohne Noten bleibt der leere Rahmen stehen. Den Grund nennt das Fenster beim Anhören oder Übernehmen.

@@ -1,6 +1,7 @@
 // Über Vorschläge entscheiden. Übernehmen ist ein Schritt im Verlauf, bei einem Liedtext eine neue Version davon, alles andere ändert nur den Zustand auf dem Server.
 import { isArrangement, withArrangement, type ArrangementProposal } from "../../edit/arrangement"
 import { isLyrics, type LyricsProposal } from "../../edit/lyricsProposal"
+import { isMix, mixStamp, withMixProposal, type MixProposal } from "../../edit/mixProposal"
 import { placeProposal, type PlacedProposal, type Proposal } from "../../edit/proposals"
 import { editSong, useEditNotice } from "../blockActions"
 import { replaceLyrics } from "../lyrics/lyricsStore"
@@ -33,6 +34,11 @@ function rearranged(proposal: ArrangementProposal): Trace {
   return sectionsTrace(useStudio.getState().song?.sections ?? [])
 }
 
+function mixed(proposal: MixProposal): Trace {
+  editSong("mix_proposal", (s) => withMixProposal(s, proposal))
+  return { mix: mixStamp(proposal) }
+}
+
 /** Der Liedtext steht nicht im Song: Er wird sofort gespeichert, und Rückgängig betrifft ihn nicht. */
 async function rewritten({ id, text }: LyricsProposal, projectId: string, songId: string): Promise<boolean> {
   const said = await replaceLyrics(songId, text)
@@ -57,7 +63,7 @@ export async function acceptProposal(id: string): Promise<boolean> {
     }
     if (isLyrics(proposal)) return await rewritten(proposal, projectId, song.id)
     endListening()
-    const trace = isArrangement(proposal) ? rearranged(proposal) : placed(proposal)
+    const trace = isArrangement(proposal) ? rearranged(proposal) : isMix(proposal) ? mixed(proposal) : placed(proposal)
     if (!trace || useStudio.getState().song === song) return false
     accepted(id, trace)
     return true

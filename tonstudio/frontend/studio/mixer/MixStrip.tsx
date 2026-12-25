@@ -19,6 +19,8 @@ interface Props {
   name: string
   color: string
   gain: number
+  /** Lautstärke aus dem neuesten Vorschlag für den Mix */
+  ghost?: number
   /** Fehlt bei der Summe, ebenso `mute` und `solo` */
   pan?: number
   mute?: boolean
@@ -37,7 +39,7 @@ interface Props {
 }
 
 /** Ein Kanalzug: Panorama, Stumm, Solo, Effekte, Fader und Pegel. Zeichnet nur neu, wenn er sich selbst ändert. */
-export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pan, mute, solo, quiet, chosen = false, fx = 0, fxOpen = false, onFx, limiterOpen = false, onLimiter }: Props) {
+export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, ghost, pan, mute, solo, quiet, chosen = false, fx = 0, fxOpen = false, onFx, limiterOpen = false, onLimiter }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const change = useStudio((s) => s.change)
   const key = keyOf(kind, id)
@@ -85,7 +87,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, pa
       ><span data-peak /></button>
       <div className="flex min-h-[64px] flex-1 gap-1.5">
         <div className={`flex gap-1.5 ${quiet ? "opacity-55" : ""}`}>
-          <Fader label={gainName} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} onChange={setDb} />
+          <Fader label={gainName} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} ghost={ghost} onChange={setDb} />
           <span aria-hidden className="relative my-[11px] w-2.5 overflow-hidden rounded-[2px] bg-[rgb(var(--hh-s-tief,13_20_32))]">
             <span data-bar className="absolute inset-0 origin-bottom scale-y-0 bg-[linear-gradient(to_top,#34d399_70%,#fbbf24_80%,#fb7185_90%)]" />
             <span data-hold className="absolute inset-0 border-b-2 border-white opacity-0" />

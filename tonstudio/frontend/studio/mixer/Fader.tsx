@@ -13,11 +13,13 @@ interface Props {
   value: number
   spoken: string
   hint: string
+  /** Vorgeschlagene Stellung in dB, gestrichelt */
+  ghost?: number
   onChange: (db: number) => void
 }
 
 /** Senkrechter Fader. Er springt nicht zum Zeiger, sondern geht mit ihm mit: Ein Klick daneben macht nichts plötzlich laut. */
-export function Fader({ label, value, spoken, hint, onChange }: Props) {
+export function Fader({ label, value, spoken, hint, ghost, onChange }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const drag = useRef<{ y: number; share: number } | null>(null)
   const pressed = useRef(-Infinity)
@@ -76,6 +78,7 @@ export function Fader({ label, value, spoken, hint, onChange }: Props) {
       onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}
     >
       <span aria-hidden className="absolute inset-y-[11px] left-1/2 w-1 -translate-x-1/2 rounded-full bg-[rgb(var(--hh-s-tief,13_20_32))]" />
+      {ghost !== undefined && <span aria-hidden data-fader-ghost={ghost} className="absolute left-0 w-full border-t-2 border-dashed border-[#69d7ff]" style={{ bottom: at(ghost) }} />}
       {MARKS.map((db) => <span key={db} aria-hidden className={`absolute left-0 h-px ${db === 0 ? "w-full bg-[#9aa7bc]" : "w-2 bg-[#9aa7bc]/50"}`} style={{ bottom: at(db) }} />)}
       <span aria-hidden className="absolute left-1/2 w-7 -translate-x-1/2 translate-y-1/2 rounded-[4px] border border-white/40 bg-[linear-gradient(#cfd8e6,#8593aa_46%,#ffffff_47%,#ffffff_53%,#8593aa_54%,#5d6b82)] shadow" style={{ height: CAP, bottom: at(value) }} />
     </div>

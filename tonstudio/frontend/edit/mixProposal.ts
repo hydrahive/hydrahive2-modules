@@ -33,11 +33,12 @@ export interface MixProposal extends ProposalBase {
 
 export const isMix = <T extends { kind: string }>(proposal: T): proposal is Extract<T, { kind: "mix" }> => proposal.kind === "mix"
 
-const ownerOf = (change: MixChange): AutomationOwner => (change.kind === "master" ? { kind: "master" } : { kind: change.kind, id: change.id })
-const mutedNow = (song: Song, change: MixChange): boolean | undefined =>
+type Target = Pick<MixChange, "kind" | "id">
+const ownerOf = (change: Target): AutomationOwner => (change.kind === "master" ? { kind: "master" } : { kind: change.kind, id: change.id! })
+const mutedNow = (song: Song, change: Target): boolean | undefined =>
   (change.kind === "track" ? song.tracks : change.kind === "group" ? song.groups : undefined)?.find((x) => x.id === change.id)?.mute
 /** Stellung im Song, `undefined`: Das Ziel oder den Regler gibt es nicht. */
-const valueNow = (song: Song, change: MixChange, control: MixControl): number | boolean | undefined =>
+const valueNow = (song: Song, change: Target, control: MixControl): number | boolean | undefined =>
   (control === "mute" ? mutedNow(song, change) : knobValue(song, ownerOf(change), control))
 
 /** Was dem Übernehmen im Weg steht: Eine genannte Spur oder Gruppe gibt es nicht mehr. */
@@ -76,3 +77,28 @@ export const movedSince = (song: Song, { changes }: MixProposal): MovedControl[]
     const now = valueNow(song, change, control)
     return now === undefined || now === before ? [] : [{ change, control, before, now }]
   }))
+
+export interface MixStep extends Omit<MovedControl, "before"> {
+  after: number | boolean
+}
+/** Jeder genannte Regler mit seiner Stellung jetzt und danach. Ohne Ziele, die es nicht mehr gibt. */
+export const mixSteps = (song: Song, { changes }: MixProposal): MixStep[] =>
+  changes.flatMap((change) => (Object.entries(change.values) as [MixControl, ValueChange<number | boolean>][]).flatMap(([control, { after }]) => {
+    const now = valueNow(song, change, control)
+    return now === undefined ? [] : [{ change, control, now, after }]
+  }))
+/** Alle Regler stehen schon so: Übernehmen änderte nichts. */
+export const mixIsSet = (song: Song, proposal: MixProposal): boolean => !mixProblem(song, proposal) && mixSteps(song, proposal).every((s) => s.now === s.after)
+
+/** Woran sich später erkennen lässt, dass genau dieser Mix eingestellt ist */
+export const mixStamp = ({ changes }: MixProposal): string =>
+  JSON.stringify(changes.flatMap(({ kind, id, values }) => Object.entries(values).map(([control, { after }]) => [kind, id, control, after])))
+/** Der Stempel kann aus der Ablage des Browsers kommen und kaputt sein. */
+export function hasMix(song: Song, stamp: string): boolean {
+  try {
+    const all = JSON.parse(stamp) as [MixChange["kind"], string | null, MixControl, number | boolean][]
+    return all.length > 0 && all.every(([kind, id, control, after]) => after !== undefined && valueNow(song, { kind, id } as Target, control) === after)
+  } catch {
+    return false
+  }
+}
