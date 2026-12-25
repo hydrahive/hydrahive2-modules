@@ -94,7 +94,7 @@ def listing(project_id: str) -> list[dict]:
 
 
 async def start(project_id: str, order: dict, template: Path, *, user: str) -> dict:
-    """``order``: job_id, model, prompt, name, song_id, from_s, template_rel"""
+    """``order``: job_id, model, prompt, name, song_id, from_s, template_rel, lyrics_version (darf fehlen)"""
     jobs = _jobs.setdefault(project_id, {})
     if known := jobs.get(order["job_id"]):
         return known
@@ -125,7 +125,7 @@ async def _run(project_id: str, job: dict, template: Path, user: str) -> None:
             raise providers.ProviderError("Der Anbieter hat kein lesbares Audio geliefert.", "empty")
         write_sidecar(clip, {
             "origin": "generated", "name": job["name"], "backend": backend.name, "model": model.id, "prompt": made.prompt,
-            "template_rel": job["template_rel"], "song_id": job["song_id"], "returned_text": made.text,
+            "template_rel": job["template_rel"], "song_id": job["song_id"], "lyrics_version": job.get("lyrics_version"), "returned_text": made.text,
             "price_note": model.price_note, "license_note": model.license_note, "created_at": _now(), "created_by": user,
             **info})
         job.update(state="done", result={"source_rel": storage.rel_to_workspace(project_id, clip),

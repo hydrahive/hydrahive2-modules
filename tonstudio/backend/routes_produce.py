@@ -8,6 +8,7 @@ from hydrahive.api.middleware.errors import coded
 
 from . import produce, storage
 from ._http import Auth, guard
+from .lyrics import MAX_VERSION
 from .uploads import UploadRejected, read_upload
 
 router = APIRouter()
@@ -33,6 +34,8 @@ class OrderIn(BaseModel):
     song_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     name: str = Field(default="", max_length=120)
     from_s: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    # Welche Version des Liedtexts gesungen wird (lyrics.py), ``None``: keine gespeicherte
+    lyrics_version: int | None = Field(default=None, ge=1, le=MAX_VERSION, strict=True)
     # So viel lauter als die Skizze im Song ist die Vorlage. Der Browser braucht es beim Vergleichen, ältere Aufträge haben es nicht.
     template_gain_db: float | None = Field(default=None, ge=-200, le=200, allow_inf_nan=False)
 

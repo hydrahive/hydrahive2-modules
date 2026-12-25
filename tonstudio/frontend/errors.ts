@@ -47,6 +47,9 @@ const de = {
   rules_conflict: "Die Regeln wurden inzwischen woanders geändert. Deine Änderung ist nicht gespeichert, bitte versuch es noch einmal.",
   invalid_rules: "Die Regeln lassen sich nicht speichern: {{message}}",
   rules_unreadable: "Die Datei mit den Regeln dieses Projekts (tonstudio/rules.json) ist beschädigt oder eine Verknüpfung. Das Tonstudio lässt sie, wie sie ist.",
+  lyrics_conflict: "Der Liedtext wurde inzwischen woanders geändert (Stand {{current}}). Deine Änderung ist nicht gespeichert.",
+  invalid_lyrics: "Der Liedtext lässt sich nicht speichern: {{message}}",
+  lyrics_unreadable: "Der Liedtext dieses Songs ist beschädigt, zu lang oder eine Verknüpfung. Das Tonstudio lässt die Datei, wie sie ist.",
 }
 const en = {
   song_not_found: "Song not found",
@@ -92,6 +95,9 @@ const en = {
   rules_conflict: "The rules were changed elsewhere in the meantime. Your change has not been saved, please try again.",
   invalid_rules: "The rules cannot be saved: {{message}}",
   rules_unreadable: "The file with this project's rules (tonstudio/rules.json) is damaged or a link. The studio leaves it as it is.",
+  lyrics_conflict: "The lyrics were changed elsewhere in the meantime (version {{current}}). Your change has not been saved.",
+  invalid_lyrics: "The lyrics cannot be saved: {{message}}",
+  lyrics_unreadable: "The lyrics of this song are damaged, too long or a link. The studio leaves the file as it is.",
 }
 
 let done = false

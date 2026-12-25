@@ -53,7 +53,7 @@ def _texts(order: Package, score: bool) -> dict[str, bytes]:
             "format": "hydrahive.song-export", "format_version": 1, "title": order.name, "song_id": order.song_id,
             "song_version": order.song_version, "bpm": order.bpm, "key": order.key, "duration": round(order.seconds, 6),
             "loudness": order.loudness, "sample_rate": order.sample_rate, "bits": order.bits, "files": files, "sections": sections,
-            "lyrics_version": None}),          # der Liedtext eines Songs hat noch keine eigene Version
+            "lyrics_version": order.lyrics_version if order.lyrics else None}),
         "markers.json": _json({"format": "hydrahive.song-markers", "format_version": 1, "markers": sections}),
     }
     if order.lyrics:

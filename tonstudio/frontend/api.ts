@@ -1,7 +1,7 @@
 import { api } from "@/shared/api-client"
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import type { Rule } from "./edit/logicalRule"
-import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, MusicModel, MusicRequest, PackageOrder, ProduceJob, ProduceOrder, RecordingOrder, ScoreFile, Song, SongDraft, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
+import type { ExportFile, ExportOrder, GenerateResult, LibraryItem, LyricsVersion, MusicModel, MusicRequest, PackageOrder, ProduceJob, ProduceOrder, RecordingOrder, ScoreFile, Song, SongDraft, SongLyrics, SongSummary, SongVersion, Soundfont, SoundPreset } from "./types"
 
 const BASE = "/modules/tonstudio"
 const P = (pid: string) => `${BASE}/projects/${encodeURIComponent(pid)}`
@@ -41,6 +41,14 @@ export const tonstudioApi = {
     api.post<{ ok: boolean }>(`${P(pid)}/library/label`, { source_rel, name }),
   deleteClip: (pid: string, source_rel: string): Promise<{ ok: boolean }> =>
     api.post<{ ok: boolean }>(`${P(pid)}/library/delete`, { source_rel }),
+
+  lyrics: (pid: string, songId: string): Promise<SongLyrics> => api.get<SongLyrics>(`${P(pid)}/songs/${songId}/lyrics`),
+  /** `expected`: Version, auf der die Änderung aufbaut. Hat jemand anders gespeichert, antwortet der Server mit 409. */
+  saveLyrics: (pid: string, songId: string, text: string, expected: number): Promise<SongLyrics> =>
+    api.put<SongLyrics>(`${P(pid)}/songs/${songId}/lyrics`, { text, expected_version: expected }),
+  /** Neueste zuerst */
+  lyricsVersions: (pid: string, songId: string): Promise<LyricsVersion[]> => api.get<LyricsVersion[]>(`${P(pid)}/songs/${songId}/lyrics/versions`),
+  lyricsVersion: (pid: string, songId: string, version: number): Promise<SongLyrics> => api.get<SongLyrics>(`${P(pid)}/songs/${songId}/lyrics/versions/${version}`),
 
   /** Eigene Regeln des Logical-Editors, ohne gespeicherte ist `version` 0. Hat sie jemand anders geändert, antwortet der Server mit 409. */
   getRules: (pid: string): Promise<{ version: number; rules: Rule[] }> => api.get<{ version: number; rules: Rule[] }>(`${P(pid)}/rules`),

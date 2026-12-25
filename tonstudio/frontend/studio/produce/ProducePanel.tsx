@@ -3,8 +3,11 @@ import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { fmtDuration } from "../../api"
+import { singsLyrics } from "../../core/lyrics"
 import type { Song } from "../../types"
 import { failureText } from "../failure"
+import { LyricsEditor } from "../lyrics/LyricsEditor"
+import { loadLyrics, saveLyrics, useLyrics } from "../lyrics/lyricsStore"
 import { usePlayer } from "../player"
 import { useStudio } from "../store"
 import { openProduce, order, ProduceError, useProduce } from "./produceStore"
@@ -13,6 +16,8 @@ import { problemOf, templateOf } from "./range"
 import { TakeList } from "./TakeList"
 
 const box = "rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-2 py-1.5 text-sm text-[#e8eef8] outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
+/** Länge des Auftrags in Zeichen, wie `OrderIn.prompt` in routes_produce.py */
+const MAX_PROMPT = 12_000
 const head = "text-xs font-black text-[#e8eef8]"
 const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff] ${on
   ? "border-[#69d7ff] bg-[#163248] text-[#c8f2ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))] text-[#9aa7bc] hover:text-[#e8eef8]"}`
@@ -29,20 +34,24 @@ function Produce({ song, projectId }: { song: Song; projectId: string }) {
   const { t, i18n } = useTranslation("tonstudio")
   const loop = usePlayer((s) => s.loop)
   const { model, modelError, jobs, step, share, error } = useProduce()
-  const [wish, setWish] = useState<Wish>({ style: "rock", extra: "", faith: "close", lyrics: "", vocals: false, voice: "female" })
+  const [wish, setWish] = useState<Omit<Wish, "lyrics">>({ style: "rock", extra: "", faith: "close", vocals: false, voice: "female" })
   /** Von Hand geänderter Auftrag, `null`: der aus den Angaben */
   const [own, setOwn] = useState<string | null>(null)
   const [count, setCount] = useState(1)
   const template = useMemo(() => templateOf(song, loop), [song, loop])
   const problem = problemOf(template)
-  const prompt = own ?? buildPrompt(song, loop?.from ?? 0, wish)
-  const change = (patch: Partial<Wish>) => setWish((w) => ({ ...w, ...patch }))
+  const words = useLyrics((s) => s.songs[song.id])
+  // Beim Songwechsel und beim Verlassen des Reiters meldet das Textfeld kein Verlassen mehr.
+  useEffect(() => { void loadLyrics(projectId, song.id); return () => void saveLyrics(song.id) }, [projectId, song.id])
+  const lyrics = words?.text ?? "", prompt = own ?? buildPrompt(song, loop?.from ?? 0, { ...wish, lyrics })
+  const tooLong = [...prompt.trim()].length > MAX_PROMPT, waiting = wish.vocals && words?.status === "loading"
+  const change = (patch: Partial<typeof wish>) => setWish((w) => ({ ...w, ...patch }))
   const dollars = (n: number) => n.toLocaleString(i18n.language, { style: "currency", currency: "USD" })
   const price = model?.price_usd ? dollars(model.price_usd * count) : t("produce_price_unknown")
   const mine = jobs.filter((j) => j.song_id === song.id)
   const running = mine.filter((j) => j.state === "running").length
   const name = own === null && wish.style ? t(`produce_style_${wish.style}`) : wish.extra.trim().slice(0, 60) || t("produce_take")
-  const failed = (e: unknown) => (e instanceof ProduceError ? t("produce_silent") : failureText(e, i18n.language, t("offline")))
+  const failed = (e: unknown) => (e instanceof ProduceError ? (e.code === "lyrics" ? t("lyrics_order_failed") : t("produce_silent")) : failureText(e, i18n.language, t("offline")))
 
   return (
     <div data-produce className="grid min-h-0 flex-1 gap-x-4 gap-y-3 overflow-y-auto p-3 text-sm text-[#9aa7bc] min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -63,7 +72,7 @@ function Produce({ song, projectId }: { song: Song; projectId: string }) {
             </select>
           )}
         </div>
-        {wish.vocals && <textarea aria-label={t("produce_lyrics")} placeholder={t("produce_lyrics_hint")} maxLength={6000} rows={4} value={wish.lyrics} onChange={(e) => change({ lyrics: e.target.value })} className={`${box} resize-y`} />}
+        {wish.vocals ? <LyricsEditor song={song} projectId={projectId} /> : words && words.text.trim() !== "" && <p data-lyrics-there className="text-xs">{t("lyrics_there")}</p>}
       </section>
 
       <section aria-label={t("produce_order")} className="flex min-w-0 flex-col gap-2">
@@ -73,15 +82,17 @@ function Produce({ song, projectId }: { song: Song; projectId: string }) {
         {problem && <p className="text-amber-200">{t(`produce_problem_${problem}`)}</p>}
         <details>
           <summary className="cursor-pointer text-xs font-bold hover:text-[#e8eef8]">{t("produce_prompt")}</summary>
-          <textarea aria-label={t("produce_prompt")} rows={5} maxLength={12000} value={prompt} onChange={(e) => setOwn(e.target.value)} className={`${box} mt-1 w-full resize-y text-xs`} />
+          <textarea aria-label={t("produce_prompt")} rows={5} maxLength={MAX_PROMPT} value={prompt} onChange={(e) => setOwn(e.target.value)} className={`${box} mt-1 w-full resize-y text-xs`} />
+          {own !== null && wish.vocals && lyrics.trim() !== "" && !singsLyrics(prompt, lyrics) && <p data-stale-prompt className="text-xs text-amber-200">{t("lyrics_not_in_prompt")}</p>}
           {own !== null && <CockpitButton className="px-2 py-1" onClick={() => setOwn(null)}>{t("produce_prompt_reset")}</CockpitButton>}
         </details>
+        {tooLong && <p role="alert" className="text-amber-200">{t("produce_prompt_long", { most: MAX_PROMPT.toLocaleString(i18n.language) })}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 text-xs">{t("produce_count")}
             <select value={count} onChange={(e) => setCount(Number(e.target.value))} className={`${box} py-1 text-xs`}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}</select>
           </label>
           <CockpitButton
-            tone="primary" data-order className="flex items-center gap-1.5" disabled={!model || step !== null || problem !== null || !prompt.trim() || running + count > 4}
+            tone="primary" data-order className="flex items-center gap-1.5" disabled={!model || step !== null || problem !== null || !prompt.trim() || tooLong || waiting || running + count > 4}
             onClick={() => void order(prompt.trim(), name, count)}
           >{step ? <Loader2 size={14} aria-hidden className="animate-spin" /> : <Sparkles size={14} aria-hidden />}{t("produce_go", { price })}</CockpitButton>
         </div>

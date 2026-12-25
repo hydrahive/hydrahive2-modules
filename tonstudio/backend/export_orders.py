@@ -119,6 +119,7 @@ class PackageInfo(BaseModel):
     loudness: float | None = Field(default=None, ge=-200, le=100)          # LUFS
     sections: list[PackageSection] = Field(default_factory=list, max_length=200)
     lyrics: Annotated[str | None, AfterValidator(_clean_lines)] = Field(default=None, max_length=MAX_LYRICS)
+    lyrics_version: int | None = Field(default=None, ge=1, le=10 ** 9)          # lyrics.py, ``None``: Text ohne Version
     files: list[PackageFile] = Field(min_length=1, max_length=MAX_FILES)
 
     @model_validator(mode="after")

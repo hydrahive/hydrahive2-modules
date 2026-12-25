@@ -10,6 +10,7 @@ import type { MusicModel, ProduceJob } from "../../types"
 import { editSong } from "../blockActions"
 import { bankLoader, sampleRate, usePlayer } from "../player"
 import { samplesFor } from "../samples"
+import { readyToSing, sungVersion } from "../lyrics/lyricsStore"
 import { useStudio } from "../store"
 import { loadSound } from "./loadSound"
 import { problemOf, templateOf } from "./range"
@@ -74,6 +75,8 @@ export async function order(prompt: string, name: string, count: number): Promis
   if (problemOf(template)) return
   set({ step: "render", share: 0, error: null })
   try {
+    if (!await readyToSing(song.id, prompt)) throw new ProduceError("lyrics")
+    const lyrics_version = sungVersion(song.id, prompt)
     const rate = sampleRate() || 48_000
     const { from, to } = template
     // Eigener Vorrat: Wer währenddessen weiterarbeitet, nimmt der Vorlage sonst Klänge weg.
@@ -85,7 +88,7 @@ export async function order(prompt: string, name: string, count: number): Promis
     for (let i = 0; i < count; i++) {
       const job = await tonstudioApi.produce(projectId, {
         job_id: crypto.randomUUID().replaceAll("-", ""), model: model.id, prompt, template_rel: source_rel, song_id: song.id, name: count > 1 ? `${name} ${i + 1}` : name, from_s: from,
-        template_gain_db: 20 * Math.log10(wavScale(sound)),
+        template_gain_db: 20 * Math.log10(wavScale(sound)), lyrics_version,
       })
       if (here(projectId)) set({ jobs: [job, ...useProduce.getState().jobs] })
     }
@@ -97,8 +100,9 @@ export async function order(prompt: string, name: string, count: number): Promis
 }
 
 export class ProduceError extends Error {
-  readonly code: "silent"
-  constructor(code: "silent") {
+  /** `lyrics`: Der Liedtext ließ sich nicht speichern. */
+  readonly code: "silent" | "lyrics"
+  constructor(code: "silent" | "lyrics") {
     super(code)
     this.code = code
   }

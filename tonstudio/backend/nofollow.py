@@ -116,6 +116,19 @@ class Folder:
         with self.new_file(name) as out:
             out.write(data)
 
+    def replace(self, name: str, data: bytes) -> None:
+        """Ersetzt eine Datei in einem Schritt. Eine Verknüpfung unter diesem Namen verschwindet, ihr Ziel bleibt unberührt."""
+        tmp = f"{uuid.uuid4().hex}.tmp"
+        try:
+            self.write(tmp, data)
+            os.replace(tmp, name, src_dir_fd=self.fd, dst_dir_fd=self.fd)
+        except BaseException:
+            try:
+                os.unlink(tmp, dir_fd=self.fd)
+            except FileNotFoundError:
+                pass
+            raise
+
     def scratch(self) -> BinaryIO:
         """Zwischenablage ohne Namen. Sie verschwindet beim Schließen."""
         name = uuid.uuid4().hex

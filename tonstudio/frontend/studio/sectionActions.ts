@@ -2,6 +2,7 @@
 import {
   addSection, deleteSection, duplicateSection, moveSection, removeSectionMarker, renameSection, resizeSection, setSectionKind, type Bounds,
 } from "../edit/sections"
+import { linkLyrics, type LyricsLinks } from "../edit/lyricsLinks"
 import type { Section, Song } from "../types"
 import { editSong, useEditNotice } from "./blockActions"
 import { songEnd } from "./facts"
@@ -50,6 +51,8 @@ export function newSection(tick: number, loop: { from: number; to: number } | nu
 
 export const nameSection = (id: string, name: string): void => editSong("section_rename", (s) => renameSection(s, id, name))
 export const kindSection = (id: string, kind: Section["kind"]): void => editSong("section_kind", (s) => setSectionKind(s, id, kind))
+/** Ordnet Abschnitten Teile des Liedtexts zu. Auch ein ganzer Vorschlag ist ein Schritt. */
+export const linkSections = (links: LyricsLinks): void => editSong("section_lyrics", (s) => linkLyrics(s, links))
 export const boundSection = (id: string, to: Partial<Bounds>): void => editSong("section_resize", (s) => resizeSection(s, id, to))
 
 /** Songstelle zu einer Lücke der Ablauf-Liste, gezählt vor dem Verschieben */

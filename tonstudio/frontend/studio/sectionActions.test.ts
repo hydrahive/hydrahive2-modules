@@ -6,7 +6,7 @@ vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () =>
 
 import type { MidiTrack, Song } from "../types"
 import { useEditNotice } from "./blockActions"
-import { boundSection, dropSection, kindSection, nameSection, newBounds, newSection, runSection } from "./sectionActions"
+import { boundSection, dropSection, kindSection, linkSections, nameSection, newBounds, newSection, runSection } from "./sectionActions"
 import { runsOf } from "./SectionFlow"
 import { useStudio } from "./store"
 import { TimelineController } from "./timeline/controller"
@@ -45,6 +45,13 @@ beforeEach(async () => {
 })
 
 describe("Songablauf (C4)", () => {
+  it("Liedtext zuordnen: alles zusammen ist ein Schritt, Gleiches keiner", () => {
+    linkSections({ a: "verse 1", c: "chorus" })
+    linkSections({ a: "verse 1" })
+    expect([lies().sections.map((x) => x.lyrics_section), schritte()]).toEqual([["verse 1", null, "chorus"], ["section_lyrics"]])
+    s().undo()
+    expect(lies().sections.map((x) => x.lyrics_section)).toEqual([null, null, null])
+  })
   it("verschieben, verdoppeln, löschen: alle Spuren, Akkorde und Tempi wandern mit, je ein Schritt", () => {
     expect(takte()).toEqual([A, B, C])
     dropSection("c", 0)

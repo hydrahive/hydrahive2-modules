@@ -9,6 +9,7 @@ import type { ExportFile, Song } from "../../types"
 import { bankLoader } from "../player"
 import type { ExportReport, Job, StemAt } from "./job"
 import { adjust, loadFiles, rangeFor, renderMix, type Loaded } from "./mixdown"
+import { lyricsToExport } from "../lyrics/lyricsStore"
 import { packageInfo } from "./packageInfo"
 import type { ExportRange } from "./range"
 import { discardOnFailure, finish, send, sendSound } from "./upload"
@@ -46,11 +47,12 @@ const scoreOf = (song: Song, loop: Job["loop"]): ArrayBuffer | null =>
 /** Rendert den Mix, legt das Paket an und lädt ihn hoch. Eigene Funktion, damit sein Klang danach frei wird. */
 async function sendMix(job: Job, range: ExportRange, files: Loaded, plans: readonly StemPlan[]): Promise<Begun> {
   const { song, projectId, signal, tell } = job, { name, format, bits, sample_rate } = job.options
+  const words = await lyricsToExport(projectId, song.id)          // vor dem Rechnen: Scheitert es, ist noch keine Zeit verloren
   const { master, report } = await adjust(job, await renderMix(job, range, files))
   const frames = master.sides[0].length
   tell({ step: "upload", share: 0, report })
   signal.throwIfAborted()
-  const info = packageInfo(song, range, frames / sample_rate, master.levels.loudness, plans)
+  const info = packageInfo(song, range, frames / sample_rate, master.levels.loudness, plans, words)
   // Nicht abbrechen: Ohne die Kennung bliebe das Paket dort liegen.
   const { export_id: id, part_bytes: partBytes } = await tonstudioApi.createPackage(projectId, { ...info, name, audio: format === "flac" ? "flac" : "wav", bits, sample_rate, frames })
   await discardOnFailure(projectId, id, () => sendSound((n, data) => putPackagePart(projectId, id, 0, n, data, signal), {
