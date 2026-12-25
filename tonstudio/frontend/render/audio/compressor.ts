@@ -42,8 +42,7 @@ export interface CompressorOptions extends NodeOptions {
 }
 
 const f = Math.fround
-/** So oft wird das Ziel der Absenkung neu bestimmt */
-const STEP = 32
+const STEP = 32 // So oft wird das Ziel der Absenkung neu bestimmt.
 const RING = 1024
 const HALF_PI = f(Math.PI / 2)
 export class DynamicsCompressorNode extends AudioNode {
@@ -108,7 +107,6 @@ export class DynamicsCompressorNode extends AudioNode {
     }
     if (!out) bus.quiet(2)
   }
-
   /** Tempo je Wert: unter 1 der Anteil, um den er sich dem Ziel nähert, sonst der Faktor, um den er loslässt. */
   private rate(goal: number): number {
     const apart = goal === 0 ? 1 : toDb(f(this.now / goal)), { sampleRate } = this.context
