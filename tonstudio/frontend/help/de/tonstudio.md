@@ -255,8 +255,8 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
 - Der **Inspektor** rechts zeigt die gewählte Spur: Name, Farbe, Klang, **Transponieren**, **Anschlag** und
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
-- Das Feld **Editoren** unten hat Reiter, zum Beispiel für Pianorolle, Beatcomputer, Liste, Launchpad, Mischpult, Automation
-  und Produzieren. Nur **Noten** ist noch in Arbeit.
+- Das Feld **Editoren** unten hat Reiter, zum Beispiel für Pianorolle, Beatcomputer, Liste, Noten, Launchpad, Mischpult,
+  Automation und Produzieren.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
 
@@ -374,6 +374,18 @@ Regel, rechts siehst du sofort, was sie täte. Am Song ändert sich erst etwas, 
 4. Stell unter **Dann** die Handlung auf **Dazuzählen** und schreib in das Zahlenfeld 20.
 5. Prüf rechts die Vorschau und drück **Anwenden**. Gefällt es dir nicht, nimmt Strg+Z alles in einem Schritt zurück.
 6. Schreib bei **Name** zum Beispiel „Leises anheben“ und drück **Neu speichern**. Ab jetzt steht die Regel oben unter **Eigene Regeln**.
+
+### Noten: der Song als Notenblatt
+Der Reiter **Noten** zeigt deine MIDI-Spuren in Notenschrift, mit Akkorden, Abschnitten und Tempo. Schlagzeug steht in Schlagzeug-Notation.
+Das Blatt ist zum Lesen da: Was du hier einstellst, ändert den Song nicht. Die Einstellungen merkt sich dein Browser.
+
+- **Zeigen:** eine einzelne Spur oder die **ganze Partitur** mit allen MIDI-Spuren untereinander. Wählst du links eine andere Spur, zeigt das Blatt diese.
+- **Glätten:** rundet Anfang und Länge der Noten auf ein Raster, zum Beispiel 1/16. Eingespielte Noten liegen selten genau auf dem Schlag, ohne
+  Glätten stehen dann viele kurze Pausen und Bögen da. Es rundet nur das Blatt, gespielt wird wie vorher.
+- **Tonart:** bestimmt die Vorzeichen. Hat der Song eine Tonart, gilt sie. Sonst rät das Studio sie aus den Noten, und du kannst eine andere wählen.
+- **Größe:** von 50 bis 150 %. Mit **Editor groß** bekommt das Blatt auch den Platz der Zeitachse.
+
+Änderst du Noten in der Pianorolle, zieht das Blatt nach. Lange Songs erscheinen Stück für Stück, unten rechts steht, wie weit es ist.
 
 ### Beatcomputer: Schlagzeug Schritt für Schritt
 - Jede Zeile ist ein Klang, jedes Feld ein Schritt. Ein Klick setzt oder leert ein Feld, Ziehen malt mehrere. Läuft der
@@ -582,6 +594,7 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
+Das Notenblatt läuft beim Abspielen noch nicht mit. Noten lassen sich dort nicht ändern, und drucken oder als MusicXML sichern geht noch nicht.
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
 Vom Mikrofon lässt sich nicht direkt in ein Pad aufnehmen, und frühere Durchläufe im Loop lassen sich noch nicht auf der Spur durchschalten.
 
