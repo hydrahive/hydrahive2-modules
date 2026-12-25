@@ -1,6 +1,8 @@
 // Umgebung der Worklet-Dateien: lädt sie, merkt sich ihre Prozessoren und stellt die Globalen, die sie erwarten.
 // Die Globalen selbst setzt realm.ts ein, denn sie gelten im ganzen Prozess.
-import { pathToFileURL } from "node:url"
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+import { compileFunction } from "node:vm"
 import type { Port } from "./messagePort"
 import type { RenderClock } from "./ports"
 
@@ -28,9 +30,8 @@ let clock: RenderClock | null = null
 let target: Registry | null = null
 /** Anschluss für den Prozessor, der gerade entsteht */
 let nextPort: Port | null = null
-/** Node lädt jede Datei nur einmal. Eigene Fassung je Abtastrate, falls eine Datei sie schon beim Laden liest. */
-const loaded = new Map<string, Promise<Registry>>()
-let queue: Promise<unknown> = Promise.resolve()
+/** Schon geladene Dateien, je Abtastrate eigens: Eine Datei darf sie schon beim Laden lesen. */
+const loaded = new Map<string, Registry>()
 
 /** Ab jetzt lesen die Globalen von dieser Uhr. Sie gilt weiter, denn Prozessoren arbeiten auch nach einem `await`. */
 export function enter(next: RenderClock | null): void {
@@ -73,26 +74,27 @@ export function construct(kind: ProcessorClass, options: unknown, port: Port, co
   }
 }
 
-/** Prozessoren aus dieser Datei. Immer nur eine Datei lädt, sonst wäre unklar, wer sich anmeldet. */
-function load(path: string, context: RenderClock): Promise<Registry> {
-  if (!path.startsWith("/") && !path.startsWith("file:")) return Promise.reject(new DOMException(`Worklets lädt der Render nur aus Dateien mit vollem Pfad, nicht „${path}“`, "AbortError"))
-  const url = `${path.startsWith("/") ? pathToFileURL(path).href : path}?rate=${context.sampleRate}`
-  const known = loaded.get(url)
+/**
+ * Prozessoren aus dieser Datei. Sie läuft als Funktion statt über `import`: Das hinge davon ab, ob Node die Datei für ein Modul
+ * hält, und liefe je Datei nur einmal. Eigene Importe kann sie deshalb nicht haben.
+ */
+function load(path: string, context: RenderClock): Registry {
+  if (!path.startsWith("/") && !path.startsWith("file:")) throw new DOMException(`Worklets lädt der Render nur aus Dateien mit vollem Pfad, nicht „${path}“`, "AbortError")
+  const filename = path.startsWith("/") ? path : fileURLToPath(path), id = `${context.sampleRate} ${filename}`
+  const known = loaded.get(id)
   if (known) return known
-  const work = queue.then(async () => {
-    const found: Registry = new Map()
-    enter(context)
-    target = found
-    try {
-      await import(/* @vite-ignore */ url)
-    } finally {
-      target = null
-    }
-    return found
-  })
-  loaded.set(url, work)
-  queue = work.catch(() => { loaded.delete(url) })
-  return work
+  const found: Registry = new Map()
+  // Module sind immer streng. In derselben Zeile, damit Zeilennummern in Fehlern stimmen.
+  const run = compileFunction(`"use strict";${readFileSync(filename, "utf8")}`, [], { filename }) as () => void
+  enter(context)
+  target = found
+  try {
+    run()
+  } finally {
+    target = null
+  }
+  loaded.set(id, found)
+  return found
 }
 
 /** `audioWorklet` eines Kontexts */
@@ -105,7 +107,7 @@ export class AudioWorklet {
   }
 
   async addModule(path: string): Promise<void> {
-    for (const [name, processor] of await load(String(path), this.context)) {
+    for (const [name, processor] of load(String(path), this.context)) {
       const known = this.processors.get(name)
       if (known && known !== processor) throw new DOMException(`Den Prozessor „${name}“ gibt es schon`, "NotSupportedError")
       this.processors.set(name, processor)
