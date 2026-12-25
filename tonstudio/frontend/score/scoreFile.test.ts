@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { seededRandom } from "../core/random"
 import type { MidiTrack, Note, Song } from "../types"
-import { channelOf } from "./instruments"
+import { channelOf, fileBank } from "./instruments"
 import { all, child, readXml, textOf } from "./readXml.test.helper"
 import { songToScore, type ScoreOptions } from "./songScore"
 
@@ -31,6 +31,10 @@ describe("MusicXML-Datei", () => {
     expect(midi).toEqual([["P1-I1", "1", "34", null], ["P2-I37", "10", "1", "37"], ["P2-I39", "10", "1", "39"], ["P2-I43", "10", "1", "43"], ["P3-I1", "2", null, null]])
     expect(all(root, "instrument").map((i) => i.attributes.id).sort()).toEqual(["P2-I37", "P2-I39", "P2-I43"]); expect(all(root, "instrument-name").map((n) => n.text)).toContain("Klang 42")
     expect(Array.from({ length: 17 }, (_, i) => channelOf(false, i))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 1, 2])
+  })
+  it("Bank: die beiden Bank-Regler in der Reihenfolge des Formats, immer 1 bis 16384", () => {
+    expect([0, 1, 8, 127, 128, 129, 16383].map(fileBank)).toEqual([1, 129, 1025, 16257, 2, 130, 16384])
+    expect(file(songOf([track("a", { instrument: { soundfont: "builtin", bank: 128, program: 5, drums: false } })], { a: [[0, 480, 60, 90]] }))).toContain("<midi-bank>2</midi-bank><midi-program>6</midi-program>")
   })
   it("Schlussstrich nur im letzten Takt des Songs, auch auf dem Blatt und mit dem leeren Takt für den Stift; Tonhöhen klingend", () => {
     const song = songOf([track("a", { transpose: 2 }), track("d", {}, true)], { a: [[0, 480, 60, 90]], d: KIT }), striche = (xml: string) => all(readXml(xml.replace(/<!DOCTYPE[^>]*>\n/, "")), "measure").flatMap((m) => (all(m, "barline").length > 0 ? [m.attributes.number] : []))

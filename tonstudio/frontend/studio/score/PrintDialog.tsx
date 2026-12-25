@@ -19,15 +19,21 @@ export function PrintDialog({ score, name, onClose }: { score: SongScore; name: 
   const [share, setShare] = useState<number | null>(null)
   const [failed, setFailed] = useState(false)
   const job = useRef<PrintJob | null>(null)
+  /** Auch während die Notenbibliothek lädt, kann der Dialog zugehen. Dann darf nichts mehr entstehen. */
+  const closed = useRef(false)
   /** Hört auf das Ende des Druckens, nur solange dieser Dialog offen ist */
   const printed = useRef<AbortController | null>(null)
   const title = score.song.title || t("score_untitled")
 
   // Schließen und Abbrechen räumen die Druckansicht weg, auch mitten im Zeichnen.
-  useEffect(() => () => {
-    job.current?.stop()
-    job.current = null
-    printed.current?.abort()
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+      job.current?.stop()
+      job.current = null
+      printed.current?.abort()
+    }
   }, [])
 
   async function print() {
@@ -36,7 +42,8 @@ export function PrintDialog({ score, name, onClose }: { score: SongScore; name: 
     let mine: PrintJob | null = null
     try {
       const draw = await loadOsmd()
-      mine = job.current = new PrintJob(score, draw, PAPERS[paper], { title, subtitle: name })
+      if (closed.current) return
+      mine = job.current = new PrintJob(score, draw, PAPERS[paper], { title, subtitle: name, broken: (from, to) => t("score_broken", { from, to }) })
       const ready = await mine.prepare(setShare)
       if (!ready || job.current !== mine) return
       // Safari druckt im Hintergrund weiter: Weg darf die Ansicht erst, wenn der Browser fertig ist.
@@ -45,7 +52,7 @@ export function PrintDialog({ score, name, onClose }: { score: SongScore; name: 
       window.print()
     } catch {
       mine?.stop()
-      if (mine && job.current !== mine) return
+      if (closed.current) return
       job.current = null
       setFailed(true)
       setShare(null)

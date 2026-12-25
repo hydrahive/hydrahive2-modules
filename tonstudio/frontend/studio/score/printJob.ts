@@ -8,6 +8,8 @@ export interface PrintText {
   title: string
   /** Spur oder „Ganze Partitur“ */
   subtitle: string
+  /** Hinweis statt Noten, wenn die Bibliothek an Takten scheitert, gezählt ab 1 */
+  broken: (from: number, to: number) => string
 }
 /** Eine Zeile der Partitur als eigenes Bild (Pixel) */
 interface Strip {
@@ -21,8 +23,11 @@ const ZOOM = { single: 0.65, full: 0.5 }
 const LEAST_ZOOM = 0.2
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve))
 
+/** Solange die Seiten noch entstehen, druckt Strg+P die Seite des Studios wie sonst. */
+const HIDDEN = "[data-score-print]{position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none}"
+const DRAWING = `${HIDDEN}@media print{[data-score-print]{display:none}}`
 const styleOf = ({ width, height }: Paper): string => `
-@media screen{[data-score-print]{position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none}[data-print-page]{display:none}}
+@media screen{${HIDDEN}[data-print-page]{display:none}}
 @media print{@page{size:${width}mm ${height}mm;margin:0}
 html,body{height:auto!important;min-height:0!important;overflow:visible!important;background:#fff!important;margin:0!important;padding:0!important}
 body>*:not([data-score-print]),[data-print-stage]{display:none!important}}
@@ -39,6 +44,16 @@ const make = (mark: string, parent: HTMLElement, name = "div"): HTMLElement => {
   if (mark) el.setAttribute(mark, "")
   parent.append(el)
   return el
+}
+
+/** Eine Zeile mit einem Hinweis statt Noten */
+function noteStrip(text: string, width: number): Strip {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), line = document.createElementNS(svg.namespaceURI!, "text"), height = 40
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`)
+  Object.entries({ x: width / 2, y: 25, "text-anchor": "middle", "font-size": 13 }).forEach(([name, value]) => line.setAttribute(name, `${value}`))
+  line.textContent = text
+  svg.append(line)
+  return { svg: svg as SVGSVGElement, width, height }
 }
 
 /** Zerlegt ein gezeichnetes Blatt in seine Zeilen. Jedes Bildteil kommt zu der Zeile, in der seine Mitte liegt, so wird nichts zerschnitten. */
@@ -71,6 +86,7 @@ export class PrintJob {
   private readonly text: PrintText
   private readonly root: HTMLElement
   private readonly stage: HTMLElement
+  private readonly style: HTMLElement
   private stopped = false
   /** Ob zwei Zeilen auf eine Seite passen, entscheidet sich am ersten Block. */
   private tightened = false
@@ -83,7 +99,8 @@ export class PrintJob {
     this.text = text
     this.root = make("data-score-print", document.body)
     this.root.setAttribute("aria-hidden", "true")
-    make("", this.root, "style").textContent = styleOf(paper)
+    this.style = make("", this.root, "style")
+    this.style.textContent = DRAWING
     this.stage = make("data-print-stage", this.root)
   }
 
@@ -113,8 +130,16 @@ export class PrintJob {
       if (this.stopped) return null
       const to = blockEnd(weights, from, grow), last = to === end, into = document.createElement("div")
       this.stage.replaceChildren(into)
-      const { lines, bars } = await this.draw(into, this.score.write(from, to), { zoom, first: from === 0, last, title: false })
+      const page = await this.draw(into, this.score.write(from, to), { zoom, first: from === 0, last, title: false }).catch(() => null)
       if (this.stopped) return null
+      if (!page || page.lines.length === 0) {
+        // Wie im Fenster: Der Rest der Partitur kommt trotzdem aufs Papier.
+        out.push(noteStrip(this.text.broken(from + 1, to), width))
+        from = to
+        grow = 1
+        continue
+      }
+      const { lines, bars } = page
       if (!last && lines.length === 1 && grow < 8) {
         grow *= 2
         continue
@@ -154,6 +179,7 @@ export class PrintJob {
       }
       make("data-print-foot", page).textContent = `${n + 1} / ${pages.length}`
     })
+    this.style.textContent = styleOf(this.paper)
     this.pages = pages.length
   }
 }

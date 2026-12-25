@@ -1,5 +1,5 @@
 import { FileDown } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { SongScore } from "../../score/songScore"
@@ -26,7 +26,13 @@ export function ScoreMenu({ fresh, name, trackName, disabled }: Props) {
   const [place, setPlace] = useState<Place | null>(null)
   const [asked, setAsked] = useState<SongScore | null>(null)
   const [printing, setPrinting] = useState<SongScore | null>(null)
-  const back = () => requestAnimationFrame(() => button.current?.querySelector("button")?.focus())
+  const open = place !== null || asked !== null || printing !== null, was = useRef(false)
+
+  // Erst wenn Menü und Dialoge zu sind, kommt der Fokus zurück. Vorher holte er sich ihn aus dem gerade geöffneten Dialog.
+  useEffect(() => {
+    if (was.current && !open) button.current?.querySelector("button")?.focus()
+    was.current = open
+  }, [open])
 
   function save(score: SongScore) {
     const text = score.file({
@@ -39,10 +45,7 @@ export function ScoreMenu({ fresh, name, trackName, disabled }: Props) {
     if (!score) return
     if (what === "print") setPrinting(score)
     else if (score.cut) setAsked(score)
-    else {
-      save(score)
-      back()
-    }
+    else save(score)
   }
   return (
     <span ref={button} className="flex">
@@ -51,18 +54,18 @@ export function ScoreMenu({ fresh, name, trackName, disabled }: Props) {
         onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setPlace({ x: box.left, y: box.bottom + 4 }) }}
       ><FileDown size={13} aria-hidden /></CockpitButton>
       {place && (
-        <Menu place={place} label={t("score_output")} onClose={() => { setPlace(null); back() }}>
+        <Menu place={place} label={t("score_output")} onClose={() => setPlace(null)}>
           <MenuItem onPick={() => pick("save")}>{t("score_save")}</MenuItem>
           <MenuItem onPick={() => pick("print")}>{t("score_print")}</MenuItem>
         </Menu>
       )}
       {asked && (
         <StudioDialog
-          title={t("score_save")} onClose={() => { setAsked(null); back() }}
-          footer={<CockpitButton tone="primary" onClick={() => { save(asked); setAsked(null); back() }}>{t("score_save_anyway")}</CockpitButton>}
+          title={t("score_save")} onClose={() => setAsked(null)}
+          footer={<CockpitButton tone="primary" onClick={() => { save(asked); setAsked(null) }}>{t("score_save_anyway")}</CockpitButton>}
         ><p className="text-sm">{t("score_cut_file", { bars: asked.bars.length.toLocaleString(i18n.language) })}</p></StudioDialog>
       )}
-      {printing && <PrintDialog score={printing} name={name} onClose={() => { setPrinting(null); back() }} />}
+      {printing && <PrintDialog score={printing} name={name} onClose={() => setPrinting(null)} />}
     </span>
   )
 }
