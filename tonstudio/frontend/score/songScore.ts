@@ -5,6 +5,7 @@ import type { MidiTrack, Section, Song } from "../types"
 import { scoreBars, type ScoreBar } from "./bars"
 import { writeDrums } from "./drumVoices"
 import { fitNotes } from "./fit"
+import { headsOnPage, type ScoreHead } from "./heads"
 import { songMarks } from "./marks"
 import { measuresXml, type Staff } from "./measures"
 import { singleNotes, smoothNotes, type ScoreNote, type SmoothGrid } from "./smooth"
@@ -28,6 +29,8 @@ export interface SongScore {
   readonly xml: string
   /** Nur die Takte `from` bis vor `to`, gezählt ab 0, als eigenes Blatt */
   write(from: number, to: number): string
+  /** Die Notenköpfe derselben Takte, nach der Kennung aus heads.ts */
+  heads(from: number, to: number): Map<string, ScoreHead>
   /** So viele Noten und Pausen stehen in jedem Takt, über alle Systeme. Danach richtet sich die Größe der Blätter. */
   weights: number[]
   /** Zu jedem geschriebenen Takt seine Lage im Song. `toSheet` und `toSong` rechnen um. */
@@ -68,7 +71,7 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
     const clefs = drums ? [PERCUSSION] : clefsFor(fit.notes)
     const staves = drums ? [{ clef: PERCUSSION, bars: writeDrums(fit.notes, bars, fit.triplets) }]
       : clefs.length === 1 ? [staff(fit.notes, clefs[0])] : [staff(fit.notes.filter((n) => n.pitch >= SPLIT_PITCH), clefs[0]), staff(fit.notes.filter((n) => n.pitch < SPLIT_PITCH), clefs[1])]
-    return { staves, tonality: drums ? null : tonality, marks: i === 0 ? marks : [] }
+    return { trackId: track.id, drums, staves, tonality: drums ? null : tonality, marks: i === 0 ? marks : [] }
   })
   const list = parts.map(({ track }, i) => el("score-part", leaf("part-name", trackName(track)), { id: `P${i + 1}` }))
   const write = (from: number, to: number) => {
@@ -76,5 +79,6 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
     return `<?xml version="1.0" encoding="UTF-8"?>\n${el("score-partwise", [el("work", leaf("work-title", song.title)), el("part-list", list), ...body], { version: "4.0" })}`
   }
   const weights = bars.map((_, i) => written.reduce((sum, p) => p.staves.reduce((n, s) => s.bars[i].reduce((m, voice) => m + voice.length, n), sum), 0))
-  return { get xml() { return write(0, bars.length) }, write, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
+  const heads = (from: number, to: number) => headsOnPage(written, from, to)
+  return { get xml() { return write(0, bars.length) }, write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
 }
