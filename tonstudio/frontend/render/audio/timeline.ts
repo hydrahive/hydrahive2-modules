@@ -1,4 +1,6 @@
 // Geplanter Verlauf eines Reglers: Sprünge, Rampen und Annäherungen nach den Formeln der Web-Audio-Norm.
+// Wo eine Annäherung beginnt und wann sie als angekommen gilt, folgt dem Verhalten von Chromium (audio_param_timeline.cc,
+// Copyright 2011 Google Inc., BSD-3-Clause). Der Code ist eigener, die Werte sind in chromium.test.ts verglichen.
 
 /** So viele Werte rechnet ein Schritt, wie im Browser. engine/echo.ts verlässt sich darauf. */
 export const BLOCK = 128
@@ -20,6 +22,9 @@ interface Event {
 const EDGE = 1e-6
 /** Vergangenes fällt erst in größeren Stücken weg, das kostet weniger. */
 const PRUNE = 64
+/** Nach so vielen Zeitkonstanten gilt eine Annäherung als angekommen, ebenso bei einem so kleinen Abstand. */
+const SETTLED = 10
+const CLOSE = Math.exp(-SETTLED)
 
 export class Timeline {
   /** Wert, wo nichts geplant ist, sonst der zuletzt gerechnete */
@@ -64,14 +69,15 @@ export class Timeline {
   /** Schreibt den Block ab `frame` nach `out`. `false`: Der Wert bleibt überall gleich, er steht nur in `level`. */
   fill(out: Float32Array, frame: number): boolean {
     if (this.empty) return false
-    this.enter(frame)
+    this.enter(frame, this.level, true)
+    this.settle(frame)
     const next = this.events[this.at + 1] as Event | undefined
     if (!this.moving(next) && !(next && next.frame <= frame + BLOCK - 1)) {
       this.level = this.held()
       return false
     }
     for (let i = 0; i < BLOCK;) {
-      this.enter(frame + i)
+      if (i > 0) this.enter(frame + i, out[i - 1], false)
       const after = this.events[this.at + 1] as Event | undefined
       const end = after ? Math.min(BLOCK, Math.max(i + 1, Math.ceil(after.frame) - frame)) : BLOCK
       if (this.moving(after)) for (; i < end; i++) out[i] = this.between((frame + i) / this.rate, after)
@@ -82,17 +88,35 @@ export class Timeline {
     return true
   }
 
-  /** Geht zum Ereignis, das bei diesem Abtastwert gilt. */
-  private enter(frame: number): void {
+  /** Geht zum Ereignis, das bei diesem Abtastwert gilt. `last`: der Wert davor, `first`: Hier beginnt ein Block. */
+  private enter(frame: number, last: number, first: boolean): void {
     const { events } = this
     while (this.at + 1 < events.length && events[this.at + 1].frame <= frame) {
       const next = events[this.at + 1]
-      if (next.type === "target") next.from = this.between(next.time, undefined)
+      if (next.type === "target") next.from = this.origin(next, frame, last, first)
       this.at++
     }
     if (this.at < PRUNE) return
     events.splice(0, this.at)
     this.at = 0
+  }
+
+  /** Wert, bei dem die Annäherung `next` beginnt: meist der zuletzt gerechnete, nicht der genaue zu ihrer Zeit */
+  private origin(next: Event, frame: number, last: number, first: boolean): number {
+    if (this.at < 0) return last
+    const now = this.events[this.at], exact = (e: Event) => frame - e.frame < 2 * EDGE
+    if (now.type === "target") return first && exact(next) ? this.between(next.time, undefined) : last
+    // Endet eine Rampe zwischen zwei Abtastwerten und es geht gleich weiter, war ihr Ziel nie zu hören.
+    const unheard = now.type !== "set" && now.frame > frame - 1 && !exact(now)
+    return unheard ? last : now.value
+  }
+
+  /** Ist die letzte Annäherung angekommen, gilt ab diesem Block fest ihr Ziel. */
+  private settle(frame: number): void {
+    const now = this.events[this.at] as Event | undefined
+    if (now?.type !== "target" || this.at < this.events.length - 1 || frame - now.frame < 2 * EDGE) return
+    const near = Math.abs(now.value - this.level) < CLOSE * (now.value === 0 ? 1 : Math.abs(this.level))
+    if (near || frame / this.rate > now.time + SETTLED * now.tau) now.type = "set"
   }
 
   private moving(next: Event | undefined): boolean {
