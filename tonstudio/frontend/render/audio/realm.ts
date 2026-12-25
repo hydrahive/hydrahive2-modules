@@ -1,4 +1,5 @@
 // Stellt für einen Render alles bereit, was der Klangmotor sonst vom Browser bekommt, und räumt danach genau auf.
+import process from "node:process"
 import { AnalyserNode } from "./analyser"
 import { BiquadFilterNode } from "./biquad"
 import { AudioBuffer } from "./buffer"
@@ -28,7 +29,7 @@ export async function withWebAudio<T>(work: () => Promise<T>): Promise<T> {
   if (busy) throw new Error("In diesem Prozess läuft schon ein Render. Jeder weitere braucht einen eigenen Prozess")
   busy = true
   const contexts = new Set<OfflineAudioContext>(), renders: Promise<unknown>[] = []
-  let restore = () => {}
+  let restore = () => {}, lost: (reason: unknown) => void = () => {}
   try {
     // Scheitert ein Prozessor schon vor dem Rechnen, wartete der Klangmotor sonst ewig auf dessen Antwort.
     return await new Promise<T>((done, fail) => {
@@ -53,6 +54,10 @@ export async function withWebAudio<T>(work: () => Promise<T>): Promise<T> {
           fail(reason)
         }
       }
+      // Versprechen, auf die niemand wartet, sind im Browser nur eine Warnung, Node beendet daran den Prozess. SpessaSynth lässt
+      // beim Aufräumen welche zurück. Der erste Grund gilt, dieser hier zählt also nur, wenn es noch keinen gibt.
+      lost = fail
+      process.on("unhandledRejection", lost)
       restore = install(OwnContext as typeof OfflineAudioContext)
       work().then(done, fail)
     })
@@ -61,6 +66,7 @@ export async function withWebAudio<T>(work: () => Promise<T>): Promise<T> {
     await Promise.allSettled(renders)
     // Letzte Nachrichten, etwa zum Beenden der Prozessoren, brauchen die Globalen noch.
     await new Promise<void>((resolve) => { setTimeout(resolve) })
+    process.off("unhandledRejection", lost)
     restore()
     enter(null)
     busy = false
