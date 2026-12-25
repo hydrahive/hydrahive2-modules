@@ -20,8 +20,6 @@ export interface ArrangementProposal extends ProposalBase {
 }
 /** Alles, was in der Liste des Servers stehen kann */
 export type AnyProposal = ProposalSummary | ArrangementProposal | LyricsSummary
-/** Was das Studio schon zeigen, anhören und übernehmen kann. Der Liedtext fehlt noch. */
-export type ShownProposal = Exclude<AnyProposal, LyricsSummary>
 
 export const isArrangement = <T extends { kind: string }>(proposal: T | ArrangementProposal): proposal is ArrangementProposal => proposal.kind === "arrangement"
 

@@ -45,6 +45,24 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   return out
 }
 
+/** Zeile oder Lücke mit so vielen gleichen Zeilen */
+export type FoldedLine = DiffLine | { kind: "gap"; count: number }
+
+/** Lässt gleiche Zeilen weg, außer `around` davor und dahinter. Eine einzelne bliebe als Lücke genauso lang und steht darum da. */
+export function foldDiff(lines: readonly DiffLine[], around = 2): FoldedLine[] {
+  const out: FoldedLine[] = []
+  for (let i = 0; i < lines.length;) {
+    let end = i
+    while (end < lines.length && lines[end].kind === "same") end++
+    if (end === i) { out.push(lines[i++]); continue }
+    const from = i === 0 ? i : Math.min(end, i + around), to = end === lines.length ? end : Math.max(from, end - around)
+    if (to - from > 1) out.push(...lines.slice(i, from), { kind: "gap", count: to - from }, ...lines.slice(to, end))
+    else out.push(...lines.slice(i, end))
+    i = end
+  }
+  return out
+}
+
 function commonLines(old: string[], next: string[]): Pair[] {
   const numbers = new Map<string, number>()
   const number = (line: string) => {

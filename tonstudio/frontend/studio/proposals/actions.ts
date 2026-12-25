@@ -1,11 +1,13 @@
-// Über Vorschläge entscheiden. Übernehmen ist ein Schritt im Verlauf, alles andere ändert nur den Zustand auf dem Server.
+// Über Vorschläge entscheiden. Übernehmen ist ein Schritt im Verlauf, bei einem Liedtext eine neue Version davon, alles andere ändert nur den Zustand auf dem Server.
 import { isArrangement, withArrangement, type ArrangementProposal } from "../../edit/arrangement"
+import { isLyrics, type LyricsProposal } from "../../edit/lyricsProposal"
 import { placeProposal, type PlacedProposal, type Proposal } from "../../edit/proposals"
 import { editSong, useEditNotice } from "../blockActions"
+import { replaceLyrics } from "../lyrics/lyricsStore"
 import { useStudio } from "../store"
 import { endListening, useListen } from "./listen"
 import { sectionsTrace, type Trace } from "./kept"
-import { accepted, want } from "./report"
+import { accepted, told, want } from "./report"
 import { fullProposal, loadProposals, stateOf, useProposals } from "./store"
 
 const isOpen = (id: string): boolean => {
@@ -31,13 +33,21 @@ function rearranged(proposal: ArrangementProposal): Trace {
   return sectionsTrace(useStudio.getState().song?.sections ?? [])
 }
 
+/** Der Liedtext steht nicht im Song: Er wird sofort gespeichert, und Rückgängig betrifft ihn nicht. */
+async function rewritten({ id, text }: LyricsProposal, projectId: string, songId: string): Promise<boolean> {
+  const said = await replaceLyrics(songId, text)
+  if (said === "saved") told(projectId, songId, id, "accepted")
+  else useEditNotice.setState({ error: null, hint: said === "changed" ? "proposal_lyrics_changed" : "proposal_lyrics_unsaved", trackId: undefined })
+  return said === "saved"
+}
+
 /** `false`: Es ging nicht, der Grund steht in der Meldung am unteren Rand. */
 export async function acceptProposal(id: string): Promise<boolean> {
   if (working.has(id) || !isOpen(id)) return false
   working.add(id)
   try {
     const proposal = await fullProposal(id, true)
-    const { song } = useStudio.getState()
+    const { song, projectId } = useStudio.getState()
     if (!proposal || !song || !isOpen(id)) return false
     // In einem anderen Fenster schon entschieden: Sonst stünden die Noten doppelt im Song.
     if (proposal.state !== "open" && useProposals.getState().wanted[id] === undefined) {
@@ -45,6 +55,7 @@ export async function acceptProposal(id: string): Promise<boolean> {
       void loadProposals()
       return false
     }
+    if (isLyrics(proposal)) return await rewritten(proposal, projectId, song.id)
     endListening()
     const trace = isArrangement(proposal) ? rearranged(proposal) : placed(proposal)
     if (!trace || useStudio.getState().song === song) return false

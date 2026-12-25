@@ -14,6 +14,11 @@ describe("zerlegen und zusammensetzen", () => {
     expect(faelle.length).toBeGreaterThan(5)
     for (const { text, marks } of faelle) expect(splitLyrics(text).flatMap(({ mark, name }) => (mark === null ? [] : [[mark, name]]))).toEqual(Object.entries(marks))
   })
+  it("tausende gleiche Marken halten die Seite nicht auf", () => {
+    const start = performance.now(), found = splitLyrics(Array(25_000).fill("[a]").join("\n"))
+    expect([found.length, new Set(found.map((x) => x.mark)).size, found.at(-1)!.mark]).toEqual([25_000, 25_000, "a #25000"])
+    expect(performance.now() - start).toBeLessThan(2_000)          // vorher rund 20 Sekunden
+  })
   it("Abschnitte mit eindeutigen Marken", () => {
     expect(splitLyrics(TEXT).map(({ mark, name, lines }) => [mark, name, lines])).toEqual([
       [null, "", ["Titel", ""]], ["verse 1", "Verse 1", ["Über den Dächern", "(ooh)", ""]], ["chorus", "Chorus", ["Hallo"]], ["verse 2", "Verse 2", []], ["chorus #2", "Chorus #2", [""]],

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { MAX_LYRICS } from "../core/lyrics"
 import { seededRandom } from "../core/random"
-import { lineDiff, type DiffLine } from "./lineDiff"
+import { foldDiff, lineDiff, type DiffLine } from "./lineDiff"
 import { isLyrics } from "./lyricsProposal"
 
 const ZEICHEN = { same: " ", added: "+", removed: "-" }
@@ -70,5 +70,17 @@ describe("Zeilenvergleich", () => {
   })
   it("erkennt die Art", () => {
     expect([isLyrics({ kind: "lyrics" }), isLyrics({ kind: "bass" }), isLyrics({ kind: "arrangement" })]).toEqual([true, false, false])
+  })
+})
+
+describe("gleiche Zeilen weglassen", () => {
+  const kurz = (before: string, after: string) => foldDiff(lineDiff(before, after)).map((x) => (x.kind === "gap" ? x.count : `${{ same: " ", added: "+", removed: "-" }[x.kind]}${x.text}`))
+  const zehn = [..."abcdefghij"]
+  it("zwei davor, zwei dahinter, am Rand nur auf einer Seite", () => {
+    expect(kurz(zehn.join("\n"), zehn.map((x) => (x === "e" ? "E" : x)).join("\n"))).toEqual([2, " c", " d", "-e", "+E", " f", " g", 3])
+  })
+  it("eine einzelne Zeile bleibt stehen, gleiche Texte sind eine Lücke, leere nichts", () => {
+    expect(kurz("a\nb\nc\nd\ne\nf\ng", "A\nb\nc\nd\ne\nf\nG")).toEqual(["-a", "+A", " b", " c", " d", " e", " f", "-g", "+G"])
+    expect([kurz(zehn.join("\n"), zehn.join("\n")), kurz("", "")]).toEqual([[10], []])
   })
 })

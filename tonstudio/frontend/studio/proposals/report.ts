@@ -41,6 +41,14 @@ function settled(id: string, report: Report): void {
   forgetReport(report.songId, id)
 }
 
+/** Schon anderswo gespeichert, etwa ein Liedtext. Der Song kann inzwischen gewechselt haben. */
+export function told(projectId: string, songId: string, id: string, state: ProposalState): void {
+  put(id, { projectId, songId, state, ready: true, trace: null })
+  useProposals.setState({ failed: null })
+  show()
+  void send()
+}
+
 /** `trace`: Der Song gehört dazu, gemeldet wird erst, wenn er gespeichert ist. */
 export function want(id: string, state: ProposalState, trace: Trace | null = null): void {
   const { projectId, song, status } = useStudio.getState()
