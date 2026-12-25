@@ -11,12 +11,15 @@ export interface DelayOptions extends NodeOptions {
 
 export class DelayNode extends AudioNode {
   readonly delayTime: AudioParam
-  /** Je Kanal ein Ring mit den letzten Werten. Kommt ein zweiter Kanal dazu, behält der Knoten ihn. */
+  /** Je Kanal ein Ring mit den letzten Werten. Wechselt der Eingang zwischen mono und stereo, klingt der Rest hier aus. Chromium
+   *  verschluckt ihn dann, das ist mit Absicht nicht nachgebaut. */
   private readonly rings: Float32Array[]
   private readonly size: number
   private write = 0
   /** Zeit, zu der zuletzt etwas hereinkam */
   private sounded = 0
+  /** Zeit, zu der zuletzt alle Kanäle gebraucht wurden */
+  private wide = 0
 
   constructor(context: RenderClock, { delayTime = 0, maxDelayTime = 1, ...own }: DelayOptions = {}) {
     super(context, {}, own)
@@ -31,6 +34,8 @@ export class DelayNode extends AudioNode {
     const { rings, size, write } = this
     if (input.data.length > rings.length) while (rings.length < input.data.length) rings.push(rings[0].slice())
     const { currentFrame, currentTime, sampleRate } = this.context
+    if (input.data.length === rings.length) this.wide = (currentFrame + BLOCK) / sampleRate
+    else if (this.wide + this.delayTime.maxValue < currentTime) rings.length = input.data.length
     if (!input.silent) this.sounded = (currentFrame + BLOCK) / sampleRate
     // Alles ist heraus. Der Ring bleibt dann wie in Chromium stehen: Von der Stelle hängt ab, wie Zwischenwerte gerundet werden.
     else if (this.sounded + this.delayTime.maxValue < currentTime) return bus.quiet(rings.length)

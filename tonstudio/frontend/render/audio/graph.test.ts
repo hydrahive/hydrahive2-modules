@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { AudioBuffer } from "./buffer"
 import { OfflineAudioContext } from "./context"
-import { ConstantSourceNode, DelayNode, GainNode } from "./nodes"
+import { ChannelMergerNode, ConstantSourceNode, DelayNode, GainNode, StereoPannerNode } from "./nodes"
 
 const RATE = 48000
 
@@ -28,6 +28,23 @@ describe("Verzögerung", () => {
     const ctx = new OfflineAudioContext(1, 2048, RATE), max = 1000 / RATE
     click(ctx, 3).connect(new DelayNode(ctx, { delayTime: 1, maxDelayTime: max })).connect(ctx.destination)
     expect(hits((await ctx.startRendering()).getChannelData(0))).toEqual([[1003, 1]])
+  })
+})
+
+describe("Verzögerung beim Wechsel zwischen mono und stereo", () => {
+  it("der Rest klingt aus, danach ist der Knoten wieder mono", async () => {
+    const ctx = new OfflineAudioContext(2, 4096, RATE), wait = new DelayNode(ctx, { delayTime: 600 / RATE, maxDelayTime: 1000 / RATE })
+    const both = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
+    click(ctx, 10).connect(both, 0, 1)
+    both.connect(wait).connect(new StereoPannerNode(ctx)).connect(ctx.destination)
+    const held = ctx.suspend(256 / RATE).then(() => {
+      both.disconnect(wait)
+      click(ctx, 3000).connect(wait)
+      return ctx.resume()
+    })
+    const out = await ctx.startRendering()
+    await held
+    expect([0, 1].map((c) => hits(out.getChannelData(c)))).toEqual([[[3600, 0.7071]], [[610, 1], [3600, 0.7071]]])
   })
 })
 
