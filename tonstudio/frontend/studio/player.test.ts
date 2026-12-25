@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const fake = vi.hoisted(() => ({
   log: [] as string[], loadBank: null as unknown as (id: string) => Promise<unknown>,
-  open: [] as ((ok: boolean) => void)[], hold: false, listener: (_: unknown) => undefined as void, songError: null as unknown,
+  loop: null as unknown, open: [] as ((ok: boolean) => void)[], hold: false, listener: (_: unknown) => undefined as void, songError: null as unknown,
   load: vi.fn(), banks: vi.fn(),
 }))
 vi.mock("@/shared/api-client", () => ({ api: { get: fake.banks } }))
@@ -38,7 +38,7 @@ vi.mock("../engine/transport", () => ({
     }
     async loaded() {}
     audition(_: string, pitches: number[]) { return pitches }
-    setLoop(l: unknown) { if (l) fake.log.push("loop") }
+    setLoop(l: unknown) { fake.loop = l; if (l) fake.log.push("loop") }
     setClick() {}
     setFrozen() {}
     setOpenEnd() {}
@@ -52,8 +52,9 @@ vi.mock("../engine/transport", () => ({
 }))
 
 import type { Song } from "../types"
-import { audition, bankLoader, close, play, position, seek, setLoop, stop, toggle, usePlayer } from "./player"
+import { audition, bankLoader, close, play, playedPosition, position, seek, seekSounding, setLoop, setSuggestion, soundingTick, stop, toggle, usePlayer } from "./player"
 import { useSounds } from "./soundStore"
+import { placesOf, type ArrangementProposal } from "../edit/arrangement"
 import { useStudio } from "./store"
 
 const lied = (id: string, title = "A", soundfont = "builtin") => ({
@@ -85,6 +86,21 @@ describe("Spieler", () => {
     await play()
     expect(fake.log).toEqual(["motor", "song s1 B", "loop", "seek 960", "play"])
     expect(p()).toMatchObject({ state: "playing", ready: true, loading: false, error: null })
+  })
+  it("ein vorgeschlagener Ablauf: Stellen gelten weiter im Song, der Loop ruht, danach ist alles wie vorher", async () => {
+    // Zwei Takte, im Ablauf erst der zweite, dann zweimal der erste
+    const zwei = { ...lied("s1"), tracks: [{ kind: "midi", instrument: { soundfont: "builtin" }, parts: [{ tick_start: 0, length: 3840 }] }] } as unknown as Song
+    const lang = { ...zwei, title: "Ablauf", tracks: [{ ...zwei.tracks[0], parts: [{ tick_start: 0, length: 5760 }] }] } as unknown as Song
+    const ablauf = placesOf({ order: ["b", "a", "a"], sections: [{ id: "a", name: "", tick_start: 0, tick_end: 1920 }, { id: "b", name: "", tick_start: 1920, tick_end: 3840 }] } as unknown as ArrangementProposal)
+    zeige(zwei); setLoop({ from: 0, to: 960 }); await play(); seek(100); fake.log.length = 0
+    setSuggestion(() => lang, ablauf)
+    expect([fake.log[0], fake.loop, usePlayer.getState().loop, position(), soundingTick()]).toEqual(["song s1 Ablauf", null, { from: 0, to: 960 }, 100, 2020])
+    seekSounding(5000); expect([position(), playedPosition()]).toEqual([1160, 100])          // der Sprung wartet noch
+    seek(2000); expect([soundingTick(), position()]).toEqual([80, 2000])
+    seek(200); expect(soundingTick()).toBe(2120)
+    setLoop({ from: 0, to: 480 }); expect(fake.loop).toBeNull()
+    setSuggestion(null); expect([position(), soundingTick(), fake.loop, fake.log.includes("song s1 A")]).toEqual([200, 200, { from: 0, to: 480 }, true])
+    setSuggestion(() => lang, ablauf); zeige(lied("s2")); expect([position(), soundingTick()]).toEqual([0, 0]); seek(300); expect(soundingTick()).toBe(300)
   })
   it("springt nicht über das Songende hinaus", () => {
     seek(99999)

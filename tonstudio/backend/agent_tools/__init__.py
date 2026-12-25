@@ -3,8 +3,9 @@ Vorschläge ablegen (R2). Übernehmen, verwerfen oder löschen kann nur der Mens
 from __future__ import annotations
 
 from .propose import PROPOSE_NOTES
+from .propose_arrangement import PROPOSE_ARRANGEMENT
 from .read import TOOLS as READ_TOOLS
 
-TOOLS = [*READ_TOOLS, PROPOSE_NOTES]
+TOOLS = [*READ_TOOLS, PROPOSE_NOTES, PROPOSE_ARRANGEMENT]
 
 __all__ = ["TOOLS"]

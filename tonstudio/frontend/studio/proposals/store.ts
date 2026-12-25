@@ -1,7 +1,8 @@
 // Liste der Vorschläge zum offenen Song. Geladen wird beim Öffnen eines Songs, beim Zurückkehren ins Fenster, auf Knopfdruck
 // und sonst höchstens jede Minute, solange das Studio zu sehen ist. Gemeldet wird in report.ts.
 import { create } from "zustand"
-import type { Proposal, ProposalState, ProposalSummary } from "../../edit/proposals"
+import { isArrangement, type AnyProposal, type ArrangementProposal } from "../../edit/arrangement"
+import type { Proposal, ProposalState } from "../../edit/proposals"
 import { useStudio } from "../store"
 import { proposalsApi } from "./api"
 
@@ -13,7 +14,7 @@ interface ProposalsState {
   /** Song, zu dem die Liste gehört */
   songId: string | null
   /** Wie vom Server, `null`: noch nicht geladen */
-  items: readonly ProposalSummary[] | null
+  items: readonly AnyProposal[] | null
   unreadable: number
   loading: boolean
   /** Laden ging schief. Eine schon geladene Liste bleibt stehen. */
@@ -30,7 +31,7 @@ export const useProposals = create<ProposalsState>()(() => EMPTY)
 const set = useProposals.setState
 
 /** So steht der Vorschlag für den Nutzer gerade da. */
-export const stateOf = (item: ProposalSummary, wanted: ProposalsState["wanted"]): ProposalState => wanted[item.id] ?? item.state
+export const stateOf = (item: AnyProposal, wanted: ProposalsState["wanted"]): ProposalState => wanted[item.id] ?? item.state
 export const openCount = ({ items, wanted }: ProposalsState): number => items?.filter((p) => stateOf(p, wanted) === "open").length ?? 0
 
 /** Zählt Anfragen und Songwechsel: Nur die letzte Antwort zählt. */
@@ -52,7 +53,7 @@ export async function loadProposals(): Promise<void> {
 }
 
 /** Antwort auf eine Meldung. Eine Liste, die noch unterwegs ist, kann davon nichts wissen und wird neu geholt. */
-export function serverSaid(songId: string, item: ProposalSummary): void {
+export function serverSaid(songId: string, item: AnyProposal): void {
   const { items, loading } = useProposals.getState()
   if (useProposals.getState().songId !== songId) return
   if (items) set({ items: items.map((p) => (p.id === item.id ? { ...p, state: item.state, updated_at: item.updated_at } : p)) })
@@ -60,10 +61,12 @@ export function serverSaid(songId: string, item: ProposalSummary): void {
 }
 
 /** Der Vorschlag mit Noten. `null`: Inzwischen ist ein anderer Song offen. `fresh`: Fragt noch einmal nach, wie er jetzt steht. */
-export async function fullProposal(id: string, fresh = false): Promise<Proposal | null> {
+export async function fullProposal(id: string, fresh = false): Promise<Proposal | ArrangementProposal | null> {
   const { projectId, song } = useStudio.getState()
   if (!song) return null
-  const known = useProposals.getState().full[id] as Proposal | undefined
+  const { full, items } = useProposals.getState()
+  // Ein Ablauf hat keine Noten und steht schon ganz in der Liste.
+  const known = (full[id] as Proposal | undefined) ?? items?.find((p) => p.id === id && isArrangement(p)) as ArrangementProposal | undefined
   if (known && !fresh) return known
   const found = await proposalsApi.get(projectId, song.id, id).catch((error: unknown) => {
     // Ohne Verbindung genügt, was schon da ist.
@@ -71,7 +74,7 @@ export async function fullProposal(id: string, fresh = false): Promise<Proposal 
     throw error
   })
   if (useStudio.getState().song?.id !== song.id) return null
-  set(({ full }) => ({ full: { ...full, [id]: found } }))
+  if (!isArrangement(found)) set({ full: { ...useProposals.getState().full, [id]: found } })
   return found
 }
 
@@ -84,7 +87,7 @@ async function fetchNotes(): Promise<void> {
   try {
     for (;;) {
       const { items, wanted, full } = useProposals.getState()
-      const next = items?.find((p) => stateOf(p, wanted) === "open" && !full[p.id] && !tried.has(p.id))
+      const next = items?.find((p) => !isArrangement(p) && stateOf(p, wanted) === "open" && !full[p.id] && !tried.has(p.id))
       if (!next) return
       tried.add(next.id)
       // Ohne Noten bleibt der leere Rahmen stehen. Den Grund nennt das Fenster beim Anhören oder Übernehmen.

@@ -16,6 +16,7 @@ import { LowerPanel } from "./LowerPanel"
 import { useLower } from "./lowerStore"
 import { recall, remember } from "./memory"
 import { close as closePlayer, position, seek, setLoop, usePlayer } from "./player"
+import { ArrangementHint } from "./proposals/ArrangementHint"
 import { KeysPanel } from "./record/KeysPanel"
 import { useKeys } from "./record/keysModel"
 import { MicNotice } from "./record/MicNotice"
@@ -165,6 +166,7 @@ export function StudioView(props: StudioProps) {
             <div data-song-rows className={notes ? "contents [@media(max-height:999px)]:hidden" : "contents"}>
               <SongFacts key={`facts-${song.id}`} song={song} />
               <SectionFlow key={`flow-${song.id}`} sections={song.sections} />
+              <ArrangementHint sections={song.sections} />
             </div>
           )}
           {(!big || curves) && (

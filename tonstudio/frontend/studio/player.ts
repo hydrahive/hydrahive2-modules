@@ -11,6 +11,7 @@ import { Transport, type TransportState } from "../engine/transport"
 import type { LoadBank, StudioEngine } from "../engine/types"
 import { tonstudioApi } from "../api"
 import type { Song, Soundfont } from "../types"
+import type { Places } from "../edit/arrangement"
 import { playEnd } from "./facts"
 import { audioTime } from "./midi/clock"
 import { MidiOut } from "./midi/out"
@@ -50,7 +51,7 @@ interface Session {
 }
 
 let session: Session | null = null
-/** Position, solange es keinen Transport gibt */
+/** Position, solange es keinen Transport gibt. Wie `target` und im Transport zählt sie in dem, was klingt, siehe `places`. */
 let rest = 0
 /** Zählt Play und Stopp: Ein Start, der noch lädt, darf nach einem Stopp nicht mehr losspielen. */
 let turn = 0
@@ -59,8 +60,14 @@ let turn = 0
 let target: number | null = null
 let seekTimer: ReturnType<typeof setTimeout> | undefined
 
+/** Klingt der Song in anderer Reihenfolge, als er dasteht (vorgeschlagener Ablauf)? Alle Stellen nach außen gelten trotzdem im Song. */
+let places: Places | null = null
+const shown = (tick: number): number => (places ? places.shown(tick) : tick)
+
+/** Stelle in dem, was gerade klingt. Anders als `position` nur, solange ein vorgeschlagener Ablauf zu hören ist. */
+export const soundingTick = (): number => target ?? session?.transport?.position() ?? rest
 /** Tick mit Nachkommastellen */
-export const position = (): number => target ?? session?.transport?.position() ?? rest
+export const position = (): number => shown(soundingTick())
 
 /** Spitzenpegel einer Spur, 0 solange es keinen Motor gibt */
 export const level = (trackId: string): number => session?.transport?.level(trackId) ?? session?.engine?.level(trackId) ?? 0
@@ -69,7 +76,10 @@ export const level = (trackId: string): number => session?.transport?.level(trac
 export const busLevel = (group?: string): number => session?.engine?.busLevel(group) ?? 0
 
 /** Im Lauf geht es an der neuen Stelle weiter, im Stillstand beginnt dort das nächste Play. Schnell hintereinander zählt der letzte. */
-export function seek(tick: number): void {
+export const seek = (tick: number): void => seekSounding(places ? places.heard(Math.max(0, tick), soundingTick()) : tick)
+
+/** Wie `seek`, mit einer Stelle wie von `soundingTick` */
+export function seekSounding(tick: number): void {
   const { song } = useStudio.getState()
   if (!song) return
   // Das Launchpad spielt hinter dem Songende weiter, dort darf man auch springen.
@@ -107,7 +117,35 @@ let otherMix: ((song: Song) => Song) | null = null
 export const setOtherMix = (next: typeof otherMix): void => { otherMix = next }
 /** Vorschlag eines Agenten zum Anhören (proposals/listen.ts). Er liegt über dem Mix, damit ihn kein Stand stumm schaltet. Danach `resend` aufrufen. */
 let suggestion: ((song: Song) => Song) | null = null
-export const setSuggestion = (next: typeof suggestion): void => { suggestion = next }
+/**
+ * `order`: Er stellt den Song um, der Loop ruht so lange. `to`: Dort geht es weiter, eine Stelle wie von `soundingTick`. Ohne Angabe
+ * bleibt sie, bei einem Wechsel der Reihenfolge dort, wo dieselbe Musik steht.
+ */
+export function setSuggestion(next: typeof suggestion, order: Places | null = null, to?: number): void {
+  const at = position()
+  suggestion = next
+  if (places === order && to === undefined) return
+  // Bis zum Sprung steht der Transport noch an der alten Stelle. Liegt sie hinter dem neuen Ende, hielte er an.
+  session?.transport?.setOpenEnd(true)
+  places = order
+  resend()
+  session?.transport?.setLoop(heardLoop())
+  // Ein Sprung, der noch wartet, gälte dem Stand davor.
+  clearTimeout(seekTimer)
+  seekTimer = undefined
+  if (to === undefined) seek(at)
+  else seekSounding(to)
+  session?.transport?.setOpenEnd(openEnd)
+}
+let endSuggestion: (() => void) | null = null
+export const attachSuggestion = (end: () => void): void => { endSuggestion = end }
+/**
+ * Beendet das Anhören eines Vorschlags, die Wiedergabe läuft im Song weiter. Aufnahme und Live rufen das auf, bevor sie Stelle und Uhr
+ * lesen: Danach läuft eine andere Zeitachse.
+ */
+export const dropSuggestion = (): void => endSuggestion?.()
+/** Ein Bereich des Songs liegt in einem anderen Ablauf nicht mehr am Stück. */
+const heardLoop = (): Loop | null => (places ? null : usePlayer.getState().loop)
 /** Letzte Stelle der Wiedergabe: Ein Vorschlag darf hinter dem Songende stehen. */
 const lastTick = (song: Song): number => playEnd(suggestion ? suggestion(song) : song)
 /** Live-Umschalten baut auf dem auf, was die Aufnahme dazulegt, und auf dem Mix, der gerade zu hören ist. */
@@ -139,7 +177,7 @@ export function resend(): void {
   }
 }
 /** Stelle, die gerade klingt. Anders als `position` ohne einen Sprung, der noch wartet. */
-export const playedPosition = (): number => session?.transport?.position() ?? rest
+export const playedPosition = (): number => shown(session?.transport?.position() ?? rest)
 
 /** Führt den wartenden Sprung aus. Der nächste wartet danach, solange etwas läuft. */
 function jump(): void {
@@ -155,7 +193,7 @@ function jump(): void {
 
 export function setLoop(loop: Loop | null): void {
   set({ loop })
-  session?.transport?.setLoop(loop)
+  session?.transport?.setLoop(heardLoop())
 }
 
 let frozen: readonly FrozenSound[] = []
@@ -203,7 +241,7 @@ export async function play(): Promise<void> {
     await s.opened
     if (mine !== turn) return
     // Live reicht über das Songende hinaus. Der Song beginnt dort trotzdem von vorn, wie sonst auch.
-    if (live && !openEnd && usePlayer.getState().state === "stopped" && position() >= lastTick(useStudio.getState().song ?? song)) seek(0)
+    if (live && !openEnd && usePlayer.getState().state === "stopped" && soundingTick() >= lastTick(useStudio.getState().song ?? song)) seek(0)
     await s.transport!.play()
     if (mine === turn) set({ ready: true, loading: false })
   } catch (error) {
@@ -296,7 +334,7 @@ export function panic(): void {
 
 /** Still und alles freigeben. Die Position bleibt für das nächste Play gemerkt. */
 export function close(): void {
-  rest = position()
+  rest = soundingTick()
   target = null
   clearTimeout(seekTimer)
   seekTimer = undefined
@@ -334,20 +372,28 @@ function open(projectId: string): Session {
       if (e.type === "state") set({ state: e.state })
       if (e.type === "error") set({ error: e.error })
     })
-    const { loop, click } = usePlayer.getState()
+    const { click } = usePlayer.getState()
     const now = useStudio.getState().song!
-    transport.trace = (line) => { if (session === s) for (const watch of watches) watch.planned(line, ctx.currentTime) }
+    // Ein umgestellter Song sagt nicht, wo im echten etwas gespielt wurde: Für die Aufnahme läuft dann nichts. Seine Zeitachse gilt noch
+    // einen Moment, wenn er schon wieder weg ist.
+    let foreign: Timeline | null = null
+    transport.trace = (line) => {
+      if (session !== s) return
+      if (places) foreign = line
+      const own = line === foreign ? null : line
+      for (const watch of watches) watch.planned(own, ctx.currentTime)
+    }
     transport.setSong(heardSong(now) ?? now)
     transport.setOpenEnd(openEnd)
     transport.setFrozen(frozen)
-    transport.setLoop(loop)
+    transport.setLoop(heardLoop())
     transport.setClick(click)
     transport.seek(rest)
   })
   // Auch wenn nach einem Stopp niemand mehr wartet: Sonst träfe das nächste Play auf den gescheiterten Motor
   s.opened.catch(() => {
     if (session !== s) return
-    rest = position()
+    rest = soundingTick()
     release()
   })
   return s
@@ -377,6 +423,7 @@ const fonts = (song: Song) => song.tracks.map((t) => (t.kind === "midi" ? t.inst
 function follow(song: Song | null, before: Song | null, projectId: string): void {
   if (song?.id !== before?.id) {
     target = null
+    suggestion = places = null          // gehören zum alten Song
     stop()
     if (!song || session?.projectId !== projectId) close()
     rest = 0

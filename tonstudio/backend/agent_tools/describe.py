@@ -9,6 +9,7 @@ from .foreign import ident, quote
 from .names import GM_NAMES
 
 LYRIC_CHUNK = 500
+MAX_ORDER_SHOWN = 40          # Ein Ablauf darf 200 Abschnitte nennen, eine Zeile soll kurz bleiben.
 
 
 def duration(seconds: float) -> str:
@@ -61,7 +62,7 @@ def _sections(song: dict) -> Iterable[str]:
     bars = Bars(song["signature_map"])
     for s in song["sections"]:
         text = f", Liedtext-Teil {quote(s['lyrics_section'])}" if s.get("lyrics_section") else ""
-        yield f"Abschnitt {quote(s['name'])} ({s['kind']}): {bars.text(s['tick_start'])} bis {bars.text(s['tick_end'])}{text}"
+        yield f"Abschnitt {ident(s['id'])} {quote(s['name'])} ({s['kind']}): {bars.text(s['tick_start'])} bis {bars.text(s['tick_end'])}{text}"
 
 
 def _chords(song: dict) -> Iterable[str]:
@@ -133,11 +134,17 @@ def proposal_lines(song: dict, found: list[dict]) -> list[str]:
     """Offene Vorschläge, kurz. Titel und Begründung hat ein Agent geschrieben, vielleicht nach fremden Texten: auch Fremdtext."""
     bars, out = Bars(song["signature_map"]), []
     for p in found:
-        if p["state"] == "open":
+        if p["state"] != "open":
+            continue
+        if p["kind"] == "arrangement":
+            order = p["order"]
+            more = f" und {len(order) - MAX_ORDER_SHOWN} weitere" if len(order) > MAX_ORDER_SHOWN else ""
+            what = f"neuer Ablauf {', '.join(map(ident, order[:MAX_ORDER_SHOWN]))}{more}"
+        else:
             new = p["target"]["new_track"]
             where = f"neue Spur {quote(new['name'])}" if new else f"Spur {ident(p['target']['track_id'])}"
-            out.append(f"Offener Vorschlag {p['id']} {quote(p['title'])} ({p['kind']}): {where}, {bars.text(p['tick_start'])} bis "
-                       f"{bars.text(p['tick_start'] + p['length'])}, {p['notes']} Noten, Begründung {quote(p['reason'])}")
+            what = f"{where}, {bars.text(p['tick_start'])} bis {bars.text(p['tick_start'] + p['length'])}, {p['notes']} Noten"
+        out.append(f"Offener Vorschlag {p['id']} {quote(p['title'])} ({p['kind']}): {what}, Begründung {quote(p['reason'])}")
     return out
 
 

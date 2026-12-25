@@ -3,12 +3,10 @@ from __future__ import annotations
 
 from typing import get_args
 
-from pydantic import ValidationError
-
 from hydrahive.tools.base import ToolContext
 
-from .. import proposals, songs
-from ..proposal_model import MAX_NOTES, MAX_REASON, MAX_TITLE, Kind, one_line
+from .. import songs
+from ..proposal_model import MAX_NOTES, MAX_TITLE, Kind
 from ..song_model import check_limits
 from ..song_model_base import MAX_TICK
 from ..sounding import Bars
@@ -16,19 +14,13 @@ from .build import tool
 from .describe import is_state
 from .note_lines import FORM, Line, parse
 from .scope import Refused, find_track, load, whole
+from .shelf import REASON, SONG_ID, TITLE, checked_text, heading, report, store
 
 KINDS = get_args(Kind)
 MAX_BARS, MAX_REPEAT = 64, 64
 MAX_NOTES_TEXT = 400_000
 COUNT_FROM = ("song", "proposal")
 _NAMES = {"beat": "Beat", "bass": "Bass", "melody": "Melodie", "accompaniment": "Begleitung"}
-
-
-def _text(value: object, name: str, most: int) -> str:
-    text = one_line(value) if isinstance(value, str) else ""
-    if not 1 <= len(text) <= most:
-        raise Refused(f"{name} muss ein Text mit 1 bis {most} Zeichen sein.")
-    return text
 
 
 def _choice(value: object, name: str, allowed: tuple[str, ...]) -> str:
@@ -50,7 +42,7 @@ def _target(args: dict, song: dict, kind: str) -> tuple[dict, dict | None]:
         return {"track_id": track["id"], "transpose": track["transpose"], "velocity_offset": track["velocity_offset"]}, track
     if not isinstance(new, dict):
         raise Refused("new_track muss ein Objekt mit name und program sein.")
-    return {"new_track": {"name": _text(new.get("name"), "new_track.name", MAX_TITLE), "drums": kind == "beat",
+    return {"new_track": {"name": checked_text(new.get("name"), "new_track.name", MAX_TITLE), "drums": kind == "beat",
                           "program": whole(new, "program", 1, 1, 128) - 1}}, None
 
 
@@ -60,12 +52,6 @@ def _steps(length: int) -> int:
     while length / step > 256:
         step *= 2
     return max(1, round(length / step))
-
-
-def _agent_name(ctx: ToolContext) -> str:
-    from hydrahive.agents import config as agent_config
-    agent = agent_config.get(ctx.agent_id) if ctx.agent_id else None
-    return one_line(str((agent or {}).get("name") or "Agent"))[:200]
 
 
 def _remarks(song: dict, track: dict | None, found, start: int, end: int, louder: int) -> list[str]:
@@ -84,7 +70,7 @@ def _remarks(song: dict, track: dict | None, found, start: int, end: int, louder
 
 def _propose(args: dict, pid: str, ctx: ToolContext) -> str:
     kind = _choice(args.get("kind"), "kind", KINDS)
-    title, reason = _text(args.get("title"), "title", MAX_TITLE), _text(args.get("reason"), "reason", MAX_REASON)
+    head = heading(args)
     first = whole(args, "from_bar", 0, 1, 10_000_000)
     count, repeat = whole(args, "bars", 0, 1, MAX_BARS), whole(args, "repeat", 1, 1, MAX_REPEAT)
     if not first or not count:
@@ -116,44 +102,29 @@ def _propose(args: dict, pid: str, ctx: ToolContext) -> str:
             return [*note, n.extra] if n.extra else note
         notes = [written(n) for n in found.notes]
         louder = sum(min(127, max(1, w[3] + offset)) != n.velocity for w, n in zip(notes, found.notes))
-        pattern = {"name": title, "kind": "drums" if kind == "beat" else "notes", "length": length, "notes": notes,
+        pattern = {"name": head["title"], "kind": "drums" if kind == "beat" else "notes", "length": length, "notes": notes,
                    "grid": {"steps": _steps(length), "swing": 0}}
         try:
             check_limits({**song, "patterns": {**song["patterns"], "\0": pattern},
                           "tracks": [*song["tracks"], {"parts": [{}]}] if track is None else
                           [{**t, "parts": [*t["parts"], {}]} if t is track else t for t in song["tracks"]]})
-            made = proposals.create(pid, song["id"], {
-                "kind": kind, "title": title, "reason": reason, "target": target, "tick_start": start, "length": end - start,
-                "pattern": pattern, "song_version": song["version"],
-                "origin": {"agent_id": ctx.agent_id or "", "agent": _agent_name(ctx), "session_id": ctx.session_id or "", "user": ctx.user_id}})
-        except ValidationError as e:
-            raise Refused("Der Vorschlag passt nicht in das Song-Format, es wurde nichts abgelegt.") from e
-        except ValueError as e:          # eigene Meldung aus ``check_limits``, nur Zahlen
+        except ValueError as e:          # eigene Meldung, nur Zahlen
             raise Refused(f"Der Vorschlag passt nicht mehr in den Song. {e}.") from e
-        except proposals.ProposalsFull as e:
-            raise Refused(f"{e}. Bitte den Nutzer, im Tonstudio zuerst welche zu übernehmen oder zu verwerfen.") from e
-        except (proposals.ProposalsUnreadable, OSError) as e:
-            raise Refused("Die Ablage für Vorschläge dieses Songs ist beschädigt, es wurde nichts abgelegt.") from e
-    if made is None:
-        raise Refused("Diesen Song gibt es in diesem Projekt nicht mehr.")
-    proposal, count_open = made
+        made, count_open = store(pid, song, ctx, {
+            **head, "kind": kind, "target": target, "tick_start": start, "length": end - start, "pattern": pattern})
     times = f", {repeat}-mal hintereinander" if repeat > 1 else ""
-    return "\n".join([
-        f"Vorschlag {proposal['id']} abgelegt: {_NAMES[kind]}, Takte {first} bis {first + count - 1}{times}, {len(notes)} Noten, "
-        f"{'neue Spur' if track is None else 'vorhandene Spur'}.",
-        "Am Song wurde NICHTS geändert. Ob der Vorschlag übernommen oder verworfen wird, entscheidet der Mensch im Tonstudio. Sag "
-        "nicht, die Noten seien schon im Song.", *_remarks(song, track, found, start, end, louder),
-        f"Offene Vorschläge zu diesem Song: {count_open} von höchstens {proposals.MAX_OPEN}."])
+    return report(made, f"{_NAMES[kind]}, Takte {first} bis {first + count - 1}{times}, {len(notes)} Noten, "
+                  f"{'neue Spur' if track is None else 'vorhandene Spur'}", "die Noten seien schon im Song",
+                  _remarks(song, track, found, start, end, louder), count_open)
 
 
 PROPOSE_NOTES = tool(
     "tonstudio_propose_notes",
     "Legt Noten (Beat, Bass, Melodie oder Begleitung) als Vorschlag zu einem Song ab. Der Song bleibt unverändert, der Mensch "
     "übernimmt oder verwirft im Tonstudio. Vorher den Song mit tonstudio_song und tonstudio_notes lesen.",
-    {"song_id": {"type": "string", "description": "ID des Songs (aus tonstudio_songs)."},
+    {"song_id": SONG_ID,
      "kind": {"type": "string", "enum": list(KINDS), "description": "beat = Schlagzeug, bass, melody = Melodie, accompaniment = Begleitung."},
-     "title": {"type": "string", "description": f"Kurzer Name, höchstens {MAX_TITLE} Zeichen."},
-     "reason": {"type": "string", "description": "Ein bis zwei Sätze für den Nutzer: was es ist und warum es passt."},
+     "title": TITLE, "reason": REASON,
      "track_id": {"type": "string", "description": "Vorhandene MIDI-Spur (aus tonstudio_song). Entweder das oder new_track."},
      "new_track": {"type": "object", "additionalProperties": False, "required": ["name"], "description": "Neue Spur vorschlagen. Bei kind=beat wird es eine Schlagzeug-Spur.",
                    "properties": {"name": {"type": "string"}, "program": {"type": "integer", "minimum": 1, "maximum": 128, "description": "General-MIDI-Programm 1–128, etwa 34 = E-Bass. Standard 1."}}},

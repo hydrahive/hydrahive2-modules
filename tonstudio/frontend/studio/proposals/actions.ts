@@ -1,8 +1,10 @@
 // Über Vorschläge entscheiden. Übernehmen ist ein Schritt im Verlauf, alles andere ändert nur den Zustand auf dem Server.
-import { placeProposal, type PlacedProposal } from "../../edit/proposals"
+import { isArrangement, withArrangement, type ArrangementProposal } from "../../edit/arrangement"
+import { placeProposal, type PlacedProposal, type Proposal } from "../../edit/proposals"
 import { editSong, useEditNotice } from "../blockActions"
 import { useStudio } from "../store"
 import { endListening, useListen } from "./listen"
+import { sectionsTrace, type Trace } from "./kept"
 import { accepted, want } from "./report"
 import { fullProposal, loadProposals, stateOf, useProposals } from "./store"
 
@@ -13,6 +15,21 @@ const isOpen = (id: string): boolean => {
 const quiet = (id: string) => { if (useListen.getState().id === id) endListening() }
 /** Wird gerade übernommen: Ein Doppelklick setzt die Noten nicht zweimal. */
 const working = new Set<string>()
+
+function placed(proposal: Proposal): Trace | null {
+  const done: PlacedProposal[] = []
+  editSong("proposal", (s) => {
+    done[0] = placeProposal(s, proposal)
+    return done[0].song
+  })
+  return done[0] ? { id: done[0].part.id, pattern_id: done[0].part.pattern_id, name: done[0].pattern.name } : null
+}
+
+/** Heißt wie die Schritte aus der Ablauf-Liste `section_…`: Nur die nehmen eingefrorene Spuren mit. */
+function rearranged(proposal: ArrangementProposal): Trace {
+  editSong("section_proposal", (s) => withArrangement(s, proposal))
+  return sectionsTrace(useStudio.getState().song?.sections ?? [])
+}
 
 /** `false`: Es ging nicht, der Grund steht in der Meldung am unteren Rand. */
 export async function acceptProposal(id: string): Promise<boolean> {
@@ -29,14 +46,9 @@ export async function acceptProposal(id: string): Promise<boolean> {
       return false
     }
     endListening()
-    const placed: PlacedProposal[] = []
-    editSong("proposal", (s) => {
-      placed[0] = placeProposal(s, proposal)
-      return placed[0].song
-    })
-    if (!placed[0] || useStudio.getState().song === song) return false
-    const { part, pattern } = placed[0]
-    accepted(id, { id: part.id, pattern_id: part.pattern_id, name: pattern.name })
+    const trace = isArrangement(proposal) ? rearranged(proposal) : placed(proposal)
+    if (!trace || useStudio.getState().song === song) return false
+    accepted(id, trace)
     return true
   } catch (error) {
     useEditNotice.setState({ error, hint: null, trackId: undefined })

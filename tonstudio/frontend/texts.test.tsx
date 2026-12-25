@@ -122,7 +122,7 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_${name}": [...ROLL_TOOLS],
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
-  "proposal_kind_${kind}": ["beat", "bass", "melody", "accompaniment"],
+  "proposal_kind_${kind}": ["beat", "bass", "melody", "accompaniment", "arrangement"],
   "proposal_is_${state}": ["accepted", "discarded"],
   "proposal_said_${state}": ["accepted", "discarded", "open"],
   "edit_hint_${why}": ["score_muted", "score_range", "score_taken", "score_drums"],

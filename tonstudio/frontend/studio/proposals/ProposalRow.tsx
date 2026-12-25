@@ -3,14 +3,16 @@ import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { barAt } from "../../core/bars"
 import { editErrorText } from "../../edit/errors"
+import { arrangementProblem, isArrangement, type AnyProposal } from "../../edit/arrangement"
 import { targetProblem, type ProposalState, type ProposalSummary } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { whenText } from "../mixer/mixActions"
+import { ArrangementOrder } from "./ArrangementRow"
 import { listen } from "./listen"
 
 interface Props {
   song: Song
-  item: ProposalSummary
+  item: AnyProposal
   state: ProposalState
   heard: boolean
   /** Im Song angeklickt */
@@ -23,7 +25,7 @@ interface Props {
 /** Ein Vorschlag. Titel, Begründung und Namen stammen vom Agenten und erscheinen nur als Text. */
 export function ProposalRow({ song, item, state, heard, shown, onAccept, onDiscard, onRestore }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
-  const { title, reason, kind, target, origin } = item
+  const { title, reason, kind, origin } = item
   const plain = { interpolation: { escapeValue: false } }
   const small = "shrink-0 px-2 py-0.5"
   const head = (
@@ -40,23 +42,13 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
       </li>
     )
   }
-  const problem = targetProblem(song, target)
+  const problem = isArrangement(item) ? arrangementProblem(song, item) : targetProblem(song, item.target)
   const why = `proposal-problem-${item.id}`
-  const track = song.tracks.find((x) => x.id === target.track_id)
-  const where = target.new_track ? t("proposal_new_track", { name: target.new_track.name, ...plain })
-    : track ? t("proposal_track", { name: track.name || t("proposal_track_unnamed"), ...plain }) : t("proposal_track_gone")
-  const from = barAt(song.signature_map, item.tick_start).bar
-  const to = barAt(song.signature_map, item.tick_start + item.length - 1).bar
-  const rounds = Math.ceil(item.length / item.pattern_length)
-  const facts = [
-    where, to > from ? t("proposal_bars", { from, to }) : t("proposal_bar", { from }), t("proposal_notes", { count: item.notes }),
-    ...(rounds > 1 ? [t("proposal_rounds", { count: rounds })] : []),
-  ]
   return (
     <li tabIndex={-1} aria-label={title} data-proposal={item.id} data-state={state} data-shown={shown || undefined} className={`flex flex-col gap-1 outline-none rounded-[4px] border px-2 py-1.5 ${shown ? "bg-[#69d7ff]/10" : ""} ${heard || shown ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}>
       {head}
       {reason && <p className="max-h-24 overflow-y-auto break-words">{reason}</p>}
-      <p className="break-words text-[11px] text-[#e8eef8]">{facts.join(" · ")}</p>
+      {isArrangement(item) ? <ArrangementOrder song={song} item={item} heard={heard} problem={problem !== null} /> : <NoteFacts song={song} item={item} />}
       <p className="break-words text-[11px]">{t("proposal_from", { agent: origin.agent || t("proposal_agent"), ...plain })} · {whenText(origin.created_at, i18n.language)}</p>
       {problem && <p id={why} className="text-amber-200">{editErrorText(problem, i18n.language)}</p>}
       <span className="flex flex-wrap gap-1.5 pt-0.5">
@@ -72,4 +64,22 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
       </span>
     </li>
   )
+}
+
+/** Wohin die Noten kommen und wie viele es sind */
+function NoteFacts({ song, item }: { song: Song; item: ProposalSummary }) {
+  const { t } = useTranslation("tonstudio")
+  const { target } = item
+  const plain = { interpolation: { escapeValue: false } }
+  const track = song.tracks.find((x) => x.id === target.track_id)
+  const where = target.new_track ? t("proposal_new_track", { name: target.new_track.name, ...plain })
+    : track ? t("proposal_track", { name: track.name || t("proposal_track_unnamed"), ...plain }) : t("proposal_track_gone")
+  const from = barAt(song.signature_map, item.tick_start).bar
+  const to = barAt(song.signature_map, item.tick_start + item.length - 1).bar
+  const rounds = Math.ceil(item.length / item.pattern_length)
+  const facts = [
+    where, to > from ? t("proposal_bars", { from, to }) : t("proposal_bar", { from }), t("proposal_notes", { count: item.notes }),
+    ...(rounds > 1 ? [t("proposal_rounds", { count: rounds })] : []),
+  ]
+  return <p className="break-words text-[11px] text-[#e8eef8]">{facts.join(" · ")}</p>
 }

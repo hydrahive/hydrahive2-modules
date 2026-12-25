@@ -18,19 +18,23 @@ export interface ProposalTarget {
   velocity_offset: number
 }
 
-/** Wie in der Liste des Servers, ohne die Noten (backend/proposal_model.py). Alle Texte stammen vom Agenten. */
-export interface ProposalSummary {
+/** Was alle Arten gemeinsam haben (backend/proposal_model.py). Alle Texte stammen vom Agenten. */
+export interface ProposalBase {
   id: string
   state: ProposalState
-  kind: ProposalKind
   title: string
   reason: string
-  target: ProposalTarget
-  tick_start: number
-  length: number
   song_version: number
   origin: { agent_id: string; agent: string; session_id: string; user: string; created_at: string }
   updated_at: string
+}
+
+/** Vorschlag mit Noten, wie in der Liste des Servers, also ohne die Noten selbst. Der Ablauf steht in arrangement.ts. */
+export interface ProposalSummary extends ProposalBase {
+  kind: ProposalKind
+  target: ProposalTarget
+  tick_start: number
+  length: number
   /** Zahl der Noten im Pattern */
   notes: number
   pattern_length: number

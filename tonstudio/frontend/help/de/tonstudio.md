@@ -676,12 +676,22 @@ zum Beispiel auf „Mach mir eine Basslinie zu dem Beat“. Dein Song bleibt dab
 - **Übernehmen:** setzt ihn als neuen Block in den Song. Vorhandene Blöcke bleiben stehen. **Rückgängig** nimmt ihn wieder heraus, dann ist er wieder offen.
 - **Verwerfen:** legt ihn unter „Erledigt“ ab. **Zurückholen** macht ihn wieder offen.
 
+**Songablauf:** Mit dem Werkzeug `tonstudio_propose_arrangement` kann ein Agent die Abschnitte deines Songs umstellen, wiederholen oder weglassen, zum
+Beispiel auf „Mach den Refrain am Ende doppelt“. Der Song braucht dafür Abschnitte.
+
+- Der neue Ablauf steht blass unter **Songablauf** und im Fenster als Reihe von Abschnitten, dazu die neue Länge und was wegfällt.
+- **Anhören** beginnt einen Takt vor der ersten Änderung. Ein Klick auf einen Abschnitt in der Reihe spielt ab dort. Der Abspielstrich springt dabei in deinem
+  Song zu der Stelle, die gerade klingt. Ein Loop ruht so lange, **Allein anhören** gilt hier nicht.
+- **Übernehmen** stellt alle Spuren, Akkorde, Tempo- und Taktwechsel mit um, als ein Schritt. Lücken zwischen Abschnitten gehen mit dem Abschnitt davor mit.
+- Hast du seitdem Abschnitte umbenannt, verschoben, gelöscht oder neu angelegt, passt der Vorschlag nicht mehr. Bitte den Agenten dann um einen neuen.
+
 Neue Vorschläge erscheinen von selbst nach höchstens anderthalb Minuten, sofort mit **Neu laden**. Je Song sind höchstens 20 offen, von den erledigten bleiben die letzten 50.
-Auf eine eingefrorene Spur lässt sich nichts übernehmen, taue sie vorher auf. Während einer Aufnahme und solange Pads live spielen, geht das Anhören nicht.
+Noten lassen sich nicht auf eine eingefrorene Spur übernehmen, taue sie vorher auf. Ein neuer Ablauf nimmt eingefrorene Spuren mit, beim Anhören
+spielt sie solange der Synthesizer. Während einer Aufnahme und solange Pads live spielen, geht das Anhören nicht.
 Auf kleinen Bildschirmen ohne Zeitachse stehen die Vorschläge nur im Fenster.
 
 ### Was noch nicht geht
-Agenten können noch keinen Ablauf, Liedtext oder Mix vorschlagen und nichts produzieren.
+Agenten können noch keinen Liedtext oder Mix vorschlagen und nichts produzieren.
 MusicXML aus und für MuseScore haben wir noch nicht ausprobiert: Gesicherte Dateien sind gegen das amtliche Schema von MusicXML 4.0 geprüft, geöffnet
 haben wir bisher nur eigene. Taktweise aufgebaute Dateien (score-timewise) gehen nicht. Der Liedtext steht nicht unter den Noten.
 Triolen erkennt das Blatt nur innerhalb eines Viertels.
@@ -767,4 +777,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.34.0, 25.12.2026*
+*Stand: Tonstudio 0.35.0, 25.12.2026*

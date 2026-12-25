@@ -8,7 +8,7 @@ import { PPQ, tempoAt, tempoClock } from "../core/time"
 import type { Song } from "../types"
 import { songEnd } from "./facts"
 import { failureText } from "./failure"
-import { panic, position, seek, setClick, setLoop, toggle, usePlayer } from "./player"
+import { panic, position, seek, seekSounding, setClick, setLoop, toggle, usePlayer } from "./player"
 import { RecordGroup } from "./record/RecordGroup"
 import { useRecorder } from "./record/recorderState"
 import { Slider } from "./Slider"
@@ -87,7 +87,7 @@ export function TransportBar({ song }: { song: Song }) {
     <section data-transport aria-label={t("transport")} className="flex shrink-0 flex-col gap-2 rounded-[6px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-box,17_24_39))] px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div role="group" aria-label={t("transport_play_group")} className="flex flex-wrap gap-1">
-          <CockpitButton className={ICON} disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seek(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
+          <CockpitButton className={ICON} disabled={nothing} aria-label={t("to_start")} title={t("to_start")} onClick={() => seekSounding(0)}><SkipBack size={14} aria-hidden /></CockpitButton>
           {sections.length > 0 && (
             <CockpitButton className={ICON} aria-label={t("section_back")} title={t("section_back")} onClick={() => seek(sectionBefore(sections, position(), grace))}><ChevronsLeft size={14} aria-hidden /></CockpitButton>
           )}
