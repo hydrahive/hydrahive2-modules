@@ -1,5 +1,5 @@
 // Einzelne Angaben aus MusicXML in unsere Werte übersetzen. Zahlen in fremden Dateien können alles sein. Reine Funktionen.
-import type { Quality } from "../edit/chordNames"
+import { pitchClass, spellChord, type Quality } from "../edit/chordNames"
 import { NO_CHORD } from "../edit/arrange"
 import { child, textIn, type XmlNode } from "./xmlRead"
 
@@ -14,10 +14,11 @@ export const wholeOf = (text: string, low: number, high: number): number | null 
   return value !== null && Number.isInteger(value) ? value : null
 }
 
-const NATURAL: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
+// Nachgeschlagen wird mit Fremdtext, darum Maps: In einem Objekt gäbe es auch „constructor“.
+const NATURAL: ReadonlyMap<string, number> = new Map([["C", 0], ["D", 2], ["E", 4], ["F", 5], ["G", 7], ["A", 9], ["B", 11]])
 /** Tonhöhe mit Bruchteilen bei Vierteltönen, `null`: unlesbar */
 export function pitchOf(node: XmlNode): number | null {
-  const step = NATURAL[textIn(node, "step")], octave = wholeOf(textIn(node, "octave"), -2, 12), alter = textIn(node, "alter") === "" ? 0 : numberOf(textIn(node, "alter"), -4, 4)
+  const step = NATURAL.get(textIn(node, "step")), octave = wholeOf(textIn(node, "octave"), -2, 12), alter = textIn(node, "alter") === "" ? 0 : numberOf(textIn(node, "alter"), -4, 4)
   return step === undefined || octave === null || alter === null ? null : step + alter + (octave + 1) * 12
 }
 
@@ -38,21 +39,25 @@ const KINDS: Record<string, Quality> = {
 }
 const chordNote = (node: XmlNode | undefined, tag: string): string | null => {
   const step = textIn(node, `${tag}-step`), alter = textIn(node, `${tag}-alter`) || "0"
-  return step in NATURAL && ["-1", "0", "1"].includes(alter) ? step + (alter === "1" ? "#" : alter === "-1" ? "b" : "") : null
+  return NATURAL.has(step) && ["-1", "0", "1"].includes(alter) ? step + (alter === "1" ? "#" : alter === "-1" ? "b" : "") : null
 }
-/** Akkordname in unserer Schreibweise, `null`: Den kennen wir nicht. */
-export function chordName(node: XmlNode): string | null {
+/** Akkordname in unserer Schreibweise, `null`: Den kennen wir nicht. `shift` wie bei der Tonart: Im Song steht, was klingt. */
+export function chordName(node: XmlNode, shift: number): string | null {
   const kind = textIn(node, "kind")
   if (kind === "none") return NO_CHORD
   const root = chordNote(child(node, "root"), "root"), quality = Object.hasOwn(KINDS, kind) ? KINDS[kind] : null, low = child(node, "bass"), bass = low ? chordNote(low, "bass") : ""
   if (root === null || quality === null || bass === null || child(node, "degree")) return null
+  if (shift % 12 !== 0) {
+    const sounding = (note: string) => (((pitchClass(note) + shift) % 12) + 12) % 12
+    return spellChord(sounding(root), quality, sounding(bass || root), null)
+  }
   return `${root}${quality}${bass && bass !== root ? `/${bass}` : ""}`
 }
 
-const QUARTERS: Record<string, number> = { long: 16, breve: 8, whole: 4, half: 2, quarter: 1, eighth: 0.5, "16th": 0.25, "32nd": 0.125, "64th": 0.0625 }
+const QUARTERS: ReadonlyMap<string, number> = new Map([["long", 16], ["breve", 8], ["whole", 4], ["half", 2], ["quarter", 1], ["eighth", 0.5], ["16th", 0.25], ["32nd", 0.125], ["64th", 0.0625]])
 /** Viertel je Minute aus einer Metronom-Angabe, `null`: keine Zahl oder Notenwert gegen Notenwert */
 export function metronomeBpm(node: XmlNode): number | null {
-  const units = node.children.filter((c) => c.name === "beat-unit"), unit = QUARTERS[units[0]?.text ?? ""], dots = node.children.filter((c) => c.name === "beat-unit-dot").length
+  const units = node.children.filter((c) => c.name === "beat-unit"), unit = QUARTERS.get(units[0]?.text ?? ""), dots = node.children.filter((c) => c.name === "beat-unit-dot").length
   const perMinute = numberOf(/\d+(?:[.,]\d+)?/.exec(textIn(node, "per-minute"))?.[0].replace(",", ".") ?? "", 1, 10_000)
   return units.length !== 1 || unit === undefined || perMinute === null || dots > 3 ? null : perMinute * unit * (2 - 0.5 ** dots)
 }

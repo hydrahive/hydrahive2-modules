@@ -1,4 +1,5 @@
 // Stimmenliste einer MusicXML-Datei: Name und Klänge je Stimme. Reine Funktionen.
+import { DRUM_LINES } from "../score/drums"
 import { child, childrenOf, textIn, type XmlNode } from "./xmlRead"
 import { wholeOf } from "./values"
 
@@ -37,5 +38,5 @@ export function readPartList(root: XmlNode): Map<string, PartInfo> {
 }
 
 /** Klang einer Schlagzeugnote ohne eigene Angabe, nach ihrem Platz auf den Linien (wie score/drums.ts) */
-const LINES: Record<string, number> = { D4: 44, F4: 36, G4: 41, A4: 43, C5: 38, D5: 45, E5: 48, F5: 51, G5: 42, A5: 49 }
-export const drumAt = (step: string, octave: string): number | null => LINES[step + octave] ?? null
+const LINES: ReadonlyMap<string, number> = new Map(DRUM_LINES.map(({ pitch, step, octave }) => [`${step}${octave}`, pitch]))
+export const drumAt = (step: string, octave: string): number | null => LINES.get(step + octave) ?? null

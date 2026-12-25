@@ -10,7 +10,7 @@ gehört zu einem Projekt.
 2. Öffne das **Tonstudio** in der Navigation (Gruppe **Arbeiten**, auf der Startseite im Bereich **Medienstudio**).
 3. Oben links schaltest du zwischen **Studio** und **Bibliothek** um. Die Seite merkt sich, wo du zuletzt warst.
 4. Wähle unter **Projekt** dein Projekt. Hast du noch keins, lege zuerst unter **Projekte** eines an.
-5. **Musik anhören:** Klicke im **Studio** auf **MIDI öffnen**, wähle eine Datei und dann **Abspielen**.
+5. **Musik anhören:** Klicke im **Studio** auf **Datei öffnen**, wähle eine Datei und dann **Abspielen**.
    Umbauen kannst du gleich danach: Zieh auf der Zeitachse einen Block an eine andere Stelle.
 6. **Musik erzeugen:** Schreib in der **Bibliothek** rechts unter **Clip erzeugen** einen Stil oder eine Beschreibung
    und klicke auf **Erzeugen**. Ist der Clip fertig, steht dort „Fertig: …“ und er erscheint in der Mitte.
@@ -20,7 +20,7 @@ gehört zu einem Projekt.
 ## Das Studio
 
 ### MIDI öffnen und sichern
-- **MIDI öffnen** liest eine Datei mit der Endung .mid, .midi oder .kar. Du kannst sie auch einfach in das Fenster
+- **Datei öffnen** liest eine MIDI-Datei mit der Endung .mid, .midi oder .kar. Du kannst sie auch einfach in das Fenster
   ziehen. Daraus entsteht ein neuer Song, die Originaldatei wird im Projekt abgelegt.
 - Danach zeigt ein Bericht, wie viele Spuren und Noten übernommen wurden, was nicht übernommen oder angepasst wurde und
   ob in der Datei ein Urheberhinweis steht. Der Hinweis bleibt am Song und steht auch in jeder gesicherten MIDI-Datei.
@@ -29,6 +29,19 @@ gehört zu einem Projekt.
 - **MIDI sichern** oben rechts lädt den ganzen Song als MIDI-Datei herunter, der gleiche Knopf in einer Spur nur diese
   Spur. Lautstärke, Panorama, Stumm und Solo stehen nicht in der Datei. Eigene Klangbänke auch nicht: Andere Programme
   spielen dann ihren eigenen Klang.
+
+### Noten als MusicXML öffnen
+Derselbe Knopf **Datei öffnen** liest auch Noten aus anderen Notenprogrammen: MusicXML mit der Endung .musicxml, .xml oder .mxl. Hineinziehen geht auch.
+
+- Übernommen werden Spuren mit Namen und Klang, alle Noten, Taktarten, die Tonart, Tempo, Akkordsymbole, Lautstärkezeichen und Titel. Proben-Marken
+  werden Abschnitte.
+- **Wiederholungen und Häuser** spielt das Studio aus: Aus zweimal vier Takten werden acht.
+- Bei transponierenden Instrumenten wie der Klarinette stehen Noten, Akkorde und Tonart so da, wie sie klingen.
+- Nicht übernommen werden Liedtext, Vorschlagsnoten, Verzierungen, Bögen und Sprünge wie Da Capo oder Coda. Der Bericht zählt auf, was fehlt.
+- Die Datei wird nur in deinem Browser gelesen und nicht im Projekt abgelegt. Heb sie auf, wenn du sie noch brauchst.
+- Grenzen: 48 MB entpackt, 64 Stimmen, 100.000 Noten. Dateien, die auf fremde Dateien verweisen, öffnet das Studio aus Sicherheitsgründen nicht.
+- Sicherst du einen Song als MusicXML und öffnest ihn wieder, bleiben die Töne gleich. Klingen in einem System mehr als zwei Stimmen zugleich, kürzt
+  schon das Notenblatt einzelne Längen. Anschlagstärken, Regler und Mischung stehen nicht in den Noten.
 
 ### Exportieren
 **Exportieren** oben rechts macht aus dem Song eine Audiodatei oder ein Paket mit Einzelspuren zum Herunterladen.
@@ -640,8 +653,8 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-MusicXML-Dateien lassen sich noch nicht öffnen, nur sichern. In MuseScore haben wir die Dateien noch nicht ausprobiert, sie sind nur gegen das
-amtliche Schema von MusicXML 4.0 geprüft. Der Liedtext steht nicht unter den Noten.
+MusicXML aus und für MuseScore haben wir noch nicht ausprobiert: Gesicherte Dateien sind gegen das amtliche Schema von MusicXML 4.0 geprüft, geöffnet
+haben wir bisher nur eigene. Taktweise aufgebaute Dateien (score-timewise) gehen nicht. Der Liedtext steht nicht unter den Noten.
 Triolen erkennt das Blatt nur innerhalb eines Viertels.
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
 Vom Mikrofon lässt sich nicht direkt in ein Pad aufnehmen, und frühere Durchläufe im Loop lassen sich noch nicht auf der Spur durchschalten.
@@ -725,4 +738,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.31.0, 25.12.2026*
+*Stand: Tonstudio 0.32.0, 25.12.2026*

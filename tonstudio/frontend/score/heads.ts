@@ -28,12 +28,12 @@ const NATURAL: Record<Letter, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B:
 /** Tonhöhe, die an dieser Stelle der Notenlinien stünde. Beim Schlagzeug klingt dort etwas anderes. */
 const written = ({ pitch, drum }: DrawnHead): number => (drum ? NATURAL[drum.step] + (drum.octave + 1) * 12 : pitch)
 
-/** Köpfe, die auf dem Blatt an derselben Stelle stünden, etwa zwei Bassdrums, nur einmal */
-export function drawnHeads({ heads }: Entry, drums: boolean): DrawnHead[] {
+/** Köpfe, die auf dem Blatt an derselben Stelle stünden, etwa zwei Bassdrums, nur einmal. `every`: jeder Klang für sich, für die Datei */
+export function drawnHeads({ heads }: Entry, drums: boolean, every = false): DrawnHead[] {
   if (!drums) return heads.map(({ pitch, tieIn, tieOut, sources = [] }) => ({ pitch, tieIn, tieOut, sources }))
   const seen = new Map<string, DrawnHead>()
   for (const { pitch, sources = [] } of heads) {
-    const drum = drumPlace(pitch), name = drum.step + drum.octave + drum.head, there = seen.get(name)
+    const drum = drumPlace(pitch), name = every ? `${pitch}` : drum.step + drum.octave + drum.head, there = seen.get(name)
     if (there) there.sources = joinSources(there.sources, sources)
     else seen.set(name, { pitch, drum, tieIn: false, tieOut: false, sources })
   }

@@ -19,9 +19,9 @@ async function fromArchive(bytes: Uint8Array): Promise<Uint8Array> {
   if (!container) throw new MusicXmlError("archive")
   const root = readXml(decodeXml(await unzip(container, MAX_CONTAINER, budget)))
   if (root.name !== "container") throw new MusicXmlError("archive")
-  // Weitere Einträge sind andere Fassungen derselben Noten, etwa ein PDF.
+  // Weitere Einträge sind andere Fassungen derselben Noten, etwa ein PDF. Ohne bekannte Angabe gilt der erste, was er ist, zeigt der Inhalt.
   const files = childrenOf(child(root, "rootfiles"), "rootfile"), type = (f: XmlNode) => f.attributes.get("media-type")
-  const path = (files.find((f) => type(f) === SCORE_TYPE) ?? files.find((f) => type(f) === undefined))?.attributes.get("full-path")
+  const path = (files.find((f) => type(f) === SCORE_TYPE) ?? files.find((f) => type(f) === undefined) ?? files[0])?.attributes.get("full-path")
   if (path === undefined) throw new MusicXmlError("archive")
   if (!isSafePath(path)) throw new MusicXmlError("archive_path")
   const score = entries.get(path)

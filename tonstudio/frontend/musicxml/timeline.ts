@@ -51,30 +51,32 @@ export function layBars(parts: readonly ReadBar[][], report: MusicXmlReport): Ti
 
 /** Noten einer Stimme. Übergebundene werden zu einer. `room`: So viele passen noch in den Song. */
 export function layNotes(bars: readonly ReadBar[], played: readonly Played[], room: number, report: MusicXmlReport): Note[] {
-  const out: Note[] = [], ties = new Map<number, Note>(), there = new Map<string, Note>()
-  const sorted = bars.map((b) => [...b.notes].sort((a, c) => a.at - c.at))
+  const out: Note[] = [], sorted = bars.map((b) => [...b.notes].sort((a, c) => a.at - c.at)), name = (tick: number, pitch: number) => `${tick}/${pitch}`
+  /** Offene Haltebögen nach ihrem Ende: Derselbe Ton kann in zwei Stimmen zugleich liegen. */
+  const ties = new Map<string, Note>()
+  /** Was an einer Stelle angeschlagen wurde und was dort weiterklingt */
+  const struck = new Map<string, Note>(), going = new Map<string, Note>()
   for (const { bar, start } of played) {
     for (const { at, length, pitch, velocity, tieIn, tieOut } of sorted[bar] ?? []) {
-      const from = start + Math.round(at), to = Math.max(from + 1, start + Math.round(at + length)), held = ties.get(pitch), same = there.get(`${from}/${pitch}`)
+      const from = start + Math.round(at), to = Math.max(from + 1, start + Math.round(at + length)), here = name(from, pitch)
       if (Math.abs(at - Math.round(at)) > 1e-6 || Math.abs(at + length - Math.round(at + length)) > 1e-6) change(report, "rounded")
-      let note: Note
-      if (tieIn && held && Math.abs(held[0] + held[1] - from) <= 1) {
-        note = held
-        note[1] = to - note[0]
-        ties.delete(pitch)
-      } else if (same) {
-        change(report, "unisons")
-        note = same
-        note[1] = Math.max(note[1], to - from)
-      } else {
+      // Ein Tick Spielraum fürs Runden
+      const tie = tieIn ? [from, from - 1, from + 1].map((t) => name(t, pitch)).find((n) => ties.has(n)) : undefined
+      let note = tie === undefined ? undefined : ties.get(tie)
+      if (tie !== undefined) ties.delete(tie)
+      if (note) going.set(here, note)
+      else if ((note = (tieIn ? going.get(here) : undefined) ?? struck.get(here))) change(report, "unisons")
+      else {
         note = [from, to - from, pitch, velocity]
         out.push(note)
-        there.set(`${from}/${pitch}`, note)
+        struck.set(here, note)
         if (out.length > room) throw new MusicXmlError("too_many_notes", { count: MAX_NOTES - room + out.length, limit: MAX_NOTES })
       }
+      note[1] = Math.max(note[1], to - note[0])
       if (tieOut) {
-        if (ties.has(pitch) && ties.get(pitch) !== note) change(report, "open_ties")
-        ties.set(pitch, note)
+        const end = name(to, pitch), other = ties.get(end)
+        if (other && other !== note) change(report, "open_ties")
+        ties.set(end, note)
       }
     }
   }
@@ -82,18 +84,35 @@ export function layNotes(bars: readonly ReadBar[], played: readonly Played[], ro
   return out.sort((a, b) => a[0] - b[0] || a[2] - b[2])
 }
 
-/** Angaben aller Stimmen an ihrer Songstelle, aufsteigend. Je Stelle gilt die erste, Wiederholtes fällt weg. */
-export function layPoints<T>(parts: readonly ReadBar[][], played: readonly Played[], end: number, pick: (bar: ReadBar) => At<T>[], repeat = false): { tick: number; value: T }[] {
-  const found = new Map<number, T>()
-  for (const { bar, start } of played) {
+/** Was je Takt schon galt, bevor er beginnt, so wie es geschrieben steht */
+function before<T>(parts: readonly ReadBar[][], pick: (bar: ReadBar) => At<T>[]): (T | undefined)[] {
+  const out: (T | undefined)[] = [], count = Math.max(0, ...parts.map((p) => p.length))
+  let now: T | undefined
+  for (let i = 0; i < count; i++) {
+    out.push(now)
+    let latest = -Infinity
+    for (const part of parts) for (const { at, value } of part[i] ? pick(part[i]) : []) if (at > latest) [latest, now] = [at, value]
+  }
+  return out
+}
+
+/**
+ * Angaben aller Stimmen an ihrer Songstelle, aufsteigend. Je Stelle gilt die erste, Wiederholtes fällt weg. Springt eine Wiederholung
+ * zurück, gilt wieder, was dort galt: Das Ritardando am Ende bremst nicht den zweiten Durchgang. `marks`: Zeichen, die nur an ihrer Stelle stehen.
+ */
+export function layPoints<T>(parts: readonly ReadBar[][], played: readonly Played[], end: number, pick: (bar: ReadBar) => At<T>[], marks = false): { tick: number; value: T }[] {
+  const found = new Map<number, T>(), known = marks ? [] : before(parts, pick)
+  played.forEach(({ bar, start }, i) => {
     for (const part of parts) {
       for (const { at, value } of part[bar] ? pick(part[bar]) : []) {
-        const tick = start + Math.round(at)
+        const tick = Math.max(0, start + Math.round(at))
         if (tick < end && !found.has(tick)) found.set(tick, value)
       }
     }
+    const old = known[bar]
+    if (old !== undefined && i > 0 && bar <= played[i - 1].bar && !found.has(start)) found.set(start, old)
     if (found.size > MAX_POINTS) throw new MusicXmlError("too_many_points", { limit: MAX_POINTS })
-  }
+  })
   const all = [...found].map(([tick, value]) => ({ tick, value })).sort((a, b) => a.tick - b.tick)
-  return repeat ? all : all.filter((p, i) => i === 0 || p.value !== all[i - 1].value)
+  return marks ? all : all.filter((p, i) => i === 0 || p.value !== all[i - 1].value)
 }

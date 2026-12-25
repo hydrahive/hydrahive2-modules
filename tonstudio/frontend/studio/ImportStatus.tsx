@@ -2,15 +2,19 @@ import { Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { reportLines } from "../midi/report"
+import { reportLines as musicXmlLines } from "../musicxml/report"
 import { CopyrightNote } from "./CopyrightNote"
 import { failureText } from "./failure"
-import { useImport } from "./importStore"
+import { useImport, type OpenedFile } from "./importStore"
 import { StudioDialog } from "./StudioDialog"
 
-/** Fortschritt, Fehler und Bericht beim Öffnen einer MIDI-Datei. */
+const linesOf = ({ kind, report }: OpenedFile, language: string): string[] =>
+  kind === "midi" ? reportLines({ ...report, copyright: "" }, language) : musicXmlLines({ ...report, copyright: "" }, language)
+
+/** Fortschritt, Fehler und Bericht beim Öffnen einer MIDI- oder MusicXML-Datei. */
 export function ImportStatus() {
   const { t, i18n } = useTranslation("tonstudio")
-  const { fileName, step, report, failure, dismiss } = useImport()
+  const { fileName, step, opened, failure, dismiss } = useImport()
   let problem = ""
   if (failure?.kind === "blocked") problem = t("studio_blocked")
   if (failure?.kind === "not_shown") problem = t("import_not_shown")
@@ -26,13 +30,13 @@ export function ImportStatus() {
           <CockpitButton onClick={dismiss}>{t("close")}</CockpitButton>
         </div>
       )}
-      {report && (
-        <StudioDialog title={t("import_done")} onClose={dismiss} footer={<CockpitButton tone="primary" onClick={dismiss}>{t("ok")}</CockpitButton>}>
+      {opened && (
+        <StudioDialog title={opened.kind === "midi" ? t("import_done") : t("import_done_score")} onClose={dismiss} footer={<CockpitButton tone="primary" onClick={dismiss}>{t("ok")}</CockpitButton>}>
           <div className="flex flex-col gap-3 text-sm text-[#e8eef8]">
             <p className="break-words font-bold">{fileName}</p>
-            {report.copyright ? <CopyrightNote text={report.copyright} /> : <p className="text-[#9aa7bc]">{t("copyright_none")}</p>}
+            {opened.report.copyright ? <CopyrightNote text={opened.report.copyright} /> : <p className="text-[#9aa7bc]">{t("copyright_none")}</p>}
             <ul className="list-disc space-y-1 pl-5">
-              {reportLines({ ...report, copyright: "" }, i18n.language).map((line) => <li key={line}>{line}</li>)}
+              {linesOf(opened, i18n.language).map((line) => <li key={line}>{line}</li>)}
             </ul>
           </div>
         </StudioDialog>

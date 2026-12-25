@@ -32,8 +32,8 @@ export interface ReadBar {
 
 /** Taktart, auch zusammengesetzt wie 3+2. `null`: keine, die ein Song kennt */
 function timeOf(node: XmlNode): ReadBar["time"] {
-  const beats = childrenOf(node, "beats"), types = childrenOf(node, "beat-type").map((t) => wholeOf(t.text, 1, 64)), den = Math.max(...types.map((t) => t ?? 0))
-  if (beats.length === 0 || beats.length !== types.length || !types.every((t) => t !== null && (t & (t - 1)) === 0)) return null
+  const beats = childrenOf(node, "beats"), types = childrenOf(node, "beat-type").slice(0, 9).map((t) => wholeOf(t.text, 1, 64)), den = Math.max(...types.map((t) => t ?? 0))
+  if (beats.length === 0 || beats.length > 8 || beats.length !== types.length || !types.every((t) => t !== null && (t & (t - 1)) === 0)) return null
   const num = beats.reduce((sum, { text }, i) => sum + text.split("+").reduce((n, x) => n + (wholeOf(x, 1, 99) ?? NaN), 0) * (den / types[i]!), 0)
   return num >= 1 && num <= 99 ? { num, den } : null
 }
@@ -148,7 +148,7 @@ export function readPart(part: XmlNode, info: PartInfo, report: MusicXmlReport):
       else if (node.name === "sound") readSound(node, pos)
       else if (node.name === "barline") readBarline(node)
       else if (node.name === "harmony") {
-        const name = chordName(node)
+        const name = chordName(node, shift)
         if (name === null) omit(report, "chord_names")
         else bar.chords.push({ at: Math.max(0, pos + offsetOf(node)), value: name })
       } else if (node.name === "figured-bass") omit(report, "marks")
