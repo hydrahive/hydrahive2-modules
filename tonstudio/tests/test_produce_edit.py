@@ -143,3 +143,37 @@ def test_aufnahme_geht_nie_hinaus(client, auth_headers, ws, tmp_path, anbieter, 
     finally:
         if link:
             link.unlink()
+
+
+@pytest.mark.parametrize("wert", ["NaN", "Infinity", "-Infinity", "1e999", "1" + "0" * 400])
+def test_unbrauchbare_zahlen_der_begleitdatei_wandern_nicht_weiter(client, auth_headers, ws, anbieter, fassung, wert):  # noqa: F811
+    rel = fassung["result"]["source_rel"]
+    f = (ws / rel).with_suffix(".json")
+    meta = {k: v for k, v in _meta(ws, rel).items() if k not in ("from_s", "template_gain_db")}
+    f.write_text(f'{json.dumps(meta)[:-1]}, "from_s": {wert}, "template_gain_db": {wert}}}')
+    assert _edit(client, auth_headers, rel).status_code == 200
+    job = _fertig(client, auth_headers)[0]
+    neu = (ws / job["result"]["source_rel"]).with_suffix(".json").read_text("utf-8")
+    assert "NaN" not in neu and "Infinity" not in neu
+    assert (json.loads(neu)["from_s"], json.loads(neu)["template_gain_db"]) == (0.0, None)
+
+
+@pytest.mark.parametrize("drin", [True, False])
+def test_verknuepfung_waehrend_des_messens_sendet_nichts(client, auth_headers, ws, tmp_path, monkeypatch, anbieter, fassung, drin):  # noqa: F811
+    from backend import produce_edit
+    clip = ws / fassung["result"]["source_rel"]
+    ziel = (ws if drin else tmp_path) / "geheim.mp3"
+    ziel.write_bytes(clip.read_bytes())
+    echt = produce_edit.probe_audio
+
+    async def tauschen(path):
+        info = await echt(path)
+        clip.unlink()
+        clip.symlink_to(ziel)
+        return info
+
+    monkeypatch.setattr(produce_edit, "probe_audio", tauschen)
+    r = _edit(client, auth_headers, fassung["result"]["source_rel"])
+    assert r.status_code == 200, "kein unbehandelter Fehler"
+    job = _fertig(client, auth_headers)[0]
+    assert (job["state"], job["code"]) == ("error", "failed") and anbieter["calls"] == []

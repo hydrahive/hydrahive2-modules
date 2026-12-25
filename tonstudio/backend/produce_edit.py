@@ -5,6 +5,7 @@ kann es trotzdem. Was in den Auftrag gehört, steht in der Begleitdatei der Ausg
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Literal
 
@@ -45,7 +46,13 @@ def _own_take(project_id: str, song_id: str, source_rel: str) -> tuple[Path, dic
 
 
 def _number(value: object) -> float | None:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None          # ``NaN`` und ``Infinity`` wären kein gültiges JSON
 
 
 async def prepare(project_id: str, order: dict) -> tuple[Path, dict]:
@@ -54,11 +61,13 @@ async def prepare(project_id: str, order: dict) -> tuple[Path, dict]:
     if found is None:
         raise EditRejected("clip_not_found")
     path, meta = found
+    # Vor dem Messen: Danach könnte unter dem Namen eine Verknüpfung liegen, die woandershin zeigt.
+    source_rel = f"{storage.rel_to_workspace(project_id, path.parent)}/{path.name}"
     if meta.get("vocals") is not False:
         raise EditRejected("edit_vocals" if meta.get("vocals") is True else "edit_vocals_unknown")
     info = await probe_audio(path)
     if info is None or not MIN_S <= info["duration"] <= MAX_S + 0.1:
         raise EditRejected("edit_length")
-    edit = {**order["edit"], "source_rel": storage.rel_to_workspace(project_id, path), "source_name": str(meta.get("name") or "")[:120]}
+    edit = {**order["edit"], "source_rel": source_rel, "source_name": str(meta.get("name") or "")[:120]}
     return path, {**order, "edit": edit, "template_rel": meta["template_rel"], "from_s": _number(meta.get("from_s")) or 0.0,
                   "template_gain_db": _number(meta.get("template_gain_db")), "lyrics_version": None}
