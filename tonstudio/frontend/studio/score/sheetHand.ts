@@ -76,10 +76,7 @@ export class SheetHand {
   }
 
   private readonly down = (e: PointerEvent): void => {
-    if (this.press) {
-      this.cancel()
-      return
-    }
+    if (this.press) return void this.cancel()
     this.spent = false
     if (e.button !== 0) return
     const [x, y] = this.at(e), hit = this.view.headAt(x, y)
