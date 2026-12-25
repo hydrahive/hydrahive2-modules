@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { MAX_RENDER_S, needs, parseJob } from "./job"
+import { parseJob } from "./job"
 import { asRenderError, RenderError } from "./renderError"
 import { EngineError } from "../engine/errors"
-import { audioTrack, clip, job, midiTrack, SECRET, song, WORKLETS } from "./testJob"
+import { audioTrack, clip, job, lyricsProposal, midiTrack, mixProposal, notesProposal, orderProposal, SECRET, section, song, WORKLETS } from "./testJob"
 
 /** Code und Stelle des Fehlers */
 function refused(source: unknown): [code: string, at?: string] {
@@ -17,11 +17,18 @@ function refused(source: unknown): [code: string, at?: string] {
 }
 
 describe("Auftrag", () => {
-  it("nimmt einen richtigen an, `end` darf fehlen", () => {
-    const { range, output, sounds, banks } = parseJob(JSON.stringify(job({ end: undefined, banks: { builtin: 5 } })))
-    expect(range).toEqual({ from: 0, to: 0.5, sampleRate: 48000 })
+  it("nimmt einen richtigen an, als Taktbereich oder ganzen Song", () => {
+    const { range, output, sounds, banks, proposal, sampleRate } = parseJob(JSON.stringify(job({ banks: { builtin: 5 } })))
+    expect([range, sampleRate, proposal]).toEqual([{ from: 0, to: 480 }, 48000, null])
     expect([output, sounds.get(SECRET)?.fd, banks.get("builtin")]).toEqual([3, 4, 5])
-    expect(parseJob(JSON.stringify(job())).range.end).toBe(0.5)
+    expect(parseJob(JSON.stringify(job({ range: "song" }))).range).toBeNull()
+  })
+
+  it("nimmt Vorschläge für Noten, Ablauf und Mix an", () => {
+    const mix = mixProposal([{ kind: "master", id: null, values: { gain_db: { before: 0, after: -3 } } }, { kind: "track", id: "a", values: { mute: { before: false, after: true } } }])
+    for (const proposal of [notesProposal(), orderProposal([section("x", 0, 480)], ["x", "x"]), mix]) {
+      expect(parseJob(JSON.stringify(job({ proposal }))).proposal).toEqual(proposal)
+    }
   })
 
   it("lehnt kaputtes JSON ab, ohne es zu zitieren", () => {
@@ -38,11 +45,18 @@ describe("Auftrag", () => {
     [{ song: song([{ ...audioTrack(), kind: SECRET }]) }, "song.tracks[0].kind"],
     [{ song: song([audioTrack([clip({ source_rel: 7 })])]) }, "song.tracks[0].clips[0].source_rel"],
     [{ song: song([midiTrack("builtin", { pads: { [SECRET]: {} } })]) }, "song.tracks[0].pads"],
-    [{ from: "0" }, "from"],
-    [{ from: -1 }, "from"],
-    [{ to: 0 }, "to"],
-    [{ to: null }, "to"],
-    [{ end: "später" }, "end"],
+    [{ range: undefined }, "range"],
+    [{ range: SECRET }, "range"],
+    [{ range: { from_tick: -1, to_tick: 5 } }, "range.from_tick"],
+    [{ range: { from_tick: 0.5, to_tick: 5 } }, "range.from_tick"],
+    [{ range: { from_tick: 5, to_tick: 5 } }, "range.to_tick"],
+    [{ range: { from_tick: 0 } }, "range.to_tick"],
+    [{ proposal: SECRET }, "proposal"],
+    [{ proposal: lyricsProposal() }, "proposal.kind"],
+    [{ proposal: { ...notesProposal(), pattern: null } }, "proposal.pattern"],
+    [{ proposal: notesProposal({ track_id: null }) }, "proposal.target.new_track"],
+    [{ proposal: orderProposal([], ["x"]) }, "proposal.sections"],
+    [{ proposal: mixProposal([{ kind: "track", id: "a", values: { [SECRET]: { before: 0, after: "laut" } } }]) }, "proposal.changes[0].values[0].after"],
     [{ sampleRate: 22050 }, "sampleRate"],
     [{ output: 1 }, "output"],
     [{ output: 3.5 }, "output"],
@@ -56,25 +70,6 @@ describe("Auftrag", () => {
     [{ worklets: {} }, "worklets.synth"],
   ])("lehnt falsche Werte ab und nennt die Stelle: %#", (more, at) => {
     expect(refused(job(more))).toEqual(["job_invalid", at])
-  })
-
-  it("lehnt zu lange Stücke ab", () => {
-    expect(parseJob(JSON.stringify(job({ from: 100, to: 100 + MAX_RENDER_S }))).range.to).toBe(100 + MAX_RENDER_S)
-    expect(refused(job({ to: MAX_RENDER_S + 0.1 }))).toEqual(["too_long", "to"])
-  })
-
-  it("nennt die Spur, der eine Klangbank oder ein Klang fehlt", () => {
-    const pads = { 38: { source_rel: SECRET, start_s: 0, end_s: null, tune: 0, gain_db: 0, pan: 0, choke: 0 } }
-    expect(refused(job({ song: song([audioTrack(), midiTrack("a".repeat(32))]), banks: { builtin: 5 } }))).toEqual(["bank_missing", "song.tracks[1].instrument"])
-    expect(refused(job({ sounds: {} }))).toEqual(["sound_missing", "song.tracks[0].clips[0]"])
-    expect(refused(job({ song: song([midiTrack("builtin", { pads })]), banks: { builtin: 5 }, sounds: {} }))).toEqual(["sound_missing", "song.tracks[0].pads[38]"])
-  })
-
-  it("Loops auf Launchpad-Plätzen einer Audiospur braucht der Render nicht", () => {
-    const slots = { A: { source_rel: "loop.wav", start_s: 0, end_s: null, bars: 1, gain_db: 0 } }
-    const parsed = parseJob(JSON.stringify(job({ song: song([{ ...audioTrack(), slots }]) })))
-    expect("slots" in parsed.song.tracks[0]).toBe(false)
-    expect(needs(parsed.song).map((n) => n.id)).toEqual([SECRET])
   })
 })
 

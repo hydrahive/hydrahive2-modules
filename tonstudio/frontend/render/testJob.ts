@@ -22,7 +22,17 @@ export const song = (tracks: object[]) => ({
   signature_map: [{ tick: 0, num: 4, den: 4 }], ["key"]: null, chords: [], sections: [], patterns: {}, tracks, master: { gain_db: 0, loudness_lufs: -14 },
   lyrics: { ref: null }, score: { ref: null }, created_at: "", updated_at: "",
 })
-/** Auftrag über eine halbe Sekunde. Die Nummern der Dateien stimmen erst, wenn jemand sie öffnet. */
+/** Auftrag über einen Schlag, bei 120 BPM eine halbe Sekunde. Die Nummern der Dateien stimmen erst, wenn jemand sie öffnet. */
 export const job = (more: object = {}) => ({
-  song: song([audioTrack()]), from: 0, to: 0.5, end: 0.5, sampleRate: RATE, output: 3, banks: {}, sounds: { [SECRET]: { fd: 4, frames: RATE / 2, channels: 1 } }, worklets: WORKLETS, ...more,
+  song: song([audioTrack()]), range: { from_tick: 0, to_tick: 480 }, sampleRate: RATE, output: 3, banks: {}, sounds: { [SECRET]: { fd: 4, frames: RATE / 2, channels: 1 } }, worklets: WORKLETS, ...more,
 })
+
+const common = { id: "p", state: "open", title: SECRET, reason: SECRET, song_version: 1, origin: { agent_id: "", agent: SECRET, session_id: "", user: "", created_at: "" }, updated_at: "" }
+export const pattern = (notes: number[][] = [[0, 240, 60, 100]], length = 1920) => ({ name: SECRET, kind: "notes", length, grid: { steps: 16, swing: 0 }, notes, events: [] })
+export const notesProposal = (target: object = {}) => ({
+  ...common, kind: "melody", target: { track_id: "m", new_track: null, transpose: 0, velocity_offset: 0, ...target }, tick_start: 1920, length: 1920, pattern: pattern(),
+})
+export const section = (id: string, tick_start: number, tick_end: number) => ({ id, name: id, tick_start, tick_end, color: null })
+export const orderProposal = (sections: object[], order: string[]) => ({ ...common, kind: "arrangement", sections, order })
+export const mixProposal = (changes: object[]) => ({ ...common, kind: "mix", changes })
+export const lyricsProposal = () => ({ ...common, kind: "lyrics", text: SECRET, before: "" })
