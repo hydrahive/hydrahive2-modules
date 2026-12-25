@@ -41,15 +41,20 @@ export const mirrorNotes: NoteTool = (pattern, chosen) => {
  * (der letzte Akkord) bleibt unverändert.
  */
 export const legatoNotes: NoteTool = (pattern, chosen) => {
-  const starts = Float64Array.from(pickNotes(pattern, chosen), (n) => n[0]).sort()
-  /** Anfang einer Note → Anfang des nächsten Akkords */
+  const next = nextChords(Array.from(pickNotes(pattern, chosen), (n) => n[0]))
+  return replaceNotes(pattern, chosen, (n) => changeNote(n, n[0], (next.get(n[0]) ?? noteEnd(n)) - n[0], n[2]))
+}
+
+/** Anfang einer Note → Anfang des nächsten Akkords. Der letzte Akkord fehlt. */
+export function nextChords(ticks: readonly number[]): Map<number, number> {
+  const starts = Float64Array.from(ticks).sort()
   const next = new Map<number, number>()
   let chord = 0
   for (let i = 1; i < starts.length; i++) {
     if (starts[i] - starts[chord] < CHORD_TICKS) continue
     while (chord < i) next.set(starts[chord++], starts[i])
   }
-  return replaceNotes(pattern, chosen, (n) => changeNote(n, n[0], (next.get(n[0]) ?? noteEnd(n)) - n[0], n[2]))
+  return next
 }
 
 /** Gibt allen dieselbe Länge, mindestens 1 Tick. */

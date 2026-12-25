@@ -8,6 +8,7 @@
       soundfonts/<id>.<sf2|sf3>  eigene Klangbänke, Begleitdatei <id>.json (soundfonts.py)
       recordings/<id>.flac       Aufnahmen vom Mikrofon, Begleitdatei <id>.json (recordings.py)
       scores/<id>.mid            Originale importierter MIDI-Dateien, Begleitdatei <id>.json (scores.py)
+      rules.json                 eigene Regeln des Logical-Editors (rules.py)
 
 Zugriff nur für Projektmitglieder (``user_can_access``). Jeder Pfad wird gegen den Workspace geprüft
 (``safe_under``: resolve + relative_to), damit nichts aus dem Projekt herausführt. Muster wie atelier/storage.py.

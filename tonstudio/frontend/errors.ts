@@ -44,6 +44,9 @@ const de = {
   recordings_full: "Dieses Projekt hat keinen Platz für eine weitere Aufnahme. Mehr als 500 Aufnahmen oder 20 GB gehen nicht. Bitte lösch zuerst ältere.",
   recordings_open: "Vier Aufnahmen von dir sind noch nicht fertig hochgeladen. Bitte warte, bis eine fertig ist. Liegen gebliebene verfallen nach 2 Stunden.",
   export_busy: "Das Paket wird gerade gepackt und lässt sich nicht mehr ändern.",
+  rules_conflict: "Die Regeln wurden inzwischen woanders geändert. Deine Änderung ist nicht gespeichert, bitte versuch es noch einmal.",
+  invalid_rules: "Die Regeln lassen sich nicht speichern: {{message}}",
+  rules_unreadable: "Die Datei mit den Regeln dieses Projekts (tonstudio/rules.json) ist beschädigt oder eine Verknüpfung. Das Tonstudio lässt sie, wie sie ist.",
 }
 const en = {
   song_not_found: "Song not found",
@@ -86,6 +89,9 @@ const en = {
   recordings_full: "This project has no room for another recording. The limits are 500 recordings and 20 GB. Please delete older ones first.",
   recordings_open: "Four of your recordings are not fully uploaded yet. Please wait until one is done. Abandoned ones expire after 2 hours.",
   export_busy: "The package is being built and cannot be changed any more.",
+  rules_conflict: "The rules were changed elsewhere in the meantime. Your change has not been saved, please try again.",
+  invalid_rules: "The rules cannot be saved: {{message}}",
+  rules_unreadable: "The file with this project's rules (tonstudio/rules.json) is damaged or a link. The studio leaves it as it is.",
 }
 
 let done = false

@@ -14,6 +14,8 @@ interface Props {
   x: SongEvent
   row: number
   chosen: boolean
+  /** Treffer in der Vorschau einer Regel */
+  marked: boolean
   /** Spalte mit dem Cursor, -1: Er steht in einer anderen Zeile. */
   col: number
   editing: boolean
@@ -24,11 +26,11 @@ interface Props {
 export const cellId = (row: number, col: number) => `event-cell-${row}-${col}`
 
 /** Eine Zeile. Beim Rollen kommen nur neue dazu, die übrigen zeichnet React nicht noch einmal. */
-export const ListRow = memo(function ListRow({ x, row, chosen, col, editing, look, onLeave }: Props) {
+export const ListRow = memo(function ListRow({ x, row, chosen, marked, col, editing, look, onLeave }: Props) {
   return (
     <div
-      role="row" aria-rowindex={row + 2} aria-selected={chosen} data-row={row} style={{ height: ROW, transform: `translateY(${row * ROW}px)` }}
-      className={`absolute inset-x-0 top-0 ${GRID} border-b border-[rgb(var(--hh-s-rand,42_54_75))] text-xs tabular-nums ${chosen ? "bg-[#163248] text-[#c8f2ff]" : "text-[#e8eef8]"}`}
+      role="row" aria-rowindex={row + 2} aria-selected={chosen} data-row={row} data-marked={marked || undefined} style={{ height: ROW, transform: `translateY(${row * ROW}px)` }}
+      className={`absolute inset-x-0 top-0 ${GRID} border-b border-[rgb(var(--hh-s-rand,42_54_75))] text-xs tabular-nums ${chosen ? "bg-[#163248] text-[#c8f2ff]" : "text-[#e8eef8]"} ${marked ? "shadow-[inset_6px_0_0_#fbbf24]" : ""}`}
     >
       {COLUMNS.map((column, i) => {
         const field = fieldOf(column)

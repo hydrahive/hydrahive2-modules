@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ValidationError
 from hydrahive.api.middleware.auth import AuthPrincipal, require_principal_or_query
 from hydrahive.api.middleware.errors import coded
 
-from . import generate, library, providers, recordings, routes_exports, routes_packages, routes_produce, routes_recordings, routes_scores, routes_sound, routes_versions, songs, storage
+from . import generate, library, providers, recordings, routes_exports, routes_packages, routes_produce, routes_recordings, routes_rules, routes_scores, routes_sound, routes_versions, songs, storage
 from ._http import (
     Auth, OpenFileResponse, SongBody, guard, invalid_request, invalid_song, song_not_found, song_or_404, soundfont_missing,
     version_conflict)
@@ -29,6 +29,7 @@ router.include_router(routes_produce.router)
 router.include_router(routes_exports.router)
 router.include_router(routes_packages.router)
 router.include_router(routes_recordings.router)
+router.include_router(routes_rules.router)
 
 
 # ── Modelle ────────────────────────────────────────────────────────────────────

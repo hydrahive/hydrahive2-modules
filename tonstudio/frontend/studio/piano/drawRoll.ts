@@ -26,6 +26,8 @@ export interface RollPicture {
   height: number
   colors: Palette
   chosen: NoteSet
+  /** Treffer in der Vorschau einer Regel */
+  marks: ReadonlySet<unknown>
   area: NoteArea | null
   draft: Note | null
   preview: NotePreview | null
@@ -157,7 +159,7 @@ function visibleNotes({ roll, preview }: RollPicture, from: number, to: number):
   return out
 }
 
-function drawNotes(ctx: Ctx, { view, row, roll, chosen: before, draft, preview }: RollPicture, notes: Note[], low: number, high: number, yOf: (pitch: number) => number): void {
+function drawNotes(ctx: Ctx, { view, row, roll, chosen: before, marks, draft, preview }: RollPicture, notes: Note[], low: number, high: number, yOf: (pitch: number) => number): void {
   const tall = Math.max(2, row - 1)
   const chosen = preview && preview.shown.length > 0 ? new Set(preview.shown) : before
   const box = ([tick, length]: Note) => {
@@ -192,6 +194,11 @@ function drawNotes(ctx: Ctx, { view, row, roll, chosen: before, draft, preview }
     ctx.fillRect(left, yOf(n[2]), wide, tall)
     ctx.globalAlpha = 1
     if (tall > 4 && wide > 4) ctx.strokeRect(left + 0.75, yOf(n[2]) + 0.75, wide - 1.5, tall - 1.5)
+  }
+  // Ein Streifen oben: Er bleibt auch auf gewählten und sehr kurzen Noten zu sehen.
+  if (marks.size > 0) {
+    ctx.fillStyle = WRITE
+    for (const n of notes) if (marks.has(n) && n[2] >= low && n[2] <= high) { const [left, wide] = box(n); ctx.fillRect(left, yOf(n[2]), wide, Math.max(2, tall / 4)) }
   }
   if (row < MIN_NAME_ROW) return
   ctx.fillStyle = "#0d1420"

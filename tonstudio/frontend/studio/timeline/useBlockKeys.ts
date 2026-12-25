@@ -22,10 +22,25 @@ const inside = (target: EventTarget | null, selector: string) => target instance
 /** Am Griff einer Spur oder eines Abschnitts gelten diese Tasten ihm, nicht den ausgewählten Blöcken. */
 const GRIP_KEYS = new Set(["delete", "backspace", "d"])
 
+/** Dort gelten dieselben Tasten den Noten oder Punkten. */
+const EDITORS = "[data-piano], [data-piano-tools], [data-beat], [data-event-list], [data-automation], [data-editor-head]"
+const SWALLOWS_DELETE = `${EDITORS}, [data-mixer], [data-mixes]`
+
+/**
+ * Wird der gedrückte Knopf gesperrt oder verschwindet er, fällt der Fokus auf die Seite. Gemeint ist weiter der Editor, in dem
+ * er stand: Das nächste Entf darf keinen Block in der Zeitachse löschen. Gilt bis zum nächsten Klick oder Fokus.
+ */
+class FocusTrace {
+  private home: Element | null = null
+  readonly note = () => { this.home = document.activeElement?.closest(SWALLOWS_DELETE) ?? null }
+  readonly clear = () => { this.home = null }
+  lost = (target: EventTarget | null): boolean => target === document.body && this.home?.isConnected === true
+}
+
 /** Eingaben haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. Ein Regler setzt sich mit Entf zurück, und wer im Mischpult ist, meint keine Blöcke. */
 function isTaken(e: KeyboardEvent): boolean {
   if (document.querySelector("[aria-modal='true'], [role=menu]")) return true
-  if (inside(e.target, "[data-piano], [data-piano-tools], [data-beat], [data-event-list], [data-automation], [data-editor-head]")) return true          // dort gelten dieselben Tasten den Noten oder Punkten
+  if (inside(e.target, EDITORS)) return true
   return inside(e.target, "input:not([type=range]), textarea, select, [contenteditable=true]")
     || ((e.key === "Delete" || e.key === "Backspace") && inside(e.target, "input, [data-mixer], [data-mixes]"))
     || (GRIP_KEYS.has(e.key.toLowerCase()) && inside(e.target, "[data-grip]"))
@@ -36,6 +51,7 @@ function isTaken(e: KeyboardEvent): boolean {
 export function useBlockKeys(controller: TimelineController): void {
   useEffect(() => {
     const { blocks, sections, strips } = controller
+    const trace = new FocusTrace()
     const onKey = (e: KeyboardEvent) => {
       const pressed = e.type === "keydown"
       if (blocks.active) {
@@ -54,7 +70,7 @@ export function useBlockKeys(controller: TimelineController): void {
         e.stopPropagation()
         return
       }
-      if (!pressed || e.defaultPrevented || e.altKey || isTaken(e)) return
+      if (!pressed || e.defaultPrevented || e.altKey || isTaken(e) || trace.lost(e.target)) return
       if (e.ctrlKey || e.metaKey) {
         const letter = e.key.toLowerCase()
         const action = CLIPBOARD[letter]
@@ -84,7 +100,14 @@ export function useBlockKeys(controller: TimelineController): void {
     // Vor allen anderen: Beim Ziehen gehört jede Taste dem Ziehen
     document.addEventListener("keydown", onKey, { capture: true })
     document.addEventListener("keyup", onKey, { capture: true })
+    document.addEventListener("focusin", trace.note)
+    // Ein Klick auf den schon fokussierten Knopf meldet keinen neuen Fokus.
+    document.addEventListener("click", trace.note, { capture: true })
+    document.addEventListener("pointerdown", trace.clear, { capture: true })
     return () => {
+      document.removeEventListener("focusin", trace.note)
+      document.removeEventListener("click", trace.note, { capture: true })
+      document.removeEventListener("pointerdown", trace.clear, { capture: true })
       document.removeEventListener("keydown", onKey, { capture: true })
       document.removeEventListener("keyup", onKey, { capture: true })
     }

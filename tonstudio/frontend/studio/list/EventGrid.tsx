@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { SongEvent } from "../../edit/eventFields"
-import { indexIn, type EventChoice } from "../../edit/eventList"
+import { indexIn, type EventChoice, type EventEdit } from "../../edit/eventList"
 import { takeFocus, useLower } from "../lowerStore"
 import type { Roll } from "../piano/roll"
 import { listKey, nextCell, type ListSpot } from "./listNav"
 import { cellId, GRID, ListRow, ROW, type Leave } from "./ListRow"
-import { chooseEvents, editCells, removeEvents, useEventList } from "./listStore"
+import { chooseEvents, chosenEvents, editCells, removeEvents, useEventList } from "./listStore"
 import { canEdit, COLUMNS, fieldOf, type ListLook } from "./listText"
 import { useListLamp } from "./useListLamp"
 
 /** So viele Zeilen stehen über und unter dem Sichtbaren bereit */
 const SPARE = 8
+const same = (x: SongEvent) => x
 
 /** Tabelle der Ereignisse. Im Dokument stehen nur die sichtbaren Zeilen. */
-export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: readonly SongEvent[]; chosen: EventChoice; look: ListLook }) {
+export function EventGrid({ roll, list, chosen, marks, look }: { roll: Roll; list: readonly SongEvent[]; chosen: EventChoice; marks: EventChoice | null; look: ListLook }) {
   const { t } = useTranslation("tonstudio")
   const id = roll.part.pattern_id
   const box = useRef<HTMLDivElement>(null), lamp = useRef<HTMLDivElement>(null)
@@ -24,6 +25,8 @@ export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: read
   const [at, setAt] = useState<{ x: SongEvent | null; row: number; col: number }>({ x: null, row: 0, col: 0 })
   const [editing, setEditing] = useState(false)
   const anchor = useRef<SongEvent | null>(null)
+  /** Was die letzte Eingabe geändert hat: altes Ereignis → neues */
+  const edited = useRef<EventEdit["changed"] | null>(null)
   const follow = useEventList((s) => s.follow)
   const asked = useLower((s) => s.focus)
   const index = indexIn(list)
@@ -65,12 +68,12 @@ export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: read
     setAt({ x: list[row] ?? null, row, col })
     reveal(row)
   }
-  function range(row: number, more: Iterable<SongEvent> = []) {
+  function range(row: number, more: Iterable<SongEvent> = [], now = same) {
     const from = (anchor.current && index.get(anchor.current)) ?? spot.row
-    choose([...more, ...list.slice(Math.min(from, row), Math.max(from, row) + 1)])
+    choose([...more, ...list.slice(Math.min(from, row), Math.max(from, row) + 1).map(now)])
   }
-  function toggle(x: SongEvent) {
-    const next = new Set(chosen)
+  function toggle(x: SongEvent, held: EventChoice = chosen) {
+    const next = new Set(held)
     if (!next.delete(x)) next.add(x)
     anchor.current = x
     choose(next)
@@ -86,11 +89,17 @@ export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: read
   function press(e: MouseEvent) {
     const cell = (e.target as Element).closest<HTMLElement>("[data-col]"), row = Number(cell?.parentElement?.dataset.row ?? NaN)
     if (e.button !== 0 || !cell || Number.isNaN(row) || (e.target as Element).closest("input")) return
-    const x = list[row]
-    if (e.shiftKey) { e.preventDefault(); range(row, e.ctrlKey || e.metaKey ? chosen : []) }
-    else if (e.ctrlKey || e.metaKey) toggle(x)
+    // Ein offenes Feld übernimmt erst seinen Text. Danach stehen geänderte Ereignisse unter neuen Objekten im Song.
+    edited.current = null
+    if (editing) box.current!.querySelector("input")?.blur()
+    const changes = edited.current as EventEdit["changed"] | null
+    const now = (y: SongEvent) => changes?.get(y) ?? y
+    const x = now(list[row]), held = changes ? chosenEvents(id) : chosen
+    if (e.shiftKey) { e.preventDefault(); range(row, e.ctrlKey || e.metaKey ? held : [], now) }
+    else if (e.ctrlKey || e.metaKey) toggle(x, held)
     else { anchor.current = x; choose([x]) }
-    go({ row, col: Number(cell.dataset.col) })
+    setAt({ x, row, col: Number(cell.dataset.col) })
+    reveal(row)
   }
 
   function keys(e: KeyboardEvent) {
@@ -120,6 +129,7 @@ export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: read
     const targets = new Set([...chosen].filter((y) => index.has(y)))
     const next = how === "next" || how === "back" ? nextCell(list, spot, how === "next" ? 1 : -1) : null
     const changed = value !== null && x && field ? editCells(id, targets.has(x) ? targets : new Set([x]), x, field, value) : null
+    edited.current = changed
     const now = (y: SongEvent) => changed?.get(y) ?? y
     if (x) setAt({ x: now(x), row: spot.row, col: spot.col })
     if (!next) return
@@ -135,7 +145,7 @@ export function EventGrid({ roll, list, chosen, look }: { roll: Roll; list: read
   const from = Math.max(0, first - SPARE), rows = useMemo(() => list.slice(from, first + fits + SPARE), [list, from, first, fits])
   // Der Cursor bleibt im Dokument, auch wenn er aus dem Bild gerollt ist: Sonst verlöre das offene Feld seinen Text.
   const away = editing && (spot.row < from || spot.row >= from + rows.length)
-  const row = (x: SongEvent, i: number) => <ListRow key={i} x={x} row={i} chosen={chosen.has(x)} col={i === spot.row ? spot.col : -1} editing={editing && i === spot.row} look={look} onLeave={onLeave} />
+  const row = (x: SongEvent, i: number) => <ListRow key={i} x={x} row={i} chosen={chosen.has(x)} marked={marks?.has(x) ?? false} col={i === spot.row ? spot.col : -1} editing={editing && i === spot.row} look={look} onLeave={onLeave} />
   return (
     <div
       ref={box} role="grid" tabIndex={0} aria-label={t("list_grid", { name: roll.pattern.name || t("piano_unnamed") })} aria-rowcount={list.length + 1} aria-colcount={COLUMNS.length} aria-multiselectable

@@ -10,6 +10,7 @@ import { ghostLayers } from "./harmony/ghosts"
 import { harmonyOf, useHarmony } from "./harmony/harmonyStore"
 import { placeStep, pressKey, stepLength, useStep } from "./input/stepStore"
 import { LaneStrip } from "./lanes/LaneStrip"
+import { useRuleMarks } from "../logical/logicalStore"
 import { useNoteSelection } from "./noteSelection"
 import { PianoController } from "./pianoController"
 import { pianoKeys } from "./pianoKeys"
@@ -70,6 +71,7 @@ function RollView({ song, roll, tools }: { song: Song; roll: Roll; tools: HTMLEl
   useEffect(() => { controller.sound = (pitches, velocity) => void audition(trackId, pitches, velocity) }, [controller, trackId])
   useEffect(() => controller.setPlayer({ playing, position, seek }), [controller, playing])
   useEffect(() => useNoteSelection.subscribe(() => controller.invalidate()), [controller])
+  useEffect(() => useRuleMarks.subscribe(() => controller.invalidate()), [controller])
   useEffect(() => closeEditorWindow, [])          // sonst ginge es beim nächsten Öffnen von selbst wieder auf
   useEffect(() => controller.attach({
     box: box.current!, canvas: canvas.current!, cursor: cursor.current!, across: across.current!, down: down.current!,

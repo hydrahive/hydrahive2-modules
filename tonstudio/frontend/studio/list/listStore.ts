@@ -56,16 +56,20 @@ function change(label: string, patternId: string, tool: (pattern: Pattern) => Ev
   const was = chosenEvents(patternId)
   let edit: EventEdit | undefined
   editSong(label, (s) => withPattern(s, patternId, (edit = tool(before)).pattern))
-  const after = patternNow(patternId)
-  if (useStudio.getState().song === song || !edit || !after) return null
+  if (useStudio.getState().song === song || !edit) return null
   const { changed } = edit
+  settleChoice(patternId, before, was, changed, [...chosen].flatMap((x) => { const now = changed.has(x) ? changed.get(x) : x; return now ? [now] : [] }))
+  return changed
+}
+/** Nach einer Änderung am Pattern: wählt `next`, und Rückgängig bringt die alte Auswahl `was` zurück. */
+export function settleChoice(patternId: string, before: Pattern, was: EventChoice, changed: EventEdit["changed"], next: Iterable<SongEvent>): void {
+  const after = patternNow(patternId)
+  if (!after) return
   keep(before, was)
-  const next = [...chosen].flatMap((x) => { const now = changed.has(x) ? changed.get(x) : x; return now ? [now] : [] })
   chooseEvents(patternId, next)
   keep(after, chosenEvents(patternId))
   // Die alten bleiben mit drin: Nach Rückgängig sind sie wieder da.
   useEventList.setState(({ only }) => (only?.patternId !== patternId ? {} : { only: { patternId, events: new Set([...only.events, ...[...changed].flatMap(([x, now]) => (now && only.events.has(x) ? [now] : []))]) } }))
-  return changed
 }
 function keep({ notes, events }: Pattern, chosen: EventChoice): void {
   rememberChoice(notes, new Set([...chosen].filter(isNoteEvent)))

@@ -1,0 +1,33 @@
+{
+  "valid": [
+    {"match": "all", "groups": [], "actions": [{"do": "delete"}]},
+    {"match": "any", "groups": [{"match": "all", "conditions": []}], "actions": [{"do": "select"}]},
+    {"match": "all", "groups": [
+      {"match": "all", "conditions": [{"test": "kind", "kind": "note"}, {"test": "range", "field": "pitch", "min": 36, "max": null, "negate": true}, {"test": "tone", "tone": 11}]},
+      {"match": "any", "conditions": [{"test": "beat", "beat": 1, "tolerance": null}, {"test": "beat", "beat": 3, "tolerance": 30}, {"test": "grid", "step": 120, "tolerance": 0}, {"test": "block", "min": 0, "max": 50.5}]},
+      {"match": "all", "conditions": [{"test": "chord", "role": "top"}, {"test": "edge", "edge": "last"}, {"test": "every", "n": 2, "offset": 2, "negate": false}]}],
+     "actions": [{"do": "set", "field": "p", "value": 0.5}, {"do": "add", "field": "tick", "value": -10}, {"do": "multiply", "field": "value", "value": 1.2},
+      {"do": "random", "field": "value", "min": -8, "max": 8, "relative": true, "seed": 1}, {"do": "ramp", "field": "controller", "start": 40, "end": 110}, {"do": "quantize", "step": 120}, {"do": "legato"}, {"do": "copy", "ticks": 240, "pitch": -12}]}
+  ],
+  "invalid": [
+    {"match": "all", "groups": [], "actions": []},
+    {"match": "none", "groups": [], "actions": [{"do": "delete"}]},
+    {"match": "all", "groups": [], "actions": [{"do": "delete"}], "code": "alert(1)"},
+    {"match": "all", "groups": [], "actions": [{"do": "eval", "text": "1"}]},
+    {"match": "all", "groups": [], "actions": [{"do": "delete", "value": 1}]},
+    {"match": "all", "groups": [], "actions": [{"do": "set", "field": "name", "value": 1}]},
+    {"match": "all", "groups": [], "actions": [{"do": "set", "field": "value", "value": "1"}]},
+    {"match": "all", "groups": [], "actions": [{"do": "set", "field": "value", "value": null}]},
+    {"match": "all", "groups": [], "actions": [{"do": "add", "field": "value", "value": 1000000001}]},
+    {"match": "all", "groups": [], "actions": [{"do": "quantize", "step": 0}]},
+    {"match": "all", "groups": [], "actions": [{"do": "copy", "ticks": 1.5, "pitch": 0}]},
+    {"match": "all", "groups": [], "actions": [{"do": "random", "field": "value", "min": 0, "max": 1, "relative": 1, "seed": 1}]},
+    {"match": "all", "groups": [{"match": "all", "conditions": [{"test": "kind", "kind": "sysex"}]}], "actions": [{"do": "delete"}]},
+    {"match": "all", "groups": [{"match": "all", "conditions": [{"test": "range", "field": "tick", "min": 0, "max": 1}]}], "actions": [{"do": "delete"}]},
+    {"match": "all", "groups": [{"match": "all", "conditions": [{"test": "range", "field": "value", "min": 0}]}], "actions": [{"do": "delete"}]},
+    {"match": "all", "groups": [{"match": "all", "conditions": [{"test": "tone", "tone": 12}]}], "actions": [{"do": "delete"}]},
+    {"match": "all", "groups": [{"match": "all", "conditions": [{"test": "every", "n": 0, "offset": 1}]}], "actions": [{"do": "delete"}]},
+    {"match": "all", "groups": [{"match": "all", "conditions": [{"test": "kind", "kind": "note", "negate": "yes"}]}], "actions": [{"do": "delete"}]},
+    {"match": "all", "groups": [{"match": "all", "conditions": [{"match": "all", "conditions": []}]}], "actions": [{"do": "delete"}]}
+  ]
+}

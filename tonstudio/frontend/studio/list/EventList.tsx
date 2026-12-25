@@ -4,15 +4,14 @@ import { useTranslation } from "react-i18next"
 import type { SongEvent } from "../../edit/eventFields"
 import { filterEvents } from "../../edit/eventFilter"
 import { orderedEvents } from "../../edit/eventList"
-import { NAMED_LANES } from "../piano/lanes/laneModel"
+import { useRuleMarks } from "../logical/logicalStore"
 import { useNoteSelection } from "../piano/noteSelection"
 import type { Roll } from "../piano/roll"
 import { useRoll } from "../piano/useRoll"
-import { BUILTIN } from "../soundStore"
 import { EventGrid } from "./EventGrid"
 import { useEventChoice, useEventList } from "./listStore"
-import type { ListLook } from "./listText"
 import { ListTools } from "./ListTools"
+import { useListLook } from "./useListLook"
 
 /** Reiter „Liste“: jedes Ereignis des Blocks als Zeile. `tools`: Platz für Filter und Knöpfe */
 export function EventList({ tools }: { tools: HTMLElement | null }) {
@@ -30,8 +29,7 @@ export function EventList({ tools }: { tools: HTMLElement | null }) {
 }
 
 function List({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
-  const { t, i18n } = useTranslation("tonstudio")
-  const id = roll.part.pattern_id, { drums, soundfont } = roll.track.instrument, { language } = i18n
+  const id = roll.part.pattern_id
   const filter = useEventList((s) => s.filter)
   const only = useEventList((s) => (s.only?.patternId === id ? s.only.events : null))
   const notes = useNoteSelection((s) => (s.patternId === id ? s.chosen : null))
@@ -39,14 +37,12 @@ function List({ roll, tools }: { roll: Roll; tools: HTMLElement | null }) {
   const chosen = useMemo(() => new Set<SongEvent>([...(events ?? []), ...(notes ?? [])]), [events, notes])
   const all = orderedEvents(roll.pattern)
   const list = useMemo(() => filterEvents(all, filter, only), [all, filter, only])
-  const look = useMemo((): ListLook => ({
-    bars: roll.bars, drums, builtin: soundfont === BUILTIN, language, kind: (kind) => t(`list_kind_${kind}`),
-    controller: (n) => ((NAMED_LANES as readonly string[]).includes(`cc${n}`) ? t(`lane_name_cc${n}`) : t("list_controller")),
-  }), [roll.bars, drums, soundfont, language, t])
+  const look = useListLook(roll)
+  const marks = useRuleMarks((s) => (s.patternId === id ? s.marks : null))
   return (
     <div data-event-list className="flex min-h-0 flex-1 flex-col">
       {tools && createPortal(<ListTools roll={roll} shown={list.length} all={all.length} chosen={chosen.size} look={look} />, tools)}
-      <EventGrid roll={roll} list={list} chosen={chosen} look={look} />
+      <EventGrid roll={roll} list={list} chosen={chosen} marks={marks} look={look} />
     </div>
   )
 }
