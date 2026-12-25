@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 from . import song_folder, storage
 from .nofollow import Folder, Untrusted
-from .proposal_model import Proposal, State
+from .proposal_model import State, checked
 
 FOLDER = "proposals"
 MAX_OPEN = 20
@@ -82,7 +82,7 @@ def _read(folder: Folder, proposal_id: str) -> dict:
     if len(raw) > MAX_BYTES:
         raise ProposalsUnreadable
     try:
-        return Proposal.model_validate({**json.loads(raw), "id": proposal_id}).model_dump(mode="json")
+        return checked({**json.loads(raw), "id": proposal_id})
     except (ValueError, TypeError, RecursionError) as e:          # auch ValidationError
         raise ProposalsUnreadable from e
 
@@ -136,8 +136,10 @@ def _open_count(folder: Folder) -> int:
 
 
 def summary(proposal: dict) -> dict:
-    """Ohne die Noten selbst, für Listen"""
-    pattern = proposal["pattern"]
+    """Ohne die Noten selbst, für Listen. Ein Songablauf hat keine und bleibt, wie er ist."""
+    pattern = proposal.get("pattern")
+    if pattern is None:
+        return dict(proposal)
     return {**{k: v for k, v in proposal.items() if k != "pattern"},
             "notes": len(pattern["notes"]), "pattern_length": pattern["length"]}
 
@@ -146,8 +148,7 @@ def create(project_id: str, song_id: str, body: dict) -> tuple[dict, int] | None
     """Legt einen offenen Vorschlag ab. Ergibt ihn und die Zahl der offenen, ``None``: Den Song gibt es nicht."""
     now = _now()
     origin = {**(body.get("origin") or {}), "created_at": now}
-    proposal = Proposal.model_validate(
-        {**body, "id": storage.new_id(), "state": "open", "origin": origin, "updated_at": now}).model_dump(mode="json")
+    proposal = checked({**body, "id": storage.new_id(), "state": "open", "origin": origin, "updated_at": now})
     with _song(project_id, song_id) as song:
         if song is None:
             return None

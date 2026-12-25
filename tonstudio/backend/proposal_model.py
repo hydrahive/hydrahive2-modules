@@ -1,10 +1,11 @@
-"""Format eines Vorschlags (``proposals/<id>.json`` im Song-Ordner). Noten und Klang prüfen die Modelle des Songs."""
+"""Format eines Vorschlags (``proposals/<id>.json`` im Song-Ordner): Noten (``Proposal``) oder ein neuer Songablauf
+(``Arrangement``), ``kind`` unterscheidet sie. Noten und Klang prüfen die Modelle des Songs."""
 from __future__ import annotations
 
 import unicodedata
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from .song_model_base import MAX_TICK, Tick
 from .song_model_midi import Id, Length, Midi7, Pattern
@@ -14,6 +15,7 @@ State = Literal["open", "accepted", "discarded"]
 MAX_NOTES = 5_000          # je Vorschlag, ein Song fasst 100.000
 MAX_TITLE = 120            # wie Pattern- und Spurnamen
 MAX_REASON = 1_000
+MAX_ORDER = 200            # So viele Abschnitte fasst ein Song (song_model.py, ``LIMITS.sections`` in frontend/edit/limits.ts).
 
 # Steuerzeichen, unsichtbare Zeichen und solche, die die Schreibrichtung umdrehen
 _INVISIBLE = {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
@@ -76,21 +78,24 @@ class Origin(BaseModel):
     created_at: Label
 
 
-class Proposal(BaseModel):
-    """``length`` ist die Länge des Blocks. Ist er länger als das Pattern, wiederholt es sich."""
+class _Common(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: Id
     state: State = "open"
-    kind: Kind
     title: Title
     reason: Reason = ""
+    song_version: int = Field(ge=0)
+    origin: Origin
+    updated_at: Label
+
+
+class Proposal(_Common):
+    """``length`` ist die Länge des Blocks. Ist er länger als das Pattern, wiederholt es sich."""
+    kind: Kind
     target: Target
     tick_start: Tick
     length: Length
     pattern: Pattern
-    song_version: int = Field(ge=0)
-    origin: Origin
-    updated_at: Label
 
     @model_validator(mode="after")
     def _fits(self) -> "Proposal":
@@ -103,3 +108,42 @@ class Proposal(BaseModel):
         if self.length < self.pattern.length or self.tick_start + self.length > MAX_TICK:
             raise ValueError("passt nicht in den Song")
         return self
+
+
+class SectionThen(BaseModel):
+    """Abschnitt, wie er beim Ablegen im Song stand. Der Name bleibt Zeichen für Zeichen, sonst ließe er sich nicht vergleichen."""
+    model_config = ConfigDict(extra="ignore")
+    id: Id
+    name: str = Field(default="", max_length=80)
+    tick_start: Tick
+    tick_end: Tick
+
+
+class Arrangement(_Common):
+    """Neuer Songablauf. ``sections`` sind alle Abschnitte des Songs beim Ablegen, der Reihe nach: Steht der Song inzwischen anders,
+    gilt der Vorschlag nicht mehr. ``order`` nennt ihre IDs, wie sie danach aufeinander folgen, auch mehrfach oder gar nicht."""
+    kind: Literal["arrangement"]
+    sections: list[SectionThen] = Field(min_length=1, max_length=MAX_ORDER)
+    order: list[Id] = Field(min_length=1, max_length=MAX_ORDER)
+
+    @model_validator(mode="after")
+    def _fits(self) -> "Arrangement":
+        ids = [s.id for s in self.sections]
+        if len(set(ids)) < len(ids):
+            raise ValueError("nennt zwei Abschnitte mit derselben ID")
+        ends = [0, *(s.tick_end for s in self.sections)]
+        if any(s.tick_start < end or s.tick_end <= s.tick_start for s, end in zip(self.sections, ends)):
+            raise ValueError("hat Abschnitte, die sich überlappen oder nicht der Reihe nach stehen")
+        if not set(self.order) <= set(ids):
+            raise ValueError("nennt einen Abschnitt, den es nicht gibt")
+        if self.order == ids:
+            raise ValueError("ändert den Ablauf nicht")
+        return self
+
+
+_ANY: TypeAdapter[Proposal | Arrangement] = TypeAdapter(Annotated[Proposal | Arrangement, Field(discriminator="kind")])
+
+
+def checked(data: dict) -> dict:
+    """Geprüfter Vorschlag beider Arten, bereit zum Speichern. Passt etwas nicht: ``ValidationError``"""
+    return _ANY.validate_python(data).model_dump(mode="json")
