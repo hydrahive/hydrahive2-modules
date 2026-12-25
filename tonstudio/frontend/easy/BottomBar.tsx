@@ -1,5 +1,5 @@
 import { Minus, Play, Plus, Square } from "lucide-react"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { setTempo } from "../edit/tempo"
 import { editSong } from "../studio/blockActions"
@@ -22,10 +22,18 @@ export function BottomBar({ page, song, next, onNext }: { page: EasyPage; song: 
   const pads = page === "pads"
   const ready = song !== null && (pads ? song.tracks.some((x) => x.slots) : songEnd(song) > 0)
 
-  // Die Leertaste gilt überall gleich, auch wenn gerade ein Knopf den Fokus hat. Knöpfe drückt die Eingabetaste.
+  // Nach einem Klick gehört die Leertaste Start und Stopp. Wer mit der Tabulatortaste auf einem Knopf steht, drückt damit diesen.
+  const tabbed = useRef(false)
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Tab") tabbed.current = true }
+    const pointer = () => { tabbed.current = false }
+    document.addEventListener("keydown", key, true)
+    document.addEventListener("pointerdown", pointer, true)
+    return () => { document.removeEventListener("keydown", key, true); document.removeEventListener("pointerdown", pointer, true) }
+  }, [])
   useEffect(() => {
     const mine = (e: KeyboardEvent) => e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey
-      && !document.querySelector("[aria-modal='true']") && !(e.target instanceof Element && e.target.closest(TYPING))
+      && !document.querySelector("[aria-modal='true']") && !(e.target instanceof Element && (e.target.closest(TYPING) || (tabbed.current && e.target.closest("button, a[href]"))))
     const down = (e: KeyboardEvent) => {
       if (!mine(e)) return
       e.preventDefault()

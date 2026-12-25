@@ -17,23 +17,40 @@ interface EasyState {
   /** `blocked`: Der offene Song ist noch nicht gespeichert. */
   error: { blocked: true } | { cause: unknown } | null
   /** Song gleich nach der Wahl des Stils. Ist er noch derselbe, geht beim Tauschen nichts verloren. */
-  untouched: Pick<Song, "id" | "tracks" | "patterns" | "sections"> | null
+  untouched: Song | null
 }
 export const useEasy = create<EasyState>()(() => ({ busy: false, error: null, untouched: null }))
 const set = useEasy.setState
 
-async function run(job: () => Promise<boolean>): Promise<boolean> {
-  if (useEasy.getState().busy) return false
-  set({ busy: true, error: null })
-  try {
-    if (await job()) return true
-    set({ error: { blocked: true } })
-  } catch (cause) {
-    set({ error: { cause } })
-  } finally {
-    set({ busy: false })
-  }
-  return false
+let running: Promise<boolean> = Promise.resolve(true)
+/** Eins nach dem anderen: Wer mitten im Anlegen etwas anderes öffnet, wartet kurz. */
+function run(job: () => Promise<boolean>): Promise<boolean> {
+  const before = running
+  return running = (async () => {
+    await before
+    set({ busy: true, error: null })
+    try {
+      if (await job()) return true
+      set({ error: { blocked: true } })
+    } catch (cause) {
+      set({ error: { cause } })
+    } finally {
+      set({ busy: false })
+    }
+    return false
+  })()
+}
+
+let visit = 0
+/** Die einfache Ansicht geht auf. Was sie zurückgibt, ruft sie beim Schließen auf. */
+export function enterEasy(): () => void {
+  visit++
+  return () => { visit++ }
+}
+/** Fragt später, ob dieselbe Ansicht noch offen ist. Nach dem Verlassen darf nichts mehr losspielen, dort gibt es keinen Stopp. */
+export function stillHere(): () => boolean {
+  const mine = visit
+  return () => mine === visit
 }
 
 export const closeSong = (): Promise<boolean> => run(() => useStudio.getState().close())
@@ -45,12 +62,16 @@ const add = async (projectId: string, draft: SongDraft): Promise<boolean> =>
 
 export const isUntouched = (song: Song): boolean => {
   const { untouched } = useEasy.getState()
-  return untouched?.id === song.id && untouched.tracks === song.tracks && untouched.patterns === song.patterns && untouched.sections === song.sections
+  // Den Titel behält `chooseStyle`, Version und Zeit ändert das Speichern.
+  return untouched !== null && (Object.keys({ ...untouched, ...song }) as (keyof Song)[])
+    .every((field) => field === "title" || field === "version" || field === "updated_at" || untouched[field] === song[field])
 }
 export const styleOf = (songId: string): Style | undefined => STYLES.find((x) => x === recall(`style-${songId}`))
 
 /** Wählt den Stil und spielt gleich den Refrain. Ein offener Song bekommt den neuen Inhalt als einen Schritt, der sich zurücknehmen lässt. */
 export async function chooseStyle(projectId: string, style: Style, titleOf: (style: Style) => string, named: (name: string) => string): Promise<void> {
+  if (useEasy.getState().busy) return
+  const here = stillHere()
   const done = await run(async () => {
     const draft = styleSong(await loadTemplate(style), titleOf(style), named)
     const { song } = useStudio.getState()
@@ -64,6 +85,7 @@ export async function chooseStyle(projectId: string, style: Style, titleOf: (sty
   if (!done || !song) return
   remember(`style-${song.id}`, style)
   set({ untouched: song })
+  if (!here()) return
   seek(song.sections.find((s) => s.kind === "chorus")?.tick_start ?? 0)
   if (usePlayer.getState().state === "stopped") void play()
 }
@@ -77,7 +99,6 @@ export async function openPads(projectId: string, known: readonly string[], name
   if (done && song) remember(`pads-${projectId}`, song.id)
   return done
 }
-export const isPadSong = (projectId: string, songId: string): boolean => recall(`pads-${projectId}`) === songId
 
 export const isActive = ({ state, loading }: { state: string; loading: boolean }): boolean => state !== "stopped" || loading
 /** Stopp führt immer an den Anfang zurück, „Anhören“ beginnt immer vorn. */

@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { editSong } from "../studio/blockActions"
 import { trackColor } from "../studio/facts"
@@ -14,8 +14,16 @@ const hearOnly = (song: Song, id: string | null): Song => (song.tracks.every((t)
 /** Schritt 3: ein Regler je Instrument */
 export function VolumeStep({ song }: { song: Song }) {
   const { t } = useTranslation("tonstudio")
-  // „Nur das hören“ ist zum Einstellen da. Bliebe es an, fehlten in der fertigen Datei alle anderen.
-  useEffect(() => () => editSong("solo", (s) => hearOnly(s, null)), [])
+  // „Nur das hören“ ist zum Einstellen da. Bliebe es an, fehlten in der fertigen Datei alle anderen. Danach gilt wieder, was vorher auf Solo stand.
+  const before = useRef<ReadonlySet<string> | null>(null)
+  useEffect(() => () => {
+    const solos = before.current
+    if (solos) editSong("solo", (s) => (s.tracks.every((x) => x.solo === solos.has(x.id)) ? s : { ...s, tracks: s.tracks.map((x) => ({ ...x, solo: solos.has(x.id) })) }))
+  }, [])
+  const only = (id: string | null) => {
+    before.current ??= new Set(song.tracks.filter((x) => x.solo).map((x) => x.id))
+    editSong("solo", (s) => hearOnly(s, id))
+  }
   return (
     <ul className="flex flex-col gap-3">
       {song.tracks.map((track, i) => {
@@ -29,7 +37,7 @@ export function VolumeStep({ song }: { song: Song }) {
             />
             <output className="text-right tabular-nums max-md:hidden">{percent} %</output>
             <button type="button" aria-pressed={track.mute} className={track.mute ? CHOSEN : BUTTON} onClick={() => editSong("mute", (s) => toggleMute(s, track.id))}>{t("easy_mute")}</button>
-            <button type="button" aria-pressed={track.solo} className={track.solo ? CHOSEN : BUTTON} onClick={() => editSong("solo", (s) => hearOnly(s, track.solo ? null : track.id))}>{t("easy_only")}</button>
+            <button type="button" aria-pressed={track.solo} className={track.solo ? CHOSEN : BUTTON} onClick={() => only(track.solo ? null : track.id)}>{t("easy_only")}</button>
           </li>
         )
       })}

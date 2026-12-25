@@ -10,7 +10,7 @@ import { useStudio } from "../studio/store"
 import { UndoButtons } from "../studio/UndoButtons"
 import type { Song } from "../types"
 import { BottomBar } from "./BottomBar"
-import { closeSong, openPads, openSong, useEasy } from "./easyStore"
+import { closeSong, enterEasy, openPads, openSong, useEasy } from "./easyStore"
 import { FinishStep } from "./FinishStep"
 import { ALERT, BUTTON, SOFT } from "./look"
 import { MoreDialog, type More } from "./MoreDialog"
@@ -49,7 +49,11 @@ export function EasyStudio({ projectId, goal, known, onHome, onStudio, onChanged
   const why = (e: unknown) => failureText(e, i18n.language, t("offline"))
 
   // Beim Verlassen ist Ruhe. Fertige KI-Aufnahmen bleiben hier neben dem Song, statt ihn zu überdecken.
-  useEffect(() => { setPlacing(false); return () => { setPlacing(true); closePlayer() } }, [])
+  useEffect(() => {
+    const leave = enterEasy()
+    setPlacing(false)
+    return () => { leave(); setPlacing(true); closePlayer() }
+  }, [])
   // Nur einmal beim Öffnen: `known` ändert sich, sobald hier ein Song entsteht.
   useEffect(() => {
     let gone = false

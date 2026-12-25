@@ -7,8 +7,9 @@ import { trackColor } from "../studio/facts"
 import { failureText } from "../studio/failure"
 import { setLoopFile } from "../studio/launch/loopActions"
 import { startPad, startScene } from "../studio/launchpad"
-import { setOnlyPads, useLive } from "../studio/live"
+import { setOnlyPads, useLaunchpad, useLive } from "../studio/live"
 import type { SlotName, Song, Track } from "../types"
+import { stillHere } from "./easyStore"
 import { ALERT, BUTTON } from "./look"
 import { hitPad, padLook } from "./padMoves"
 import { PAD_ROWS } from "./padSong"
@@ -21,7 +22,9 @@ export function PadsPage({ song, projectId }: { song: Song; projectId: string })
   const live = useLive((s) => s.tracks)
   const { items, busy, failed, load, upload } = useSamples()
   const input = useRef<HTMLInputElement>(null), spot = useRef<{ trackId: string; slot: SlotName } | null>(null)
-  useEffect(() => { setOnlyPads(true); void load(projectId) }, [load, projectId])
+  useEffect(() => void load(projectId), [load, projectId])
+  // Hier schweigt, was nicht angeklickt ist. Im Profi-Studio gilt danach wieder, was dort eingestellt war.
+  useEffect(() => { const { onlyPads } = useLaunchpad.getState(); setOnlyPads(true); return () => setOnlyPads(onlyPads) }, [])
   const tracks = song.tracks.slice(0, MAX_TRACKS)
 
   function pad(track: Track, index: number, slot: SlotName) {
@@ -54,7 +57,8 @@ export function PadsPage({ song, projectId }: { song: Song; projectId: string })
         onChange={(e) => {
           const file = e.target.files?.[0], place = spot.current
           e.target.value = ""
-          if (file && place) void upload(file, (item) => { setLoopFile(place, item); startPad(place.trackId, place.slot) })
+          const here = stillHere()
+          if (file && place) void upload(file, (item) => { setLoopFile(place, item); if (here()) startPad(place.trackId, place.slot) })
         }}
       />
       {failed && <p role="alert" className={ALERT}>{t("sample_failed", { name: failed.name, reason: failed.error === null ? t("sample_too_big", { limit: MAX_SAMPLE_MB }) : failureText(failed.error, i18n.language, t("offline")) })}</p>}

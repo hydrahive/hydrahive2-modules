@@ -17,7 +17,8 @@ gehört zu einem Projekt.
 Mit **Startseite** oben links kommst du von überall wieder zu dieser Frage. Gespeichert wird von selbst.
 
 ## Einen Song bauen
-Unten links ist immer **Song anhören** und **Stopp**, die Leertaste macht dasselbe. Unten rechts geht es **weiter**.
+Unten links ist immer **Song anhören** und **Stopp**, die Leertaste macht dasselbe. Wer mit der
+Tabulator-Taste auf einem Knopf steht, drückt mit der Leertaste diesen Knopf. Unten rechts geht es **weiter**.
 
 1. **Stil:** Klicke auf Rock, Achtziger, Ballade, Tanzmusik, Hip-Hop oder Akustisch. Du hörst sofort den Refrain. Ein anderer Stil ersetzt den Song.
    Hast du schon etwas geändert, fragt das Tonstudio vorher.

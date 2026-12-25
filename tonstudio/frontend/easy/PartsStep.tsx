@@ -50,13 +50,13 @@ export function PartsStep({ song, onStudio }: { song: Song; onStudio: () => void
             <Fragment key={track.id}>
               <div className="flex min-w-0 items-center gap-2.5 text-lg text-[#e8eef8]">
                 <span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ background: color }} />
-                <span className="min-w-0 break-words">{name}{track.mute && <span className={`block text-sm ${SOFT}`}>{t("easy_muted")}</span>}</span>
+                <span className="min-w-0 break-words">{name}{(track.mute || song.groups?.some((g) => g.id === track.group && g.mute)) && <span className={`block text-sm ${SOFT}`}>{t("easy_muted")}</span>}{track.frozen && <span className={`block text-sm ${SOFT}`}>{t("easy_frozen")}</span>}</span>
               </div>
               {columns.map((s) => {
                 const cell = cellOf(song, track, s), on = cell === "on"
                 return (
                   <button
-                    key={s.id} type="button" data-cell={`${track.id} ${s.id}`} aria-pressed={on} disabled={cell === "none"} aria-label={t("easy_cell", { track: name, part: nameOf(s) })}
+                    key={s.id} type="button" data-cell={`${track.id} ${s.id}`} aria-pressed={on} disabled={cell === "none" || track.frozen} aria-label={t("easy_cell", { track: name, part: nameOf(s) })}
                     onClick={() => editSong("easy_part", (x) => toggleCell(x, track.id, s.id))}
                     className={`min-h-16 rounded-xl border-2 text-lg outline-none focus-visible:ring-2 focus-visible:ring-white ${on ? "font-bold text-[#08111c]" : `border-dashed border-[rgb(var(--hh-s-rand,52_66_92))] ${SOFT} enabled:hover:border-white`}`}
                     style={on ? { background: color, borderColor: color } : undefined}

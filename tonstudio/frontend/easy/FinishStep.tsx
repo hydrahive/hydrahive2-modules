@@ -79,7 +79,7 @@ function Recording({ song, projectId }: { song: Song; projectId: string }) {
   const price = model?.price_usd ? model.price_usd.toLocaleString(i18n.language, { style: "currency", currency: "USD" }) : t("produce_price_unknown")
   const mine = jobs.filter((j) => j.song_id === song.id)
   const busy = step !== null || mine.some((j) => j.state === "running")
-  const go = () => void order(buildPrompt(song, 0, { style, extra: "", faith: "close", lyrics: "", vocals: false, voice: "female" }), t(`produce_style_${style}`), 1)
+  const go = () => void order(buildPrompt(song, 0, { style, extra: "", faith: "close", lyrics: "", vocals: false, voice: "female" }), t(`produce_style_${style}`), 1, true)
   const failed = error ?? (modelError === "none" ? null : modelError)
   return (
     <section className={BOX}>
