@@ -291,6 +291,14 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
   darüber, sagt sie nichts. Das sind Anhaltspunkte. Ob eine Fassung gut ist, entscheiden deine Ohren.
 - Warst du auf einer anderen Seite, legst du die Fassung mit **In den Song legen** selbst hinein. Der Pfeil lädt sie als
   MP3 herunter. Alle Fassungen stehen auch in der Bibliothek, dort bleiben sie auch nach einem Neustart von HydraHive.
+- **Bearbeiten** ändert eine fertige Fassung ohne Gesang: **Instrument entfernen**, **Instrument dazu**, **Instrument tauschen**, **Nur ein
+  Instrument behalten**, **Abschnitt neu** oder **Verlängern**, je Bestellung eine Sache. Der Auftrag steht darunter und lässt sich ändern,
+  der Preis steht am Knopf. Heraus kommt eine neue Fassung auf einer eigenen Spur, dort steht, woraus sie entstanden ist. Die alte
+  bleibt. Wie genau sich das Modell daran hält, hörst du erst am Ergebnis.
+  In unseren Proben an einem Rocksong klappten Entfernen, Dazu, Tauschen und Verlängern. **Abschnitt neu** änderte nur wenig, und **Nur ein
+  Instrument behalten** lehnte Lyria jedes Mal ab.
+- Bei Fassungen mit Gesang geht das nicht, weil das Modell solche Aufnahmen ablehnt. Bei älteren Fassungen ist nicht vermerkt, ob
+  jemand singt, auch dort steht das statt des Knopfs.
 - Bekannte Stücke lehnt das Modell oft ab. Mit eigenen Melodien klappt es.
 
 ### Pianorolle: Noten schreiben und ändern
@@ -656,4 +664,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.26.0, 25.12.2026*
+*Stand: Tonstudio 0.27.0, 25.12.2026*

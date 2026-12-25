@@ -1,5 +1,5 @@
 import { Download, Loader2, Play } from "lucide-react"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { audioUrl, fmtDuration } from "../../api"
@@ -8,6 +8,7 @@ import { takeTrack } from "../../edit/takes"
 import type { ProduceJob, Song } from "../../types"
 import { failureText } from "../failure"
 import { cancelMeasure, endCompare, evenHint, hear, measure, useCompare, wantEven } from "./compareStore"
+import { EditTake } from "./EditTake"
 import { place, useProduce } from "./produceStore"
 
 const ERRORS = ["recitation", "prohibited", "credit", "timeout", "no_key", "empty"]
@@ -55,6 +56,7 @@ function EvenNote() {
 function Take({ job, song, projectId }: { job: ProduceJob; song: Song; projectId: string }) {
   const { t } = useTranslation("tonstudio")
   const placing = useProduce((s) => s.placing === job.job_id)
+  const [editing, setEditing] = useState(false)
   const id = takeTrack(song, job)
   const track = song.tracks.find((x) => x.id === id)
   return (
@@ -70,9 +72,13 @@ function Take({ job, song, projectId }: { job: ProduceJob; song: Song; projectId
           <a href={audioUrl(projectId, job.result.source_rel)} download={`${song.title} - ${job.name}.mp3`} aria-label={t("produce_download", { name: job.name })} title={t("produce_download", { name: job.name })} className="rounded-[4px] p-1 hover:text-[#e8eef8]"><Download size={14} aria-hidden /></a>
         </>
       )}
+      {job.edit && <span data-edit-from className="w-full text-xs">{t("edit_from", { name: job.edit.source_name || t("produce_take"), did: t(`edit_did_${job.edit.kind}`) })}</span>}
       {job.lyrics_version != null && <span data-sung={job.lyrics_version} className="w-full text-xs">{t("lyrics_version", { version: job.lyrics_version })}</span>}
       {job.result && <Scores job={job} />}
-      {job.state === "error" && <p className="w-full text-xs text-rose-200">{job.code && ERRORS.includes(job.code) ? t(`produce_error_${job.code}`) : job.message}</p>}
+      {job.result && job.vocals === false && !editing && <CockpitButton className="px-1.5 py-0.5 text-xs" aria-label={t("edit_title", { name: job.name || t("produce_take") })} onClick={() => setEditing(true)}>{t("edit_open")}</CockpitButton>}
+      {job.result && job.vocals !== false && <p data-edit-refused className="w-full text-xs">{job.vocals ? t("edit_not_vocals") : t("edit_not_known")}</p>}
+      {editing && <EditTake job={job} song={song} onClose={() => setEditing(false)} />}
+      {job.state === "error" && <p className="w-full text-xs text-rose-200">{job.edit && job.code === "recitation" ? t("edit_error_recitation") : job.code && ERRORS.includes(job.code) ? t(`produce_error_${job.code}`) : job.message}</p>}
     </li>
   )
 }
@@ -92,6 +98,7 @@ function Scores({ job }: { job: ProduceJob }) {
       <span role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {measuring && <span className="flex items-center gap-1.5 text-[#c8f2ff]"><Loader2 size={12} aria-hidden className="animate-spin" />{t("produce_measuring")}</span>}
         {found && <>{score(t("produce_tones"), found.tones)}{score(t("produce_rhythm"), found.rhythm)}</>}
+        {found && (job.edit?.kind === "isolate" || job.edit?.kind === "extend") && <span data-scores-note className="w-full text-amber-200">{job.edit.kind === "isolate" ? t("edit_scores_isolate") : t("edit_scores_extend")}</span>}
         {found && !found.sure && <span className="w-full text-amber-200">{t("produce_unsure")}</span>}
       </span>
       {measuring && <CockpitButton className="px-1.5 py-0.5" aria-label={t("produce_measure_cancel_of", { name })} onClick={() => cancelMeasure(job.job_id)}>{t("produce_measure_cancel")}</CockpitButton>}
