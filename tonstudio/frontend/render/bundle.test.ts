@@ -45,7 +45,7 @@ describe("Bündel", () => {
       writeFileSync(join(dir, "in"), Float32Array.from({ length: RATE / 2 }, (_, i) => 0.5 * Math.sin(i / 20)))
       files.push(openSync(join(dir, "out"), "w"), openSync(join(dir, "in"), "r"))
       const { code, out } = await start(JSON.stringify(job()), files)
-      expect(out).toMatch(/^\{"ok":true,"frames":24000,"peak":0\.\d+\}\n$/)
+      expect(out).toMatch(/^\{"ok":true,"frames":24000,"seconds":0\.5,"peak":0\.\d+,"silent":false\}\n$/)
       expect([code, readFileSync(join(dir, "out")).length]).toEqual([0, 24000 * 2 * 4])
     } finally {
       for (const fd of files) closeSync(fd)

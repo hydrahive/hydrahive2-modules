@@ -1,6 +1,6 @@
 // Erzeugt von scripts/build-render.mjs, nicht von Hand ändern. Lizenzen: LICENSES.txt
 // rolldown 1.0.0-rc.17
-// Quellen 82125a2d561e227104bfee9cdce0e4b982a800dfe7b96a9dea3d9a6afd1357bb
+// Quellen 0867c45771d48cf530740a6078aa982ff795b7a34bb82024779c4e2054347700
 import { fstatSync, readFileSync, readSync, writeSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,7 @@ var __exportAll$1 = (all, no_symbols) => {
 };
 //#endregion
 //#region frontend/engine/errors.ts
-const de = {
+const de$1 = {
 	insecure_context: "Das Tonstudio kann hier keinen Klang erzeugen: Der Browser erlaubt das nur über HTTPS. Bitte die Seite mit https:// öffnen.",
 	no_audio_worklet: "Dieser Browser kann keinen Klang im Tonstudio erzeugen (AudioWorklet fehlt). Bitte einen aktuellen Browser benutzen.",
 	audio_blocked: "Der Browser hat den Ton noch gesperrt. Bitte einmal auf die Seite klicken und erneut starten.",
@@ -34,7 +34,7 @@ const de = {
 var EngineError = class extends Error {
 	code;
 	constructor(code, cause) {
-		super(de[code], { cause });
+		super(de$1[code], { cause });
 		this.name = "EngineError";
 		this.code = code;
 	}
@@ -305,7 +305,32 @@ const ECHO_NOTES = {
 };
 const SENDS = ["reverb", "echo"];
 const start$1 = (part) => Object.fromEntries(Object.entries(RANGES[part]).map(([field, range]) => [field, range[2]]));
-({ ...start$1("filter") }), start$1("low"), start$1("low_mid"), start$1("high_mid"), start$1("high"), { ...start$1("compressor") }, { ...start$1("distortion") }, { ...start$1("chorus") };
+const DEFAULTS$1 = {
+	filter: {
+		on: false,
+		type: "lowpass",
+		...start$1("filter")
+	},
+	eq: {
+		on: false,
+		low: start$1("low"),
+		low_mid: start$1("low_mid"),
+		high_mid: start$1("high_mid"),
+		high: start$1("high")
+	},
+	compressor: {
+		on: false,
+		...start$1("compressor")
+	},
+	distortion: {
+		on: false,
+		...start$1("distortion")
+	},
+	chorus: {
+		on: false,
+		...start$1("chorus")
+	}
+};
 const RETURN_DEFAULTS = {
 	reverb: start$1("reverb"),
 	echo: {
@@ -314,6 +339,7 @@ const RETURN_DEFAULTS = {
 		...start$1("echo")
 	}
 };
+const effectOf = (effects, name) => effects?.[name] ?? DEFAULTS$1[name];
 const returnOf = (returns, name) => returns?.[name] ?? RETURN_DEFAULTS[name];
 //#endregion
 //#region frontend/engine/effectUnits.ts
@@ -890,6 +916,22 @@ function tempoAt(map, tick) {
 	const share = Math.min(1, Math.max(0, tick - point.tick) / (next.tick - point.tick));
 	return point.bpm + (next.bpm - point.bpm) * share;
 }
+function cutTempo(map, from, to = Infinity) {
+	const first = map[tempoIndex(map, from)];
+	const out = [first?.tick === from ? first : {
+		...first,
+		tick: from,
+		bpm: tempoAt(map, from)
+	}, ...map.filter((p) => p.tick > from && p.tick < to)];
+	const last = out[out.length - 1];
+	if (!last.ramp || to === Infinity) return out;
+	const { ramp: _, ...fixed } = last;
+	if (!map.some((p) => p.tick >= to) || to - 1 <= last.tick) return [...out.slice(0, -1), fixed];
+	return [...out, {
+		tick: to - 1,
+		bpm: tempoAt(map, to - 1)
+	}];
+}
 //#endregion
 //#region frontend/engine/echo.ts
 const BLOCK$2 = 128;
@@ -1091,7 +1133,7 @@ function seededRandom(seed) {
 const REST_MS = 120;
 const FALL = Math.log(1e3);
 const ROOM_RATE = 48e3;
-const REACH = 16;
+const REACH$1 = 16;
 function room({ length_s, damping_hz }, sampleRate) {
 	const length = Math.max(1, Math.round(length_s * ROOM_RATE));
 	const soft = 1 - Math.exp(-2 * Math.PI * damping_hz / ROOM_RATE);
@@ -1114,7 +1156,7 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 function atRate(side, sampleRate) {
 	if (sampleRate === ROOM_RATE) return side;
 	const rate = Math.round(sampleRate), common = gcd(ROOM_RATE, rate), up = rate / common, down = ROOM_RATE / common;
-	const step = down / up, band = Math.min(1, 1 / step), reach = REACH / band, half = Math.ceil(reach);
+	const step = down / up, band = Math.min(1, 1 / step), reach = REACH$1 / band, half = Math.ceil(reach);
 	const filters = [];
 	const filter = (part) => Float64Array.from({ length: 2 * half + 1 }, (_, j) => {
 		const off = part / up + half - j, x = Math.PI * band * off;
@@ -1279,6 +1321,16 @@ function planTempo(returns, map, from, seconds) {
 	const times = new Set(map.map((p) => clock.toSeconds(p.tick) - from).filter((t) => t > 0 && t < seconds));
 	if (map.some((p) => p.ramp)) for (let t = STEP_S$1; t < seconds; t += STEP_S$1) times.add(t);
 	for (const t of [...times].sort((a, b) => a - b)) returns.tempo(quarterAt(map, Math.floor(clock.toTicks(from + t) + .001)), t);
+}
+function tailSeconds(song) {
+	const uses = (name) => [...song.tracks, ...song.groups ?? []].some((x) => (x.sends?.[name] ?? 0) > 0 || x.automation?.some((c) => c.on && c.param === `sends.${name}` && c.points.some((p) => p.value > 0)));
+	const { length_s, predelay_ms } = returnOf(song.returns, "reverb"), { note, feedback } = returnOf(song.returns, "echo");
+	const last = song.tempo_map[song.tempo_map.length - 1];
+	const tails = {
+		reverb: length_s + predelay_ms / 1e3,
+		echo: echoTail(feedback, echoSeconds(note, 60 / (last?.bpm ?? 120)))
+	};
+	return Math.max(0, ...SENDS.filter(uses).map((name) => tails[name]));
 }
 //#endregion
 //#region frontend/engine/buses.ts
@@ -1466,6 +1518,9 @@ function eventsFrom(track, from) {
 		type: "event",
 		event
 	})), ...played];
+}
+function stateAt(events, time) {
+	return stateBefore(events.slice(0, firstAt(events, time)));
 }
 function firstAt(events, time) {
 	let low = 0;
@@ -1720,6 +1775,11 @@ function firstFree(taken, drums) {
 const SEAM_S = 1e-4;
 const tempoOf = (c) => c.tempo ?? 1;
 const lengthOf$1 = (c) => (c.src_end - c.src_start) / tempoOf(c);
+const clipEnd = (c) => c.tempo === void 0 ? c.t_start + c.src_end - c.src_start : c.t_start + lengthOf$1(c);
+const sourceAt = (c, second) => c.tempo === void 0 ? c.src_start + second - c.t_start : c.src_start + (second - c.t_start) * c.tempo;
+const near$1 = (a, b) => Math.abs(a - b) <= SEAM_S;
+const continues$1 = (a, b) => a.source_rel === b.source_rel && near$1(clipEnd(a), b.t_start) && near$1(a.src_end, b.src_start);
+const seamless = (a, b) => continues$1(a, b) && tempoOf(a) === tempoOf(b);
 //#endregion
 //#region frontend/core/bars.ts
 const TOLERANCE = 1e-6;
@@ -1769,6 +1829,171 @@ function barStart(map, bar) {
 		left -= bars;
 	}
 }
+//#endregion
+//#region frontend/edit/errors.ts
+const de = {
+	slot_unknown: "Den Platz „{limit}“ gibt es nicht. Eine Folge besteht aus den Buchstaben A bis H, zum Beispiel AABA.",
+	slot_empty: "Auf Platz {limit} liegt noch kein Pattern.",
+	parts: "Mehr als {limit} Blöcke passen nicht in einen Song. Bitte vorher Blöcke löschen oder zusammenkleben.",
+	patterns: "Mehr als {limit} Patterns passen nicht in einen Song. Geister-Kopien brauchen kein eigenes Pattern.",
+	notes: "Mehr als {limit} Noten passen nicht in einen Song. Geister-Kopien und Wiederholungen zählen nur einmal.",
+	events: "Mehr als {limit} Regler-Ereignisse passen nicht in einen Song. Geister-Kopien und Wiederholungen zählen nur einmal.",
+	tracks: "Mehr als {limit} Spuren passen nicht in einen Song. Bitte vorher eine Spur löschen.",
+	sections: "Mehr als {limit} Abschnitte passen nicht in einen Song. Bitte vorher Abschnitte löschen.",
+	clips: "Mehr als {limit} Audio-Clips passen nicht in einen Song. Bitte vorher Clips löschen.",
+	points: "Mehr als {limit} Akkorde, Tempo- oder Taktwechsel passen nicht in einen Song.",
+	loose: "Liedtext und Effekte sind zusammen zu groß für einen Song (höchstens {limit} Byte).",
+	curve: "Mehr als {limit} Punkte passen nicht in eine Automations-Kurve.",
+	automation: "Mehr als {limit} Automations-Punkte passen nicht in einen Song. Bitte vorher Kurven löschen.",
+	mixes: "Mehr als {limit} Mix-Stände passen nicht in einen Song. Bitte vorher einen Stand löschen oder überschreiben.",
+	mix_points: "Mehr als {limit} Automations-Punkte passen nicht in alle Mix-Stände zusammen. Bitte vorher einen Stand löschen.",
+	ticks: "So lang darf ein Song nicht werden.",
+	proposal_track: "Die Spur, für die dieser Vorschlag gedacht war, gibt es nicht mehr.",
+	proposal_audio: "Dieser Vorschlag braucht eine MIDI-Spur, seine Spur ist aber eine Audiospur.",
+	proposal_frozen: "Die Spur dieses Vorschlags ist eingefroren. Bitte taue sie zuerst auf.",
+	proposal_pitch: "Die Spur ist inzwischen anders eingestellt. Mindestens ein Ton dieses Vorschlags lässt sich dort nicht mehr spielen.",
+	proposal_sections: "Die Abschnitte des Songs haben sich geändert, seit dieser Ablauf vorgeschlagen wurde. Bitte den Agenten um einen neuen Vorschlag.",
+	proposal_channel: "Eine Spur oder Gruppe, für die dieser Mix gedacht war, gibt es nicht mehr. Bitte den Agenten um einen neuen Vorschlag."
+};
+const fillIn = (text, limit, language) => text.replace("{limit}", () => typeof limit === "number" ? limit.toLocaleString(language) : limit);
+var EditError = class extends Error {
+	code;
+	limit;
+	constructor(code, limit) {
+		super(fillIn(de[code], limit, "de"));
+		this.name = "EditError";
+		this.code = code;
+		this.limit = limit;
+	}
+};
+//#endregion
+//#region frontend/edit/mixUpkeep.ts
+function mapEntries(entries, edit) {
+	const old = Object.entries(entries);
+	const next = old.flatMap(([id, entry]) => {
+		const edited = edit(entry, id);
+		return edited === void 0 ? [] : [[id, edited]];
+	});
+	return next.length === old.length && next.every(([, entry], i) => entry === old[i][1]) ? entries : Object.fromEntries(next);
+}
+function editMixes(song, edit) {
+	if (!song.mixes) return song;
+	const mixes = song.mixes.map((mix) => {
+		const { tracks, groups, master } = edit(mix);
+		return tracks === mix.tracks && groups === mix.groups && master === mix.master ? mix : {
+			...mix,
+			tracks,
+			groups,
+			master
+		};
+	});
+	return mixes.every((mix, i) => mix === song.mixes[i]) ? song : {
+		...song,
+		mixes
+	};
+}
+const mixedChannels = (song) => (song.mixes ?? []).flatMap((m) => [
+	...Object.values(m.tracks),
+	...Object.values(m.groups),
+	m.master
+]);
+const mapMixes = (song, edit) => editMixes(song, ({ tracks, groups, master }) => ({
+	tracks: mapEntries(tracks, edit),
+	groups: mapEntries(groups, edit),
+	master: edit(master)
+}));
+const mixedTrackIds = (song) => (song.mixes ?? []).flatMap((m) => Object.keys(m.tracks)).concat(mixedChannels(song).flatMap((c) => c.sidechain?.source ?? []));
+//#endregion
+//#region frontend/edit/limits.ts
+const MAX_TICK = 1e9;
+const LIMITS = {
+	parts: 2e3,
+	patterns: 5e3,
+	notes: 1e5,
+	events: 2e5,
+	tracks: 64,
+	sections: 200,
+	clips: 5e3,
+	points: 2e4,
+	loose: 4e6,
+	ticks: MAX_TICK,
+	curve: 1e4,
+	automation: 5e4,
+	mixes: 32,
+	mix_points: 1e5
+};
+const partsOf = (song) => song.tracks.flatMap((t) => t.kind === "midi" ? t.parts : []);
+function exceeded(song) {
+	const patterns = Object.values(song.patterns);
+	const lengths = (all) => all.flatMap((x) => (x?.automation ?? []).map((c) => c.points.length));
+	const curves = lengths([
+		...song.tracks,
+		...song.groups ?? [],
+		song.master
+	]);
+	const mixed = lengths(mixedChannels(song));
+	const count = {
+		parts: partsOf(song).length,
+		patterns: patterns.length,
+		notes: patterns.reduce((n, p) => n + p.notes.length, 0),
+		events: patterns.reduce((n, p) => n + p.events.length, 0),
+		tracks: song.tracks.length,
+		sections: song.sections.length,
+		clips: song.tracks.reduce((n, t) => n + (t.kind === "audio" ? t.clips.length : 0), 0),
+		curve: [...curves, ...mixed].reduce((n, points) => Math.max(n, points), 0),
+		automation: curves.reduce((n, points) => n + points, 0),
+		mixes: song.mixes?.length ?? 0,
+		mix_points: mixed.reduce((n, points) => n + points, 0),
+		points: Math.max(song.chords.length, song.tempo_map.length, song.signature_map.length)
+	};
+	return Object.keys(count).find((k) => count[k] > LIMITS[k]);
+}
+const patternsOf = (track) => track.kind === "midi" ? [...track.parts.map((p) => p.pattern_id), ...Object.values(track.slots ?? {})] : [];
+function patternUsers(song) {
+	const users = new Map();
+	for (const t of song.tracks) for (const id of patternsOf(t)) users.set(id, (users.get(id) ?? 0) + 1);
+	return users;
+}
+function dropUnusedPatterns(song) {
+	const used = patternUsers(song);
+	const all = Object.entries(song.patterns);
+	const kept = all.filter(([id]) => used.has(id));
+	return kept.length === all.length ? song : {
+		...song,
+		patterns: Object.fromEntries(kept)
+	};
+}
+function withinLimits(song) {
+	if (!exceeded(song)) return song;
+	const tidy = dropUnusedPatterns(song);
+	const code = exceeded(tidy);
+	if (code) throw new EditError(code, LIMITS[code]);
+	return tidy;
+}
+function withinLooseLimit(song) {
+	const loose = [
+		song.lyrics,
+		song.score,
+		song.tracks.map((t) => [t.inserts, t.sends]),
+		...(song.mixes ?? []).flatMap((m) => [...Object.values(m.tracks), ...Object.values(m.groups)].map((c) => c.sends ?? {}))
+	];
+	if (new TextEncoder().encode(JSON.stringify(loose)).length > LIMITS.loose) throw new EditError("loose", LIMITS.loose);
+	return song;
+}
+//#endregion
+//#region frontend/edit/parts.ts
+const clamp$2 = (value, min, max) => Math.min(max, Math.max(min, value)) || 0;
+const wrap = (tick, length) => (tick % length + length) % length;
+const endOf = (part) => part.tick_start + part.length;
+const isMidi = (t) => t.kind === "midi";
+function freshIds(prefix, taken) {
+	const form = new RegExp(`^${prefix}(\\d{1,12})$`);
+	let last = taken.reduce((max, id) => Math.max(max, Number(form.exec(id)?.[1] ?? 0)), 0);
+	return () => `${prefix}${++last}`;
+}
+const partIds = (song) => song.tracks.filter(isMidi).flatMap((t) => t.parts.map((p) => p.id));
+const freshPartIds = (song) => freshIds("b", partIds(song));
+const freshPatternIds = (song) => freshIds("p", Object.keys(song.patterns));
 //#endregion
 //#region frontend/engine/loopPieces.ts
 const NOT_YET = () => void 0;
@@ -5882,7 +6107,7 @@ function rate2(value) {
 	return lfoRate(CONVERSION_TABLE[value][RATE_2]);
 }
 function cutoff(value) {
-	return CONVERSION_TABLE[value][CUT];
+	return CONVERSION_TABLE[value][CUT$1];
 }
 function modulationDepth(value) {
 	return 25395 * (Math.exp(.00546 * value) - 1) / 2048;
@@ -6691,7 +6916,7 @@ function noteOn(midiNote, velocity, emit = true) {
 	}
 	const black = this.synthCore.systemParameters.blackMIDIMode;
 	if (black && this.synthCore.voiceCount > 200 && velocity < 40 || black && velocity < 10 || this._systemParameters.isMuted || !this.preset) return;
-	const realVelocity = clamp(Math.floor(velocity * (this._midiParameters.velocitySenseDepth / 64) + (this._midiParameters.velocitySenseOffset - 64) * 2), 0, 127);
+	const realVelocity = clamp$1(Math.floor(velocity * (this._midiParameters.velocitySenseDepth / 64) + (this._midiParameters.velocitySenseOffset - 64) * 2), 0, 127);
 	if (midiNote > 127 || midiNote < 0) return;
 	if (this._drumChannel && !this.drumParams[midiNote].rxNoteOn) return;
 	let soundBankNote = midiNote + this.currentKeyShift;
@@ -6803,10 +7028,10 @@ function noteOn(midiNote, velocity, emit = true) {
 		const loopStartOffset = Math.trunc(g[GeneratorTypes.startloopAddrsOffset]) + Math.trunc(g[GeneratorTypes.startloopAddrsCoarseOffset]) * 32768;
 		const loopEndOffset = Math.trunc(g[GeneratorTypes.endloopAddrsOffset]) + Math.trunc(g[GeneratorTypes.endloopAddrsCoarseOffset]) * 32768;
 		const endExclusive = sampleData.length;
-		voice.wavetable.cursor = clamp(cursorStartOffset, 0, endExclusive - 1);
-		voice.wavetable.end = clamp(endExclusive + endOffset, 0, endExclusive);
-		voice.wavetable.loopStart = clamp(cached.loopStart + loopStartOffset, 0, endExclusive);
-		voice.wavetable.loopEnd = clamp(cached.loopEnd + loopEndOffset, 0, endExclusive);
+		voice.wavetable.cursor = clamp$1(cursorStartOffset, 0, endExclusive - 1);
+		voice.wavetable.end = clamp$1(endExclusive + endOffset, 0, endExclusive);
+		voice.wavetable.loopStart = clamp$1(cached.loopStart + loopStartOffset, 0, endExclusive);
+		voice.wavetable.loopEnd = clamp$1(cached.loopEnd + loopEndOffset, 0, endExclusive);
 		if (voice.wavetable.loopEnd < voice.wavetable.loopStart) {
 			const temp = voice.wavetable.loopStart;
 			voice.wavetable.loopStart = voice.wavetable.loopEnd;
@@ -9067,7 +9292,7 @@ function moveSends(sends, input, sampleCount) {
 		sends[i] = 0;
 	}
 }
-var IndexedByteArray, randomGenerator, ConsoleColors$1, BYTES_PER_POINT, IDENTIFICATION_HEADER_SIZE, VORBIS_READY, REPLACEMENT, RIFFChunk, DEFAULT_WAV_WRITE_OPTIONS, WAV_INFO_CHUNKS, FORMAT_TAGS, EXTENSIBLE_TAG, audio_files_exports, DECODING_HINT, INFO_CACHE, SpessaLog, SpessaSynthCoreUtils, MIDIMessageTypes, MIDIControllers, RegisteredParameterTypes, NonRegisteredParameterTypesMSB, NonRegisteredParameterTypesLSB, MIDIMessage, translations, EMBEDDED_SOUND_BANK_ID, GENERATOR_OVERRIDE_NO_CHANGE_VALUE, DEFAULT_SYNTH_METHOD_OPTIONS$1, MIN_NOTE_LENGTH, MIN_EXCLUSIVE_LENGTH, SPESSASYNTH_GAIN_FACTOR, GS_SENDS_GAIN, GM2_DEFAULT_BANK, BankSelectHacks, GeneratorTypes, MAX_GENERATOR, GENERATORS_AMOUNT, INSTRUMENT_ONLY_GENERATORS, ENUMERATED_GENERATORS, GeneratorLimits, PRE_VOICE_GENERATORS, SampleTypes, ModulatorControllerSources, ModulatorCurveTypes, ModulatorTransformTypes, DEFAULT_MIDI_CONTROLLERS, setResetValue, DEFAULT_DRUM_REVERB, RP_15_RESET_CC_NUMS, DrumParameterUtils, MIDIPatchTools, GSUserDrumParamMap, GSDrumParamMap, XGDrumParamMap, GSReverbAddressMap, GSInsertionAddressMap, GSChorusAddressMap, GSDelayAddressMap, GSEqualizerAddressMap, PartParamAddressMap, NRPNPartParamControllerMap, NRPNDrumParamMap, NRPNDrumParamByMSB, GS_EQUALIZER_PARAMETER_BY_ADDRESS, GS_INSERTION_PARAMETER_BY_ADDRESS, OTHER, MIDIUtils, ParameterTracker, MIDIEditor, MIDITrack, DataBytesAmount, metadataTypes, referenceTypeIds, resourceFormatIDs, formatTypeIDs, unpackerIDs, XMFNode, SINE_TABLE$1, RANDOM_TABLE, TrackerChannel, OFFSET_FINE_CC, OFFSET_FINE_EXTRA_CC, OFFSET_COARSE_CC, OFFSET_COARSE_EXTRA_CC, OFFSET_FINEST_CC, OFFSET_FINEST_EXTRA_CC, FILTER_CUTOFF_CC, FILTER_CUTOFF_EXTRA_CC, FILTER_RESONANCE_CC, FILTER_RESONANCE_EXTRA_CC, FILTER_CUTOFF_RANGE, PITCH_EPSILON, TrackerMIDITrack, MODULATOR_RESOLUTION, SOURCE_VALUE_7_BIT, SOURCE_VALUE_14_BIT, concave, convex, ModulatorCurve, LinearCurve, ConcaveCurve, ConvexCurve, SwitchCurve, UnresolvedCurve, BUILT_IN_CURVES, UNRESOLVED_CURVES, START_SIZE, packedForConstructor, POINTS_CACHE, CustomCurve, ModulatorSource, MODULATOR_EXTENDED_FLAG, DEFAULT_RESONANT_MOD_SOURCE, DEFAULT_RESONANT_MOD_AMOUNT_SOURCE, Modulator, GENERAL_SOURCES, isIllegalSource, DecodedModulator, defaultSoundFont2Modulators, getCurve, ATTACK_TIME_CURVE, DECAY_RELEASE_TIME_CURVE, envelopeTime, defaultSpessaSynthModulators, ALREADY_LINKED, SPESSASYNTH_DEFAULT_MODULATORS, Generator, SF2_SEND_SCALE, SF2_ATTENUATION_SCALE, resonanceTwin, SF2_DEPTH_SCALE, KNOWN_DESTINATIONS$1, decodingError, noDataError, BasicSample, EmptySample, ROM_BIT_FLAG, SoundFontSample, BasicZone, BasicLinkedZone, BasicInstrumentZone, BasicPresetZone, defaultGeneratorValues, BasicPreset, notGlobalizedTypes, BasicInstrument, DEFAULT_SF2_WRITE_OPTIONS$1, DEFAULT_SFE_WRITE_OPTIONS$1, DLSVerifier, DLSSources, DLSDestinations, DLSLoopTypes, WSMP_SIZE, WSMP_LOOP_SIZE, WaveSample, DownloadableSoundsSample, ConnectionSource, DEFAULT_DLS_REVERB, DEFAULT_DLS_CHORUS, invalidGeneratorTypes, ConnectionBlock, DownloadableSoundsArticulation, WaveLink, DownloadableSoundsRegion, DownloadableSoundsInstrument, DEFAULT_DLS_OPTIONS, DownloadableSounds, DEFAULT_SOUND_BANK_CLONE_OPTIONS, MAX_BASE_NAME_LENGTH, SoundBankCloner, BasicSoundBank, TrackerLoopTypes, TrackerSampleVariants, modulator, pair, pair14, RELEASE_TIMECENTS, TrackerSampleBank, CELL_SIZE, TrackerPattern, toControllerValue, TRACKER_TIME_DIVISION, MIDDLE_C_PERIOD, MIDDLE_C_RATE, MAX_ROWS, CHANNELS_PER_PORT, MAX_VOICES$1, FILTER_OPEN_CENTS, TrackerModule, AMIGA_CLOCK, ProTrackerEffects, ProTrackerExtendedEffects, CHANNEL_TAGS, ProTrackerModule, XM_SIGNATURE, ADPCM_MARKER, ADPCM_TABLE_SIZE, FastTrackerEffects, VolumeColumnCommands, AUTO_VIBRATO_SINE, FastTrackerModule, ScreamTrackerEffects, ScreamTrackerExtendedEffects, SHARED_MEMORY_EFFECTS, FINETUNE_RATES$1, ScreamTrackerModule, ImpulseTrackerChannel, COMPRESSED_BLOCK_8_BIT, COMPRESSED_BLOCK_16_BIT, CONVERSION_ADPCM, ImpulseTrackerEffects, ImpulseTrackerExtendedEffects, VolumeCommands, NoteActions, MAX_CHANNELS$1, MAX_ENVELOPE_POINTS, NOTE_FADE, MIDDLE_C_NOTE, VOLUME_COLUMN_PORTAMENTO, FINETUNE_RATES, RETRIGGER_MULTIPLIERS, RETRIGGER_OFFSETS, AMIGA_CONSTANT, MixLevels, PRE_AMP_TABLE, MACRO_LENGTH, SINE_TABLE, EMPTY_SAMPLE, INAUDIBLE_LEVEL, FILTER_SAMPLE_RATE, isNote, ImpulseTrackerModule, writeText, DEFAULT_COPYRIGHT, DEFAULT_RMIDI_WRITE_OPTIONS$1, BasicMIDI, DEFAULT_MIDI_BUILDER_OPTIONS, MIDIBuilder, nonSkippableCCs, SpessaSynthSequencer, SINC_TAPS, SINC_PHASES, WRITTEN_MASK, SINC_TABLE, DelayLine, DelayMemory, XGBlocks, XGMixLaws, XGRoomDecays, PARAMETER_COUNT$2, DRY_WET, FULL_RANGE, XGEffect, XGNoEffect, XGThru, FirstOrderFilter, SVFSection, XG_GRID_RATE, TENTH_MS_COUNT, EQ_FREQUENCIES, LFO_POINTS, LFO_UNIT, LFO_START, COARSE_OFFSET, LONGEST_OFFSET, MODULATION_TAP_LEVEL, SWEEP_FLOOR, WAH_CUTOFFS, HIGH_DAMP_FREQUENCIES, REVERB_TIMES, DECAY_STEP, ROOM_TIME_SCALE, LONGER_DECAY_STEPS, SHORTER_DECAY_STEPS, DIFFUSION_SPREAD, CROSS_DELAYS, ROOM_SIZES, ROOM_SCALES, LIVENESS_SHIFTS, DRIVE_FLOOR, COMPENSATED_DRIVE, InputEQ, XGTwoBandEQ, ThreeBandChain, XGThreeBandEQ, FixedRead, NearRead, GridRead, FADE_SECONDS, Faded, FadedRead, FadedGridRead, TappedLine, LONG_DELAY, SHORT_DELAY, COMMON_RANGES$1, XGDelayEffect, XGDelayLCR, XGDelayLR, XGEcho, XGCrossDelay, TAPS$1, CENTER$1, KAISER_BETA, OVERSAMPLER_LATENCY, Oversampler, ClipStack, DriveSection, STACK_GAIN, STACK_LEVEL, GATE_CLOSED, GATE_OPEN, GATE_HOLD_SECONDS, GATE_ATTACK_SECONDS, NoiseGate, XGDriveEffect, DISTORTION_RANGES, DISTORTION_VOICING, XGDistortionBase, XGDistortion, XGOverdrive, AMP_TYPES, XGAmpSimulator, SampleLag, AllpassChain, LFO, XGSweepEffect, RIGHT_OFFSET$1, COMMON_RANGES, XGPhaser1, XGPhaser2, POLE_KNEE, POLE_RANGE, StateVariableFilter, ChamberlinBandPass, DRIVE_STACK_GAIN, DRIVE_LEVEL, DRIVE_EDGE, DRIVE_VOICING, DRIVE_OUTPUT_LOW_PASS, DRIVE_SHELF, DRIVE_MID, XGAutoWah, ModulatedLine, CELESTE_C_LATE, CHORUS_3_TAP_LEVEL, CELESTE_TAP_LEVEL, LONGEST_READ$1, CHORUS_RANGES, XGChorusBase, CHORUS_LAW, FLANGER_LAW, XGChorusProgram, XGChorus1, XGChorus2, XGChorus4, XGGMChorus1, XGGMChorus2, XGGMChorus3, XGGMChorus4, XGFBChorus, XGFlanger1, XGFlanger2, XGFlanger3, XGGMFlanger, XGChorus3, XGCelesteProgram, XGCeleste1, XGCeleste2, XGCeleste3, XGCeleste4, TAP_SPACING, XGSymphonic, XGRotarySpeaker, LONGEST_READ, XGTremolo, DIRECTIONS, XGAutoPan, Diffuser, HALL, ROOM, STAGE, PLATE, HALL_EARLY, ROOM_EARLY, STAGE_EARLY, PLATE_EARLY, WHITE_ROOM_EARLY, CANYON_EARLY, BASEMENT_EARLY, LOW_BOOST_100_HZ, LOW_BOOST_200_HZ, LOW_BOOST_250_HZ, LOW_CUT_1_KHZ, REVERB_BLOCK_LINES, VARIATION_LINES, LONGEST_ROOM_LINE, LONGEST_DELAY, VARIATION_PRE_DELAY_GAIN, FIRST_OUTPUT_STAGE_GAIN, LINE_INPUT$1, XGReverbEffect, XGHall1, XGHall2, XGHallM, XGHallL, XGRoom1, XGRoom2, XGRoom3, XGRoomS, XGRoomM, XGRoomL, XGStage1, XGStage2, XGPlate, XGGMPlate, XGWhiteRoom, XGTunnel, XGCanyon, XGBasement, PATTERNS$1, REFLECTIONS$1, STAGES_PLATE, STAGES_LARGE, STAGES_SMALL, STAGES_KARAOKE, ER_STAGES, LONGEST_STAGE, LONGEST_REFLECTION, LONGEST_CROSS, WET_LAG, XGReflectionProgram, XGEarlyReflectionEffect, ER_RANGES, GATE_RANGES, XGEarlyReflection1, XGEarlyReflection2, XGGateReverb, XGReverseGate, LONGEST_ECHO, KARAOKE_RANGES, XGKaraokeEffect, XGKaraoke1, XGKaraoke2, XGKaraoke3, REFLECTIONS, REVERBS, EFFECTS, XG_EFFECT_TYPES, DefaultXGEffect, MIN_PAN$1, MAX_PAN$1, PAN_RESOLUTION$1, panTableLeft$1, panTableRight$1, RETURN_GAIN, SEND_GAIN, DefaultXGSystemEffect, DefaultXGReverb, IGNORED_PARAMETERS, DefaultXGChorus, DefaultXGVariation, DefaultXGInsertion, InterpolationTypes, GSInsertionControlSources, DattorroReverb, HARDWARE_RATE, DC_BLOCKER_HZ, SendInput, L$1, DAMP_BRIGHT, DAMP_MEDIUM, DAMP_DARK, DAMPING_GAIN, ALLPASS_GAIN, SMALL_DIFFUSER, SMALL_LEFT, SMALL_RIGHT, MEDIUM_DIFFUSER, MEDIUM_LEFT, MEDIUM_RIGHT, MEDIUM_TAPS_LEFT, MEDIUM_TAPS_RIGHT, CHARACTERS$1, CHARACTER_DELAY, CHARACTER_PANNING_DELAY, CHARACTER_DATTORRO, DATTORRO_LEVEL_GAIN, MAX_DIFFUSER, maxTank, MAX_TANK, MAX_PRE_DELAY, FEEDBACK_LIMIT, TIME_AT_LIMIT, DELAY_BASE, DELAY_STEP$1, DELAY_FEEDBACK_GAIN, Allpass, ReverbTank, DefaultGSReverb, RATE_HZ, DELAY_STEP, DEPTH_STEP, DefaultGSChorus, DELAY_TIME_SEGMENTS, MAX_TIME_CENTER, TIME_CENTER_MS, MAX_DELAY_MS, FEEDBACK_STEP, RATIO_STEP, DefaultGSDelay, LOW_FREQUENCIES, HIGH_FREQUENCIES, DefaultGSEqualizer, PARAMETER_COUNT$1, GSEffect, STAGE_GAIN, STAGE_INPUT, STAGE_OUTPUT, MONO_INPUT, LINE_INPUT, SATURATED_INPUT, SATURATED_OUTPUT, LEVEL_TABLE, PAN_TABLE, GAIN, GSThru, ShelfCorners, ShelfEQ, PEAKING_TABLE, PeakingBand, GSEqualizer, OutputLag, MonoMix, MonoPan, BAND_TABLES, GSSpectrum, HIGH_PASS_A_HZ, HIGH_PASS_B_HZ, Enhancer, GSEnhancer, GUITAR_POST_GAIN, GUITAR_OVERDRIVE, GUITAR_DISTORTION, GUITAR_DISTORTION_HIGH_PASS, HUMANIZER_DRIVE, ROTARY_MULTI_DRIVE, BASS_OVERDRIVE, BASS_DISTORTION, Drive, COMB_SECONDS, AMP_MODELS, AmpSimulator, GSDriveEffect, GSOverdrive, GSDistortion, TremoloWaves, CombinationStages, ParallelStages, SMOOTHER_HZ, Tremolo, CONVERSION_TABLE, PRE_DELAY, DLY_1, DLY_2, DLY_3, DLY_4, RATE_1, RATE_2, HF, CUT, AZIM, STEP_MS, SWING_MS, ACCELERATION_WORDS, PITCH_SPEEDS, RESONANCES, GSTremoloEffect, GSTremolo, GSAutoPan, THRESHOLD, INITIAL_GAIN, LIMITER_FLOOR, LIMITER_FIRST_SEGMENT, LIMITER_EXPONENTS, Dynamics, Compressor, Limiter, POST_GAINS, GSDynamicsEffect, GSCompressor, GSLimiter, STEP_POLE, ModulatedDelay, StereoOutput, LONGEST_MS, GSStereoModulatedDelay, LINE_GAIN, GSStereoChorusFlanger, GSStereoChorus, GSStereoFlanger, GSStepFlanger, RIGHT_MS, GSSpaceD, TAPS$2, PAN_STEP, SPREAD, GSHexaChorus, GSTremoloChorus, Delay, GSStereoDelay, DEPTH_SCALE, GSModulationDelay, MAX_DELAY_VALUE, GSTapDelay, GSTripleTapDelay, QUAD_PANS, GSQuadTapDelay, GSTimeControlDelay, PitchShifter, GSPitchShifterEffect, GSTwoVoicePitchShifter, GSFeedbackPitchShifter, MANUAL_POLES, MANUAL_SWEEPS, SECTIONS, Phaser, GSPhaser, SIDE_CHAIN_HZ, SIDE_CHAIN_GAIN, ATTACK, ATTACK_SEED, RELEASE$1, SMOOTHER, Wah, GSAutoWah, VOWELS, TAP_GAIN, FormantBank, FormantFilter, GSHumanizer, HORN_B0, HORN_D2, HORN_D1, HORN_D0, HORN_HZ, HORN_Q, HORN_GAIN, DRUM_HZ, HORN_SWING, DRUM_SWING, HORN_TAP_LEFT, DRUM_TAP_LEFT, Rotary, GSRotary, L, CHARACTERS, LINE_LENGTHS, ALLPASS$1, PRE_GAIN$1, Reverb, GSReverbEffect, GSReverb, DIFFUSER, ALLPASS, TAPS_LEFT, TAPS_RIGHT, RIGHT_OFFSET, PATTERNS, LONGEST, GateReverb, GSGateReverb, RESOLUTIONS, HOLD_PERIODS, LOOKAHEAD, LoFiQuantizer, PRE_GAINS, PRE_HZ, PRE_GAIN, POST_FILTERS, GSLoFi1, CUTOFF_A, CUTOFF_B, DISC_WORDS, HUM_WORDS, CLICK, OFFSET, SEED, WHITE_EIGHTH, NoiseGenerator, INPUT_GAIN$3, OUTPUT_GAIN, SHAPES, RADIO_HZ, RADIO_DEPTH, RADIO_NOISE_GAIN, LoFiShaperChain, GSLoFi2, HRTFPair, BREAKPOINTS, MANUAL_FADE, Positioner3D, SPEAKER, RAMP, OutputMode3D, GSThreeD, GSThreeDAuto, GSThreeDManual, CROSSTALK, Crosstalk3D, GSThreeDStageEffect, GSThreeDChorus, CENTER, LEFT, RIGHT, EARLY, GSThreeDDelay, STAGE_MIX_GAIN, CombinationStage, ModulationStage, DelayStage, GSModulationSeries, GSChorusDelay, GSFlangerDelay, GSChorusFlanger, GSParallelEffect, GSModulationParallel, GSChorusParallelDelay, GSFlangerParallelDelay, GSChorusParallelFlanger, ParallelStage, DriveStage, PhaserStage, WahStage, RotaryStage, GSParallelCombination, GSOverdriveParallelOverdrive, GSOverdriveParallelRotary, GSOverdriveParallelPhaser, GSOverdriveParallelAutoWah, GSPhaserParallelRotary, GSPhaserParallelAutoWah, GSDriveCombination, GSOverdriveChorus, GSOverdriveFlanger, GSOverdriveDelay, GSDistortionChorus, GSDistortionFlanger, GSDistortionDelay, INPUT_GAIN$2, GSEnhancerCombination, GSEnhancerChorus, GSEnhancerFlanger, GSEnhancerDelay, MODULATION_PRE_DELAY, STAGE_DRY, MULTI_WAH_GAIN, DRIVE_INPUT, DRIVE_OUTPUT, MultiCompressor, MultiDrive, MultiPhaser, MultiEQ, MultiModulation, MultiDelay, GSMulti, INPUT_GAIN$1, CHORUS_DRY, GSRhodesMulti, RingModulator, INPUT_GAIN, SHIFTER_INPUT, PITCH_GAIN, GSKeyboardMulti, ROTARY_GAIN, GSRotaryMulti, BYPASS_GAIN, CHAIN_GAIN, GSDriveDelayMulti, GSGuitarMulti1, GSGuitarMulti3, GSDriveEQMulti, GSGuitarMulti2, BASS_AMP_MODELS, BassAmpSimulator, GSBassMulti, LINEAR_INPUT, GSCleanGuitarMulti1, GSCleanGuitarMulti2, GS_EFFECT_LIST, PARAMETER_COUNT, DEFAULT_SEND_LEVEL_TO_REVERB, DEFAULT_CONTROL_DEPTH, DefaultGSInsertion, FALLBACK_PATCH, UserDrumSet, SoundBankManagerPreset, SoundBankManager$1, MIN_TIMECENT, MAX_TIMECENT, timecentLookupTable, MIN_ABS_CENT, MAX_ABS_CENT, absoluteCentLookupTable, MIN_CENTIBELS, MAX_CENTIBELS, CENTIBEL_LOOKUP_TABLE, MatrixSources, MatrixDestinations, SOURCE_COUNT, MATRIX_CHANNEL_ROW, D, NEUTRAL, RANGE, ControllerMatrix, TWO_PI, HALF_PI$1, MAX_VOICE_SEND_BUFFERS, MIN_PAN, MAX_PAN, PAN_RESOLUTION, panTableLeft, panTableRight, resonanceGainTable, VoiceSendBuffer, AWE_NRPN_GENERATOR_MAPPINGS, clip, msToTimecents, hzToCents, PORTAMENTO_RATES, ALTERNATING_OFF, WavetableOscillator, clamp, OFFSET_GENERATORS, GENERATOR_SUMS, DEFAULT_CHANNEL_MIDI_PARAMETERS, DEFAULT_CHANNEL_SYSTEM_PARAMETERS, MIDIChannel, DEFAULT_GLOBAL_SYSTEM_PARAMETERS, CHUNK_BITS, CHUNK_MASK, CACHE_MAX_CENTS, CHUNKS_PER_RESONANCE, VoiceFilter, CB_SILENCE, PERCEIVED_CB_SILENCE, VolumeEnvelope, MODENV_PEAK, CONVEX_ATTACK, convexTable, MOD_ENV_GENERATORS, MOD_ENV_2_GENERATORS, ModulationEnvelope, LinearOscillator, NearestOscillator, HermiteOscillator, OVERSAMPLING, MAX_STRETCH, KERNEL_FAST, KERNEL_BEST, SincOscillator, EXCLUSIVE_CUTOFF_TIME, Voice, VoiceModulator, UNMODULATED_GENERATORS, CachedVoice, DEFAULT_GLOBAL_MIDI_PARAMETERS, XG_MATRIX_DESTINATIONS, DEFAULT_SYNTH_OPTIONS, ReadGenerator, SoundFontPreset, SoundFontInstrument, KNOWN_DESTINATIONS, isDepthRange, CURVE_HEADER_SIZE, SoundFont2, DEFAULT_SOUND_BANK_LOAD_OPTIONS, SoundBankLoader, DecodedSampleCache, GAIN_SMOOTHING_FACTOR, PAN_SMOOTHING_FACTOR, XG_INSERTION_COUNT, GS_REVERB_MACRO_PARAMETERS, GS_CHORUS_MACRO_PARAMETERS, DEFAULT_GS_EQUALIZER, GS_EQUALIZER_PARAMETERS, GS_DELAY_MACRO_PARAMETERS, SpessaSynthProcessor;
+var IndexedByteArray, randomGenerator, ConsoleColors$1, BYTES_PER_POINT, IDENTIFICATION_HEADER_SIZE, VORBIS_READY, REPLACEMENT, RIFFChunk, DEFAULT_WAV_WRITE_OPTIONS, WAV_INFO_CHUNKS, FORMAT_TAGS, EXTENSIBLE_TAG, audio_files_exports, DECODING_HINT, INFO_CACHE, SpessaLog, SpessaSynthCoreUtils, MIDIMessageTypes, MIDIControllers, RegisteredParameterTypes, NonRegisteredParameterTypesMSB, NonRegisteredParameterTypesLSB, MIDIMessage, translations, EMBEDDED_SOUND_BANK_ID, GENERATOR_OVERRIDE_NO_CHANGE_VALUE, DEFAULT_SYNTH_METHOD_OPTIONS$1, MIN_NOTE_LENGTH, MIN_EXCLUSIVE_LENGTH, SPESSASYNTH_GAIN_FACTOR, GS_SENDS_GAIN, GM2_DEFAULT_BANK, BankSelectHacks, GeneratorTypes, MAX_GENERATOR, GENERATORS_AMOUNT, INSTRUMENT_ONLY_GENERATORS, ENUMERATED_GENERATORS, GeneratorLimits, PRE_VOICE_GENERATORS, SampleTypes, ModulatorControllerSources, ModulatorCurveTypes, ModulatorTransformTypes, DEFAULT_MIDI_CONTROLLERS, setResetValue, DEFAULT_DRUM_REVERB, RP_15_RESET_CC_NUMS, DrumParameterUtils, MIDIPatchTools, GSUserDrumParamMap, GSDrumParamMap, XGDrumParamMap, GSReverbAddressMap, GSInsertionAddressMap, GSChorusAddressMap, GSDelayAddressMap, GSEqualizerAddressMap, PartParamAddressMap, NRPNPartParamControllerMap, NRPNDrumParamMap, NRPNDrumParamByMSB, GS_EQUALIZER_PARAMETER_BY_ADDRESS, GS_INSERTION_PARAMETER_BY_ADDRESS, OTHER, MIDIUtils, ParameterTracker, MIDIEditor, MIDITrack, DataBytesAmount, metadataTypes, referenceTypeIds, resourceFormatIDs, formatTypeIDs, unpackerIDs, XMFNode, SINE_TABLE$1, RANDOM_TABLE, TrackerChannel, OFFSET_FINE_CC, OFFSET_FINE_EXTRA_CC, OFFSET_COARSE_CC, OFFSET_COARSE_EXTRA_CC, OFFSET_FINEST_CC, OFFSET_FINEST_EXTRA_CC, FILTER_CUTOFF_CC, FILTER_CUTOFF_EXTRA_CC, FILTER_RESONANCE_CC, FILTER_RESONANCE_EXTRA_CC, FILTER_CUTOFF_RANGE, PITCH_EPSILON, TrackerMIDITrack, MODULATOR_RESOLUTION, SOURCE_VALUE_7_BIT, SOURCE_VALUE_14_BIT, concave, convex, ModulatorCurve, LinearCurve, ConcaveCurve, ConvexCurve, SwitchCurve, UnresolvedCurve, BUILT_IN_CURVES, UNRESOLVED_CURVES, START_SIZE, packedForConstructor, POINTS_CACHE, CustomCurve, ModulatorSource, MODULATOR_EXTENDED_FLAG, DEFAULT_RESONANT_MOD_SOURCE, DEFAULT_RESONANT_MOD_AMOUNT_SOURCE, Modulator, GENERAL_SOURCES, isIllegalSource, DecodedModulator, defaultSoundFont2Modulators, getCurve, ATTACK_TIME_CURVE, DECAY_RELEASE_TIME_CURVE, envelopeTime, defaultSpessaSynthModulators, ALREADY_LINKED, SPESSASYNTH_DEFAULT_MODULATORS, Generator, SF2_SEND_SCALE, SF2_ATTENUATION_SCALE, resonanceTwin, SF2_DEPTH_SCALE, KNOWN_DESTINATIONS$1, decodingError, noDataError, BasicSample, EmptySample, ROM_BIT_FLAG, SoundFontSample, BasicZone, BasicLinkedZone, BasicInstrumentZone, BasicPresetZone, defaultGeneratorValues, BasicPreset, notGlobalizedTypes, BasicInstrument, DEFAULT_SF2_WRITE_OPTIONS$1, DEFAULT_SFE_WRITE_OPTIONS$1, DLSVerifier, DLSSources, DLSDestinations, DLSLoopTypes, WSMP_SIZE, WSMP_LOOP_SIZE, WaveSample, DownloadableSoundsSample, ConnectionSource, DEFAULT_DLS_REVERB, DEFAULT_DLS_CHORUS, invalidGeneratorTypes, ConnectionBlock, DownloadableSoundsArticulation, WaveLink, DownloadableSoundsRegion, DownloadableSoundsInstrument, DEFAULT_DLS_OPTIONS, DownloadableSounds, DEFAULT_SOUND_BANK_CLONE_OPTIONS, MAX_BASE_NAME_LENGTH, SoundBankCloner, BasicSoundBank, TrackerLoopTypes, TrackerSampleVariants, modulator, pair, pair14, RELEASE_TIMECENTS, TrackerSampleBank, CELL_SIZE, TrackerPattern, toControllerValue, TRACKER_TIME_DIVISION, MIDDLE_C_PERIOD, MIDDLE_C_RATE, MAX_ROWS, CHANNELS_PER_PORT, MAX_VOICES$1, FILTER_OPEN_CENTS, TrackerModule, AMIGA_CLOCK, ProTrackerEffects, ProTrackerExtendedEffects, CHANNEL_TAGS, ProTrackerModule, XM_SIGNATURE, ADPCM_MARKER, ADPCM_TABLE_SIZE, FastTrackerEffects, VolumeColumnCommands, AUTO_VIBRATO_SINE, FastTrackerModule, ScreamTrackerEffects, ScreamTrackerExtendedEffects, SHARED_MEMORY_EFFECTS, FINETUNE_RATES$1, ScreamTrackerModule, ImpulseTrackerChannel, COMPRESSED_BLOCK_8_BIT, COMPRESSED_BLOCK_16_BIT, CONVERSION_ADPCM, ImpulseTrackerEffects, ImpulseTrackerExtendedEffects, VolumeCommands, NoteActions, MAX_CHANNELS$1, MAX_ENVELOPE_POINTS, NOTE_FADE, MIDDLE_C_NOTE, VOLUME_COLUMN_PORTAMENTO, FINETUNE_RATES, RETRIGGER_MULTIPLIERS, RETRIGGER_OFFSETS, AMIGA_CONSTANT, MixLevels, PRE_AMP_TABLE, MACRO_LENGTH, SINE_TABLE, EMPTY_SAMPLE, INAUDIBLE_LEVEL, FILTER_SAMPLE_RATE, isNote, ImpulseTrackerModule, writeText, DEFAULT_COPYRIGHT, DEFAULT_RMIDI_WRITE_OPTIONS$1, BasicMIDI, DEFAULT_MIDI_BUILDER_OPTIONS, MIDIBuilder, nonSkippableCCs, SpessaSynthSequencer, SINC_TAPS, SINC_PHASES, WRITTEN_MASK, SINC_TABLE, DelayLine, DelayMemory, XGBlocks, XGMixLaws, XGRoomDecays, PARAMETER_COUNT$2, DRY_WET, FULL_RANGE, XGEffect, XGNoEffect, XGThru, FirstOrderFilter, SVFSection, XG_GRID_RATE, TENTH_MS_COUNT, EQ_FREQUENCIES, LFO_POINTS, LFO_UNIT, LFO_START, COARSE_OFFSET, LONGEST_OFFSET, MODULATION_TAP_LEVEL, SWEEP_FLOOR, WAH_CUTOFFS, HIGH_DAMP_FREQUENCIES, REVERB_TIMES, DECAY_STEP, ROOM_TIME_SCALE, LONGER_DECAY_STEPS, SHORTER_DECAY_STEPS, DIFFUSION_SPREAD, CROSS_DELAYS, ROOM_SIZES, ROOM_SCALES, LIVENESS_SHIFTS, DRIVE_FLOOR, COMPENSATED_DRIVE, InputEQ, XGTwoBandEQ, ThreeBandChain, XGThreeBandEQ, FixedRead, NearRead, GridRead, FADE_SECONDS, Faded, FadedRead, FadedGridRead, TappedLine, LONG_DELAY, SHORT_DELAY, COMMON_RANGES$1, XGDelayEffect, XGDelayLCR, XGDelayLR, XGEcho, XGCrossDelay, TAPS$1$1, CENTER$1, KAISER_BETA, OVERSAMPLER_LATENCY, Oversampler, ClipStack, DriveSection, STACK_GAIN, STACK_LEVEL, GATE_CLOSED, GATE_OPEN, GATE_HOLD_SECONDS, GATE_ATTACK_SECONDS, NoiseGate, XGDriveEffect, DISTORTION_RANGES, DISTORTION_VOICING, XGDistortionBase, XGDistortion, XGOverdrive, AMP_TYPES, XGAmpSimulator, SampleLag, AllpassChain, LFO, XGSweepEffect, RIGHT_OFFSET$1, COMMON_RANGES, XGPhaser1, XGPhaser2, POLE_KNEE, POLE_RANGE, StateVariableFilter, ChamberlinBandPass, DRIVE_STACK_GAIN, DRIVE_LEVEL, DRIVE_EDGE, DRIVE_VOICING, DRIVE_OUTPUT_LOW_PASS, DRIVE_SHELF, DRIVE_MID, XGAutoWah, ModulatedLine, CELESTE_C_LATE, CHORUS_3_TAP_LEVEL, CELESTE_TAP_LEVEL, LONGEST_READ$1, CHORUS_RANGES, XGChorusBase, CHORUS_LAW, FLANGER_LAW, XGChorusProgram, XGChorus1, XGChorus2, XGChorus4, XGGMChorus1, XGGMChorus2, XGGMChorus3, XGGMChorus4, XGFBChorus, XGFlanger1, XGFlanger2, XGFlanger3, XGGMFlanger, XGChorus3, XGCelesteProgram, XGCeleste1, XGCeleste2, XGCeleste3, XGCeleste4, TAP_SPACING, XGSymphonic, XGRotarySpeaker, LONGEST_READ, XGTremolo, DIRECTIONS, XGAutoPan, Diffuser, HALL, ROOM, STAGE, PLATE, HALL_EARLY, ROOM_EARLY, STAGE_EARLY, PLATE_EARLY, WHITE_ROOM_EARLY, CANYON_EARLY, BASEMENT_EARLY, LOW_BOOST_100_HZ, LOW_BOOST_200_HZ, LOW_BOOST_250_HZ, LOW_CUT_1_KHZ, REVERB_BLOCK_LINES, VARIATION_LINES, LONGEST_ROOM_LINE, LONGEST_DELAY, VARIATION_PRE_DELAY_GAIN, FIRST_OUTPUT_STAGE_GAIN, LINE_INPUT$1, XGReverbEffect, XGHall1, XGHall2, XGHallM, XGHallL, XGRoom1, XGRoom2, XGRoom3, XGRoomS, XGRoomM, XGRoomL, XGStage1, XGStage2, XGPlate, XGGMPlate, XGWhiteRoom, XGTunnel, XGCanyon, XGBasement, PATTERNS$1, REFLECTIONS$1, STAGES_PLATE, STAGES_LARGE, STAGES_SMALL, STAGES_KARAOKE, ER_STAGES, LONGEST_STAGE, LONGEST_REFLECTION, LONGEST_CROSS, WET_LAG, XGReflectionProgram, XGEarlyReflectionEffect, ER_RANGES, GATE_RANGES, XGEarlyReflection1, XGEarlyReflection2, XGGateReverb, XGReverseGate, LONGEST_ECHO, KARAOKE_RANGES, XGKaraokeEffect, XGKaraoke1, XGKaraoke2, XGKaraoke3, REFLECTIONS, REVERBS, EFFECTS, XG_EFFECT_TYPES, DefaultXGEffect, MIN_PAN$1, MAX_PAN$1, PAN_RESOLUTION$1, panTableLeft$1, panTableRight$1, RETURN_GAIN, SEND_GAIN, DefaultXGSystemEffect, DefaultXGReverb, IGNORED_PARAMETERS, DefaultXGChorus, DefaultXGVariation, DefaultXGInsertion, InterpolationTypes, GSInsertionControlSources, DattorroReverb, HARDWARE_RATE, DC_BLOCKER_HZ, SendInput, L$1, DAMP_BRIGHT, DAMP_MEDIUM, DAMP_DARK, DAMPING_GAIN, ALLPASS_GAIN, SMALL_DIFFUSER, SMALL_LEFT, SMALL_RIGHT, MEDIUM_DIFFUSER, MEDIUM_LEFT, MEDIUM_RIGHT, MEDIUM_TAPS_LEFT, MEDIUM_TAPS_RIGHT, CHARACTERS$1, CHARACTER_DELAY, CHARACTER_PANNING_DELAY, CHARACTER_DATTORRO, DATTORRO_LEVEL_GAIN, MAX_DIFFUSER, maxTank, MAX_TANK, MAX_PRE_DELAY, FEEDBACK_LIMIT, TIME_AT_LIMIT, DELAY_BASE, DELAY_STEP$1, DELAY_FEEDBACK_GAIN, Allpass, ReverbTank, DefaultGSReverb, RATE_HZ, DELAY_STEP, DEPTH_STEP, DefaultGSChorus, DELAY_TIME_SEGMENTS, MAX_TIME_CENTER, TIME_CENTER_MS, MAX_DELAY_MS, FEEDBACK_STEP, RATIO_STEP, DefaultGSDelay, LOW_FREQUENCIES, HIGH_FREQUENCIES, DefaultGSEqualizer, PARAMETER_COUNT$1, GSEffect, STAGE_GAIN, STAGE_INPUT, STAGE_OUTPUT, MONO_INPUT, LINE_INPUT, SATURATED_INPUT, SATURATED_OUTPUT, LEVEL_TABLE, PAN_TABLE, GAIN, GSThru, ShelfCorners, ShelfEQ, PEAKING_TABLE, PeakingBand, GSEqualizer, OutputLag, MonoMix, MonoPan, BAND_TABLES, GSSpectrum, HIGH_PASS_A_HZ, HIGH_PASS_B_HZ, Enhancer, GSEnhancer, GUITAR_POST_GAIN, GUITAR_OVERDRIVE, GUITAR_DISTORTION, GUITAR_DISTORTION_HIGH_PASS, HUMANIZER_DRIVE, ROTARY_MULTI_DRIVE, BASS_OVERDRIVE, BASS_DISTORTION, Drive, COMB_SECONDS, AMP_MODELS, AmpSimulator, GSDriveEffect, GSOverdrive, GSDistortion, TremoloWaves, CombinationStages, ParallelStages, SMOOTHER_HZ, Tremolo, CONVERSION_TABLE, PRE_DELAY, DLY_1, DLY_2, DLY_3, DLY_4, RATE_1, RATE_2, HF, CUT$1, AZIM, STEP_MS, SWING_MS, ACCELERATION_WORDS, PITCH_SPEEDS, RESONANCES, GSTremoloEffect, GSTremolo, GSAutoPan, THRESHOLD, INITIAL_GAIN, LIMITER_FLOOR, LIMITER_FIRST_SEGMENT, LIMITER_EXPONENTS, Dynamics, Compressor, Limiter, POST_GAINS, GSDynamicsEffect, GSCompressor, GSLimiter, STEP_POLE, ModulatedDelay, StereoOutput, LONGEST_MS, GSStereoModulatedDelay, LINE_GAIN, GSStereoChorusFlanger, GSStereoChorus, GSStereoFlanger, GSStepFlanger, RIGHT_MS, GSSpaceD, TAPS$2, PAN_STEP, SPREAD, GSHexaChorus, GSTremoloChorus, Delay, GSStereoDelay, DEPTH_SCALE, GSModulationDelay, MAX_DELAY_VALUE, GSTapDelay, GSTripleTapDelay, QUAD_PANS, GSQuadTapDelay, GSTimeControlDelay, PitchShifter, GSPitchShifterEffect, GSTwoVoicePitchShifter, GSFeedbackPitchShifter, MANUAL_POLES, MANUAL_SWEEPS, SECTIONS, Phaser, GSPhaser, SIDE_CHAIN_HZ, SIDE_CHAIN_GAIN, ATTACK, ATTACK_SEED, RELEASE$1, SMOOTHER, Wah, GSAutoWah, VOWELS, TAP_GAIN, FormantBank, FormantFilter, GSHumanizer, HORN_B0, HORN_D2, HORN_D1, HORN_D0, HORN_HZ, HORN_Q, HORN_GAIN, DRUM_HZ, HORN_SWING, DRUM_SWING, HORN_TAP_LEFT, DRUM_TAP_LEFT, Rotary, GSRotary, L, CHARACTERS, LINE_LENGTHS, ALLPASS$1, PRE_GAIN$1, Reverb, GSReverbEffect, GSReverb, DIFFUSER, ALLPASS, TAPS_LEFT, TAPS_RIGHT, RIGHT_OFFSET, PATTERNS, LONGEST, GateReverb, GSGateReverb, RESOLUTIONS, HOLD_PERIODS, LOOKAHEAD, LoFiQuantizer, PRE_GAINS, PRE_HZ, PRE_GAIN, POST_FILTERS, GSLoFi1, CUTOFF_A, CUTOFF_B, DISC_WORDS, HUM_WORDS, CLICK, OFFSET, SEED, WHITE_EIGHTH, NoiseGenerator, INPUT_GAIN$3, OUTPUT_GAIN, SHAPES, RADIO_HZ, RADIO_DEPTH, RADIO_NOISE_GAIN, LoFiShaperChain, GSLoFi2, HRTFPair, BREAKPOINTS, MANUAL_FADE, Positioner3D, SPEAKER, RAMP, OutputMode3D, GSThreeD, GSThreeDAuto, GSThreeDManual, CROSSTALK, Crosstalk3D, GSThreeDStageEffect, GSThreeDChorus, CENTER, LEFT, RIGHT, EARLY, GSThreeDDelay, STAGE_MIX_GAIN, CombinationStage, ModulationStage, DelayStage, GSModulationSeries, GSChorusDelay, GSFlangerDelay, GSChorusFlanger, GSParallelEffect, GSModulationParallel, GSChorusParallelDelay, GSFlangerParallelDelay, GSChorusParallelFlanger, ParallelStage, DriveStage, PhaserStage, WahStage, RotaryStage, GSParallelCombination, GSOverdriveParallelOverdrive, GSOverdriveParallelRotary, GSOverdriveParallelPhaser, GSOverdriveParallelAutoWah, GSPhaserParallelRotary, GSPhaserParallelAutoWah, GSDriveCombination, GSOverdriveChorus, GSOverdriveFlanger, GSOverdriveDelay, GSDistortionChorus, GSDistortionFlanger, GSDistortionDelay, INPUT_GAIN$2, GSEnhancerCombination, GSEnhancerChorus, GSEnhancerFlanger, GSEnhancerDelay, MODULATION_PRE_DELAY, STAGE_DRY, MULTI_WAH_GAIN, DRIVE_INPUT, DRIVE_OUTPUT, MultiCompressor, MultiDrive, MultiPhaser, MultiEQ, MultiModulation, MultiDelay, GSMulti, INPUT_GAIN$1, CHORUS_DRY, GSRhodesMulti, RingModulator, INPUT_GAIN, SHIFTER_INPUT, PITCH_GAIN, GSKeyboardMulti, ROTARY_GAIN, GSRotaryMulti, BYPASS_GAIN, CHAIN_GAIN, GSDriveDelayMulti, GSGuitarMulti1, GSGuitarMulti3, GSDriveEQMulti, GSGuitarMulti2, BASS_AMP_MODELS, BassAmpSimulator, GSBassMulti, LINEAR_INPUT, GSCleanGuitarMulti1, GSCleanGuitarMulti2, GS_EFFECT_LIST, PARAMETER_COUNT, DEFAULT_SEND_LEVEL_TO_REVERB, DEFAULT_CONTROL_DEPTH, DefaultGSInsertion, FALLBACK_PATCH, UserDrumSet, SoundBankManagerPreset, SoundBankManager$1, MIN_TIMECENT, MAX_TIMECENT, timecentLookupTable, MIN_ABS_CENT, MAX_ABS_CENT, absoluteCentLookupTable, MIN_CENTIBELS, MAX_CENTIBELS, CENTIBEL_LOOKUP_TABLE, MatrixSources, MatrixDestinations, SOURCE_COUNT, MATRIX_CHANNEL_ROW, D, NEUTRAL, RANGE, ControllerMatrix, TWO_PI, HALF_PI$1, MAX_VOICE_SEND_BUFFERS, MIN_PAN, MAX_PAN, PAN_RESOLUTION, panTableLeft, panTableRight, resonanceGainTable, VoiceSendBuffer, AWE_NRPN_GENERATOR_MAPPINGS, clip, msToTimecents, hzToCents, PORTAMENTO_RATES, ALTERNATING_OFF, WavetableOscillator, clamp$1, OFFSET_GENERATORS, GENERATOR_SUMS, DEFAULT_CHANNEL_MIDI_PARAMETERS, DEFAULT_CHANNEL_SYSTEM_PARAMETERS, MIDIChannel, DEFAULT_GLOBAL_SYSTEM_PARAMETERS, CHUNK_BITS, CHUNK_MASK, CACHE_MAX_CENTS, CHUNKS_PER_RESONANCE, VoiceFilter, CB_SILENCE, PERCEIVED_CB_SILENCE, VolumeEnvelope, MODENV_PEAK, CONVEX_ATTACK, convexTable, MOD_ENV_GENERATORS, MOD_ENV_2_GENERATORS, ModulationEnvelope, LinearOscillator, NearestOscillator, HermiteOscillator, OVERSAMPLING, MAX_STRETCH, KERNEL_FAST, KERNEL_BEST, SincOscillator, EXCLUSIVE_CUTOFF_TIME, Voice, VoiceModulator, UNMODULATED_GENERATORS, CachedVoice, DEFAULT_GLOBAL_MIDI_PARAMETERS, XG_MATRIX_DESTINATIONS, DEFAULT_SYNTH_OPTIONS, ReadGenerator, SoundFontPreset, SoundFontInstrument, KNOWN_DESTINATIONS, isDepthRange, CURVE_HEADER_SIZE, SoundFont2, DEFAULT_SOUND_BANK_LOAD_OPTIONS, SoundBankLoader, DecodedSampleCache, GAIN_SMOOTHING_FACTOR, PAN_SMOOTHING_FACTOR, XG_INSERTION_COUNT, GS_REVERB_MACRO_PARAMETERS, GS_CHORUS_MACRO_PARAMETERS, DEFAULT_GS_EQUALIZER, GS_EQUALIZER_PARAMETERS, GS_DELAY_MACRO_PARAMETERS, SpessaSynthProcessor;
 var init_core = __esmMin((() => {
 	init_rolldown_runtime_D8jQpDG7();
 	init_stb_vorbis();
@@ -23672,18 +23897,18 @@ var init_core = __esmMin((() => {
 			this.toLeft.setLaterReads(this.damp !== 1);
 		}
 	};
-	TAPS$1 = 31;
+	TAPS$1$1 = 31;
 	CENTER$1 = 15;
 	KAISER_BETA = 8;
 	OVERSAMPLER_LATENCY = 14.5;
 	Oversampler = class {
 		first = 0;
 		second = 0;
-		taps = new Float64Array(TAPS$1);
-		input = new Float64Array(TAPS$1);
-		doubled = new Float64Array(TAPS$1);
+		taps = new Float64Array(TAPS$1$1);
+		input = new Float64Array(TAPS$1$1);
+		doubled = new Float64Array(TAPS$1$1);
 		constructor() {
-			for (let i = 0; i < TAPS$1; i++) {
+			for (let i = 0; i < TAPS$1$1; i++) {
 				const t = (i - CENTER$1) / 2;
 				const sinc = t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t);
 				this.taps[i] = .5 * sinc * kaiser((i - CENTER$1) / CENTER$1, KAISER_BETA);
@@ -23695,8 +23920,8 @@ var init_core = __esmMin((() => {
 			input[0] = x;
 			let first = 0;
 			let second = 0;
-			for (let i = 0; i < TAPS$1; i += 2) first += this.taps[i] * input[i >> 1];
-			for (let i = 1; i < TAPS$1; i += 2) second += this.taps[i] * input[i >> 1];
+			for (let i = 0; i < TAPS$1$1; i += 2) first += this.taps[i] * input[i >> 1];
+			for (let i = 1; i < TAPS$1$1; i += 2) second += this.taps[i] * input[i >> 1];
 			this.first = 2 * first;
 			this.second = 2 * second;
 		}
@@ -23706,7 +23931,7 @@ var init_core = __esmMin((() => {
 			doubled[1] = first;
 			doubled[0] = second;
 			let y = 0;
-			for (let i = 0; i < TAPS$1; i++) y += this.taps[i] * doubled[i];
+			for (let i = 0; i < TAPS$1$1; i++) y += this.taps[i] * doubled[i];
 			return y;
 		}
 		clear() {
@@ -38415,7 +38640,7 @@ var init_core = __esmMin((() => {
 	RATE_1 = 5;
 	RATE_2 = 6;
 	HF = 7;
-	CUT = 8;
+	CUT$1 = 8;
 	AZIM = 12;
 	STEP_MS = 1 / 32;
 	SWING_MS = 12.5;
@@ -45860,7 +46085,7 @@ var init_core = __esmMin((() => {
 		cursor = 0;
 		hasLooped = false;
 	};
-	clamp = (num, min, max) => Math.max(min, Math.min(max, num));
+	clamp$1 = (num, min, max) => Math.max(min, Math.min(max, num));
 	OFFSET_GENERATORS = new Int16Array(GENERATORS_AMOUNT);
 	GENERATOR_SUMS = new Float64Array(GENERATORS_AMOUNT);
 	DEFAULT_CHANNEL_MIDI_PARAMETERS = {
@@ -51022,7 +51247,7 @@ const CUT_S = .005;
 const LOOP_FADE_S = .25;
 const FADE_IN_S = .001;
 const TAIL_S = 10;
-TAIL_S + LOOP_FADE_S;
+const AFTER_END_S = TAIL_S + LOOP_FADE_S;
 const SMOOTH_S = .005;
 const REGS = {
 	volume: 100,
@@ -51435,7 +51660,7 @@ var Timeline$1 = class {
 //#region frontend/engine/offlineClips.ts
 const CHUNK_S$2 = 2;
 const FIRST_S$1 = .5;
-const SPARE_S$2 = .1;
+const SPARE_S$3 = .1;
 function planClips(ctx, clips, song, samples, from, length) {
 	const sounds = clips.read(song, (source) => samples?.get(source), samples?.stretched(song));
 	if (sounds.every((s) => s.pieces.length === 0)) return;
@@ -51444,12 +51669,29 @@ function planClips(ctx, clips, song, samples, from, length) {
 	player.set(sounds, 0);
 	const plan = (until) => player.plan(line, Math.min(until, length));
 	if (typeof ctx.suspend !== "function") return plan(Infinity);
-	plan(FIRST_S$1 + SPARE_S$2);
+	plan(FIRST_S$1 + SPARE_S$3);
 	for (let at = FIRST_S$1; at < length; at += CHUNK_S$2) ctx.suspend(at).then(() => {
-		plan(at + CHUNK_S$2 + SPARE_S$2);
+		plan(at + CHUNK_S$2 + SPARE_S$3);
 		return ctx.resume();
 	}).catch(() => void 0);
 }
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const round = (value, steps) => Math.round(value * steps) / steps || 0;
+function editTrack(song, id, patch) {
+	const track = song.tracks.find((t) => t.id === id);
+	if (!track) return song;
+	const next = patch(track);
+	return Object.keys(next).some((field) => next[field] !== track[field]) ? {
+		...song,
+		tracks: song.tracks.map((t) => t === track ? {
+			...t,
+			...next
+		} : t)
+	} : song;
+}
+const setGain = (song, id, db) => Number.isFinite(db) ? editTrack(song, id, () => ({ gain_db: round(clamp(db, -60, 24), 10) })) : song;
+const setPan = (song, id, pan) => Number.isFinite(pan) ? editTrack(song, id, () => ({ pan: round(clamp(pan, -1, 1), 100) })) : song;
+const toggleMute = (song, id) => editTrack(song, id, (t) => ({ mute: !t.mute }));
 //#endregion
 //#region frontend/edit/automationModel.ts
 const numbers = (part, prefix) => Object.entries(RANGES[part]).map(([field, [min, max]]) => [`${prefix}.${field}`, [min, max]]);
@@ -51459,6 +51701,7 @@ const AUTOMATION = Object.fromEntries([
 	...SENDS.map((name) => [`sends.${name}`, [0, 1]]),
 	...EFFECTS$1.flatMap((name) => name === "eq" ? BANDS$1.flatMap((band) => numbers(band, `effects.eq.${band}`)) : numbers(name, `effects.${name}`))
 ]);
+const isParam = (name) => typeof name === "string" && Object.hasOwn(AUTOMATION, name);
 //#endregion
 //#region frontend/edit/automationLine.ts
 function indexAt(points, tick) {
@@ -51481,11 +51724,28 @@ function valueAt$1(points, tick, param) {
 	if (share === 0 || next.value === point.value) return point.value;
 	return isLogarithmic(param) ? point.value * (next.value / point.value) ** share : point.value + (next.value - point.value) * share;
 }
+function nearly(param) {
+	const [min, max] = AUTOMATION[param];
+	return (a, b) => Math.abs(a - b) <= (max - min) * 1e-6;
+}
+function curvesEnd(song) {
+	let end = 0;
+	for (const x of [
+		...song.tracks,
+		...song.groups ?? [],
+		song.master
+	]) for (const { on, points } of x?.automation ?? []) {
+		let i = on ? points.length - 1 : 0;
+		while (i > 0 && points[i].value === points[i - 1].value) i--;
+		if (i > 0) end = Math.max(end, points[i].tick);
+	}
+	return end;
+}
 //#endregion
 //#region frontend/engine/curveLane.ts
 const STEP_S = .01;
 const EDGE$1 = .001;
-const SAME_TIME = 1e-4;
+const SAME_TIME$1 = 1e-4;
 function curvedControls(song, stripOf) {
 	const groups = song.groups ?? [];
 	return [
@@ -51523,7 +51783,7 @@ function curvedControls(song, stripOf) {
 		})) : [];
 	});
 }
-const paramOf = (key) => key === "group.gain_db" ? "gain_db" : key;
+const paramOf$1 = (key) => key === "group.gain_db" ? "gain_db" : key;
 var CurveLane = class {
 	done = 0;
 	value = 0;
@@ -51554,9 +51814,9 @@ var CurveLane = class {
 		const { param } = this.control.dial;
 		while (this.done < to) {
 			const turn = this.nextTurn(locate(this.done));
-			const lands = !this.corner && turn > this.done + SAME_TIME && turn <= this.done + STEP_S;
+			const lands = !this.corner && turn > this.done + SAME_TIME$1 && turn <= this.done + STEP_S;
 			const next = lands ? turn : this.done + STEP_S;
-			const value = lands ? this.at(locate(next - SAME_TIME / 10).tick) : this.at(locate(next).tick + EDGE$1);
+			const value = lands ? this.at(locate(next - SAME_TIME$1 / 10).tick) : this.at(locate(next).tick + EDGE$1);
 			if (value !== this.value) {
 				if (this.event !== this.done) param.setValueAtTime(this.value, this.done);
 				param.linearRampToValueAtTime(value, next);
@@ -51571,7 +51831,7 @@ var CurveLane = class {
 		const { keys, value } = this.control;
 		return value((key) => {
 			const input = this.inputs[keys.indexOf(key)];
-			return typeof input === "number" ? input : valueAt$1(input, tick, paramOf(key));
+			return typeof input === "number" ? input : valueAt$1(input, tick, paramOf$1(key));
 		});
 	}
 	nextTurn({ tick, timeOf, until }) {
@@ -51588,7 +51848,7 @@ const inputsOf = ({ control, curves, strip }) => control.keys.map((key) => curve
 //#region frontend/engine/offlineCurves.ts
 const CHUNK_S$1 = 2;
 const FIRST_S = 1;
-const SPARE_S$1 = .1;
+const SPARE_S$2 = .1;
 function planCurves(ctx, song, stripOf, from, length) {
 	const lanes = [stripOf].flat().flatMap((find) => curvedControls(song, find)).map((curved) => new CurveLane(curved));
 	if (lanes.length === 0) return;
@@ -51603,9 +51863,9 @@ function planCurves(ctx, song, stripOf, from, length) {
 	};
 	for (const lane of lanes) lane.take(locate, 0, 0, 0);
 	if (typeof ctx.suspend !== "function") return plan(Infinity);
-	plan(FIRST_S + SPARE_S$1);
+	plan(FIRST_S + SPARE_S$2);
 	for (let at = FIRST_S; at < length; at += CHUNK_S$1) ctx.suspend(at).then(() => {
-		plan(at + CHUNK_S$1 + SPARE_S$1);
+		plan(at + CHUNK_S$1 + SPARE_S$2);
 		return ctx.resume();
 	}).catch(() => void 0);
 }
@@ -51763,7 +52023,7 @@ function planDucks(ctx, song, events, duck, tap, { from, length }) {
 //#endregion
 //#region frontend/engine/offlinePads.ts
 const CHUNK_S = 2;
-const SPARE_S = .1;
+const SPARE_S$1 = .1;
 function planPads(ctx, player, tracks, from, length, end) {
 	const list = [...tracks].filter(([, events]) => events.some((e) => e.type === "hit")).flatMap(([id, events]) => events.flatMap((e) => e.type === "hit" || e.type === "event" ? [{
 		id,
@@ -51781,9 +52041,9 @@ function planPads(ctx, player, tracks, from, length, end) {
 		if (next === list.length && end !== void 0) player.finish(end - from);
 	};
 	if (typeof ctx.suspend !== "function") return plan(Infinity);
-	plan(CHUNK_S + SPARE_S);
+	plan(CHUNK_S + SPARE_S$1);
 	for (let at = CHUNK_S; at < length; at += CHUNK_S) ctx.suspend(at).then(() => {
-		plan(at + CHUNK_S + SPARE_S);
+		plan(at + CHUNK_S + SPARE_S$1);
 		return ctx.resume();
 	}).catch(() => void 0);
 }
@@ -52342,6 +52602,89 @@ const stretchSound = async (sound, from, to, tempo) => {
 		worker.terminate();
 	}
 };
+//#endregion
+//#region frontend/engine/truePeak.ts
+const PHASES = 4;
+const HALF$1 = 12;
+const TAPS$1 = 2 * HALF$1;
+const FILTERS = Array.from({ length: PHASES - 1 }, (_, p) => {
+	const raw = Float64Array.from({ length: TAPS$1 }, (_, k) => {
+		const x = k - (HALF$1 - 1) - (p + 1) / PHASES;
+		return Math.sin(Math.PI * x) / (Math.PI * x) * Math.cos(Math.PI * x / TAPS$1) ** 2;
+	});
+	const sum = raw.reduce((a, b) => a + b, 0);
+	return raw.map((v) => v / sum);
+});
+Math.max(...FILTERS.map((f) => f.reduce((a, b) => a + Math.abs(b), 0)));
+function samplePeak(side, from = 0, to = side.length) {
+	let peak = 0;
+	for (let i = from; i < to; i++) {
+		const v = Math.abs(side[i]);
+		if (v > peak) peak = v;
+	}
+	return peak;
+}
+//#endregion
+//#region frontend/studio/facts.ts
+function playEnd(song) {
+	const end = songEnd(song);
+	return end > 0 ? Math.max(end, curvesEnd(song)) : 0;
+}
+function songEnd(song) {
+	const clock = song.tracks.some((t) => t.kind === "audio") ? tempoClock(song.tempo_map) : null;
+	return song.tracks.reduce((end, t) => t.kind === "midi" ? t.parts.reduce((e, p) => Math.max(e, p.tick_start + p.length), end) : t.clips.reduce((e, c) => Math.max(e, Math.ceil(clock.toTicks(clipEnd(c)))), end), 0);
+}
+//#endregion
+//#region frontend/studio/export/range.ts
+const SPARE_S = AFTER_END_S;
+const FAINT = 1e-4;
+function exportRange(song, loop) {
+	const clock = tempoClock(song.tempo_map);
+	if (loop) {
+		const [from, to] = [clock.toSeconds(loop.from), clock.toSeconds(loop.to)];
+		return to > from ? {
+			from,
+			to,
+			keep: to
+		} : null;
+	}
+	const end = playEnd(song);
+	if (end <= 0) return null;
+	const tail = tailSeconds(song), at = clock.toSeconds(end), keep = at + tail;
+	return {
+		from: 0,
+		to: keep + tail / 3 + SPARE_S,
+		keep,
+		end: at
+	};
+}
+function framesOf(sides, { from, keep }, sampleRate) {
+	const length = sides[0].length;
+	const step = Math.round(sampleRate / 100);
+	let frames = length;
+	const least = Math.min(length, Math.round((keep - from) * sampleRate));
+	while (frames > least && sides.every((s) => samplePeak(s, Math.max(least, frames - step), frames) < FAINT)) frames = Math.max(least, frames - step);
+	return frames;
+}
+function leanSong(song, { from, to }) {
+	const audible = audibleIds(song.tracks, song.groups);
+	const sources = new Set(activeChains(song).map((x) => x.source.id));
+	return {
+		...song,
+		tracks: song.tracks.map((t) => {
+			const used = audible.has(t.id) || sources.has(t.id);
+			if (t.kind === "midi") return t.pads && !used ? {
+				...t,
+				pads: void 0
+			} : t;
+			return {
+				...t,
+				slots: void 0,
+				clips: used ? t.clips.filter((c) => c.t_start < to && clipEnd(c) > from) : []
+			};
+		})
+	};
+}
 const EDGE = 1e-6;
 const PRUNE = 64;
 const SETTLED = 10;
@@ -54308,7 +54651,8 @@ function write(fd, bytes) {
 		throw new RenderError("output_failed", "output", e);
 	}
 }
-const RATES = [44100, 48e3];
+//#endregion
+//#region frontend/render/fields.ts
 function invalid(at) {
 	throw new RenderError("job_invalid", at);
 }
@@ -54317,8 +54661,50 @@ function object(v, at) {
 }
 const list = (v, at) => Array.isArray(v) ? v : invalid(at);
 const text = (v, at) => typeof v === "string" && v !== "" ? v : invalid(at);
-const number = (v, at, min, max) => typeof v === "number" && v >= min && v <= max ? v : invalid(at);
-const whole = (v, at, min, max) => Number.isInteger(v) ? number(v, at, min, max) : invalid(at);
+const whole = (v, at, min, max) => Number.isInteger(v) && v >= min && v <= max ? v : invalid(at);
+//#endregion
+//#region frontend/render/jobProposal.ts
+function readProposal(v) {
+	if (v === null) return null;
+	const proposal = object(v, "proposal");
+	if (proposal.kind === "arrangement") {
+		if (list(proposal.sections, "proposal.sections").length === 0) invalid("proposal.sections");
+		list(proposal.sections, "proposal.sections").forEach((s, i) => object(s, `proposal.sections[${i}]`));
+		list(proposal.order, "proposal.order").forEach((id, i) => text(id, `proposal.order[${i}]`));
+	} else if (proposal.kind === "mix") list(proposal.changes, "proposal.changes").forEach((c, i) => readChange(c, `proposal.changes[${i}]`));
+	else if ([
+		"beat",
+		"bass",
+		"melody",
+		"accompaniment"
+	].includes(proposal.kind)) readNotes(proposal);
+	else invalid("proposal.kind");
+	return proposal;
+}
+function readChange(v, at) {
+	const change = object(v, at);
+	if (change.kind !== "master") {
+		if (change.kind !== "track" && change.kind !== "group") invalid(`${at}.kind`);
+		text(change.id, `${at}.id`);
+	}
+	Object.entries(object(change.values, `${at}.values`)).forEach(([control, value], i) => {
+		const { after } = object(value, `${at}.values[${i}]`);
+		if (control === "mute" ? typeof after !== "boolean" : !Number.isFinite(after)) invalid(`${at}.values[${i}].after`);
+	});
+}
+function readNotes(proposal) {
+	const target = object(proposal.target, "proposal.target"), pattern = object(proposal.pattern, "proposal.pattern");
+	if (target.track_id === null) object(target.new_track, "proposal.target.new_track");
+	else text(target.track_id, "proposal.target.track_id");
+	whole(target.transpose, "proposal.target.transpose", -127, 127);
+	whole(target.velocity_offset, "proposal.target.velocity_offset", -127, 127);
+	whole(proposal.tick_start, "proposal.tick_start", 0, MAX_TICK);
+	whole(proposal.length, "proposal.length", 1, MAX_TICK);
+	whole(pattern.length, "proposal.pattern.length", 1, MAX_TICK);
+	object(pattern.grid, "proposal.pattern.grid");
+	list(pattern.notes, "proposal.pattern.notes").forEach((note, i) => list(note, `proposal.pattern.notes[${i}]`));
+}
+const RATES = [44100, 48e3];
 const file = (v, at) => whole(v, at, 3, 65535);
 const path = (v, at) => text(v, at).startsWith("/") ? v : invalid(at);
 function parseJob(source) {
@@ -54328,38 +54714,32 @@ function parseJob(source) {
 	} catch {
 		throw new RenderError("job_invalid");
 	}
-	const job = object(raw, "job"), song = readSong(job.song), range = readRange(job), worklets = object(job.worklets, "worklets");
+	const job = object(raw, "job"), worklets = object(job.worklets, "worklets");
 	const banks = new Map(Object.entries(object(job.banks, "banks")).map(([id, fd], i) => [id, file(fd, `banks[${i}]`)]));
 	const sounds = new Map(Object.entries(object(job.sounds, "sounds")).map(([id, v], i) => [id, readSound(v, `sounds[${i}]`)]));
 	const output = file(job.output, "output");
 	if ([...banks.values(), ...[...sounds.values()].map((s) => s.fd)].includes(output)) invalid("output");
-	const found = {
-		song,
-		range,
+	return {
+		song: readSong(job.song),
+		proposal: readProposal(job.proposal ?? null),
+		range: readRange(job.range),
 		output,
 		banks,
 		sounds,
+		sampleRate: RATES.includes(job.sampleRate) ? job.sampleRate : invalid("sampleRate"),
 		worklets: {
 			synth: path(worklets.synth, "worklets.synth"),
 			dynamics: path(worklets.dynamics, "worklets.dynamics"),
 			stretch: path(worklets.stretch, "worklets.stretch")
 		}
 	};
-	for (const { at, kind, id } of needs(song)) {
-		if (kind === "bank" && !banks.has(id)) throw new RenderError("bank_missing", at);
-		if (kind === "sound" && !sounds.has(id)) throw new RenderError("sound_missing", at);
-	}
-	return found;
 }
-function readRange(job) {
-	const from = number(job.from, "from", 0, 86400), to = number(job.to, "to", 0, 9e4);
-	if (to <= from) invalid("to");
-	if (to - from > 900) throw new RenderError("too_long", "to");
+function readRange(v) {
+	if (v === "song") return null;
+	const range = object(v, "range"), from = whole(range.from_tick, "range.from_tick", 0, MAX_TICK);
 	return {
 		from,
-		to,
-		sampleRate: RATES.includes(job.sampleRate) ? job.sampleRate : invalid("sampleRate"),
-		...job.end !== void 0 && job.end !== null && { end: number(job.end, "end", 0, 9e4) }
+		to: whole(range.to_tick, "range.to_tick", from + 1, MAX_TICK)
 	};
 }
 function readSound(v, at) {
@@ -54376,34 +54756,1091 @@ function readSong(v) {
 	if (list(song.tempo_map, "song.tempo_map").length === 0) invalid("song.tempo_map");
 	object(song.patterns, "song.patterns");
 	object(song.master, "song.master");
-	const tracks = list(song.tracks, "song.tracks").map((t, i) => {
-		const at = `song.tracks[${i}]`, { slots, ...track } = object(t, at);
-		if (track.kind === "midi") {
-			text(object(track.instrument, `${at}.instrument`).soundfont, `${at}.instrument.soundfont`);
-			list(track.parts, `${at}.parts`);
-			for (const [pitch, pad] of Object.entries(object(track.pads ?? {}, `${at}.pads`))) {
-				if (!/^\d{1,3}$/.test(pitch)) invalid(`${at}.pads`);
-				text(object(pad, `${at}.pads[${pitch}]`).source_rel, `${at}.pads[${pitch}].source_rel`);
-			}
-			return {
-				...track,
-				...slots !== void 0 && { slots }
-			};
+	list(song.sections, "song.sections");
+	list(song.tracks, "song.tracks").forEach((t, i) => {
+		const at = `song.tracks[${i}]`, track = object(t, at);
+		text(track.id, `${at}.id`);
+		if (track.kind === "audio") return list(track.clips, `${at}.clips`).forEach((c, n) => text(object(c, `${at}.clips[${n}]`).source_rel, `${at}.clips[${n}].source_rel`));
+		if (track.kind !== "midi") invalid(`${at}.kind`);
+		text(object(track.instrument, `${at}.instrument`).soundfont, `${at}.instrument.soundfont`);
+		list(track.parts, `${at}.parts`);
+		for (const [pitch, pad] of Object.entries(object(track.pads ?? {}, `${at}.pads`))) {
+			if (!/^\d{1,3}$/.test(pitch)) invalid(`${at}.pads`);
+			text(object(pad, `${at}.pads[${pitch}]`).source_rel, `${at}.pads[${pitch}].source_rel`);
 		}
-		if (track.kind !== "audio") invalid(`${at}.kind`);
-		list(track.clips, `${at}.clips`).forEach((c, n) => text(object(c, `${at}.clips[${n}]`).source_rel, `${at}.clips[${n}].source_rel`));
-		return track;
 	});
+	return song;
+}
+//#endregion
+//#region frontend/edit/automationMove.ts
+function moveCurve(curve, placed) {
+	const { points, param } = curve;
+	const cut = (tick) => clamp$2(valueAt$1(points, tick, param), ...AUTOMATION[param]);
+	let out = [];
+	for (const { from, to, at } of placed) {
+		const inside = points.filter((p) => p.tick >= from && p.tick < to);
+		const piece = inside[0]?.tick === from ? inside : [{
+			tick: from,
+			value: cut(from),
+			...points[indexAt(points, from)]?.hold && { hold: true }
+		}, ...inside];
+		const last = piece[piece.length - 1];
+		if (to !== Infinity && !last.hold && last.tick < to - 1) piece.push({
+			tick: to - 1,
+			value: cut(to - 1),
+			hold: true
+		});
+		for (const p of piece) out.push(at === from ? p : {
+			...p,
+			tick: p.tick - from + at
+		});
+	}
+	for (const { from, at } of placed) if (at > 0 || from > 0 || points[0].tick > 0) out = heal$1(out, at, param);
+	return out.length === points.length && out.every((p, i) => p === points[i]) ? curve : {
+		...curve,
+		points: out
+	};
+}
+function heal$1(points, seam, param) {
+	const same = nearly(param);
+	const next = points.find((p) => p.tick > seam);
+	const checks = [
+		seam - 1,
+		seam,
+		(next?.tick ?? seam + 2) - 1
+	].filter((tick) => tick >= 0);
+	for (const gone of [
+		[seam - 1, seam],
+		[seam],
+		[seam - 1]
+	]) {
+		const left = points.filter((p) => !gone.includes(p.tick));
+		if (left.length < points.length && checks.every((tick) => same(valueAt$1(left, tick, param), valueAt$1(points, tick, param)))) return left;
+	}
+	return points;
+}
+function moved(item, placed) {
+	if (!item?.automation?.length) return item;
+	const automation = item.automation.map((c) => moveCurve(c, placed));
+	return automation.every((c, i) => c === item.automation[i]) ? item : {
+		...item,
+		automation
+	};
+}
+function moveAutomation(before, placed) {
+	const song = mapMixes(before, (x) => moved(x, placed));
+	const tracks = song.tracks.map((t) => moved(t, placed));
+	const groups = song.groups?.map((g) => moved(g, placed));
+	const master = moved(song.master, placed);
+	const same = (a, b) => a === b || !!a?.every((x, i) => x === b[i]);
+	if (same(tracks, song.tracks) && same(groups, song.groups) && master === song.master) return song;
 	return {
 		...song,
+		master,
+		tracks: same(tracks, song.tracks) ? song.tracks : tracks,
+		...groups && { groups: same(groups, song.groups) ? song.groups : groups }
+	};
+}
+const lastOf = (items) => items.reduce((last, x) => (x?.automation ?? []).reduce((n, c) => Math.max(n, c.points[c.points.length - 1].tick), last), 0);
+const lastCurveTick = (song) => lastOf([
+	...song.tracks,
+	...song.groups ?? [],
+	song.master
+]);
+const lastStoredTick = (song) => Math.max(lastCurveTick(song), lastOf(mixedChannels(song)));
+//#endregion
+//#region frontend/edit/seamState.ts
+const STATE = "state";
+const isStateId = (id) => /^state\d+$/.test(id);
+function isStatePart(patterns, part) {
+	if (!isStateId(part.id) || part.mute || part.length !== 1) return false;
+	const pattern = patterns[part.pattern_id];
+	return pattern?.length === 1 && pattern.notes.length === 0;
+}
+function stateParts(patterns, parts) {
+	const end = parts.findIndex((p) => !isStatePart(patterns, p));
+	return parts.slice(0, end < 0 ? parts.length : end);
+}
+const NULL = [127, 127];
+const DEFAULTS = new Map([
+	["bend", 8192],
+	["cc7", 100],
+	["cc8", 64],
+	["cc10", 64],
+	["cc11", 127],
+	["cc81", 64],
+	["cc83", 64],
+	["cc91", 40],
+	...[
+		71,
+		72,
+		73,
+		74,
+		75,
+		76,
+		77,
+		78
+	].map((cc) => [`cc${cc}`, 64])
+]);
+const PARAM_DEFAULTS = new Map([
+	["r0,0", [2, 0]],
+	["r0,1", [64, 0]],
+	["r0,2", [64, 0]],
+	["r0,5", [0, 64]],
+	["n1,8", [64, 0]],
+	["n1,9", [64, 0]],
+	["n1,10", [64, 0]]
+]);
+const SAME_AS_CC = new Map([
+	["n1,32", 74],
+	["n1,33", 71],
+	["n1,99", 73],
+	["n1,100", 75],
+	["n1,102", 72]
+]);
+const isDrumParam = (key) => /^n(2[4-689]|3[01]),/.test(key);
+const PASSING = new Set([
+	84,
+	96,
+	97
+]);
+function controlsOf(track, events) {
+	const { bank, program } = track.instrument;
+	const out = {
+		values: new Map(),
+		bank: [bank & 127, bank >> 7],
+		sound: [
+			bank & 127,
+			bank >> 7,
+			program
+		],
+		params: new Map(),
+		selected: {
+			registered: true,
+			r: NULL,
+			n: NULL
+		}
+	};
+	let data = [0, 0];
+	const enter = (next) => {
+		data = next;
+		const { registered, r, n } = out.selected;
+		const key = registered ? `r${r}` : `n${n}`;
+		const cc = SAME_AS_CC.get(key);
+		if (cc !== void 0) out.values.set(`cc${cc}`, data[0]);
+		else if (PARAM_DEFAULTS.has(key) || isDrumParam(key)) out.params.set(key, data);
+	};
+	const select = (registered, pick) => {
+		out.selected = {
+			...out.selected,
+			registered,
+			[registered ? "r" : "n"]: pick(registered ? out.selected.r : out.selected.n)
+		};
+		data = [0, 0];
+	};
+	for (const e of events) if (e[1] === "program") {
+		out.sound = [...out.bank, e[2]];
+		for (const key of out.params.keys()) if (isDrumParam(key)) out.params.delete(key);
+	} else if (e[1] !== "cc") out.values.set(e[1], e[2]);
+	else {
+		const [, , cc, value] = e;
+		if (cc === 0) out.bank = [value, out.bank[1]];
+		else if (cc === 32) out.bank = [out.bank[0], value];
+		else if (cc === 6) enter([value, data[1]]);
+		else if (cc === 38) enter([data[0], value]);
+		else if (cc === 101 || cc === 99) select(cc === 101, (old) => [value, old[1]]);
+		else if (cc === 100 || cc === 98) select(cc === 100, (old) => [old[0], value]);
+		else if (cc === 121) out.selected = {
+			registered: true,
+			r: NULL,
+			n: NULL
+		};
+		else if (!PASSING.has(cc)) out.values.set(`cc${cc}`, value);
+	}
+	return out;
+}
+const valueOf = (c, key) => c.values.get(key) ?? DEFAULTS.get(key) ?? 0;
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const drumsOf = (c) => [...c.params].filter(([key]) => isDrumParam(key)).sort(([a], [b]) => a < b ? -1 : 1);
+const sameSound = (a, b) => equal([
+	a.sound,
+	a.bank,
+	drumsOf(a)
+], [
+	b.sound,
+	b.bank,
+	drumsOf(b)
+]);
+const differing = (a, b) => [...new Set([...a.values.keys(), ...b.values.keys()])].filter((key) => valueOf(a, key) !== valueOf(b, key));
+const paramOf = (c, key) => c.params.get(key) ?? PARAM_DEFAULTS.get(key);
+const differingParams = (a, b) => [...new Set([...a.params.keys(), ...b.params.keys()])].filter((key) => !equal(paramOf(a, key), paramOf(b, key)));
+function transition(now, want) {
+	const open = new Set(differing(now.after, want.after));
+	const soundOpen = !sameSound(now.after, want.after);
+	if (open.size === 0 && !soundOpen && differingParams(now.after, want.after).length === 0 && equal(now.after.selected, want.after.selected)) return [];
+	const [from, to] = [now.before, want.before];
+	const out = [];
+	const cc = (controller, value) => out.push([
+		"cc",
+		controller,
+		value
+	]);
+	let reset = false;
+	if (soundOpen) {
+		reset = !equal(from.sound, to.sound) || drumsOf(from).some(([key]) => !to.params.has(key));
+		if (reset) {
+			cc(0, to.sound[0]);
+			cc(32, to.sound[1]);
+			out.push(["program", to.sound[2]]);
+		}
+		if (!equal(reset ? to.sound.slice(0, 2) : from.bank, to.bank)) {
+			cc(0, to.bank[0]);
+			cc(32, to.bank[1]);
+		}
+	}
+	const params = new Set(differingParams(from, to).filter((key) => paramOf(to, key)));
+	if (reset) for (const [key] of drumsOf(to)) params.add(key);
+	for (const key of params) {
+		const [select, number] = [key[0] === "r" ? [101, 100] : [99, 98], key.slice(1).split(",").map(Number)];
+		const [msb, lsb] = paramOf(to, key);
+		cc(select[0], number[0]);
+		cc(select[1], number[1]);
+		cc(6, msb);
+		if (lsb > 0) cc(38, lsb);
+	}
+	if (params.size > 0 || !equal(from.selected, to.selected)) {
+		const { registered, r, n } = to.selected;
+		const pairs = [[
+			99,
+			98,
+			n
+		], [
+			101,
+			100,
+			r
+		]];
+		for (const [msb, lsb, pair] of registered ? pairs : pairs.reverse()) {
+			cc(msb, pair[0]);
+			cc(lsb, pair[1]);
+		}
+	}
+	const number = (key) => key.startsWith("cc") ? Number(key.slice(2)) : 128;
+	for (const key of differing(from, to).filter((k) => open.has(k)).sort((a, b) => number(a) - number(b))) {
+		const value = valueOf(to, key);
+		if (key === "bend" || key === "pressure") out.push([key, value]);
+		else cc(number(key), value);
+	}
+	return out.map((e) => [0, ...e]);
+}
+function eventsOf(patterns, track, parts) {
+	return placeTrack(Object.fromEntries(parts.map((p) => [p.pattern_id, {
+		...patterns[p.pattern_id],
+		notes: []
+	}])), {
+		...track,
+		parts
+	}, new Budget()).events.map(({ tick, event }) => ({
+		time: tick,
+		type: "event",
+		event
+	})).sort((a, b) => a.time - b.time);
+}
+var Walk = class {
+	state = [];
+	next = 0;
+	events;
+	constructor(events) {
+		this.events = events;
+	}
+	to(tick, count = 0) {
+		let end = this.next;
+		while (end < this.events.length && this.events[end].time < tick) end++;
+		for (; count > 0 && this.events[end]?.time === tick; count--) end++;
+		this.add(this.events.slice(this.next, end));
+		this.next = end;
+		return this.state;
+	}
+	add(events) {
+		if (events.length > 0) this.state = stateAt([...asFlat(this.state), ...events], Infinity);
+	}
+};
+const asFlat = (events) => events.map((event) => ({
+	time: 0,
+	type: "event",
+	event
+}));
+function restoreState(song, track, moved, seams, ids) {
+	const old = stateParts(song.patterns, track.parts);
+	const none = {
+		parts: [],
+		patterns: {}
+	};
+	const oldEvents = eventsOf(song.patterns, track, track.parts);
+	const newEvents = eventsOf(song.patterns, track, moved);
+	if (oldEvents.length === 0 && newEvents.length === 0) return none;
+	const points = [...new Map(seams.map((s) => [s.at, s])).values()].sort((a, b) => a.at - b.at).filter(({ at }, i, all) => moved.some((p) => p.tick_start < (all[i + 1]?.at ?? Infinity) && p.tick_start + p.length > at));
+	const moment = (walk, tick, first) => {
+		return {
+			before: controlsOf(track, walk.to(tick, first)),
+			after: controlsOf(track, walk.to(tick, Infinity))
+		};
+	};
+	const wanted = new Map();
+	const fresh = new Map();
+	const oldWalk = new Walk(oldEvents);
+	for (const from of [...new Set(points.map((p) => p.from))].sort((a, b) => a - b)) {
+		const own = old.filter((p) => p.tick_start === from).reduce((n, p) => n + song.patterns[p.pattern_id].events.length, 0);
+		fresh.set(from, [...oldWalk.to(from, own), [
+			0,
+			"cc",
+			121,
+			0
+		]]);
+		wanted.set(from, moment(oldWalk, from, 0));
+	}
+	const spare = [...old];
+	const parts = [];
+	const patterns = {};
+	let walk = new Walk(newEvents);
+	const begin = (from, at) => {
+		const state = asFlat(fresh.get(from));
+		const own = newEvents.slice(firstAt(newEvents, at)).filter((e) => e.time === at);
+		return {
+			before: controlsOf(track, stateAt(state, Infinity)),
+			after: controlsOf(track, stateAt([...state, ...own], Infinity))
+		};
+	};
+	for (const { from, at, fresh: isFresh } of points) {
+		const start = walk.to(at);
+		const events = transition(moment(walk, at, 0), isFresh ? begin(from, at) : wanted.get(from));
+		if (events.length === 0) continue;
+		walk = new Walk(newEvents.slice(firstAt(newEvents, at)));
+		walk.add(asFlat([...start, ...events]));
+		const same = spare.findIndex((p) => equal(song.patterns[p.pattern_id].events, events));
+		if (same >= 0) {
+			const [part] = spare.splice(same, 1);
+			parts.push(part.tick_start === at ? part : {
+				...part,
+				tick_start: at
+			});
+			continue;
+		}
+		const pattern_id = ids.pattern();
+		patterns[pattern_id] = {
+			name: "",
+			kind: "notes",
+			length: 1,
+			grid: {
+				steps: 16,
+				swing: 0
+			},
+			notes: [],
+			events
+		};
+		parts.push({
+			id: ids.part(),
+			pattern_id,
+			tick_start: at,
+			length: 1,
+			offset: 0,
+			mute: false
+		});
+	}
+	return {
+		parts,
+		patterns
+	};
+}
+//#endregion
+//#region frontend/edit/arrange.ts
+const NO_CHORD = "N.C.";
+const SAME_TIME = 1e-4;
+const SAME_BPM = 1e-6;
+function rearrange(song, pieces) {
+	const placed = place(pieces);
+	if (placed.length === 1 && placed[0].from === 0) return song;
+	const grown = placed[placed.length - 1].at - placed[placed.length - 1].from;
+	if (grown > 0 && lastTick(song) + grown > 1e9) throw new EditError("ticks", MAX_TICK);
+	const tempo_map = keep(song.tempo_map, moveTempo(song.tempo_map, placed));
+	const signature_map = keep(song.signature_map, moveSignatures(song.signature_map, placed));
+	const texts = song.score.texts && keep(song.score.texts, moveTexts(song.score.texts, placed));
+	const { tracks, patterns } = moveTracks(song, placed, tempoClock(tempo_map));
+	const next = withinLimits(moveAutomation({
+		...song,
+		patterns,
+		tempo_map,
+		signature_map,
+		bpm: tempo_map[0].bpm,
+		time_signature: `${signature_map[0].num}/${signature_map[0].den}`,
+		chords: keep(song.chords, moveChords(song.chords, placed)),
+		sections: keep(song.sections, moveSections(song.sections, placed)),
+		tracks: keep(song.tracks, tracks),
+		score: texts === song.score.texts ? song.score : {
+			...song.score,
+			texts
+		}
+	}, placed));
+	return (texts?.length ?? 0) > (song.score.texts?.length ?? 0) ? withinLooseLimit(next) : next;
+}
+function place(pieces) {
+	const out = [];
+	for (const { from, to } of pieces) {
+		if (to <= from) continue;
+		const last = out.at(-1);
+		if (last?.to === from) last.to = to;
+		else out.push({
+			from,
+			to,
+			at: last ? last.at + last.to - last.from : 0
+		});
+	}
+	return out;
+}
+function lastTick(song) {
+	let last = lastStoredTick(song);
+	const see = (tick) => {
+		last = Math.max(last, tick);
+	};
+	for (const t of song.tracks) if (isMidi(t)) for (const p of t.parts) see(endOf(p));
+	for (const s of song.sections) see(s.tick_end);
+	for (const list of [
+		song.chords,
+		song.tempo_map,
+		song.signature_map
+	]) for (const p of list) see(p.tick);
+	for (const [tick] of song.score.texts ?? []) see(tick);
+	return last;
+}
+const keep = (old, next) => old.length === next.length && next.every((v, i) => v === old[i]) ? old : next;
+const at = (point, tick) => point.tick === tick ? point : {
+	...point,
+	tick
+};
+function inPiece(list, { from, to }) {
+	return {
+		start: list.findLast((p) => p.tick <= from),
+		inside: list.filter((p) => p.tick > from && p.tick < to)
+	};
+}
+function movePoints(list, placed, same) {
+	const out = [];
+	for (const piece of placed) {
+		const { start, inside } = inPiece(list, piece);
+		const running = out.at(-1);
+		if (start && !(running && same(running, start))) out.push(at(start, piece.at));
+		for (const p of inside) out.push(at(p, p.tick - piece.from + piece.at));
+	}
+	return out;
+}
+function moveTempo(map, placed) {
+	const out = [];
+	for (const { from, to, at: place } of placed) {
+		const [start, ...inside] = cutTempo(map, from, to).map((p) => at(p, p.tick - from + place));
+		const running = out.at(-1);
+		if (!running) out.push(start);
+		else {
+			if (onLine(out.at(-2), running, start)) out.pop();
+			const last = out[out.length - 1];
+			if (!(!last.ramp && !start.ramp && last.bpm === start.bpm) && !(start.ramp && onLine(last, start, inside[0]))) out.push(start);
+		}
+		out.push(...inside);
+	}
+	return out;
+}
+function onLine(before, point, after) {
+	if (!before?.ramp || !after) return false;
+	const share = (point.tick - before.tick) / (after.tick - before.tick);
+	return Math.abs(before.bpm + (after.bpm - before.bpm) * share - point.bpm) <= SAME_BPM;
+}
+function moveChords(chords, placed) {
+	const sorted = [...chords].sort((a, b) => a.tick - b.tick);
+	const none = {
+		tick: -1,
+		name: NO_CHORD
+	};
+	const moved = movePoints(sorted[0]?.tick === 0 ? sorted : [none, ...sorted], placed, (a, b) => a.name === b.name);
+	return moved[0]?.name === "N.C." && !chords.includes(moved[0]) ? moved.slice(1) : moved;
+}
+function moveSignatures(map, placed) {
+	const out = [];
+	const same = (a, b) => a.num === b.num && a.den === b.den;
+	const barOf = (s) => s.num * 480 * 4 / s.den;
+	const phase = (s, tick) => (tick - s.tick) % barOf(s);
+	const put = (point, tick) => {
+		const running = out.at(-1);
+		if (!running || !same(running, point) || phase(running, tick) !== 0) out.push(at(point, tick));
+	};
+	for (const piece of placed) {
+		const { start, inside } = inPiece(map, piece);
+		if (!start) continue;
+		const shift = piece.at - piece.from;
+		const nextBar = Math.min(piece.from + barOf(start) - phase(start, piece.from), inside[0]?.tick ?? Infinity);
+		const running = out.at(-1);
+		const begun = running && same(running, start) ? phase(running, piece.at) : 0;
+		if (!(begun > 0 && begun + Math.min(nextBar, piece.to) - piece.from <= barOf(start))) put(start, piece.at);
+		if (nextBar < piece.to && inside[0]?.tick !== nextBar) put(start, nextBar + shift);
+		for (const p of inside) if (p.tick === nextBar) put(p, p.tick + shift);
+		else out.push(at(p, p.tick + shift));
+	}
+	return out;
+}
+const FILE_TEXTS = new Set([
+	"name",
+	"instrument",
+	"program",
+	"device"
+]);
+const isFileText = ([, kind, text]) => FILE_TEXTS.has(kind) || kind === "text" && text.startsWith("@");
+function moveTexts(texts, placed) {
+	return texts.flatMap((entry, index) => {
+		if (isFileText(entry)) return [{
+			entry,
+			index
+		}];
+		const [tick, kind, text] = entry;
+		return placed.filter((p) => tick >= p.from && tick < p.to).map((p) => {
+			const next = tick - p.from + p.at;
+			return {
+				index,
+				entry: next === tick ? entry : [
+					next,
+					kind,
+					text
+				]
+			};
+		});
+	}).sort((a, b) => a.entry[0] - b.entry[0] || a.index - b.index).map((o) => o.entry);
+}
+function moveSections(sections, placed) {
+	const newId = freshIds("s", sections.map((s) => s.id));
+	return sections.flatMap((s) => {
+		const whole = placed.filter((p) => p.from <= s.tick_start && s.tick_end <= p.to);
+		if (whole.length > 0) return whole.map((p, i) => {
+			const tick_start = s.tick_start - p.from + p.at;
+			if (i === 0 && tick_start === s.tick_start) return s;
+			return {
+				...s,
+				id: i === 0 ? s.id : newId(),
+				tick_start,
+				tick_end: tick_start + s.tick_end - s.tick_start
+			};
+		});
+		const runs = [];
+		for (const p of placed) {
+			const [from, to] = [Math.max(s.tick_start, p.from), Math.min(s.tick_end, p.to)];
+			if (to <= from) continue;
+			const [start, end] = [from - p.from + p.at, to - p.from + p.at];
+			const last = runs.at(-1);
+			if (last?.[1] === start) last[1] = end;
+			else runs.push([start, end]);
+		}
+		if (runs.length === 0) return [];
+		const [tick_start, tick_end] = runs.reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a);
+		return tick_start === s.tick_start && tick_end === s.tick_end ? [s] : [{
+			...s,
+			tick_start,
+			tick_end
+		}];
+	}).sort((a, b) => a.tick_start - b.tick_start);
+}
+const isCut = (id) => /^cut\d+$/.test(id);
+function namer(copy, cut) {
+	const used = new Set();
+	return (item, ownStart) => {
+		if (!ownStart) return cut();
+		if (used.has(item)) return isCut(item.id) ? cut() : copy();
+		used.add(item);
+		return item.id;
+	};
+}
+function moveTracks(song, placed, newClock) {
+	const taken = song.tracks.flatMap((t) => (isMidi(t) ? t.parts : t.clips).map((x) => x.id));
+	const cut = freshIds("cut", taken);
+	const partId = namer(freshIds("b", taken), cut);
+	const clipId = namer(freshIds("c", taken), cut);
+	const oldClock = tempoClock(song.tempo_map);
+	const inSeconds = placed.map((p) => ({
+		from: oldClock.toSeconds(p.from),
+		to: p.to === Infinity ? Infinity : oldClock.toSeconds(p.to),
+		at: newClock.toSeconds(p.at)
+	}));
+	const stateIds = {
+		part: freshIds(STATE, taken),
+		pattern: freshIds(STATE, Object.keys(song.patterns))
+	};
+	const added = {};
+	const gone = new Set();
+	const tracks = song.tracks.map((t) => {
+		if (isMidi(t)) {
+			const old = stateParts(song.patterns, t.parts);
+			const moved = moveParts(song, t.parts.slice(old.length), placed, partId);
+			const state = restoreState(song, t, moved, placed.flatMap((p) => [p.from, ...old.map((s) => s.tick_start).filter((tick) => tick > p.from && tick < p.to)].map((from) => ({
+				from,
+				at: from - p.from + p.at
+			}))), stateIds);
+			Object.assign(added, state.patterns);
+			for (const p of old) if (!state.parts.some((s) => s.pattern_id === p.pattern_id)) gone.add(p.pattern_id);
+			const parts = keep(t.parts, [...state.parts, ...moved]);
+			return parts === t.parts ? t : {
+				...t,
+				parts
+			};
+		}
+		const clips = keep(t.clips, moveClips(t.clips, inSeconds, clipId));
+		return clips === t.clips ? t : {
+			...t,
+			clips
+		};
+	});
+	return {
+		tracks,
+		patterns: replacePatterns(song.patterns, added, gone, tracks)
+	};
+}
+function replacePatterns(old, added, gone, tracks) {
+	if (gone.size === 0 && Object.keys(added).length === 0) return old;
+	for (const t of tracks) for (const id of patternsOf(t)) gone.delete(id);
+	return {
+		...Object.fromEntries(Object.entries(old).filter(([id]) => !gone.has(id))),
+		...added
+	};
+}
+function moveParts(song, parts, placed, newId) {
+	const cycle = (p) => song.patterns[p.pattern_id].length;
+	const cut = parts.flatMap((part) => placed.flatMap((piece) => {
+		const from = Math.max(part.tick_start, piece.from);
+		const to = Math.min(endOf(part), piece.to);
+		if (to <= from) return [];
+		const tick_start = from - piece.from + piece.at;
+		const left = from - part.tick_start;
+		const id = newId(part, left === 0);
+		if (id === part.id && tick_start === part.tick_start && to === endOf(part)) return [part];
+		return [{
+			...part,
+			id,
+			tick_start,
+			length: to - from,
+			offset: left === 0 ? part.offset : wrap(part.offset + left, cycle(part))
+		}];
+	}));
+	const seams = new Set(placed.map((p) => p.at));
+	return heal(cut, (p) => p.tick_start, (p) => seams.has(p.tick_start), (a, b) => a.pattern_id === b.pattern_id && a.mute === b.mute && endOf(a) === b.tick_start && wrap(a.offset + a.length, cycle(a)) === wrap(b.offset, cycle(b)), (a, b) => ({
+		...a,
+		length: a.length + b.length
+	}));
+}
+function moveClips(clips, placed, newId) {
+	const near = (a, b) => Math.abs(a - b) <= SAME_TIME;
+	return heal(clips.flatMap((clip) => placed.flatMap((piece) => {
+		const from = Math.max(clip.t_start, piece.from);
+		const to = Math.min(clipEnd(clip), piece.to);
+		if (to - from <= SAME_TIME) return [];
+		const ownStart = near(from, clip.t_start);
+		const ownEnd = near(to, clipEnd(clip));
+		const id = newId(clip, ownStart);
+		const t_start = Math.max(0, (ownStart ? clip.t_start : from) - piece.from + piece.at);
+		if (id === clip.id && ownEnd && near(t_start, clip.t_start)) return [clip];
+		return [{
+			...clip,
+			id,
+			t_start,
+			src_start: ownStart ? clip.src_start : sourceAt(clip, from),
+			src_end: ownEnd ? clip.src_end : sourceAt(clip, to),
+			fade_in: ownStart ? clip.fade_in : 0,
+			fade_out: ownEnd ? clip.fade_out : 0
+		}];
+	})), (c) => c.t_start, (c) => placed.some((p) => near(p.at, c.t_start)), (a, b) => a.gain_db === b.gain_db && a.fade_out === 0 && b.fade_in === 0 && seamless(a, b), (a, b) => ({
+		...a,
+		src_end: b.src_end,
+		fade_out: b.fade_out
+	}));
+}
+function heal(items, startOf, atSeam, fits, join) {
+	const rights = items.filter((item) => isCut(item.id) && atSeam(item)).sort((a, b) => startOf(a) - startOf(b));
+	let out = items;
+	for (const right of rights) {
+		const index = out.indexOf(right);
+		const before = out.findLastIndex((left, i) => i < index && fits(left, right));
+		const found = before >= 0 ? before : out.findIndex((left) => left !== right && fits(left, right));
+		if (found < 0) continue;
+		const joined = join(out[found], right);
+		const next = rights.indexOf(out[found]);
+		if (next >= 0) rights[next] = joined;
+		out = out.flatMap((item, i) => i === found ? [joined] : i === index ? [] : [item]);
+	}
+	return out;
+}
+//#endregion
+//#region frontend/edit/arrangement.ts
+const isArrangement = (proposal) => proposal.kind === "arrangement";
+function sameSections(song, then) {
+	const now = [...song.sections].sort((a, b) => a.tick_start - b.tick_start);
+	return now.length === then.length && now.every((s, i) => s.id === then[i].id && s.name === then[i].name && s.tick_start === then[i].tick_start && s.tick_end === then[i].tick_end) ? now : null;
+}
+function withArrangement(song, proposal) {
+	if (!sameSections(song, proposal.sections)) throw new EditError("proposal_sections", 0);
+	if (proposal.order.length > LIMITS.sections) throw new EditError("sections", LIMITS.sections);
+	return rearrange(song, piecesOf(proposal));
+}
+const spansOf = ({ sections }) => new Map(sections.map((s, i) => [s.id, {
+	from: s.tick_start,
+	to: sections[i + 1]?.tick_start ?? s.tick_end
+}]));
+function piecesOf(proposal) {
+	const { sections, order } = proposal;
+	const spans = spansOf(proposal);
+	const middle = order.map((id) => {
+		const span = spans.get(id);
+		if (!span) throw new EditError("proposal_sections", 0);
+		return span;
+	});
+	return [
+		{
+			from: 0,
+			to: sections[0].tick_start
+		},
+		...middle,
+		{
+			from: sections[sections.length - 1].tick_end,
+			to: Infinity
+		}
+	];
+}
+//#endregion
+//#region frontend/edit/automation.ts
+const ownerOf$1 = (song, owner) => owner.kind === "master" ? song.master : (owner.kind === "track" ? song.tracks : song.groups ?? []).find((x) => x.id === owner.id);
+function knobValue(song, owner, param) {
+	const item = ownerOf$1(song, owner);
+	if (!item || !isParam(param) || owner.kind === "master" && param !== "gain_db") return void 0;
+	if (param === "gain_db") return item.gain_db ?? 0;
+	const strip = item;
+	if (param === "pan") return strip.pan ?? 0;
+	const [area, name, ...path] = param.split(".");
+	if (area === "sends") return strip.sends?.[name] ?? 0;
+	return path.reduce((value, field) => value[field], effectOf(strip.effects, name));
+}
+//#endregion
+//#region frontend/edit/effects.ts
+const channelOf = (song, { kind, id }) => (kind === "track" ? song.tracks : song.groups ?? []).find((x) => x.id === id);
+function edit(song, channel, change) {
+	const old = channelOf(song, channel);
+	const next = old && change(old);
+	if (!old || next === old) return song;
+	return channel.kind === "track" ? {
+		...song,
+		tracks: song.tracks.map((t) => t === old ? next : t)
+	} : {
+		...song,
+		groups: song.groups.map((g) => g === old ? next : g)
+	};
+}
+function setSend(song, channel, name, share) {
+	if (!Number.isFinite(share)) return song;
+	const next = Math.round(Math.min(1, Math.max(0, share)) * 1e3) / 1e3;
+	return edit(song, channel, (old) => {
+		if ((old.sends?.[name] ?? 0) === next) return old;
+		const { [name]: _, ...left } = old.sends ?? {};
+		const sends = next > 0 ? {
+			...left,
+			[name]: next
+		} : left;
+		if (channel.kind === "track" || Object.keys(sends).length > 0) return {
+			...old,
+			sends
+		};
+		const { sends: _gone, ...rest } = old;
+		return rest;
+	});
+}
+//#endregion
+//#region frontend/edit/groupList.ts
+function outside(tracks, index) {
+	let at = index;
+	while (at > 0 && at < tracks.length && tracks[at].group !== void 0 && tracks[at - 1].group === tracks[at].group) at++;
+	return at;
+}
+//#endregion
+//#region frontend/edit/tracks.ts
+const MAX_NAME = 120;
+const shortName = (name) => [...name].slice(0, MAX_NAME).join("");
+const freshTrackIds = (song) => freshIds("t", [
+	...song.tracks.map((t) => t.id),
+	...[...song.tracks, ...song.groups ?? []].flatMap((x) => x.sidechain?.source ?? []),
+	...mixedTrackIds(song)
+]);
+function addTrack(song, { kind, name = "", index = song.tracks.length }) {
+	const base = {
+		id: freshTrackIds(song)(),
+		name: shortName(name),
+		color: null,
+		gain_db: 0,
+		pan: 0,
+		mute: false,
+		solo: false,
+		inserts: [],
+		sends: {},
+		automation: []
+	};
+	const drums = kind === "drums";
+	const track = kind === "audio" ? {
+		...base,
+		kind: "audio",
+		role: "full",
+		clips: []
+	} : {
+		...base,
+		kind: "midi",
+		role: drums ? "drums" : "other",
+		transpose: 0,
+		velocity_offset: 0,
+		delay_ms: 0,
+		parts: [],
+		instrument: {
+			soundfont: "builtin",
+			bank: 0,
+			program: 0,
+			drums,
+			drum_map: "gm"
+		}
+	};
+	return withinLimits({
+		...song,
+		tracks: insert(song.tracks, [track], outside(song.tracks, placeIn(song.tracks, index)))
+	});
+}
+const placeIn = (tracks, index) => Number.isFinite(index) ? clamp$2(Math.round(index), 0, tracks.length) : tracks.length;
+const insert = (tracks, added, place) => [
+	...tracks.slice(0, place),
+	...added,
+	...tracks.slice(place)
+];
+//#endregion
+//#region frontend/edit/groups.ts
+const find = (song, id) => song.groups?.find((g) => g.id === id);
+function patchGroup(song, id, patch) {
+	const group = find(song, id);
+	if (!group || Object.keys(patch).every((k) => patch[k] === group[k])) return song;
+	return {
+		...song,
+		groups: song.groups.map((g) => g === group ? {
+			...g,
+			...patch
+		} : g)
+	};
+}
+const toggleGroupMute = (song, id) => patchGroup(song, id, { mute: !find(song, id)?.mute });
+const tenths = (db) => Math.round(clamp$2(db, -60, 24) * 10) / 10 || 0;
+const setGroupGain = (song, id, db) => Number.isFinite(db) ? mixGroup(song, id, "gain_db", tenths(db)) : song;
+const setGroupPan = (song, id, pan) => Number.isFinite(pan) ? mixGroup(song, id, "pan", Math.round(clamp$2(pan, -1, 1) * 100) / 100 || 0) : song;
+function mixGroup(song, id, field, value) {
+	const group = find(song, id);
+	if (!group || (group[field] ?? 0) === value) return song;
+	const { [field]: _, ...rest } = group;
+	return {
+		...song,
+		groups: song.groups.map((g) => g === group ? value === 0 ? rest : {
+			...rest,
+			[field]: value
+		} : g)
+	};
+}
+const setMasterGain = (song, db) => !Number.isFinite(db) || song.master.gain_db === tenths(db) ? song : {
+	...song,
+	master: {
+		...song.master,
+		gain_db: tenths(db)
+	}
+};
+//#endregion
+//#region frontend/edit/mixProposal.ts
+const isMix = (proposal) => proposal.kind === "mix";
+const ownerOf = (change) => change.kind === "master" ? { kind: "master" } : {
+	kind: change.kind,
+	id: change.id
+};
+const mutedNow = (song, change) => (change.kind === "track" ? song.tracks : change.kind === "group" ? song.groups : void 0)?.find((x) => x.id === change.id)?.mute;
+const mixProblem = (song, { changes }) => changes.some((c) => knobValue(song, ownerOf(c), "gain_db") === void 0) ? new EditError("proposal_channel", 0) : null;
+function withMixProposal(song, proposal) {
+	const problem = mixProblem(song, proposal);
+	if (problem) throw problem;
+	return proposal.changes.reduce(withChange, song);
+}
+function withChange(song, change) {
+	if (change.kind === "master") return change.values.gain_db ? setMasterGain(song, change.values.gain_db.after) : song;
+	const { kind, id, values: { gain_db, pan, mute, "sends.reverb": reverb, "sends.echo": echo } } = change;
+	const track = kind === "track";
+	let next = song;
+	if (gain_db) next = (track ? setGain : setGroupGain)(next, id, gain_db.after);
+	if (pan) next = (track ? setPan : setGroupPan)(next, id, pan.after);
+	if (reverb) next = setSend(next, {
+		kind,
+		id
+	}, "reverb", reverb.after);
+	if (echo) next = setSend(next, {
+		kind,
+		id
+	}, "echo", echo.after);
+	if (mute && mutedNow(next, change) !== mute.after) next = (track ? toggleMute : toggleGroupMute)(next, id);
+	return next;
+}
+//#endregion
+//#region frontend/edit/proposals.ts
+function targetTrack(song, { track_id }) {
+	if (track_id === null) return null;
+	const track = song.tracks.find((t) => t.id === track_id);
+	if (!track) throw new EditError("proposal_track", 0);
+	if (!isMidi(track)) throw new EditError("proposal_audio", 0);
+	if (track.frozen) throw new EditError("proposal_frozen", 0);
+	return track;
+}
+const within = (pitch) => pitch >= 0 && pitch <= 127;
+function fittedPattern(pattern, target, track) {
+	const shift = target.transpose - track.transpose;
+	const louder = target.velocity_offset - track.velocity_offset;
+	const sampled = (pitch) => track.pads?.[pitch] !== void 0;
+	const moved = (pitch) => sampled(pitch) ? pitch : pitch + shift;
+	const place = (pitch) => {
+		const to = moved(pitch);
+		if (!within(to) || !sampled(pitch) && (!within(to + track.transpose) || sampled(to))) throw new EditError("proposal_pitch", 0);
+		return to;
+	};
+	const loud = (velocity) => {
+		const meant = Math.min(127, Math.max(1, velocity + target.velocity_offset));
+		return Math.min(127, Math.max(1, meant - track.velocity_offset));
+	};
+	const notes = pattern.notes.map((note) => {
+		const pitch = place(note[2]);
+		const velocity = louder === 0 ? note[3] : loud(note[3]);
+		if (pitch === note[2] && velocity === note[3]) return note;
+		const next = [...note];
+		next[2] = pitch;
+		next[3] = velocity;
+		return next;
+	});
+	if (notes.every((note, i) => note === pattern.notes[i])) return pattern;
+	const { rows } = pattern.grid;
+	if (!rows || shift === 0) return {
+		...pattern,
+		notes
+	};
+	const shifted = Object.fromEntries(Object.entries(rows).map(([pitch, row]) => [moved(Number(pitch)), row]).filter(([pitch]) => within(pitch)));
+	return {
+		...pattern,
+		notes,
+		grid: {
+			...pattern.grid,
+			rows: shifted
+		}
+	};
+}
+function placeProposal(song, proposal) {
+	const { target, tick_start, length } = proposal;
+	if (tick_start + length > 1e9) throw new EditError("ticks", MAX_TICK);
+	const found = targetTrack(song, target);
+	const base = found ? song : withNewTrack(song, proposal);
+	const track = found ?? base.tracks.find((t) => !song.tracks.includes(t));
+	const pattern = fittedPattern(proposal.pattern, target, track);
+	const part = {
+		id: freshPartIds(song)(),
+		pattern_id: freshPatternIds(song)(),
+		tick_start,
+		length,
+		offset: 0,
+		mute: false
+	};
+	return {
+		song: withinLimits({
+			...base,
+			patterns: {
+				...base.patterns,
+				[part.pattern_id]: pattern
+			},
+			tracks: base.tracks.map((t) => t === track ? {
+				...track,
+				parts: [...track.parts, part]
+			} : t)
+		}),
+		trackId: track.id,
+		part,
+		pattern
+	};
+}
+function withNewTrack(song, { kind, target }) {
+	const { name, program, drums } = target.new_track ?? {
+		name: "",
+		program: 0,
+		drums: false
+	};
+	const next = addTrack(song, {
+		kind: drums ? "drums" : "midi",
+		name
+	});
+	const tracks = next.tracks.map((t) => {
+		if (song.tracks.includes(t) || !isMidi(t)) return t;
+		return {
+			...t,
+			role: kind === "bass" && !drums ? "bass" : t.role,
+			instrument: {
+				...t.instrument,
+				program
+			}
+		};
+	});
+	return {
+		...next,
 		tracks
 	};
 }
-function needs({ tracks }) {
-	return tracks.flatMap((t, i) => {
-		const at = `song.tracks[${i}]`;
-		if (t.kind === "audio") return t.clips.map((c, n) => ({
-			at: `${at}.clips[${n}]`,
+const withProposal = (song, proposal) => placeProposal(song, proposal).song;
+//#endregion
+//#region frontend/engine/master.ts
+const LOOK_S = .005;
+const limiterDelay = (sampleRate) => Math.max(2, Math.round(LOOK_S * sampleRate)) - 1;
+const TINY_S = 1e-6;
+function planOf({ song: written, proposal, range: ticks, sampleRate, banks, sounds }) {
+	const whole = proposal ? withAny(written, proposal) : written;
+	const range = playEnd(whole) > 0 ? exportRange(whole, ticks) : null;
+	if (!range) throw new RenderError("empty");
+	if (range.to - range.from > 600 + TINY_S) throw new RenderError("too_long", "range");
+	const song = withSpareBanks(leanSong(whole, range), banks), needs = needsOf(song, written);
+	for (const { at, kind, id } of needs) {
+		if (kind === "bank" && !banks.has(id)) throw new RenderError("bank_missing", at);
+		if (kind === "sound" && !sounds.has(id)) throw new RenderError("sound_missing", at);
+	}
+	return {
+		song,
+		range,
+		late: song.master.limiter?.on ? limiterDelay(sampleRate) : 0,
+		needs
+	};
+}
+function withAny(song, proposal) {
+	try {
+		return isArrangement(proposal) ? withArrangement(song, proposal) : isMix(proposal) ? withMixProposal(song, proposal) : withProposal(song, proposal);
+	} catch (e) {
+		throw e instanceof EditError ? new RenderError("proposal_stale", "proposal", e) : e;
+	}
+}
+function withSpareBanks(song, banks) {
+	const audible = audibleIds(song.tracks, song.groups), [spare] = banks.keys();
+	if (spare === void 0) return song;
+	return {
+		...song,
+		tracks: song.tracks.map((t) => t.kind !== "midi" || audible.has(t.id) || banks.has(t.instrument.soundfont) ? t : {
+			...t,
+			instrument: {
+				...t.instrument,
+				soundfont: spare
+			}
+		})
+	};
+}
+function needsOf(song, written) {
+	return song.tracks.flatMap((t) => {
+		const index = written.tracks.findIndex((x) => x.id === t.id), own = written.tracks[index];
+		const at = own ? `song.tracks[${index}]` : "proposal";
+		if (t.kind === "audio") return t.clips.map((c) => ({
+			at: own?.kind === "audio" ? `${at}.clips[${clipIndex(own, c)}]` : at,
 			kind: "sound",
 			id: c.source_rel
 		}));
@@ -54413,11 +55850,15 @@ function needs({ tracks }) {
 			id: pad.source_rel
 		}] : []);
 		return [{
-			at: `${at}.instrument`,
+			at: own ? `${at}.instrument` : at,
 			kind: "bank",
 			id: t.instrument.soundfont
 		}, ...pads];
 	});
+}
+function clipIndex({ clips }, { id, source_rel }) {
+	const same = clips.findIndex((c) => c.id === id && c.source_rel === source_rel);
+	return same >= 0 ? same : clips.findIndex((c) => c.source_rel === source_rel);
 }
 //#endregion
 //#region frontend/render/stretchWorker.ts
@@ -54510,6 +55951,7 @@ async function withStretchWorker(work) {
 //#endregion
 //#region frontend/render/program.ts
 const MAX_SOUND_BYTES = 1024 * 1024 * 1024;
+const SILENT = 1e-4;
 async function answer(input, failed = () => {}) {
 	try {
 		return {
@@ -54537,40 +55979,52 @@ async function readJob(input) {
 	return Buffer.concat(parts).toString("utf8");
 }
 async function renderJob(job) {
-	const { song, range, output, banks } = job, places = needs(song);
-	const placeOf = (kind, id) => places.find((p) => p.kind === kind && p.id === id)?.at ?? kind;
+	const { output, banks, sampleRate } = job, plan = planOf(job), { song, range, late } = plan;
+	const placeOf = (kind, id) => plan.needs.find((n) => n.kind === kind && n.id === id)?.at ?? kind;
 	setWorkletPaths(job.worklets);
 	const loadBank = async (id) => {
 		const fd = banks.get(id);
 		if (fd === void 0) throw new RenderError("bank_missing", placeOf("bank", id));
 		return readBank(fd, placeOf("bank", id));
 	};
+	const span = {
+		from: range.from,
+		to: range.to + late / sampleRate,
+		sampleRate,
+		end: range.end
+	};
 	const sound = await withStretchWorker(() => withWebAudio(async () => {
 		const samples = storeOf(job, (id) => placeOf("sound", id));
-		await complete(samples, song);
-		return renderOffline(song, range, loadBank, void 0, samples);
+		await complete(samples, plan, placeOf);
+		return renderOffline(song, span, loadBank, void 0, samples);
 	}));
-	const frames = lengthOf(range);
-	if (sound.length !== frames) throw new RenderError("render_failed", "output");
+	if (sound.length !== lengthOf(span)) throw new RenderError("render_failed", "output");
+	const sides = [0, 1].map((side) => sound.getChannelData(side).subarray(late)), frames = framesOf(sides, range, sampleRate);
+	const peak = writeSound(output, {
+		length: frames,
+		getChannelData: (side) => sides[side]
+	});
 	return {
 		frames,
-		peak: writeSound(output, sound)
+		seconds: frames / sampleRate,
+		peak,
+		silent: peak < SILENT
 	};
 }
-function storeOf({ sounds, range }, placeOf) {
+function storeOf({ sounds, sampleRate }, placeOf) {
 	const names = [...sounds.keys()];
 	const read = async (source) => Uint32Array.of(names.indexOf(source)).buffer;
 	const decode = async (data, room) => {
 		const source = names[new Uint32Array(data)[0]], file = sounds.get(source);
 		if (!file) throw new RenderError("sound_missing", placeOf(source));
 		if (file.frames * file.channels * 4 > room) throw new EngineError("sample_too_large");
-		return readSound$1(file, range.sampleRate, placeOf(source));
+		return readSound$1(file, sampleRate, placeOf(source));
 	};
 	return new SampleStore(read, decode, MAX_SOUND_BYTES, stretchSound);
 }
-async function complete(samples, song) {
+async function complete(samples, { song }, placeOf) {
 	const [first] = await samples.missing(song);
-	if (first) throw asRenderError(first.error, needs(song).find((p) => p.kind === "sound" && p.id === first.source)?.at);
+	if (first) throw asRenderError(first.error, placeOf("sound", first.source));
 }
 //#endregion
 //#region frontend/render/main.ts
