@@ -1,5 +1,5 @@
 import { Loader2, Wand2 } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import { fmtDuration } from "../../api"
@@ -27,7 +27,9 @@ export function EditTake({ job, song, onClose }: { job: ProduceJob; song: Song; 
   const [error, setError] = useState<unknown>(null)
   // Eine Kennung je Formular: Doppelklick und neuer Versuch nach einem Abbruch bestellen nie zweimal.
   const [jobId] = useState(newJobId)
-  const sent = useRef(false)
+  const sent = useRef(false), box = useRef<HTMLDivElement>(null)
+  // Meist reicht es unter den Rand hinaus. Der Knopf, der es öffnet, ist weg, darum geht der Fokus mit.
+  useEffect(() => { box.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: "start" }) }, [])
   const duration = job.result?.duration ?? 0, spans = editSpans(song, job, late), span = spans.find((x) => x.section.id === wish.sectionId) ?? spans[0]
   const problem = editProblem(wish, span, duration), prompt = own ?? (problem ? "" : editPrompt(wish, span, duration))
   const price = model?.price_usd ? model.price_usd.toLocaleString(i18n.language, { style: "currency", currency: "USD" }) : t("produce_price_unknown")
@@ -53,7 +55,7 @@ export function EditTake({ job, song, onClose }: { job: ProduceJob; song: Song; 
   }
   const instrument = (label: string, value: Instrument, set: (next: Instrument) => void) => <InstrumentPick label={label} value={value} onChange={set} />
   return (
-    <div role="group" aria-label={t("edit_title", { name: job.name || t("produce_take") })} data-edit className="flex w-full flex-col gap-2 border-t border-[rgb(var(--hh-s-rand,42_54_75))] pt-2 text-xs">
+    <div role="group" aria-label={t("edit_title", { name: job.name || t("produce_take") })} data-edit ref={box} tabIndex={-1} className="flex w-full scroll-mt-14 flex-col outline-none gap-2 border-t border-[rgb(var(--hh-s-rand,42_54_75))] pt-2 text-xs">
       <div role="group" aria-label={t("edit_what")} className="flex flex-wrap gap-1">
         {EDIT_KINDS.map((x: EditKind) => <CockpitButton key={x} className="px-1.5 py-0.5" tone={wish.kind === x ? "primary" : "default"} aria-pressed={wish.kind === x} onClick={() => change({ kind: x })}>{t(`edit_kind_${x}`)}</CockpitButton>)}
       </div>
