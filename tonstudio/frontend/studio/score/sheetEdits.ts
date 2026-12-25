@@ -3,7 +3,7 @@
 import { barAt } from "../../core/bars"
 import { PPQ } from "../../core/time"
 import { moveNotes, span, tickOf } from "../../edit/noteEdits"
-import type { NoteSet } from "../../edit/noteList"
+import type { NoteEdit, NoteSet } from "../../edit/noteList"
 import { moveInScale, type Scale } from "../../edit/scales"
 import type { ScoreHead } from "../../score/heads"
 import { SMOOTH_GRIDS, type SmoothGrid } from "../../score/smooth"
@@ -16,11 +16,14 @@ import { audition, usePlayer } from "../player"
 import { select, selected } from "../selection"
 import { useStudio } from "../store"
 import { chooseTrack } from "../trackChoice"
+import { roomFor, sounds } from "./sheetRange"
 
 export interface Chosen {
   song: Song
   track: MidiTrack
   part: Part
+  /** Alle Blöcke auf dem Blatt mit diesem Pattern, `part` zuerst */
+  parts: Part[]
   pattern: Pattern
   notes: NoteSet
 }
@@ -35,7 +38,7 @@ export function chosenOn(score: Pick<SongScore, "trackIds" | "bars" | "grid">): 
   const places = song.tracks.flatMap((track) => (track.kind === "midi" && score.trackIds.includes(track.id)
     ? track.parts.filter((p) => p.pattern_id === patternId && !p.mute).map((part) => ({ track, part })) : []))
   const place = places.find(({ part }) => selected().has(part.id)) ?? places[0]
-  return place ? { song, pattern, notes, ...place } : null
+  return place ? { song, pattern, notes, ...place, parts: [place.part, ...places.map((p) => p.part)] } : null
 }
 
 /** Wählt die Noten hinter einem Kopf, ihren Block und ihre Spur. `more`: dazu oder weg, solange es dasselbe Pattern ist. */
@@ -63,14 +66,18 @@ export interface Push {
 }
 
 /** Verschiebt die Auswahl als ein Schritt im Verlauf, gehalten auch mehrmals. `false`: Weiter geht es nicht. */
-export function push({ pattern, track, part, notes }: Chosen, { time = 0, steps = 0, semitones = 0 }: Push, tonality: Tonality, grid: SmoothGrid | null): boolean {
-  const ticks = time * (grid ? SMOOTH_GRIDS[grid] : PPQ / 4), [first, last] = span([...notes], tickOf)
+export function push({ pattern, track, part, parts, notes }: Chosen, { time = 0, steps = 0, semitones = 0 }: Push, tonality: Tonality, grid: SmoothGrid | null): boolean {
+  const ticks = time * (grid ? SMOOTH_GRIDS[grid] : PPQ / 4), [back, ahead] = roomFor(parts, pattern, notes)
   // Ganz oder gar nicht: Am Rand angestoßen verlöre die Note ihren Abstand zum Raster.
-  if (first + ticks < 0 || last + ticks >= pattern.length) return false
+  if (ticks < back || ticks > ahead) return false
   const { drums } = track.instrument, scale = steps !== 0 && !drums ? patternScale(tonality, track.transpose) : null
   const by = { ticks, pitch: semitones + (drums ? steps : 0) }
   const loud = usePlayer.getState().state !== "playing" && ticks === 0
-  return pushNotes(part.pattern_id, (p) => (scale ? moveInScale(p, notes, scale, steps) : moveNotes(p, notes, by)), (pitch, velocity) => { if (loud) void audition(track.id, pitch, velocity) })
+  const tool = (p: Pattern): NoteEdit => {
+    const edit = scale ? moveInScale(p, notes, scale, steps) : moveNotes(p, notes, by)
+    return [...edit.chosen].every((n) => sounds(n[2], track.transpose)) ? edit : { notes: p.notes, chosen: notes }
+  }
+  return pushNotes(part.pattern_id, tool, (pitch, velocity) => { if (loud) void audition(track.id, pitch, velocity) })
 }
 
 /** Takt der ersten ausgewählten Note, in dem Block und dem Durchlauf (ab 0), um den es geht */

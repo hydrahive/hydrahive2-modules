@@ -141,7 +141,7 @@ export class SheetHand {
     this.end()
     if (!drag) return
     if (drag.drop()) this.texts?.changed(drag.tick)
-    else if (useStudio.getState().refused !== refused) this.texts?.refused("frozen")
+    else if (drag.refused || useStudio.getState().refused !== refused) this.texts?.refused(drag.refused ?? "frozen")
   }
 
   private end(): void {

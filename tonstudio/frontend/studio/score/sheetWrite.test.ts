@@ -4,13 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
 
-import { songToScore } from "../../score/songScore"
+import { seededRandom } from "../../core/random"
+import { shownNotes, songToScore } from "../../score/songScore"
 import type { MidiTrack, Note, Pattern, Song } from "../../types"
 import { useEditNotice } from "../blockActions"
 import { chooseNotes, chosenNotes, clearNotes } from "../piano/noteSelection"
 import { useStudio } from "../store"
-import { fitTicks, moveOnSheet, visibleRange } from "./sheetMoves"
+import { moveOnSheet } from "./sheetMoves"
 import { snapTick } from "./sheetPoints"
+import { collides, fitTicks, roomFor, visibleRanges } from "./sheetRange"
+import { chosenOn, push } from "./sheetEdits"
 import { penStep, valueTicks } from "./sheetTool"
 import { placeNote, setLength, stretchOnSheet } from "./sheetWrite"
 
@@ -49,9 +52,39 @@ describe("Setzen", () => {
 })
 
 describe("Ziehen und Länge", () => {
-  it("bleibt im sichtbaren Teil, in ganzen Rasterschritten", () => {
-    const set = new Set([A, B]); expect([fitTicks(-240, 240, set, [0, 1920]), fitTicks(960, 240, set, [0, 1920]), fitTicks(480, 240, set, [0, 1920])]).toEqual([0, 720, 480])
-    const part = track().parts[0], pattern = s().song!.patterns.p; expect([visibleRange(part, pattern), visibleRange({ ...part, offset: 480, length: 960 }, pattern)]).toEqual([[0, 1920], [480, 1440]])
+  const part = (offset: number, length: number) => ({ ...track().parts[0], offset, length }), pattern = () => s().song!.patterns.p
+  it("ein Block zeigt sein Pattern ganz, zum Teil oder über das Ende hinweg", () => {
+    const teile = [[0, 3840], [0, 960], [960, 960], [480, 960], [1440, 960], [1440, 2400], [1440, 5000]].map(([o, l]) => visibleRanges(part(o, l), pattern()))
+    expect(teile).toEqual([[[0, 1920]], [[0, 960]], [[960, 1920]], [[480, 1440]], [[1440, 1920], [0, 480]], [[0, 1920]], [[0, 1920]]])
+  })
+  it("rechte Hälfte eines geteilten Blocks: Die Note bleibt darin, in ganzen Rasterschritten", () => {
+    const note: Note = [1200, 240, 60, 90], room = roomFor([part(960, 960)], pattern(), new Set([note])); expect(room).toEqual([-240, 719])
+    expect([-480, -240, 480, 960].map((t) => fitTicks(t, 240, room))).toEqual([-240, -240, 480, 480])
+    expect(roomFor([part(1440, 960)], pattern(), new Set([[1500, 1, 60, 90], [100, 1, 60, 90]] as Note[]))).toEqual([-60, 379])
+  })
+  it("Alt mit Pfeil schiebt keine Note aus dem sichtbaren Teil", async () => {
+    const note: Note = [960, 240, 60, 90]; await open(song({}, { offset: 960, length: 960 }, { notes: [note] })); chooseNotes("p", notes())
+    const go = (time: 1 | -1) => push(chosenOn(score())!, { time }, score().tonality, null)
+    expect([go(-1), notes()[0][0], go(1), notes()[0][0]]).toEqual([false, 960, true, 1080])
+  })
+  it("transponiert bleibt der Ton spielbar, mit der Maus und mit Tasten", async () => {
+    const hoch: Note = [0, 240, 110, 90]; await open(song({ transpose: 12 }, {}, { notes: [hoch] })); chooseNotes("p", notes())
+    const { notes: moved } = moveOnSheet(s().song!.patterns.p, chosenNotes(), { ticks: 0, steps: 9, chromatic: true }, track(), { fifths: 0, minor: false }); expect(moved[0][2]).toBe(115)
+    expect([push(chosenOn(score())!, { semitones: 12 }, score().tonality, null), notes()[0][2]]).toEqual([false, 110])
+  })
+  it("derselbe Ton am Ziel: Es würde ein Kopf für zwei", () => {
+    const [a, b] = notes(), auf = (tick: number, pitch: number) => collides(s().song!.patterns.p, new Map([[a, [tick, 460, pitch, 90] as Note]]), 120)
+    expect([auf(967, 64), auf(967, 62), auf(720, 64), auf(7, 60)]).toEqual([true, false, false, false]); expect(b).toEqual(B)
+  })
+  it("Zufall: Was sichtbar war, bleibt nach jedem Zug sichtbar", async () => {
+    const r = seededRandom(7)
+    for (let n = 0; n < 150; n++) {
+      const offset = Math.floor(r() * 16) * 120, length = 240 + Math.floor(r() * 20) * 120, liste = Array.from({ length: 6 }, (): Note => [Math.floor(r() * 1920), 100, 50 + Math.floor(r() * 20), 90])
+      await open(song({}, { offset, length }, { notes: liste })); const now = (chooseNotes("p", notes()), chosenOn(score()))
+      if (!now) continue
+      const ticks = fitTicks((Math.floor(r() * 30) - 15) * 120, 120, roomFor(now.parts, now.pattern, now.notes)), edit = moveOnSheet(now.pattern, now.notes, { ticks, steps: Math.floor(r() * 9) - 4, chromatic: r() < 0.5 }, track(), score().tonality)
+      expect(shownNotes({ ...s().song!, patterns: { p: { ...now.pattern, notes: [...edit.notes] } } }, score(), "p", edit.chosen).size, `${offset} ${length} ${ticks}`).toBe(now.notes.size)
+    }
   })
   it("Stufen der Tonart, Halbtöne, und beim Schlagzeug halten alle am Rand an", () => {
     const pattern = s().song!.patterns.p, key = { fifths: 2, minor: false }, pitches = (p: Pattern, t: MidiTrack, steps: number, chromatic = false) => moveOnSheet(p, new Set(p.notes), { ticks: 0, steps, chromatic }, t, key).notes.map((n) => n[2])
@@ -63,4 +96,9 @@ describe("Ziehen und Länge", () => {
     chooseNotes("p", [notes()[0]]); expect(setLength(score(), 720)).toBe("done"); expect(notes()[0]).toEqual([7, 720, 60, 90]); vi.advanceTimersByTime(5000)
     stretchOnSheet(score(), 120); stretchOnSheet(score(), 120); expect([notes()[0][1], s().past.length]).toEqual([960, 2]); expect(notes()[1]).toEqual(B)
   })
+})
+
+it("Die gewählte Spur steht zum Schreiben auch leer in der Partitur", async () => {
+  await open(song()); const leer = { ...track(), id: "leer", parts: [] }, two = { ...s().song!, tracks: [track(), leer] } as Song
+  expect([songToScore(two, { trackId: null, grid: null })!.trackIds, songToScore(two, { trackId: null, grid: null, also: "leer" })!.trackIds]).toEqual([["a"], ["a", "leer"]])
 })

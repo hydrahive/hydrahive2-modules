@@ -19,7 +19,7 @@ import { chooseTrack } from "../trackChoice"
 import { chosenOn } from "./sheetEdits"
 
 /** Warum etwas nicht ging, oder `done`. `drums`: erledigt, aber auf dem Blatt nicht zu sehen */
-export type Written = "done" | "none" | "frozen" | "score_muted" | "score_range" | "score_drums"
+export type Written = "done" | "none" | "frozen" | "score_muted" | "score_range" | "score_taken" | "score_drums"
 
 /** Zeigt den Grund auch an. */
 function report(result: Written): Written {

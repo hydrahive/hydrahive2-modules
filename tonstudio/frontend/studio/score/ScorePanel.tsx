@@ -43,7 +43,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
       last.current = asked
       try {
         const score = songToScore(song, {
-          trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText), spare: pen,
+          trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText), spare: pen, also: pen ? track?.id : undefined,
           trackName: (x) => x.name || t("track_unnamed"), sectionName: (s) => s.name || t(`kind_${s.kind}`),
         })
         setMade({ scope, score })

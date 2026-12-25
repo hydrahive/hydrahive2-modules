@@ -10,6 +10,9 @@ import { penStep, usedPitch, useSheetTool, valueTicks } from "./sheetTool"
 import type { SheetView } from "./sheetView"
 import { placeNote, type Written } from "./sheetWrite"
 
+/** So weit neben den Linien schreibt der Stift noch, in Stufen: fünf Hilfslinien. Weiter weg ist leeres Papier. */
+const REACH = 11
+
 export interface PenTarget extends StaffInfo {
   score: SongScore
   tick: number
@@ -20,8 +23,9 @@ export interface PenTarget extends StaffInfo {
 
 /** Was der Stift an diesem Punkt setzt, `null`: nichts, dort ist ein Kopf oder kein Papier. `raised`: einen Halbton höher */
 export function penTarget(view: SheetView, x: number, y: number, raised: boolean): PenTarget | null {
-  const { paper } = view, { score } = paper, point = view.headAt(x, y) ? null : pointAt(paper, x, y), staff = point && score?.staves[point.row]
-  if (!point || !staff || !score) return null
+  const { paper } = view, { score } = paper, point = view.headAt(x, y) ? null : pointAt(paper, x, y)
+  if (!point || !score || point.off > REACH) return null
+  const { staff } = point
   const tick = snapTick(score.bars, point.tick, penStep(score.grid, useSheetTool.getState().value))
   return { ...staff, score, tick, row: point.row, pitch: pitchAtStage(point.stage, score.tonality, staff.drums) + (raised && !staff.drums ? 1 : 0) }
 }

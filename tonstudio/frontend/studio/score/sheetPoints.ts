@@ -3,7 +3,7 @@ import { barIndex, type ScoreBar } from "../../score/bars"
 import { lineAt, songAt, spotAt } from "../../score/layout"
 import type { SongScore } from "../../score/songScore"
 import { SPLIT_PITCH } from "../../score/spelling"
-import { ledgers, staffAt, stageAt, stageY } from "../../score/staves"
+import { ledgers, lowestLine, staffAt, stageAt, stageY, type StaffInfo } from "../../score/staves"
 import type { Drawn } from "./sheetPage"
 
 export interface Paper {
@@ -14,7 +14,10 @@ export interface PaperPoint {
   tick: number
   /** System, gezählt über alle Spuren */
   row: number
+  staff: StaffInfo
   stage: number
+  /** Abstand zu den Notenlinien, in Stufen */
+  off: number
   /** Zeile auf dem Papier */
   line: string
 }
@@ -41,19 +44,21 @@ export function pointAt({ pages, score }: Paper, x: number, y: number, hold?: { 
   }
   const layout = page?.layout, here = layout?.lines[line]
   if (!page || !layout || !here?.staves || !score) return null
-  const rows = here.staves.map((_, row) => row).filter((row) => score.staves[row] && (!hold || score.staves[row].trackId === hold.trackId))
+  const { staves } = page
+  const rows = here.staves.map((_, row) => row).filter((row) => staves[row] && (!hold || staves[row].trackId === hold.trackId))
   if (rows.length === 0) return null
   const boxes = here.staves, row = rows[staffAt(rows.map((r) => boxes[r]), y - page.top)]
   const tick = songAt(layout, page.bars, page.range.from, x, here.top, NEAR)
-  return tick === null ? null : { tick, row, stage: stageAt(boxes[row], score.staves[row].clef, y - page.top), line: `${page.range.from} ${line}` }
+  const staff = staves[row], stage = stageAt(boxes[row], staff.clef, y - page.top), low = lowestLine(staff.clef)
+  return tick === null ? null : { tick, row, staff, stage, off: Math.max(low - stage, stage - low - 8, 0), line: `${page.range.from} ${line}` }
 }
 
 /** Wo eine Note an dieser Stelle stünde. `null`: Das Blatt ist noch nicht gezeichnet. */
 export function placeOf({ pages, score }: Paper, tick: number, row: number, stage: number): GhostHead | null {
   const page = pages.find((p) => tick >= p.bars[p.range.from].start && tick < p.bars[p.range.to - 1].end), layout = page?.layout
   const spot = page && layout ? spotAt(layout, page.bars, page.range.from, tick) : null
-  const box = spot && layout?.lines[spot.line].staves?.[row], staff = score?.staves[row]
-  if (!page || !spot || !box || !staff) return null
+  const box = spot && layout?.lines[spot.line].staves?.[row], staff = page?.staves[row]
+  if (!page || !spot || !box || !staff || staff.trackId !== score?.staves[row]?.trackId) return null
   const at = (s: number) => page.top + stageY(box, staff.clef, s)
   return { x: spot.x, y: at(stage), gap: box.gap, ledgers: ledgers(stage, staff.clef).map(at) }
 }

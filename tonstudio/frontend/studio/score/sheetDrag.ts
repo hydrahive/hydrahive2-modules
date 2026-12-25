@@ -9,9 +9,10 @@ import { change } from "../piano/noteActions"
 import { useNoteSelection } from "../piano/noteSelection"
 import { useStudio } from "../store"
 import { chosenOn, pickHead } from "./sheetEdits"
-import { fitTicks, moveOnSheet, visibleRange, type Move } from "./sheetMoves"
+import { moveOnSheet, type Move } from "./sheetMoves"
 import type { HeadHit } from "./sheetPage"
 import { placeOf, pointAt, rowOf, type GhostHead } from "./sheetPoints"
+import { collides, fitTicks, roomFor } from "./sheetRange"
 import { gridStep, usedPitch } from "./sheetTool"
 import type { SheetView } from "./sheetView"
 
@@ -34,11 +35,14 @@ export class SheetDrag {
   private readonly patternId: string
   private readonly notes: NoteSet
   private readonly note: Note
-  private readonly range: readonly [number, number]
+  /** Weg in der Zeit, der alle Noten auf dem Blatt lässt */
+  private readonly room: readonly [number, number]
   private readonly from: { x: number; y: number; tick: number; stage: number; line: string; pitch: number }
   /** Wohin es zuerst ging, gilt mit Umschalt */
   private readonly axis: "time" | "pitch"
   private readonly ghosts: { note: Note; tick: number }[]
+  /** Warum der Zug nichts geändert hat */
+  refused: "score_muted" | "score_taken" | null = null
   private move: Move = { ticks: 0, steps: 0, chromatic: false }
 
   /** Wählt den gegriffenen Kopf, wenn er es noch nicht ist. `null`: Daran lässt sich nicht ziehen. */
@@ -49,10 +53,10 @@ export class SheetDrag {
     const now = chosenOn(score), own = head.sources.find(({ note }) => now?.notes.has(note))
     const track = now?.song.tracks.find((t) => t.id === head.trackId)
     if (!now || !own || track?.kind !== "midi") return null
-    return new SheetDrag(view, score, track, { ...now, note: own.note, range: visibleRange(own.part, now.pattern) }, { x: head.x, y: head.y, tick, stage: line.stage, line: line.line, pitch: head.pitch }, dx, dy)
+    return new SheetDrag(view, score, track, { ...now, note: own.note, room: roomFor([own.part, ...now.parts], now.pattern, now.notes) }, { x: head.x, y: head.y, tick, stage: line.stage, line: line.line, pitch: head.pitch }, dx, dy)
   }
 
-  private constructor(view: SheetView, score: SongScore, track: MidiTrack, now: { pattern: Pattern; part: { pattern_id: string }; notes: NoteSet; note: Note; range: readonly [number, number] }, from: SheetDrag["from"], dx: number, dy: number) {
+  private constructor(view: SheetView, score: SongScore, track: MidiTrack, now: { pattern: Pattern; part: { pattern_id: string }; notes: NoteSet; note: Note; room: readonly [number, number] }, from: SheetDrag["from"], dx: number, dy: number) {
     this.view = view
     this.score = score
     this.track = track
@@ -60,7 +64,7 @@ export class SheetDrag {
     this.patternId = now.part.pattern_id
     this.notes = now.notes
     this.note = now.note
-    this.range = now.range
+    this.room = now.room
     this.from = from
     this.axis = Math.abs(dx) > Math.abs(dy) ? "time" : "pitch"
     this.ghosts = view.paper.pages.flatMap((p) => p.heads?.behind(now.notes) ?? []).filter((h) => !h.tieIn && h.trackId === track.id).slice(0, MOST)
@@ -85,7 +89,7 @@ export class SheetDrag {
     const still = (locked && this.axis === "pitch") || (Math.abs(dx) < SLIP && to.line === from.line)
     const stages = locked && this.axis === "time" ? 0 : to.stage - from.stage
     this.move = {
-      ticks: still ? 0 : fitTicks(Math.round((to.tick - from.tick) / step) * step, step, this.notes, this.range), chromatic,
+      ticks: still ? 0 : fitTicks(Math.round((to.tick - from.tick) / step) * step, step, this.room), chromatic,
       steps: drums ? drumSteps(from.pitch, stages) : stages,
     }
     const moved = this.moved()
@@ -105,8 +109,10 @@ export class SheetDrag {
   drop(): boolean {
     if (this.stale) return false
     const moved = this.moved(), silent = silentRows(this.pattern)
-    if ([...moved.values()].some((n) => silent(n[2]))) {
-      useEditNotice.setState({ error: null, hint: "score_muted" })
+    const hint = [...moved.values()].some((n) => silent(n[2])) ? "score_muted" : collides(this.pattern, moved, gridStep(this.score.grid)) ? "score_taken" : null
+    if (hint) {
+      useEditNotice.setState({ error: null, hint })
+      this.refused = hint
       return false
     }
     usedPitch(this.track.id, moved.get(this.note)![2] + this.track.transpose)

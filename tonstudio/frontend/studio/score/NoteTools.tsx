@@ -20,13 +20,14 @@ function Toggle({ on, label, hint, onClick, children }: { on: boolean; label: st
   )
 }
 
-/** Auswählen oder Stift, dazu der Notenwert. Sind Noten ausgewählt, bekommen sie die Länge gleich mit. */
+/** Auswählen oder Stift, dazu der Notenwert. Mit „Auswählen“ bekommen ausgewählte Noten die Länge gleich mit. */
 export function NoteTools({ score }: { score: SongScore | null }) {
   const { t } = useTranslation("tonstudio")
   const { pen, value } = useSheetTool()
   function pick(next: NoteValue) {
     setValue(next)
-    if (!score || !chosenOn(score)) return
+    // Beim Schreiben ist die letzte Note noch ausgewählt, der neue Wert gilt aber der nächsten.
+    if (pen || !score || !chosenOn(score)) return say(`${t("score_value")} ${valueName(next)}`)
     const done = setLength(score, valueTicks(next))
     say(done === "frozen" ? t("edit_hint_frozen") : done === "score_drums" ? t("edit_hint_score_drums") : `${t("score_value")} ${valueName(next)}`)
   }

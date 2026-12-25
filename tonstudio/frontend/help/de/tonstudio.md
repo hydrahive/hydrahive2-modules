@@ -409,13 +409,13 @@ Rät das Studio die Tonart, kann sie sich beim Ändern von Noten verschieben. W�
 
 **Ziehen:** Zieh einen Notenkopf nach oben oder unten in Stufen der Tonart, mit Alt in Halbtönen, oder zur Seite im Raster. Ist er ausgewählt, kommen alle
 ausgewählten Noten mit. Umschalt hält die Richtung fest, in die du zuerst ziehst, Esc oder Loslassen neben dem Blatt bricht ab. Beim Schlagzeug geht es von Linie zu Linie. Mit dem Finger
-hältst du den Kopf kurz fest, bis er greift.
+hältst du den Kopf kurz fest, bis er greift. Noten bleiben dabei in dem Teil des Blocks, den du siehst. Steht am Ziel schon derselbe Ton, bleibt alles, wie es war.
 
 **Schreiben:** Mit dem **Stift** (Taste B) setzt ein Klick eine Note, blau siehst du vorher, welche. Den Notenwert wählst du daneben, von 1 bis 1/32, auf Wunsch
 **Punktiert** oder als **Triole**. Mit Alt wird die Note einen Halbton höher. Steht dort kein Block, legt der Stift einen über den Takt an. Ohne Maus setzt
 Enter eine Note am Abspielstrich, danach verschiebst du sie mit den Pfeilen. Auf einem leeren Blatt beginnst du mit **Noten schreiben**.
 
-**Länge:** Sind Noten ausgewählt, gibt ihnen ein Klick auf einen Notenwert diese Länge. Beim Schlagzeug zeigt das Blatt keine Längen, in der Pianorolle
+**Länge:** Sind mit dem Werkzeug **Auswählen** Noten ausgewählt, gibt ihnen ein Klick auf einen Notenwert diese Länge. Beim Schlagzeug zeigt das Blatt keine Längen, in der Pianorolle
 siehst du sie.
 
 Es sind dieselben Noten und dieselbe Auswahl wie in der Pianorolle. Wiederholt sich ein Block oder gibt es Geister-Kopien, ändern sich alle Stellen mit,

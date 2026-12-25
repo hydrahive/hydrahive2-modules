@@ -24,6 +24,8 @@ export interface ScoreOptions {
   tonality?: Tonality | null
   /** Ein leerer Takt mehr hinter dem Songende, damit der Stift weiterschreiben kann */
   spare?: boolean
+  /** Diese Spur steht auch ohne Noten in der Partitur */
+  also?: string
   /** Namen für Spuren und Abschnitte ohne eigenen */
   trackName?: (track: MidiTrack) => string
   sectionName?: (section: Section) => string
@@ -83,12 +85,12 @@ export function shownNotes(song: Song, { trackIds, bars, grid }: Pick<SongScore,
 }
 
 /** `null`: Es gibt keine MIDI-Spur, oder `trackId` ist keine. */
-export function songToScore(song: Song, { trackId, grid, tonality: wanted = null, spare = false, trackName = (t) => t.name, sectionName = (s) => s.name || s.kind }: ScoreOptions): SongScore | null {
+export function songToScore(song: Song, { trackId, grid, tonality: wanted = null, spare = false, also, trackName = (t) => t.name, sectionName = (s) => s.name || s.kind }: ScoreOptions): SongScore | null {
   const midi = song.tracks.filter((t): t is MidiTrack => t.kind === "midi"), asked = trackId === null ? midi : midi.filter((t) => t.id === trackId)
   if (asked.length === 0) return null
   const budget = new Budget()
   const placed = asked.map((track) => ({ track, notes: sounding(song.patterns, track, budget) }))
-  const heard = placed.filter((p) => p.notes.length > 0), chosen = heard.length > 0 ? heard : placed.slice(0, 1)
+  const heard = placed.filter((p) => p.notes.length > 0 || p.track.id === also), chosen = heard.length > 0 ? heard : placed.slice(0, 1)
   // Auch eine einzelne Spur reicht bis zum Ende des Songs, dann passt der Abspielstrich überall.
   const end = midi.reduce((most, t) => t.parts.reduce((m, p) => Math.max(m, p.tick_start + p.length), most), 0)
   const exact = scoreBars(song.signature_map, end), { bars, cut } = spare ? scoreBars(song.signature_map, exact.bars[exact.bars.length - 1].end + 1) : exact

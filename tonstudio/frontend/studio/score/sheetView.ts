@@ -61,6 +61,7 @@ export class SheetView {
       const page = this.drawn[i]
       if (!page || !isDone(i)) return
       page.bars = bars
+      page.staves = score.staves
       page.heads?.renew(score)
       page.heads?.paint(this.chosen)
     })
@@ -97,7 +98,7 @@ export class SheetView {
       this.zoom = zoom
       const heads = layout && new PageHeads(layout.heads, range, score)
       heads?.paint(this.chosen)
-      this.keepPlace(() => this.put(i, { stamp, el, range, bars, layout, heads, height, top: 0 }))
+      this.keepPlace(() => this.put(i, { stamp, el, range, bars, staves: score.staves, layout, heads, height, top: 0 }))
       this.bringIn()
       this.reports.moved(first)
     }
