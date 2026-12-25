@@ -11,6 +11,7 @@ import { songMarks } from "./marks"
 import { measuresXml, type Staff } from "./measures"
 import { singleNotes, smoothNotes, type ScoreNote, type SmoothGrid } from "./smooth"
 import { clefsFor, guessTonality, SPLIT_PITCH, tonalityOf, type Tonality } from "./spelling"
+import type { StaffInfo } from "./staves"
 import { writeStaff } from "./voices"
 import { el, leaf } from "./xml"
 
@@ -21,6 +22,10 @@ export interface ScoreOptions {
   grid: SmoothGrid | null
   /** Gilt nur, wenn der Song keine Tonart hat. `null`: aus den Noten geraten */
   tonality?: Tonality | null
+  /** Ein leerer Takt mehr hinter dem Songende, damit der Stift weiterschreiben kann */
+  spare?: boolean
+  /** Diese Spur steht auch ohne Noten in der Partitur */
+  also?: string
   /** Namen für Spuren und Abschnitte ohne eigenen */
   trackName?: (track: MidiTrack) => string
   sectionName?: (section: Section) => string
@@ -34,6 +39,8 @@ export interface SongScore {
   grid: SmoothGrid | null
   /** Nur die Takte `from` bis vor `to`, gezählt ab 0, als eigenes Blatt */
   write(from: number, to: number): string
+  /** Die Systeme von oben, über alle Spuren */
+  staves: StaffInfo[]
   /** Die Notenköpfe derselben Takte, nach der Kennung aus heads.ts */
   heads(from: number, to: number): Map<string, ScoreHead>
   /** So viele Noten und Pausen stehen in jedem Takt, über alle Systeme. Danach richtet sich die Größe der Blätter. */
@@ -78,15 +85,15 @@ export function shownNotes(song: Song, { trackIds, bars, grid }: Pick<SongScore,
 }
 
 /** `null`: Es gibt keine MIDI-Spur, oder `trackId` ist keine. */
-export function songToScore(song: Song, { trackId, grid, tonality: wanted = null, trackName = (t) => t.name, sectionName = (s) => s.name || s.kind }: ScoreOptions): SongScore | null {
+export function songToScore(song: Song, { trackId, grid, tonality: wanted = null, spare = false, also, trackName = (t) => t.name, sectionName = (s) => s.name || s.kind }: ScoreOptions): SongScore | null {
   const midi = song.tracks.filter((t): t is MidiTrack => t.kind === "midi"), asked = trackId === null ? midi : midi.filter((t) => t.id === trackId)
   if (asked.length === 0) return null
   const budget = new Budget()
   const placed = asked.map((track) => ({ track, notes: sounding(song.patterns, track, budget) }))
-  const heard = placed.filter((p) => p.notes.length > 0), chosen = heard.length > 0 ? heard : placed.slice(0, 1)
+  const heard = placed.filter((p) => p.notes.length > 0 || p.track.id === also), chosen = heard.length > 0 ? heard : placed.slice(0, 1)
   // Auch eine einzelne Spur reicht bis zum Ende des Songs, dann passt der Abspielstrich überall.
   const end = midi.reduce((most, t) => t.parts.reduce((m, p) => Math.max(m, p.tick_start + p.length), most), 0)
-  const { bars, cut } = scoreBars(song.signature_map, end)
+  const exact = scoreBars(song.signature_map, end), { bars, cut } = spare ? scoreBars(song.signature_map, exact.bars[exact.bars.length - 1].end + 1) : exact
   const parts = chosen.map(({ track, notes }) => {
     return { track, notes: tidy(notes, bars, grid) }
   })
@@ -109,5 +116,5 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
   }
   const weights = bars.map((_, i) => written.reduce((sum, p) => p.staves.reduce((n, s) => s.bars[i].reduce((m, voice) => m + voice.length, n), sum), 0))
   const heads = (from: number, to: number) => headsOnPage(written, from, to)
-  return { get xml() { return write(0, bars.length) }, song, grid, write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
+  return { get xml() { return write(0, bars.length) }, song, grid, staves: written.flatMap((p) => p.staves.map(({ clef }) => ({ trackId: p.trackId, drums: p.drums, clef }))), write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
 }

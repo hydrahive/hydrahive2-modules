@@ -42,10 +42,10 @@ const inOrder = (): Note[] => [...chosenNotes()].sort((a, b) => a[0] - b[0] || a
  * Verschiebt die Auswahl als ein Schritt im Verlauf, gehaltene Tasten zusammen als einer. `sound` bekommt die erste Note, wenn sich
  * ihre Tonhöhe geändert hat. `false`: Es hat sich nichts bewegt.
  */
-export function pushNotes(patternId: string, tool: (pattern: Pattern) => NoteEdit, sound: (pitch: number, velocity: number) => void): boolean {
+export function pushNotes(patternId: string, tool: (pattern: Pattern) => NoteEdit, sound: (pitch: number, velocity: number) => void, label: "note_move" | "note_resize" = "note_move"): boolean {
   const [before] = inOrder()
   grab()
-  const moved = change("note_move", patternId, tool, hold("note-nudge"))
+  const moved = change(label, patternId, tool, hold(label === "note_move" ? "note-nudge" : "note-stretch"))
   moving = chosenNotes()
   const [first] = inOrder()
   if (moved && first && first[2] !== before?.[2]) sound(first[2], first[3])

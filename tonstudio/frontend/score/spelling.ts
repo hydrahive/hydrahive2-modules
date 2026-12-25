@@ -16,7 +16,8 @@ export interface Tonality {
 }
 
 const FIFTHS = "FCGDAEB"
-const NATURAL: Record<Letter, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
+/** Halbtöne über dem C */
+export const NATURAL: Record<Letter, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 
 /** Tonart des Songs, `null`: keine oder eine unbekannte. Mehr als sieben Vorzeichen (G#-Dur) werden als As-Dur geschrieben. */
 export function tonalityOf(name: string | null): Tonality | null {

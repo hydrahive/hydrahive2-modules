@@ -401,10 +401,23 @@ solange sie im selben Block oder seinen Kopien stehen. Ein Klick daneben oder Es
 
 - **Pfeil hoch und runter:** eine Stufe in der Tonart des Blatts, mit Umschalt eine Oktave, mit Alt ein Halbton. Beim Schlagzeug sind es immer Halbtöne.
 - **Alt mit Pfeil links und rechts:** ein Schritt im Raster von **Glätten**, bei **Aus** ein Sechzehntel. Was ungenau gespielt war, bleibt es.
+- Steht am Ziel schon derselbe Ton, springt die Note darüber hinweg.
+- **Umschalt mit Pfeil links und rechts:** kürzer oder länger, ebenfalls im Raster.
 - **Entf** oder **Rücktaste:** löscht die Noten. Blöcke löschst du hier nie.
 
 Gemeint sind immer nur Noten, die auf dem Blatt stehen. Hast du in der Pianorolle auch welche ausgewählt, die gerade nicht erklingen, bleiben sie, wie sie sind.
 Rät das Studio die Tonart, kann sie sich beim Ändern von Noten verschieben. Wähl oben eine **Tonart**, dann bleiben die Stufen gleich.
+
+**Ziehen:** Zieh einen Notenkopf nach oben oder unten in Stufen der Tonart, mit Alt in Halbtönen, oder zur Seite im Raster. Ist er ausgewählt, kommen alle
+ausgewählten Noten mit. Umschalt hält die Richtung fest, in die du zuerst ziehst, Esc oder Loslassen neben dem Blatt bricht ab. Beim Schlagzeug geht es von Linie zu Linie. Mit dem Finger
+hältst du den Kopf kurz fest, bis er greift. Noten bleiben dabei in dem Teil des Blocks, den du siehst. Steht am Ziel schon derselbe Ton, bleibt alles, wie es war.
+
+**Schreiben:** Mit dem **Stift** (Taste B) setzt ein Klick eine Note, blau siehst du vorher, welche. Den Notenwert wählst du daneben, von 1 bis 1/32, auf Wunsch
+**Punktiert** oder als **Triole**. Mit Alt wird die Note einen Halbton höher. Steht dort kein Block, legt der Stift einen über den Takt an. Ohne Maus setzt
+Enter eine Note am Abspielstrich, danach verschiebst du sie mit den Pfeilen. Auf einem leeren Blatt beginnst du mit **Noten schreiben**.
+
+**Länge:** Sind mit dem Werkzeug **Auswählen** Noten ausgewählt, gibt ihnen ein Klick auf einen Notenwert diese Länge. Beim Schlagzeug zeigt das Blatt keine Längen, in der Pianorolle
+siehst du sie.
 
 Es sind dieselben Noten und dieselbe Auswahl wie in der Pianorolle. Wiederholt sich ein Block oder gibt es Geister-Kopien, ändern sich alle Stellen mit,
 das Blatt sagt dir, wie viele es sind.
@@ -618,7 +631,7 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
-Im Notenblatt lassen sich keine neuen Noten setzen, Längen nicht ändern und Noten nicht mit der Maus ziehen. Drucken oder als MusicXML sichern geht noch nicht. Der Liedtext steht nicht unter den Noten.
+Im Notenblatt geht Drucken oder als MusicXML sichern noch nicht. Der Liedtext steht nicht unter den Noten.
 Triolen erkennt das Blatt nur innerhalb eines Viertels.
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
 Vom Mikrofon lässt sich nicht direkt in ein Pad aufnehmen, und frühere Durchläufe im Loop lassen sich noch nicht auf der Spur durchschalten.
@@ -702,4 +715,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.29.0, 25.12.2026*
+*Stand: Tonstudio 0.30.0, 25.12.2026*

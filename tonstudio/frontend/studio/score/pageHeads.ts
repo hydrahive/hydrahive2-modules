@@ -12,6 +12,12 @@ const REACH = { wide: 10, high: 8 }
 /** Auch in kleinen Ansichten noch zu treffen (Pixel) */
 const LEAST = { wide: 8, high: 5 }
 
+/** Kopf mit seiner Mitte auf dem Papier (Pixel) */
+export interface PlacedHead extends ScoreHead {
+  x: number
+  y: number
+}
+
 export class PageHeads {
   private readonly paper: readonly PaperHead[]
   private readonly range: PageRange
@@ -39,9 +45,15 @@ export class PageHeads {
   }
 
   /** Kopf an diesem Punkt des Blatts. Die Trefferfläche wächst mit der Größe. */
-  at(x: number, y: number, zoom: number): ScoreHead | null {
+  at(x: number, y: number, zoom: number): PlacedHead | null {
     const hit = headNear(this.paper, x, y, Math.max(LEAST.wide, REACH.wide * zoom), Math.max(LEAST.high, REACH.high * zoom))
-    return hit ? this.heads.get(hit.id) ?? null : null
+    const head = hit && this.heads.get(hit.id)
+    return head ? { ...head, x: hit.x, y: hit.y } : null
+  }
+
+  /** Was hinter den gezeichneten Köpfen dieser Noten steht */
+  behind(chosen: NoteSet): ScoreHead[] {
+    return this.of(chosen).flatMap(({ id }) => this.heads.get(id) ?? [])
   }
 
   /** Alle Köpfe dieser Noten: angebundene Teile, Wiederholungen und Geister-Kopien gehören dazu. */

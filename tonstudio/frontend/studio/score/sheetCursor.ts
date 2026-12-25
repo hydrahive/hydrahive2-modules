@@ -24,6 +24,7 @@ export class SheetCursor {
   private line = ""
   /** Im Stillstand: Die Stelle soll ins Bild, sobald ihr Blatt da ist. */
   private wanted = true
+  private held = false
   private frame = 0
   private origin = { x: 0, y: 0 }
 
@@ -71,8 +72,15 @@ export class SheetCursor {
     this.place()
   }
 
+  /** Eine Note hängt an der Maus: Bis sie fällt, bleibt das Blatt stehen. */
+  hold(held: boolean): void {
+    this.held = held
+    this.line = ""
+  }
+
   /** Jemand rollt selbst. Im Stillstand gibt es nichts anzuhalten. */
   scrolled(): void {
+    if (this.held) return
     this.wanted = false
     if (this.playing) this.setPaused(true)
   }
@@ -100,7 +108,7 @@ export class SheetCursor {
     const top = this.origin.y + spot.top - OVER, height = `${(spot.bottom - spot.top + 2 * OVER).toFixed(1)}px`
     if (cursor.style.height !== height) cursor.style.height = height
     cursor.style.transform = `translate(${(this.origin.x + spot.x).toFixed(2)}px,${top.toFixed(1)}px)`
-    if (this.playing ? !this.paused && spot.line !== this.line : this.wanted) this.turnTo(this.origin.y + spot.above, top + spot.bottom - spot.top + 2 * OVER)
+    if (this.playing ? !this.paused && !this.held && spot.line !== this.line : this.wanted) this.turnTo(this.origin.y + spot.above, top + spot.bottom - spot.top + 2 * OVER)
     this.line = spot.line
     this.wanted = false
   }

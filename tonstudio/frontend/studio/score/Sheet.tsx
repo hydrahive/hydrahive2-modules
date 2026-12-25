@@ -7,6 +7,8 @@ import { loadOsmd, type DrawPage } from "./osmd"
 import { position } from "../player"
 import { SharedHint } from "./SharedHint"
 import { SheetCursor } from "./sheetCursor"
+import { SheetHand } from "./sheetHand"
+import { useSheetTool } from "./sheetTool"
 import { SheetView } from "./sheetView"
 import { useSheetCursor } from "./useSheetCursor"
 import { useSheetEdit } from "./useSheetEdit"
@@ -20,11 +22,12 @@ const CHOSEN = "[&_[data-chosen]]:fill-[#c2410c] [&_[data-chosen]]:stroke-[#c241
 /** Das Papier. Es ist in jedem Farbschema hell wie gedruckte Noten. `scope`: Spur oder Partitur, `title`: Titel über den Noten, `label`: für Vorleseprogramme */
 export function Sheet({ scope, score, zoom, title, label }: { scope: string; score: SongScore; zoom: number; title: boolean; label: string }) {
   const { t } = useTranslation("tonstudio")
-  const scroller = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), line = useRef<HTMLDivElement>(null), ghost = useRef<SVGSVGElement>(null)
+  const pen = useSheetTool((s) => s.pen)
   const [draw, setDraw] = useState<DrawPage | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [made, setMade] = useState<{ view: SheetView; cursor: SheetCursor } | null>(null)
+  const [made, setMade] = useState<{ view: SheetView; cursor: SheetCursor; hand: SheetHand } | null>(null)
   const [paused, setPaused] = useState(false)
   const [width, setWidth] = useState(0)
   const [busy, setBusy] = useState<number | null>(0)
@@ -69,8 +72,10 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
       busy: setBusy, broken: ({ from, to }) => t("score_broken", { from: from + 1, to }), moved: (fresh) => cursor.moved(fresh),
     })
     const cursor = new SheetCursor({ ...parts, cursor: line.current! }, view, position, setPaused)
-    setMade({ view, cursor })
+    const hand = new SheetHand({ host: host.current!, ghost: ghost.current! }, view, cursor)
+    setMade({ view, cursor, hand })
     return () => {
+      hand.stop()
       view.stop()
       cursor.stop()
     }
@@ -79,9 +84,9 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
   useEffect(() => {
     if (made && width > 0) void made.view.show(scope, score, { zoom: zoom / 100, width, title }, position())
   }, [made, scope, score, zoom, width, title])
-  const { edit, said, say } = useSheetEdit(made?.view ?? null, made?.cursor ?? null, score)
+  const { edit, said, say } = useSheetEdit(made?.view ?? null, made?.cursor ?? null, made?.hand ?? null, score)
   const onJump = useCallback((bar: number) => say(t("score_at_bar", { bar })), [say, t])
-  const handle = useSheetCursor(made?.cursor ?? null, made?.view ?? null, edit, onJump)
+  const handle = useSheetCursor(made?.cursor ?? null, made?.view ?? null, made?.hand ?? null, edit, onJump)
 
   const state = failed ? "failed" : !draw ? "loading" : busy === null ? "ready" : "drawing"
   return (
@@ -97,8 +102,9 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
         style={{ scrollbarGutter: "stable" }}
         className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff] ${failed ? "hidden" : ""}`}
       >
-        <div ref={host} data-score-sheet onClick={handle.click} title={t("score_click")} className={`min-h-full cursor-pointer select-none rounded-[4px] bg-white text-black ${CHOSEN}`} />
+        <div ref={host} data-score-sheet onClick={handle.click} title={pen ? undefined : t("score_click")} data-pen={pen || undefined} className={`min-h-full ${pen ? "cursor-crosshair" : "cursor-pointer"} [&[data-dragging]]:cursor-grabbing [&[data-dragging]_[data-chosen]]:opacity-30 select-none rounded-[4px] bg-white text-black ${CHOSEN}`} />
         <div ref={line} data-score-cursor aria-hidden className="pointer-events-none invisible absolute left-0 top-0 -ml-px w-0.5 bg-[#0284c7]" />
+        <svg ref={ghost} data-score-ghost aria-hidden className="pointer-events-none absolute left-0 top-0 h-px w-px overflow-visible" />
         {/* Hier misst und zeichnet die Bibliothek, bevor das Blatt an seinen Platz kommt. */}
         <div className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden" aria-hidden><div ref={stage} style={{ width }} /></div>
       </div>

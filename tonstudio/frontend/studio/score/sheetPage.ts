@@ -1,9 +1,10 @@
 // Was Zeichner, Strich und Bearbeitung über ein Blatt wissen. Nur Typen.
 import type { ScoreBar } from "../../score/bars"
-import type { ScoreHead } from "../../score/heads"
 import type { PageLayout } from "../../score/layout"
 import type { PageRange } from "../../score/pages"
-import type { PageHeads } from "./pageHeads"
+import type { StaffInfo } from "../../score/staves"
+import type { PageHeads, PlacedHead } from "./pageHeads"
+import type { Written } from "./sheetWrite"
 
 export interface Drawn {
   /** Alles, wovon das Bild abhängt */
@@ -12,6 +13,8 @@ export interface Drawn {
   range: PageRange
   /** Die Takte, nach denen es gezeichnet ist */
   bars: readonly ScoreBar[]
+  /** Die Systeme, die darauf stehen. Der Stand des Songs kann schon weiter sein als das Bild. */
+  staves: readonly StaffInfo[]
   /** `null`: Die Bibliothek konnte es nicht zeichnen. */
   layout: PageLayout | null
   heads: PageHeads | null
@@ -50,6 +53,14 @@ export interface PaperSpot {
 }
 /** Getroffener Kopf und die Songstelle, an der er beginnt */
 export interface HeadHit {
-  head: ScoreHead
+  head: PlacedHead
   tick: number
+}
+/** Texte aus der Oberfläche */
+export interface HandTexts {
+  name(pitch: number, drums: boolean): string
+  /** Nach einer Änderung: was jetzt ausgewählt ist, `tick`: wo im Song */
+  changed(tick: number): void
+  refused(why: Written): void
+  cancelled(): void
 }
