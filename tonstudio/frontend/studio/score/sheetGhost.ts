@@ -9,6 +9,12 @@ const make = (name: string, values: Record<string, string | number>): SVGElement
 }
 const COLORS = { move: "#c2410c", pen: "#0369a1" }
 
+/** Steht die Maus neben dem sichtbaren Teil des Blatts? Dort meint sie keine Tonhöhe. */
+export function isOff(host: HTMLElement, { clientX, clientY }: { clientX: number; clientY: number }): boolean {
+  const { left, right, top, bottom } = (host.parentElement ?? host).getBoundingClientRect()
+  return clientX < left || clientX > right || clientY < top || clientY > bottom
+}
+
 /** `label` steht am ersten Kopf. `pen`: blass, hier entstünde eine Note */
 export function drawGhost(layer: SVGElement, host: HTMLElement, heads: readonly GhostHead[], label: string, kind: "move" | "pen"): void {
   const color = COLORS[kind], out: SVGElement[] = []

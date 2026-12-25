@@ -8,7 +8,7 @@ import { audition, usePlayer } from "../player"
 import { useStudio } from "../store"
 import type { SheetCursor } from "./sheetCursor"
 import { SheetDrag } from "./sheetDrag"
-import { drawGhost } from "./sheetGhost"
+import { drawGhost, isOff } from "./sheetGhost"
 import type { HandTexts, HeadHit } from "./sheetPage"
 import { penTarget, targetAtCursor, writeNote } from "./sheetPen"
 import { placeOf } from "./sheetPoints"
@@ -71,9 +71,7 @@ export class SheetHand {
     const { left, top } = this.parts.host.getBoundingClientRect()
     return [e.clientX - left, e.clientY - top]
   }
-  private clear(): void {
-    this.parts.ghost.replaceChildren()
-  }
+  private clear = (): void => this.parts.ghost.replaceChildren()
 
   private readonly down = (e: PointerEvent): void => {
     if (this.press) return void this.cancel()
@@ -122,6 +120,7 @@ export class SheetHand {
     }
     if (!this.drag && (far < START || !this.begin(dx, dy))) return
     if (this.drag?.stale) this.cancel()
+    else if (isOff(this.parts.host, e)) this.clear()
     else this.show(dx, dy, e.altKey, e.shiftKey)
   }
 
@@ -136,6 +135,8 @@ export class SheetHand {
 
   private readonly up = (e: PointerEvent): void => {
     if (e.pointerId !== this.press?.pointer) return
+    // Daneben losgelassen heißt: doch nicht.
+    if (this.drag && isOff(this.parts.host, e)) return void this.cancel()
     const { drag } = this, { refused } = useStudio.getState()
     this.end()
     if (!drag) return

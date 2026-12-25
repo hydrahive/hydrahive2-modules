@@ -408,7 +408,7 @@ Gemeint sind immer nur Noten, die auf dem Blatt stehen. Hast du in der Pianoroll
 Rät das Studio die Tonart, kann sie sich beim Ändern von Noten verschieben. Wähl oben eine **Tonart**, dann bleiben die Stufen gleich.
 
 **Ziehen:** Zieh einen Notenkopf nach oben oder unten in Stufen der Tonart, mit Alt in Halbtönen, oder zur Seite im Raster. Ist er ausgewählt, kommen alle
-ausgewählten Noten mit. Umschalt hält die Richtung fest, in die du zuerst ziehst, Esc bricht ab. Beim Schlagzeug geht es von Linie zu Linie. Mit dem Finger
+ausgewählten Noten mit. Umschalt hält die Richtung fest, in die du zuerst ziehst, Esc oder Loslassen neben dem Blatt bricht ab. Beim Schlagzeug geht es von Linie zu Linie. Mit dem Finger
 hältst du den Kopf kurz fest, bis er greift.
 
 **Schreiben:** Mit dem **Stift** (Taste B) setzt ein Klick eine Note, blau siehst du vorher, welche. Den Notenwert wählst du daneben, von 1 bis 1/32, auf Wunsch
@@ -714,4 +714,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.29.0, 25.12.2026*
+*Stand: Tonstudio 0.30.0, 25.12.2026*

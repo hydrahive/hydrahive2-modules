@@ -11,6 +11,8 @@ import { GRIDS, setLook, tonalityText, useScoreLook, ZOOMS } from "./scoreLook"
 /** Mehr als sieben Vorzeichen gibt es nicht. */
 const MOST = 7
 const WHOLE = "all"
+/** Neben den Werkzeugen ist nur auf breiten Bildschirmen Platz für die Wörter. Sonst nennt sie der Hinweis beim Zeigen. */
+const WORD = "hidden min-[1760px]:inline"
 
 interface Props {
   song: Song
@@ -35,9 +37,9 @@ export function ScoreTools({ song, track, score, tonality, onTonality }: Props) 
   return (
     <div data-score-tools className="flex w-full min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-[#9aa7bc]">
       <NoteTools score={score} />
-      <label className="flex min-w-0 items-center gap-1.5">{t("score_show")}
+      <label title={t("score_show")} className="flex min-w-0 items-center gap-1.5"><span className={WORD}>{t("score_show")}</span>
         <select
-          aria-label={t("score_show")} value={whole ? WHOLE : track?.id ?? ""} className={`${PICK} max-w-52`}
+          aria-label={t("score_show")} value={whole ? WHOLE : track?.id ?? ""} className={`${PICK} max-w-36 min-[1760px]:max-w-52`}
           onChange={({ target }) => {
             setLook({ whole: target.value === WHOLE })
             if (target.value !== WHOLE) chooseTrack(target.value)
@@ -47,20 +49,20 @@ export function ScoreTools({ song, track, score, tonality, onTonality }: Props) 
           {song.tracks.filter((x) => x.kind === "midi" || x === track).map((x) => <option key={x.id} value={x.id} disabled={x.kind !== "midi"}>{x.name || t("track_unnamed")}</option>)}
         </select>
       </label>
-      <label title={t("score_smooth_hint")} className="flex items-center gap-1.5">{t("score_smooth")}
+      <label title={`${t("score_smooth")}: ${t("score_smooth_hint")}`} className="flex items-center gap-1.5"><span className={WORD}>{t("score_smooth")}</span>
         <select aria-label={t("score_smooth")} value={grid ?? ""} onChange={({ target }) => setLook({ grid: target.value === "" ? null : target.value as SmoothGrid })} className={PICK}>
           <option value="">{t("score_smooth_off")}</option>
           {GRIDS.map((g) => <option key={g} value={g}>{g.endsWith("t") ? t("score_triplet", { grid: g.slice(0, -1) }) : g}</option>)}
         </select>
       </label>
-      <label title={fixed ? t("score_key_fixed") : t("score_key_hint")} className="flex items-center gap-1.5">{t("score_key")}
-        <select aria-label={t("score_key")} value={fixed || !tonality ? "" : tonalityText(tonality)} disabled={fixed} onChange={({ target }) => onTonality(target.value)} className={`${PICK} disabled:opacity-60`}>
+      <label title={`${t("score_key")}: ${fixed ? t("score_key_fixed") : t("score_key_hint")}`} className="flex items-center gap-1.5"><span className={WORD}>{t("score_key")}</span>
+        <select aria-label={t("score_key")} value={fixed || !tonality ? "" : tonalityText(tonality)} disabled={fixed} onChange={({ target }) => onTonality(target.value)} className={`${PICK} max-w-28 min-[1760px]:max-w-none disabled:opacity-60`}>
           <option value="">{fixed ? nameOf(score.tonality) : score?.tonalityFrom === "guessed" ? t("score_key_guessed", { name: nameOf(score.tonality) }) : t("score_key_auto")}</option>
           {!fixed && <optgroup label={t("scale_kind_major")}>{options(false)}</optgroup>}
           {!fixed && <optgroup label={t("chord_shape_m")}>{options(true)}</optgroup>}
         </select>
       </label>
-      <label className="flex items-center gap-1.5">{t("score_zoom")}
+      <label title={t("score_zoom")} className="flex items-center gap-1.5"><span className={WORD}>{t("score_zoom")}</span>
         <select aria-label={t("score_zoom")} value={zoom} onChange={({ target }) => setLook({ zoom: Number(target.value) })} className={PICK}>
           {ZOOMS.map((z) => <option key={z} value={z}>{z} %</option>)}
         </select>
