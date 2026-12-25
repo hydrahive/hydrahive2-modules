@@ -11,6 +11,7 @@ import { songMarks } from "./marks"
 import { measuresXml, type Staff } from "./measures"
 import { singleNotes, smoothNotes, type ScoreNote, type SmoothGrid } from "./smooth"
 import { clefsFor, guessTonality, SPLIT_PITCH, tonalityOf, type Tonality } from "./spelling"
+import { scoreFile, type FileInfo } from "./scoreFile"
 import type { StaffInfo } from "./staves"
 import { writeStaff } from "./voices"
 import { el, leaf } from "./xml"
@@ -39,6 +40,8 @@ export interface SongScore {
   grid: SmoothGrid | null
   /** Nur die Takte `from` bis vor `to`, gezählt ab 0, als eigenes Blatt */
   write(from: number, to: number): string
+  /** Der ganze Song als Datei für andere Notenprogramme */
+  file(info: FileInfo): string
   /** Die Systeme von oben, über alle Spuren */
   staves: StaffInfo[]
   /** Die Notenköpfe derselben Takte, nach der Kennung aus heads.ts */
@@ -107,14 +110,16 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
     const clefs = drums ? [PERCUSSION] : clefsFor(fit.notes)
     const staves = drums ? [{ clef: PERCUSSION, bars: writeDrums(fit.notes, bars, fit.triplets) }]
       : clefs.length === 1 ? [staff(fit.notes, clefs[0])] : [staff(fit.notes.filter((n) => n.pitch >= SPLIT_PITCH), clefs[0]), staff(fit.notes.filter((n) => n.pitch < SPLIT_PITCH), clefs[1])]
-    return { trackId: track.id, drums, staves, tonality: drums ? null : tonality, marks: i === 0 ? marks : [] }
+    return { track, name: trackName(track), trackId: track.id, drums, staves, tonality: drums ? null : tonality, marks: i === 0 ? marks : [] }
   })
-  const list = parts.map(({ track }, i) => el("score-part", leaf("part-name", trackName(track)), { id: `P${i + 1}` }))
+  /** Ist der Song gekürzt, geht er weiter. Der leere Takt für den Stift steht hinter dem Schlussstrich. */
+  const last = cut ? null : exact.bars.length - 1
+  const list = written.map(({ name }, i) => el("score-part", leaf("part-name", name), { id: `P${i + 1}` }))
   const write = (from: number, to: number) => {
-    const body = written.map((p, i) => el("part", measuresXml(bars, p.staves, p.tonality, p.marks, from, to), { id: `P${i + 1}` }))
+    const body = written.map((p, i) => el("part", measuresXml(bars, p.staves, p.tonality, p.marks, { from, to, last }), { id: `P${i + 1}` }))
     return `<?xml version="1.0" encoding="UTF-8"?>\n${el("score-partwise", [el("work", leaf("work-title", song.title)), el("part-list", list), ...body], { version: "4.0" })}`
   }
   const weights = bars.map((_, i) => written.reduce((sum, p) => p.staves.reduce((n, s) => s.bars[i].reduce((m, voice) => m + voice.length, n), sum), 0))
   const heads = (from: number, to: number) => headsOnPage(written, from, to)
-  return { get xml() { return write(0, bars.length) }, song, grid, staves: written.flatMap((p) => p.staves.map(({ clef }) => ({ trackId: p.trackId, drums: p.drums, clef }))), write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
+  return { get xml() { return write(0, bars.length) }, song, grid, file: (info) => scoreFile(song.title, bars, written, last, info), staves: written.flatMap((p) => p.staves.map(({ clef }) => ({ trackId: p.trackId, drums: p.drums, clef }))), write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
 }

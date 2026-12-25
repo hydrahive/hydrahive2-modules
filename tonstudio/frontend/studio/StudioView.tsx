@@ -6,7 +6,7 @@ import leerBild from "../assets/leer.webp"
 import { songToMidi } from "../midi/fromSong"
 import type { Song, SongSummary, Track } from "../types"
 import { Arrange } from "./Arrange"
-import { midiFileName } from "./facts"
+import { download, midiFileName } from "./facts"
 import { useEditNotice } from "./blockActions"
 import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
@@ -41,12 +41,6 @@ export interface StudioProps {
 /** Ein offener Dialog liegt darüber: Was dort losgelassen wird, ist keine MIDI-Datei für das Studio. */
 const covered = () => document.querySelector("[aria-modal='true']") !== null
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files")
-
-function download(data: ArrayBuffer, name: string): void {
-  const url = URL.createObjectURL(new Blob([data], { type: "audio/midi" }))
-  Object.assign(document.createElement("a"), { href: url, download: name }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
 
 function Keys({ song }: { song: Song }) {
   const track = useInputTrack(song)
@@ -135,7 +129,7 @@ export function StudioView(props: StudioProps) {
     if (!open) return
     setError("")
     try {
-      download(songToMidi(open, track && { trackIds: [track.id] }), midiFileName(open.title, track?.name))
+      download(songToMidi(open, track && { trackIds: [track.id] }), midiFileName(open.title, track?.name), "audio/midi")
       if ((track ? [track] : open.tracks).some((x) => x.kind === "midi" && x.pads)) useEditNotice.setState({ error: null, hint: "midi_samples" })
     } catch (e) {
       setError(failureText(e, i18n.language, t("offline")))

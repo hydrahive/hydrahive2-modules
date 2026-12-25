@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
@@ -37,15 +37,18 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   const asked = `${scope} ${grid} ${keyText} ${pen}`
   const last = useRef(""), root = useRef<HTMLDivElement>(null)
 
+  /** `spare`: mit dem leeren Takt für den Stift */
+  const write = useCallback((spare: boolean) => songToScore(song, {
+    trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText), spare, also: spare ? track?.id : undefined,
+    trackName: (x) => x.name || t("track_unnamed"), sectionName: (s) => s.name || t(`kind_${s.kind}`),
+  }), [song, whole, track?.id, grid, keyText, t])
+
   useEffect(() => {
     // Auch „sofort“ lässt erst die Seite zeichnen: Bei sehr großen Songs dauert das Umrechnen spürbar.
     const timer = window.setTimeout(() => {
       last.current = asked
       try {
-        const score = songToScore(song, {
-          trackId: whole ? null : track?.id ?? "", grid, tonality: parseTonality(keyText), spare: pen, also: pen ? track?.id : undefined,
-          trackName: (x) => x.name || t("track_unnamed"), sectionName: (s) => s.name || t(`kind_${s.kind}`),
-        })
+        const score = write(pen)
         setMade({ scope, score })
       } catch (e) {
         if (!(e instanceof EngineError) || e.code !== "too_many_events") throw e
@@ -53,7 +56,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
       }
     }, last.current === asked ? CALM : 0)
     return () => window.clearTimeout(timer)
-  }, [song, asked, scope, whole, track?.id, grid, keyText, pen, t])
+  }, [write, asked, scope, pen])
 
   function pickTonality(text: string) {
     remember(`score-key-${song.id}`, text)
@@ -66,7 +69,7 @@ function Score({ song, tools }: { song: Song; tools: HTMLElement | null }) {
   const name = whole ? t("score_whole") : track?.name || t("track_unnamed")
   return (
     <div ref={root} data-score tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-      {tools && createPortal(<ScoreTools song={song} track={track} score={score} tonality={parseTonality(keyText)} onTonality={pickTonality} />, tools)}
+      {tools && createPortal(<ScoreTools song={song} track={track} score={score} tonality={parseTonality(keyText)} onTonality={pickTonality} fresh={() => write(false)} />, tools)}
       {empty && (
         <div data-score-empty={empty} className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-4 text-center">
           <div>

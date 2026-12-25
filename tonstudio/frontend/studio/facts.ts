@@ -37,12 +37,22 @@ export function songSeconds(song: Song): number {
     : t.clips.reduce((e, c) => Math.max(e, clipEnd(c)), end)), 0)
 }
 
-/** Dateiname für „MIDI sichern“, auf jedem Betriebssystem erlaubt. Titel und Spurnamen können Fremdtext sein. */
-export function midiFileName(title: string, trackName?: string): string {
+/** Dateiname ohne Endung, auf jedem Betriebssystem erlaubt. Titel und Spurnamen können Fremdtext sein. */
+function fileStem(title: string, trackName?: string): string {
   const clean = (s: string) => [...s
     .replace(/\s+/g, " ")
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "")
     .replace(/[\\/:*?"<>|]/g, "-")].slice(0, 80).join("").replace(/^[. ]+|[. ]+$/g, "")
   const parts = [clean(title) || "Song", ...(trackName === undefined ? [] : [clean(trackName) || "Spur"])]
-  return `${parts.join(" - ")}.mid`
+  return parts.join(" - ")
+}
+/** Dateinamen für „MIDI sichern“ und „MusicXML sichern“ */
+export const midiFileName = (title: string, trackName?: string): string => `${fileStem(title, trackName)}.mid`
+export const scoreFileName = (title: string, trackName?: string): string => `${fileStem(title, trackName)}.musicxml`
+
+/** Lässt den Browser eine Datei sichern. */
+export function download(data: BlobPart, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([data], { type }))
+  Object.assign(document.createElement("a"), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }

@@ -33,7 +33,7 @@ function placeXml({ pitch, drum }: DrawnHead, tonality: Tonality | null): string
   return el("pitch", [leaf("step", step), alter === 0 ? "" : leaf("alter", alter), leaf("octave", octave)])
 }
 
-function entryXml(entry: Entry, voice: number, staff: string, stem: string, tonality: Tonality | null, edges: readonly ("start" | "stop")[]): string {
+function entryXml(entry: Entry, voice: number, staff: string, stem: string, tonality: Tonality | null, edges: readonly ("start" | "stop")[], instrument?: (pitch: number) => string): string {
   const duration = leaf("duration", entry.length), number = leaf("voice", voice)
   if (entry.wholeBar) return el("note", [el("rest", "", { measure: "yes" }), duration, number, staff])
   const value = leaf("type", entry.name) + (entry.dot ? el("dot") : "")
@@ -45,7 +45,7 @@ function entryXml(entry: Entry, voice: number, staff: string, stem: string, tona
     const ties = [tieIn && "stop", tieOut && "start"].filter((x): x is string => x !== false)
     const notations = [...ties.map((type) => el("tied", "", { type })), ...(i === 0 ? tuplets : [])]
     return el("note", [
-      i > 0 ? el("chord") : "", placeXml(head, tonality), duration, ties.map((type) => el("tie", "", { type })).join(""), number, value, triplet, entry.stem ? leaf("stem", entry.stem) : stem, shape, staff, notations.length > 0 ? el("notations", notations) : "",
+      i > 0 ? el("chord") : "", placeXml(head, tonality), duration, ties.map((type) => el("tie", "", { type })).join(""), instrument ? el("instrument", "", { id: instrument(head.pitch) }) : "", number, value, triplet, entry.stem ? leaf("stem", entry.stem) : stem, shape, staff, notations.length > 0 ? el("notations", notations) : "",
     ])
   }).join("")
 }
@@ -67,8 +67,18 @@ function attributesXml(bar: ScoreBar, before: ScoreBar | undefined, first: boole
   ])
 }
 
+export interface MeasureOptions {
+  from?: number
+  to?: number
+  /** Takt mit dem Schlussstrich, `null`: keiner */
+  last?: number | null
+  /** Kennung des Klangs, nur in der Datei und nur beim Schlagzeug */
+  instrument?: (pitch: number) => string
+}
+const FINAL = el("barline", leaf("bar-style", "light-heavy"), { location: "right" })
+
 /** Takte `from` bis vor `to` eines Instruments. `tonality` ist `null` beim Schlagzeug, `marks` leer außer beim obersten Instrument. */
-export function measuresXml(bars: readonly ScoreBar[], staves: readonly Staff[], tonality: Tonality | null, marks: readonly Mark[][], from = 0, to = bars.length): string {
+export function measuresXml(bars: readonly ScoreBar[], staves: readonly Staff[], tonality: Tonality | null, marks: readonly Mark[][], { from = 0, to = bars.length, last = null, instrument }: MeasureOptions = {}): string {
   return bars.slice(from, to).map((bar, k) => {
     const i = from + k, parts = [attributesXml(bar, bars[i - 1], k === 0, staves, tonality)]
     staves.forEach(({ bars: written }, s) => {
@@ -79,10 +89,11 @@ export function measuresXml(bars: readonly ScoreBar[], staves: readonly Staff[],
         const edges = tupletEdges(entries), stem = voices.length > 1 ? leaf("stem", v === 0 ? "up" : "down") : ""
         for (const e of entries) {
           if (s === 0 && v === 0 && marks[i]?.length) parts.push(marksBefore(marks[i], e))
-          parts.push(entryXml(e, voiceNumber(s, v), staff, stem, tonality, edges.get(e) ?? []))
+          parts.push(entryXml(e, voiceNumber(s, v), staff, stem, tonality, edges.get(e) ?? [], instrument))
         }
       })
     })
+    if (i === last) parts.push(FINAL)
     return el("measure", parts, { number: bar.number })
   }).join("")
 }
