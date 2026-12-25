@@ -8,16 +8,36 @@ gehört zu einem Projekt.
 
 1. Ein Admin installiert das Modul unter **Module** mit **Installieren**.
 2. Öffne das **Tonstudio** in der Navigation (Gruppe **Arbeiten**, auf der Startseite im Bereich **Medienstudio**).
-3. Oben links schaltest du zwischen **Studio** und **Bibliothek** um. Die Seite merkt sich, wo du zuletzt warst.
-4. Wähle unter **Projekt** dein Projekt. Hast du noch keins, lege zuerst unter **Projekte** eines an.
-5. **Musik machen:** Klicke im **Studio** auf **Neuer Song** und dann auf eine Vorlage oder den Beispielsong. Mit **Abspielen**
-   hörst du ihn. Eigene MIDI-Dateien öffnest du mit **Datei öffnen**.
-6. **Musik erzeugen:** Schreib in der **Bibliothek** rechts unter **Clip erzeugen** einen Stil oder eine Beschreibung
-   und klicke auf **Erzeugen**. Ist der Clip fertig, steht dort „Fertig: …“ und er erscheint in der Mitte.
-   Dafür braucht HydraHive einen OpenRouter-Schlüssel. Ohne ihn meldet das Tonstudio „Kein OpenRouter-Schlüssel
-   eingerichtet (Einstellungen → KI-Modelle).“ Das Studio läuft auch ohne Schlüssel.
+3. Das Tonstudio fragt dich, was du machen möchtest:
+   - **Einen Song bauen:** In vier Schritten zum fertigen Song, ohne Vorkenntnisse.
+   - **Einfach losspielen:** Felder anklicken und hören, was passiert.
+   - **Weitermachen:** einen vorhandenen Song öffnen. Das steht dort, sobald es einen gibt.
+4. Hast du mehrere Projekte, wählst du darunter eins aus. Hast du noch keins, lege zuerst unter **Projekte** eines an.
 
-## In 10 Minuten zum ersten Song
+Mit **Startseite** oben links kommst du von überall wieder zu dieser Frage. Gespeichert wird von selbst.
+
+## Einen Song bauen
+Unten links ist immer **Song anhören** und **Stopp**, die Leertaste macht dasselbe. Unten rechts geht es **weiter**.
+
+1. **Stil:** Klicke auf Rock, Achtziger, Ballade, Tanzmusik, Hip-Hop oder Akustisch. Du hörst sofort den Refrain. Ein anderer Stil ersetzt den Song.
+   Hast du schon etwas geändert, fragt das Tonstudio vorher.
+2. **Instrumente:** Der Song läuft von links nach rechts durch seine Teile. Klicke auf ein Feld, um ein Instrument in diesem Teil ein- oder
+   auszuschalten. Ein Klick auf den Namen eines Teils spielt ab dort.
+3. **Lautstärke:** ein Regler je Instrument. **Nur das hören** lässt die anderen kurz schweigen. Es endet, sobald du weitergehst.
+4. **Fertig:** Gib dem Song einen Namen. **MP3 machen** ergibt eine Datei von dem, was du hörst. Oder die KI spielt ihn mit echt klingenden
+   Instrumenten ein. Das kostet Geld, der Preis steht am Knopf, und dein Song geht dafür an Google (Lyria). Die Aufnahme erscheint darunter.
+
+Der Pfeil oben rechts nimmt Änderungen zurück. **Mehr** führt ins **Profi-Studio**, dort gibt es Noten, Aufnehmen, Effekte und alles Weitere.
+
+## Einfach losspielen
+Je Instrument gibt es drei Stücke. Der erste Klick auf ein Feld startet es am nächsten Taktende, der zweite stoppt es. Je Instrument spielt immer nur eins.
+
+- **Alle** startet eine ganze Reihe. **Stopp** unten links oder die Leertaste beendet alles sofort.
+- **+ MP3** nimmt eine eigene Datei. Sie läuft als Schleife im Takt und kann dafür etwas schneller oder langsamer klingen.
+- Die Stücke passen immer zusammen, egal wann du klickst. Eigene Dateien natürlich nur, wenn sie es selbst tun.
+- **Mehr: alle 64 Felder** öffnet das ganze Launchpad im Profi-Studio.
+
+## Rundgang durch das Profi-Studio
 
 Du brauchst dafür weder Noten noch ein Keyboard, nur ein Fenster ab 900 Pixel Breite. Geht etwas schief, hilft **Rückgängig** oben links.
 
@@ -38,7 +58,8 @@ Du brauchst dafür weder Noten noch ein Keyboard, nur ein Fenster ab 900 Pixel B
 
 Gespeichert wird von selbst. Als Nächstes lohnt sich der **Beispielsong**: Er zeigt Übergänge, einen Höhepunkt und ein Ausblenden am Ende.
 
-## Das Studio
+## Das Profi-Studio
+Von der Startseite führt **Zum Profi-Studio** hierher. Oben schaltest du zwischen **Studio** und **Bibliothek** um.
 
 ### Neuer Song und Vorlagen
 - **Neuer Song** oben rechts legt einen Song an und öffnet ihn. Der bisherige bleibt gespeichert. Ist noch kein Song offen, steht dieselbe
@@ -830,4 +851,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.38.0, 25.12.2026*
+*Stand: Tonstudio 0.40.0, 25.12.2026*

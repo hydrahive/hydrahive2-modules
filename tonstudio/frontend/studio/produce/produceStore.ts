@@ -34,6 +34,10 @@ interface ProduceState {
 const EMPTY = { projectId: "", model: null, modelError: null, jobs: [], step: null, share: 0, error: null, placing: null } as const
 export const useProduce = create<ProduceState>()(() => ({ ...EMPTY, jobs: [] }))
 const set = useProduce.setState
+
+/** Kommt eine fertige Fassung von selbst in den Song? In der einfachen Ansicht nicht: Dort klänge der Song sonst plötzlich ganz anders. */
+let placing = true
+export const setPlacing = (on: boolean): void => { placing = on }
 const here = (projectId: string) => useProduce.getState().projectId === projectId
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -64,6 +68,7 @@ async function refresh(projectId: string): Promise<void> {
   set({ jobs })
   if (jobs.some((j) => j.state === "running")) timer = setTimeout(() => void refresh(projectId), POLL_MS)
   // Nur was hier gerade fertig wurde, kommt von selbst in den Song. Älteres holt man mit dem Knopf.
+  if (!placing) return
   for (const job of jobs) if (job.state === "done" && before.some((b) => b.job_id === job.job_id && b.state === "running")) await place(job)
 }
 

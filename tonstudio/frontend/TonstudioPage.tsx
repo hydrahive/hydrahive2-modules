@@ -10,6 +10,8 @@ import { lazyPage, PageLoading } from "@/shared/lazyPage"
 import { tonstudioApi } from "./api"
 import { errText, registerTonstudioErrors } from "./errors"
 import { GenerateDialog } from "./GenerateDialog"
+import type { EasyProps } from "./easy/EasyStudio"
+import { StartPage, type EasyGoal, type Goal } from "./easy/StartPage"
 import { Library } from "./Library"
 import { SongList } from "./SongList"
 import { useImport } from "./studio/importStore"
@@ -24,15 +26,20 @@ registerTonstudioTexts()
 
 // Das Studio lädt erst beim Öffnen nach, die Bibliothek bleibt schlank.
 const StudioView = lazyPage(() => import("./studio/StudioView"), "StudioView") as ComponentType<StudioProps>
+const EasyStudio = lazyPage(() => import("./easy/EasyStudio"), "EasyStudio") as ComponentType<EasyProps>
 const VIEWS = ["studio", "library"] as const
-type View = (typeof VIEWS)[number]
+/** `start`: die erste Seite, `easy`: der einfache Weg. Studio und Bibliothek zeigen alles. */
+type View = (typeof VIEWS)[number] | "start" | "easy"
 
-/** Tonstudio M1 als Cockpit-Seite (nav cockpit:true → der Kern rendert ohne Theme-Rahmen, das Gerüst kommt von hier:
+/** Das Tonstudio beginnt immer mit einer Frage (easy/StartPage). Studio und Bibliothek liegen dahinter.
+ *  Cockpit-Seite (nav cockpit:true → der Kern rendert ohne Theme-Rahmen, das Gerüst kommt von hier:
  *  CockpitShell + CockpitTopbar + Raster links/Mitte/rechts wie Projekt-Cockpit). Umschalter: Studio (Songs mit
  *  Noten) oder Bibliothek (Songs verwalten, Clips). */
 export function TonstudioPage() {
   const { t } = useTranslation("tonstudio")
-  const [projects, setProjects] = useState<Project[]>([])
+  /** `null`, solange die Liste lädt */
+  const [loadedProjects, setProjects] = useState<Project[] | null>(null)
+  const projects = loadedProjects ?? []
   const [projectId, setProjectId] = useState("")
   const [songs, setSongs] = useState<SongSummary[]>([])
   const [trash, setTrash] = useState<SongSummary[]>([])
@@ -40,7 +47,8 @@ export function TonstudioPage() {
   /** Projekt, zu dem die Listen gehören */
   const [loadedFor, setLoadedFor] = useState("")
   const [error, setError] = useState("")
-  const [view, setView] = useState<View>(() => (recall("view") === "studio" ? "studio" : "library"))
+  const [view, setView] = useState<View>("start")
+  const [goal, setGoal] = useState<EasyGoal>({ to: "build" })
   const waiting = useStudio((s) => s.status !== "saved")
   const importing = useImport((s) => s.step !== null)
 
@@ -86,9 +94,15 @@ export function TonstudioPage() {
   async function selectView(next: View) {
     if (next === view) return
     if (next === "library") await useStudio.getState().flush()
-    remember("view", next)
     setView(next)
     changed()
+  }
+
+  function go(next: Goal) {
+    const { to } = next
+    if (to === "studio" || to === "library") return void selectView(to)
+    setGoal("id" in next ? next : { to: to as "build" | "pads" })
+    setView("easy")
   }
 
   return (
@@ -99,7 +113,14 @@ export function TonstudioPage() {
           {error}
         </div>
       )}
-      <div role="group" aria-label={t("view")} className="mx-[10px] mt-[10px] flex shrink-0 gap-1">
+      {view === "start" && <StartPage projects={loadedProjects} projectId={projectId} songs={loadedFor === projectId && projectId ? songs : null} onProject={(id) => void selectProject(id)} onGo={go} />}
+      {view === "easy" && (
+        <Suspense fallback={<PageLoading />}>
+          <EasyStudio projectId={projectId} goal={goal} known={songs.map((s) => s.id)} onHome={() => setView("start")} onStudio={() => void selectView("studio")} onChanged={changed} />
+        </Suspense>
+      )}
+      {(view === "studio" || view === "library") && <div role="group" aria-label={t("view")} className="mx-[10px] mt-[10px] flex shrink-0 gap-1">
+        <CockpitButton data-home className="mr-3" onClick={() => { void useStudio.getState().flush(); changed(); setView("start") }}>‹ {t("easy_home")}</CockpitButton>
         {VIEWS.map((v) => (
           <CockpitButton key={v} tone={view === v ? "primary" : "default"} aria-pressed={view === v} onClick={() => selectView(v)}>
             {t(`view_${v}`)}
@@ -108,15 +129,16 @@ export function TonstudioPage() {
             )}
           </CockpitButton>
         ))}
-      </div>
-      {view === "studio" ? (
+      </div>}
+      {view === "studio" && (
         <Suspense fallback={<PageLoading />}>
           <StudioView
             projects={projects} projectId={projectId} songs={loadedFor === projectId ? songs : null}
             onProject={selectProject} onChanged={changed}
           />
         </Suspense>
-      ) : (
+      )}
+      {view === "library" && (
       <div className="grid min-h-0 flex-1 gap-[10px] overflow-y-auto p-[10px] xl:grid-cols-[280px_minmax(420px,1fr)_380px] xl:overflow-hidden">
         <aside className="min-h-0 space-y-[10px] overflow-y-auto pr-1">
           <CockpitPanel eyebrow={t("project")}>
