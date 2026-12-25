@@ -13,6 +13,8 @@ PPQ = 480
 # So viele Durchläufe und Noten rechnet eine Anfrage höchstens. Ein Block darf eine Milliarde Ticks lang sein und sein
 # Pattern einen einzigen.
 MAX_WORK = 300_000
+# Darunter lässt sich nicht mehr rechnen. Der Server nimmt jedes Tempo über 0 an, auch 1e-310.
+MIN_BPM = 1e-3
 
 
 class TooMuch(RuntimeError):
@@ -58,7 +60,7 @@ class Bars:
 class Clock:
     """Ticks und Sekunden über Tempowechsel und Rampen hinweg"""
     def __init__(self, tempo_map: list[dict]) -> None:
-        points = [dict(p) for p in tempo_map] or [{"tick": 0, "bpm": 120.0}]
+        points = [{**p, "bpm": max(p["bpm"], MIN_BPM)} for p in tempo_map] or [{"tick": 0, "bpm": 120.0}]
         points[0]["tick"] = 0
         self._rows: list[tuple[int, float, float, float]] = []          # Tick, Sekunden, Sekunden je Tick, Steigung
         for i, p in enumerate(points):

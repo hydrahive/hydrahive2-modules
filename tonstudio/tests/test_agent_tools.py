@@ -169,6 +169,27 @@ def test_hundred_thousand_notes(capsys):
         assert seconds < 5
 
 
+@pytest.mark.parametrize("tempo", [
+    [{"tick": 0, "bpm": 1e-310}], [{"tick": 0, "bpm": 400, "ramp": True}, {"tick": BAR, "bpm": 5e-324}],
+    [{"tick": 0, "bpm": 5e-324, "ramp": True}, {"tick": BAR, "bpm": 400}]])
+def test_absurd_tempo_does_not_hide_the_other_songs(tempo):
+    """Der Server nimmt jedes Tempo über 0 an, auch eines, mit dem sich nicht mehr rechnen lässt."""
+    good, odd = demo()["id"], demo(title="Schnecke", tempo_map=tempo)["id"]
+    listed = text("tonstudio_songs")
+    assert good in listed and odd in listed and "Nachtfahrt" in listed and "Schnecke" in listed
+    assert "Schnecke" in text("tonstudio_song", {"song_id": odd})
+    assert data(text("tonstudio_notes", {"song_id": odd, "track_id": "t1"}))
+
+
+def test_a_song_that_cannot_be_described_stays_a_single_line(monkeypatch):
+    from backend.agent_tools import read
+    good, odd = demo()["id"], demo(title="Rechenfehler")["id"]
+    real = read.summary
+    monkeypatch.setattr(read, "summary", lambda song: 1 // 0 if song["id"] == odd else real(song))
+    listed = text("tonstudio_songs")
+    assert good in listed and "Nachtfahrt" in listed and f"Song {odd}: Datei beschädigt" in listed
+
+
 def test_nothing_changes_on_disk():
     song = demo()
     lyrics.save(PROJECT_ID, song["id"], {"text": "alt", "expected_version": 0})

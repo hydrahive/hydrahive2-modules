@@ -28,7 +28,7 @@ def _songs(args: dict, pid: str) -> str:
     for s in page:
         try:
             lines.append(f"Song {s['id']}: {summary(load(pid, s['id']))}")
-        except Refused:
+        except (Refused, ArithmeticError, ValueError):          # ein kaputter Song verdeckt nicht die anderen
             lines.append(f"Song {s['id']}: Datei beschädigt, nicht lesbar")
     broken, end = len(folders) - len(listed), offset + len(page)
     head = [f"{len(listed)} Songs in diesem Projekt, zuletzt geänderte zuerst."
