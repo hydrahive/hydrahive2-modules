@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from hydrahive.api.middleware.errors import coded
 
-from . import produce, storage
+from . import produce, produce_edit, storage
 from ._http import Auth, guard
 from .lyrics import MAX_VERSION
 from .uploads import UploadRejected, read_upload
@@ -38,16 +38,27 @@ class OrderIn(BaseModel):
     lyrics_version: int | None = Field(default=None, ge=1, le=MAX_VERSION, strict=True)
     # So viel lauter als die Skizze im Song ist die Vorlage. Der Browser braucht es beim Vergleichen, ältere Aufträge haben es nicht.
     template_gain_db: float | None = Field(default=None, ge=-200, le=200, allow_inf_nan=False)
+    # Singt darin jemand? ``None``: nicht bekannt. Solche Fassungen lassen sich nicht nachbearbeiten.
+    vocals: bool | None = Field(default=None, strict=True)
+    # Nachbearbeiten: Statt der Vorlage geht diese Fassung hinaus.
+    edit: produce_edit.EditIn | None = None
 
 
 @router.post(BASE)
 async def order(project_id: str, body: OrderIn, auth: Auth) -> dict:
     guard(auth[0], project_id)
-    template = produce.template_path(project_id, body.template_rel)
+    data = body.model_dump()
+    if body.edit:
+        try:
+            template, data = await produce_edit.prepare(project_id, data)
+        except produce_edit.EditRejected as e:
+            raise coded(404 if e.code == "clip_not_found" else 422, e.code) from e
+    else:
+        template = produce.template_path(project_id, body.template_rel)
     if template is None:
         raise coded(status.HTTP_404_NOT_FOUND, "clip_not_found")
     try:
-        return await produce.start(project_id, body.model_dump(), template, user=auth[0])
+        return await produce.start(project_id, data, template, user=auth[0])
     except produce.Busy as e:
         raise coded(status.HTTP_409_CONFLICT, "produce_busy") from e
 

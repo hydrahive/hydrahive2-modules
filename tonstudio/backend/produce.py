@@ -1,7 +1,7 @@
 """Produzieren (SPEC-STUDIO.md §6.7): Der Browser rendert die Noten, ein Musikmodell macht daraus eine Aufnahme.
 
 - Die Vorlage kommt als WAV, wird MP3 und liegt als Clip mit Herkunft ``template`` in der Bibliothek. Nur solche Clips
-  gehen hinaus, nie eine andere Datei des Projekts.
+  gehen hinaus, nie eine andere Datei des Projekts. Einzige Ausnahme: eine Fassung zum Nachbearbeiten (produce_edit.py).
 - Der Auftrag läuft im Hintergrund weiter, auch wenn die Seite zugeht. Aufträge stehen nur im Speicher: Nach einem
   Neustart fehlt die Liste, fertige Aufnahmen liegen trotzdem in der Bibliothek.
 - Dieselbe ``job_id`` bestellt nie zweimal, jede Bestellung kostet Geld.
@@ -94,7 +94,7 @@ def listing(project_id: str) -> list[dict]:
 
 
 async def start(project_id: str, order: dict, template: Path, *, user: str) -> dict:
-    """``order``: job_id, model, prompt, name, song_id, from_s, template_rel, lyrics_version (darf fehlen)"""
+    """``order``: job_id, model, prompt, name, song_id, from_s, template_rel. Dürfen fehlen: lyrics_version, template_gain_db, vocals, edit"""
     jobs = _jobs.setdefault(project_id, {})
     if known := jobs.get(order["job_id"]):
         return known
@@ -126,6 +126,7 @@ async def _run(project_id: str, job: dict, template: Path, user: str) -> None:
         write_sidecar(clip, {
             "origin": "generated", "name": job["name"], "backend": backend.name, "model": model.id, "prompt": made.prompt,
             "template_rel": job["template_rel"], "song_id": job["song_id"], "lyrics_version": job.get("lyrics_version"), "returned_text": made.text,
+            "vocals": job.get("vocals"), "edit": job.get("edit"), "from_s": job["from_s"], "template_gain_db": job.get("template_gain_db"),
             "price_note": model.price_note, "license_note": model.license_note, "created_at": _now(), "created_by": user,
             **info})
         job.update(state="done", result={"source_rel": storage.rel_to_workspace(project_id, clip),
