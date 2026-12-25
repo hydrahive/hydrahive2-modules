@@ -1,0 +1,28 @@
+name: Tonstudio-Render
+
+# Das Render-Programm des Tonstudios läuft auf den Servern mit dem Node, das dort liegt.
+# Der Installer des Kerns richtet Node 20 ein, wenn keines ab 20 da ist, neuere bleiben.
+on:
+  pull_request:
+    branches: [main]
+    paths: ["tonstudio/**", ".github/workflows/tonstudio-render.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render mit Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tonstudio/scripts/check-render.mjs
