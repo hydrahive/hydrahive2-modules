@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { linkLyrics, suggestLinks } from "../edit/lyricsLinks"
 import type { Section, Song } from "../types"
@@ -7,6 +9,11 @@ import { seededRandom } from "./random"
 const TEXT = "Titel\n\n[Verse 1]\nÜber den Dächern\n(ooh)\n\n[Chorus]\nHallo\n[Verse 2]\n[Chorus]\n"
 
 describe("zerlegen und zusammensetzen", () => {
+  it("findet dieselben Marken wie der Server (backend/lyric_marks.py)", () => {
+    const faelle = JSON.parse(readFileSync(join(__dirname, "../../tests/lyric_marks.json"), "utf8")) as { text: string; marks: Record<string, string> }[]
+    expect(faelle.length).toBeGreaterThan(5)
+    for (const { text, marks } of faelle) expect(splitLyrics(text).flatMap(({ mark, name }) => (mark === null ? [] : [[mark, name]]))).toEqual(Object.entries(marks))
+  })
   it("Abschnitte mit eindeutigen Marken", () => {
     expect(splitLyrics(TEXT).map(({ mark, name, lines }) => [mark, name, lines])).toEqual([
       [null, "", ["Titel", ""]], ["verse 1", "Verse 1", ["Über den Dächern", "(ooh)", ""]], ["chorus", "Chorus", ["Hallo"]], ["verse 2", "Verse 2", []], ["chorus #2", "Chorus #2", [""]],

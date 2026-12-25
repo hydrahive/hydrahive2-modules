@@ -11,9 +11,11 @@ const vorschlag = (id: string, state = "open"): Proposal => ({
 })
 /** Die neue Art, wie der Server sie in die Liste stellt: ohne Spur, Stelle und Noten */
 const ablauf = () => ({ id: "ablauf", state: server.states.ablauf ?? "open", kind: "arrangement", title: "Kürzer", reason: "", song_version: 1, sections: [{ id: "s1", name: "", tick_start: 0, tick_end: 1920 }], order: ["s1", "s1"], origin: vorschlag("x").origin, updated_at: "" })
+/** Liedtext in der Liste: nur Zeilenzahlen, weder Spur noch Ablauf */
+const liedtext = { id: "liedtext", state: "open", kind: "lyrics", title: "Vers", reason: "", song_version: 1, lines: 4, lines_before: 2, origin: vorschlag("x").origin, updated_at: "" }
 const kurz = (id: string) => { const { pattern, ...rest } = vorschlag(id, server.states[id]); return { ...rest, notes: pattern.notes.length, pattern_length: pattern.length } }
 vi.mock("./api", () => ({ proposalsApi: {
-  list: async (_: string, song: string) => { server.calls.push(`list ${song}`); const now = Object.keys(server.states).filter((id) => id !== "ablauf").map(kurz), umgestellt = server.states.ablauf ? [ablauf()] : []; await server.hold; if (server.down) throw new TypeError("weg"); return { proposals: song === "s" ? [...umgestellt, ...now] : [], unreadable: 0 } },
+  list: async (_: string, song: string) => { server.calls.push(`list ${song}`); const now = Object.keys(server.states).filter((id) => id !== "ablauf").map(kurz), umgestellt = server.states.ablauf ? [ablauf()] : []; await server.hold; if (server.down) throw new TypeError("weg"); return { proposals: song === "s" ? [liedtext, ...umgestellt, ...now] : [], unreadable: 0 } },
   get: async (_: string, song: string, id: string) => { server.calls.push(`get ${id}`); if (server.down) throw new TypeError("weg"); await server.hold; return id === "ablauf" ? ablauf() : { ...vorschlag(id, server.states[id]), song } },
   report: async (_: string, __: string, id: string, state: string) => {
     server.calls.push(`${id} ${state}`)
@@ -173,6 +175,13 @@ describe("Songablauf", () => {
 })
 
 describe("Laden", () => {
+  it("ein Vorschlag für den Liedtext steht noch nicht in der Liste, zählt nicht und wird nicht geholt", async () => {
+    const nichts = { addEventListener: () => undefined, removeEventListener: () => undefined }, vorher = st().song
+    vi.stubGlobal("document", { ...nichts, visibilityState: "visible" }); vi.stubGlobal("window", nichts)
+    const { watchProposals } = await import("./store"); const ende = watchProposals(); await ruhe(); ende(); vi.stubGlobal("document", undefined); vi.stubGlobal("window", undefined)
+    expect([useProposals.getState().items!.map((p) => p.id), openCount(useProposals.getState()), Object.keys(useProposals.getState().full)]).toEqual([["a", "b"], 2, ["a", "b"]])
+    expect([await acceptProposal("liedtext"), st().song === vorher, server.calls.some((c) => c.includes("liedtext"))]).toEqual([false, true, false])
+  })
   it("eine verspätete Antwort des vorigen Songs zählt nicht, ein Fehler lässt die Liste stehen", async () => {
     let los = () => {}
     server.hold = new Promise((r) => { los = r }); const alt = loadProposals()

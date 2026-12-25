@@ -1,7 +1,8 @@
 // Liste der Vorschläge zum offenen Song. Geladen wird beim Öffnen eines Songs, beim Zurückkehren ins Fenster, auf Knopfdruck
 // und sonst höchstens jede Minute, solange das Studio zu sehen ist. Gemeldet wird in report.ts.
 import { create } from "zustand"
-import { isArrangement, type AnyProposal, type ArrangementProposal } from "../../edit/arrangement"
+import { isArrangement, type AnyProposal, type ArrangementProposal, type ShownProposal } from "../../edit/arrangement"
+import { isLyrics } from "../../edit/lyricsProposal"
 import type { Proposal, ProposalState } from "../../edit/proposals"
 import { useStudio } from "../store"
 import { proposalsApi } from "./api"
@@ -13,8 +14,8 @@ export const RETURN_GAP_MS = 5_000
 interface ProposalsState {
   /** Song, zu dem die Liste gehört */
   songId: string | null
-  /** Wie vom Server, `null`: noch nicht geladen */
-  items: readonly AnyProposal[] | null
+  /** Wie vom Server, `null`: noch nicht geladen. Vorschläge für den Liedtext fehlen, bis die Oberfläche sie zeigen kann. */
+  items: readonly ShownProposal[] | null
   unreadable: number
   loading: boolean
   /** Laden ging schief. Eine schon geladene Liste bleibt stehen. */
@@ -46,7 +47,7 @@ export async function loadProposals(): Promise<void> {
   set({ loading: true })
   try {
     const { proposals, unreadable } = await proposalsApi.list(projectId, song.id)
-    if (mine === turn) set({ songId: song.id, items: proposals, unreadable, loading: false, error: null })
+    if (mine === turn) set({ songId: song.id, items: proposals.filter((p): p is ShownProposal => !isLyrics(p)), unreadable, loading: false, error: null })
   } catch (error) {
     if (mine === turn) set({ loading: false, error })
   }
