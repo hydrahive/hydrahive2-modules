@@ -123,6 +123,7 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
   "edit_hint_${why}": ["score_muted", "score_range", "score_taken", "score_drums"],
+  "score_paper_${n}": ["a4", "a4_wide", "letter"],
   "score_empty_${empty}": ["none", "audio", "many", "silent"],
   "score_empty_${empty}_text": ["none", "audio", "many", "silent"],
   "clip_do_${action}": [...CLIP_ACTIONS],

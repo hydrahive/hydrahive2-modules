@@ -2,7 +2,7 @@
 const PREFIX = "tonstudio-"
 type Slot = "view" | "project" | "snap" | "strips" | "inspector" | "lower" | "lower-height" | "lower-tab" | "piano-snap" | "piano-scale" | "piano-ghosts"
   | "lane" | "lane-kind" | "lane-shape" | "lane-bend" | "beat-lane" | "beat-lane-kind"
-  | "export" | "score" | "launch-light" | "midi-learn" | "midi-clock" | "record-delay" | "mic" | `midi-in-${string}` | `midi-out-${string}` | `score-key-${string}` | `song-${string}` | `folds-${string}`
+  | "export" | "score" | "score-paper" | "launch-light" | "midi-learn" | "midi-clock" | "record-delay" | "mic" | `midi-in-${string}` | `midi-out-${string}` | `score-key-${string}` | `song-${string}` | `folds-${string}`
 
 /** Gesperrter Speicher (privates Fenster) ist kein Fehler, dann merkt sich die Seite eben nichts. */
 export function recall(slot: Slot): string {

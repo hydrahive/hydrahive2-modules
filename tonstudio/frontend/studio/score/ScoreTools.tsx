@@ -6,6 +6,7 @@ import type { Song, Track } from "../../types"
 import { PICK } from "../piano/ToolWindow"
 import { chooseTrack } from "../trackChoice"
 import { NoteTools } from "./NoteTools"
+import { ScoreMenu } from "./ScoreMenu"
 import { GRIDS, setLook, tonalityText, useScoreLook, ZOOMS } from "./scoreLook"
 
 /** Mehr als sieben Vorzeichen gibt es nicht. */
@@ -21,10 +22,12 @@ interface Props {
   /** Für diesen Song gewählt, `null`: automatisch */
   tonality: Tonality | null
   onTonality: (text: string) => void
+  /** Das Gezeigte neu geschrieben, zum Sichern und Drucken */
+  fresh: () => SongScore | null
 }
 
 /** Auswahl, Glätten, Tonart und Größe. Nichts davon ändert den Song. */
-export function ScoreTools({ song, track, score, tonality, onTonality }: Props) {
+export function ScoreTools({ song, track, score, tonality, onTonality, fresh }: Props) {
   const { t } = useTranslation("tonstudio")
   const { whole, grid, zoom } = useScoreLook()
   const names = { major: t("score_keys_major").split("|"), minor: t("score_keys_minor").split("|") }
@@ -67,6 +70,10 @@ export function ScoreTools({ song, track, score, tonality, onTonality }: Props) 
           {ZOOMS.map((z) => <option key={z} value={z}>{z} %</option>)}
         </select>
       </label>
+      <ScoreMenu
+        fresh={fresh} disabled={!score || score.notes === 0}
+        name={whole ? t("score_whole") : track?.name || t("track_unnamed")} trackName={whole ? null : track?.name || t("track_unnamed")}
+      />
     </div>
   )
 }
