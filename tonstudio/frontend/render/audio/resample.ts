@@ -58,11 +58,14 @@ class Memory {
     return this.all.subarray(TAPS)
   }
 
-  /** Wert des Filters an dieser Stelle des Blocks */
+  /** Wert des Filters an dieser Stelle des Blocks. Beide Kerne sind symmetrisch, das spart die Hälfte der Multiplikationen. */
   filtered(kernel: Float32Array, i: number): number {
     const { all } = this
     let sum = 0
-    for (let k = 0, at = TAPS + i; k < TAPS; k++) sum += kernel[k] * all[at - k]
+    for (let k = 0, late = TAPS + i, early = i + 1; k < HALF; k += 4, late -= 4, early += 4) {
+      sum += kernel[k] * (all[late] + all[early]) + kernel[k + 1] * (all[late - 1] + all[early + 1])
+        + kernel[k + 2] * (all[late - 2] + all[early + 2]) + kernel[k + 3] * (all[late - 3] + all[early + 3])
+    }
     return sum
   }
 }
