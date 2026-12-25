@@ -77,7 +77,7 @@ def test_song_shows_the_structure():
     answer = text("tonstudio_song", {"song_id": song["id"]})
     for wanted in ('Spur t1 "Bass": MIDI, Klang Electric Bass (finger) (Programm 34), Rolle bass, 0 dB, 2 Blöcke, transponiert -12 Halbtöne',
                    'Spur t2 "Drums": MIDI, Schlagzeug, Klang eingebaut (Programm 1), Rolle drums, -6 dB, 1 Blöcke, STUMM',
-                   'Abschnitt "Strophe" (verse): 1.1.0 bis 3.1.0', 'Akkord 1.1.0 "Am7"', "Tempo ab 3.1.0: 90 BPM", "Takt ab 3.1.0: 3/4",
+                   'Abschnitt s1 "Strophe" (verse): 1.1.0 bis 3.1.0', 'Akkord 1.1.0 "Am7"', "Tempo ab 3.1.0: 90 BPM", "Takt ab 3.1.0: 3/4",
                    "Block b1 auf t1: 1.1.0 bis 3.1.0, Pattern p1, 2-mal so lang wie das Pattern", "0.75-mal so lang wie das Pattern, STUMM",
                    'Pattern p2 "Beat": Schlagzeug, 960 Ticks lang, 2 Noten', 'Urheberhinweis "© Wer"', 'Text 1.1.0 ("lyric"): "la"',
                    'Liedtext 2: "Zeile zwei"'):
@@ -217,5 +217,5 @@ def test_tools_are_registered_and_take_no_project():
         def register_router(self, router): pass
         def register_tool(self, tool): self.tools.append(tool)
     backend.register(Ctx())
-    assert [t.name for t in Ctx.tools] == ["tonstudio_songs", "tonstudio_song", "tonstudio_notes", "tonstudio_propose_notes"]
+    assert [t.name for t in Ctx.tools] == ["tonstudio_songs", "tonstudio_song", "tonstudio_notes", "tonstudio_propose_notes", "tonstudio_propose_arrangement"]
     assert all("project" not in json.dumps(t.schema) for t in Ctx.tools)
