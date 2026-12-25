@@ -1,7 +1,8 @@
 // Song → MusicXML, für eine Spur oder als Partitur aller MIDI-Spuren. Blöcke, Wiederholungen und Beats sind ausgeschrieben wie bei
 // Wiedergabe und MIDI-Export. Der Song wird nur gelesen. Reine Funktionen.
 import { Budget, placeTrack } from "../core/place"
-import type { MidiTrack, Section, Song } from "../types"
+import type { NoteSet } from "../edit/noteList"
+import type { MidiTrack, Note, Section, Song } from "../types"
 import { scoreBars, type ScoreBar } from "./bars"
 import { writeDrums } from "./drumVoices"
 import { fitNotes } from "./fit"
@@ -29,6 +30,8 @@ export interface SongScore {
   readonly xml: string
   /** Der Stand des Songs, aus dem es entstand */
   song: Song
+  /** Raster, mit dem geglättet wurde */
+  grid: SmoothGrid | null
   /** Nur die Takte `from` bis vor `to`, gezählt ab 0, als eigenes Blatt */
   write(from: number, to: number): string
   /** Die Notenköpfe derselben Takte, nach der Kennung aus heads.ts */
@@ -49,19 +52,43 @@ export interface SongScore {
 
 const PERCUSSION = { sign: "percussion", line: 3, octave: 0 } as const
 
+/** Was von einer Spur erklingt und sich schreiben lässt, mit Herkunft */
+const sounding = (patterns: Song["patterns"], track: MidiTrack, budget: Budget): ScoreNote[] => placeTrack(patterns, track, budget).notes
+  .filter((n) => n.pitch >= 0 && n.pitch <= 127 && n.end > n.start).map(({ start, end, pitch, note, part }) => ({ start, end, pitch, sources: [{ note, part }] }))
+
+function tidy(notes: readonly ScoreNote[], bars: readonly ScoreBar[], grid: SmoothGrid | null): ScoreNote[] {
+  const inside = notes.filter((n) => n.start < bars[bars.length - 1].end)
+  return grid ? smoothNotes(inside, bars, grid) : singleNotes(inside)
+}
+
+/**
+ * Welche dieser Noten eines Patterns auf dem Blatt stehen, gerechnet mit dem Song, wie er jetzt ist. Es fehlen ausgewürfelte und stumme,
+ * solche hinter dem Blockende und was das Glätten über das Ende schiebt.
+ */
+export function shownNotes(song: Song, { trackIds, bars, grid }: Pick<SongScore, "trackIds" | "bars" | "grid">, patternId: string, chosen: NoteSet): Set<Note> {
+  const out = new Set<Note>(), pattern = song.patterns[patternId]
+  if (!pattern || chosen.size === 0) return out
+  const only = { [patternId]: { ...pattern, notes: pattern.notes.filter((n) => chosen.has(n)), events: [] } }, budget = new Budget()
+  for (const track of song.tracks) {
+    if (track.kind !== "midi" || !trackIds.includes(track.id)) continue
+    const parts = track.parts.filter((p) => p.pattern_id === patternId)
+    for (const { sources = [] } of tidy(sounding(only, { ...track, parts }, budget), bars, grid)) for (const { note } of sources) out.add(note)
+  }
+  return out
+}
+
 /** `null`: Es gibt keine MIDI-Spur, oder `trackId` ist keine. */
 export function songToScore(song: Song, { trackId, grid, tonality: wanted = null, trackName = (t) => t.name, sectionName = (s) => s.name || s.kind }: ScoreOptions): SongScore | null {
   const midi = song.tracks.filter((t): t is MidiTrack => t.kind === "midi"), asked = trackId === null ? midi : midi.filter((t) => t.id === trackId)
   if (asked.length === 0) return null
   const budget = new Budget()
-  const placed = asked.map((track) => ({ track, notes: placeTrack(song.patterns, track, budget).notes.filter((n) => n.pitch >= 0 && n.pitch <= 127 && n.end > n.start).map(({ start, end, pitch, note, part }): ScoreNote => ({ start, end, pitch, sources: [{ note, part }] })) }))
+  const placed = asked.map((track) => ({ track, notes: sounding(song.patterns, track, budget) }))
   const heard = placed.filter((p) => p.notes.length > 0), chosen = heard.length > 0 ? heard : placed.slice(0, 1)
   // Auch eine einzelne Spur reicht bis zum Ende des Songs, dann passt der Abspielstrich überall.
   const end = midi.reduce((most, t) => t.parts.reduce((m, p) => Math.max(m, p.tick_start + p.length), most), 0)
-  const { bars, cut } = scoreBars(song.signature_map, end), last = bars[bars.length - 1].end
+  const { bars, cut } = scoreBars(song.signature_map, end)
   const parts = chosen.map(({ track, notes }) => {
-    const inside = notes.filter((n) => n.start < last)
-    return { track, notes: grid ? smoothNotes(inside, bars, grid) : singleNotes(inside) }
+    return { track, notes: tidy(notes, bars, grid) }
   })
   const own = tonalityOf(song.key), pitched = parts.filter((p) => !p.track.instrument.drums).flatMap((p) => p.notes)
   const tonality = own ?? wanted ?? guessTonality(pitched), marks = songMarks(song, bars, sectionName)
@@ -82,5 +109,5 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
   }
   const weights = bars.map((_, i) => written.reduce((sum, p) => p.staves.reduce((n, s) => s.bars[i].reduce((m, voice) => m + voice.length, n), sum), 0))
   const heads = (from: number, to: number) => headsOnPage(written, from, to)
-  return { get xml() { return write(0, bars.length) }, song, write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
+  return { get xml() { return write(0, bars.length) }, song, grid, write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
 }

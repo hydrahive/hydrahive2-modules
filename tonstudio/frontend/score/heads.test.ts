@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { Note, Song } from "../types"
 import { headNear } from "./heads"
-import { songToScore } from "./songScore"
+import { seededRandom } from "../core/random"
+import { shownNotes, songToScore } from "./songScore"
 import { SMOOTH_GRIDS, type SmoothGrid } from "./smooth"
 
 const muster = (notes: Note[], length = 1920) => ({ name: "", kind: "notes", length, grid: { steps: 16, swing: 0 }, notes, events: [] })
@@ -49,4 +50,22 @@ describe("Herkunft der Notenköpfe", () => {
 it("Treffer: der nächste Kopf im Umkreis, sonst keiner", () => {
   const akkord = [{ id: "a", x: 100, y: 50 }, { id: "b", x: 100, y: 54 }, { id: "c", x: 130, y: 50 }]
   expect([[101, 51], [99, 53], [124, 50], [115, 50], [100, 70]].map(([x, y]) => headNear(akkord, x, y, 9, 7)?.id ?? null)).toEqual(["a", "b", "c", null, null])
+})
+
+describe("Was auf dem Blatt steht", () => {
+  it("ausgewürfelte, abgeschnittene, stumme und fremde Noten zählen nicht", () => {
+    const da: Note = [0, 240, 60, 90], nie: Note = [480, 240, 62, 90, { p: 0 }], hinten: Note = [1440, 240, 64, 90], alle = new Set([da, nie, hinten])
+    const song = lied([da, nie, hinten], [block("b", 0, 960)]), score = songToScore(song, { trackId: null, grid: "1/8" })!
+    expect([...shownNotes(song, score, "p", alle)]).toEqual([da]); expect(shownNotes(song, score, "p", new Set([nie, hinten])).size).toBe(0)
+    expect([shownNotes(song, { ...score, trackIds: ["x"] }, "p", alle).size, shownNotes(song, score, "weg", alle).size]).toEqual([0, 0])
+    const stumm = lied([da], [{ ...block("b", 0), mute: true }]); expect(shownNotes(stumm, score, "p", alle).size).toBe(0)
+  })
+  it("Zufall: genau die Noten, zu denen es einen Kopf gibt", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = seededRandom(seed), notes = Array.from({ length: 40 }, (): Note => [Math.floor(r() * 2400), 1 + Math.floor(r() * 900), 30 + Math.floor(r() * 60), 90, ...(r() < 0.3 ? [{ p: 0.5 }] : [])] as unknown as Note)
+      const song = lied(notes, [block("a", 0, 1700, seed % 3 ? 0 : 500), block("z", 3000, 900)], { transpose: seed % 4 === 0 ? 40 : 0 }, seed % 5 === 0), grid = [null, ...Object.keys(SMOOTH_GRIDS)][seed % 7] as SmoothGrid | null
+      const score = songToScore(song, { trackId: null, grid })!, koepfe_ = new Set([...score.heads(0, score.bars.length).values()].flatMap((h) => h.sources.map((x) => x.note)))
+      expect(shownNotes(song, score, "p", new Set(notes))).toEqual(koepfe_)
+    }
+  })
 })

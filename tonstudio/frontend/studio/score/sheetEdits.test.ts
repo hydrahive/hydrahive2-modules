@@ -9,7 +9,7 @@ vi.mock("../player", async (original) => ({ ...(await original<object>()), audit
 import type { NoteSet } from "../../edit/noteList"
 import { songToScore } from "../../score/songScore"
 import type { MidiTrack, Note, Song } from "../../types"
-import { deleteNotes } from "../piano/noteActions"
+import { deleteNotes, erase } from "../piano/noteActions"
 import { chooseNotes, clearNotes, useNoteSelection } from "../piano/noteSelection"
 import { usePlayer } from "../player"
 import { selected } from "../selection"
@@ -30,8 +30,9 @@ const song = {
 } as unknown as Song
 const s = () => useStudio.getState(), notes = (id = "p") => s().song!.patterns[id].notes, chosen = () => [...useNoteSelection.getState().chosen]
 const score = () => songToScore(s().song!, { trackId: null, grid: "1/8" })!
+const on = (...trackIds: string[]) => ({ trackIds, bars: score().bars, grid: "1/8" as const })
 const heads = () => [...score().heads(0, 2).values()]
-const go = (way: Push, grid: "1/8" | null = "1/8") => push(chosenOn(["a", "d"])!, way, score().tonality, grid)
+const go = (way: Push, grid: "1/8" | null = "1/8") => push(chosenOn(on("a", "d"))!, way, score().tonality, grid)
 
 beforeEach(async () => {
   vi.useFakeTimers(); vi.setSystemTime(Date.now() + 60_000)
@@ -45,10 +46,10 @@ describe("Auswahl auf dem Blatt", () => {
     pickHead(b, true); expect(chosen()).toEqual(notes()); pickHead(a, true); expect(chosen()).toEqual([notes()[1]])
     pickHead(kick, true); expect([chosen(), [...selected()], s().past.length]).toEqual([[notes("d")[0]], ["d1"], 0])
   })
-  it("was auf dem Blatt nicht vorkommt, ist von hier aus nicht zu ändern", () => { chooseNotes("p", notes()); expect(chosenOn(["d"])).toBeNull(); expect(barOf(chosenOn(["a"])!)).toBe(1) })
+  it("was auf dem Blatt nicht vorkommt, ist von hier aus nicht zu ändern", () => { chooseNotes("p", notes()); expect(chosenOn(on("d"))).toBeNull(); expect(barOf(chosenOn(on("a"))!)).toBe(1) })
   it("nennt den Takt des angeklickten Durchlaufs", () => {
     const { bars } = score(), again = heads().filter((h) => h.trackId === "a" && !h.tieIn)
-    expect(again.map((h) => { pickHead(h, false); return barOf(chosenOn(["a"])!, roundOf(h, s().song!.patterns, bars[h.bar].start + h.at)) })).toEqual(again.map((h) => h.bar + 1))
+    expect(again.map((h) => { pickHead(h, false); return barOf(chosenOn(on("a"))!, roundOf(h, s().song!.patterns, bars[h.bar].start + h.at)) })).toEqual(again.map((h) => h.bar + 1))
     expect(new Set(again.map((h) => h.bar))).toEqual(new Set([0, 1]))
   })
   it("zählt Blöcke und Wiederholungen", () => { expect([timesUsed(s().song!, "p"), timesUsed(s().song!, "weg")]).toEqual([2, 0]) })
@@ -86,4 +87,14 @@ describe("Köpfe eines Blatts", () => {
     const old = notes()[0]; s().change("x", (x) => ({ ...x, patterns: structuredClone(x.patterns) })); page.renew(score())
     expect([lit(new Set([old])), lit(new Set([notes()[0]])), page.at(0, 20, 1)?.sources[0].note === notes()[0]]).toEqual([0, 2, true])
   })
+})
+
+describe("Unsichtbares bleibt unberührt", () => {
+  const HIDDEN: Note = [480, 240, 62, 90, { p: 0 }]
+  beforeEach(async () => { await s().adopt("p1", { ...structuredClone(song), id: "s2", patterns: { ...structuredClone(song.patterns), p: pattern([A, B, HIDDEN]) } } as Song) })
+  it("Löschen und Verschieben treffen nur Noten, die auf dem Blatt stehen", () => {
+    chooseNotes("p", notes()); expect(chosen().length).toBe(3); go({ semitones: 1 }); expect(notes().map((n) => n[2])).toEqual([61, 65, 62])
+    chooseNotes("p", notes()); const now = chosenOn(on("a", "d"))!; expect(now.notes.size).toBe(2); erase("p", now.notes); expect([notes(), s().past.length]).toEqual([[HIDDEN], 2])
+  })
+  it("ist nur Unsichtbares ausgewählt, gibt es nichts zu tun", () => { chooseNotes("p", [notes()[2]]); expect(chosenOn(on("a", "d"))).toBeNull() })
 })

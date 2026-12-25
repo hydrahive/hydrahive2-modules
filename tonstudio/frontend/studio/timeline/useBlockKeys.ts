@@ -24,17 +24,19 @@ const GRIP_KEYS = new Set(["delete", "backspace", "d"])
 
 /** Dort gelten dieselben Tasten den Noten oder Punkten. */
 const EDITORS = "[data-piano], [data-piano-tools], [data-beat], [data-event-list], [data-score], [data-automation], [data-editor-head]"
+const UNDO = "[data-undo]"
 const SWALLOWS_DELETE = `${EDITORS}, [data-mixer], [data-mixes]`
 
 /**
  * Wird der gedrückte Knopf gesperrt oder verschwindet er, fällt der Fokus auf die Seite. Gemeint ist weiter der Editor, in dem
- * er stand: Das nächste Entf darf keinen Block in der Zeitachse löschen. Gilt bis zum nächsten Klick oder Fokus.
+ * er stand: Das nächste Entf darf keinen Block in der Zeitachse löschen. Gilt bis zum nächsten Klick oder Fokus. Die Knopfgruppe für
+ * Rückgängig zählt dabei nicht: Wer im Editor etwas zurücknimmt, ist mit den Gedanken noch dort.
  */
 class FocusTrace {
   private home: Element | null = null
-  readonly note = () => { this.home = document.activeElement?.closest(SWALLOWS_DELETE) ?? null }
-  readonly clear = () => { this.home = null }
-  lost = (target: EventTarget | null): boolean => target === document.body && this.home?.isConnected === true
+  readonly note = () => { if (!inside(document.activeElement, UNDO)) this.home = document.activeElement?.closest(SWALLOWS_DELETE) ?? null }
+  readonly clear = (e: Event) => { if (!inside(e.target, UNDO)) this.home = null }
+  lost = (target: EventTarget | null): boolean => (target === document.body || inside(target, UNDO)) && this.home?.isConnected === true
 }
 
 /** Eingaben haben eigene Tasten, ein Dialog oder Menü verdeckt die Zeitachse. Ein Regler setzt sich mit Entf zurück, und wer im Mischpult ist, meint keine Blöcke. */

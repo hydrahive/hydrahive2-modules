@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { span, tickOf } from "../../edit/noteEdits"
 import type { SongScore } from "../../score/songScore"
 import { rowName } from "../beat/drumNames"
-import { deleteNotes } from "../piano/noteActions"
+import { erase } from "../piano/noteActions"
 import { clearNotes, useNoteSelection } from "../piano/noteSelection"
 import { useStudio } from "../store"
-import { useScoreLook } from "./scoreLook"
 import { barOf, chosenOn, pickHead, push, roundOf, type Push } from "./sheetEdits"
 import type { SheetCursor } from "./sheetCursor"
 import type { SheetView } from "./sheetView"
@@ -28,7 +27,9 @@ function pushOf(code: string, shift: boolean, alt: boolean): Push | null {
 /** Auswahl und Tasten für die Noten auf dem Blatt. `said`: was ein Vorleseprogramm zuletzt sagen soll, `say` setzt es */
 export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null, score: SongScore): { edit: SheetEdit; said: string; say: (text: string) => void } {
   const { t, i18n } = useTranslation("tonstudio")
-  const [said, setSaid] = useState("")
+  const [said, setText] = useState("")
+  /** Zweimal derselbe Text wäre keine Änderung, und ein Vorleseprogramm bliebe still. */
+  const setSaid = useCallback((text: string) => setText((before) => (before === text ? `${text}\u00a0` : text)), [])
   /** Der angeklickte Durchlauf eines Blocks. Die Note selbst gibt es nur einmal, angesagt wird der Takt, in dem geklickt wurde. */
   const clicked = useRef({ partId: "", round: 0 })
 
@@ -41,10 +42,10 @@ export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null,
   }, [view])
 
   const edit = useMemo((): SheetEdit => {
-    const { trackIds, tonality } = score
+    const { grid, tonality } = score
     /** Eine Note mit Namen und Takt, mehrere als Zahl */
     const describe = () => {
-      const now = chosenOn(trackIds)
+      const now = chosenOn(score)
       if (!now) return t("score_none_chosen")
       const { notes, track } = now, count = notes.size, [first] = notes
       const name = rowName(Math.min(127, Math.max(0, first[2] + track.transpose)), track.instrument.drums, i18n.language)
@@ -67,18 +68,24 @@ export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null,
         return more ? null : hit.tick
       },
       keyDown: (e) => {
-        const { code } = e, now = chosenOn(trackIds)
-        if (!now || e.ctrlKey || e.metaKey) return false
+        const { code } = e
+        if (e.ctrlKey || e.metaKey) return false
+        // Auch ohne Auswahl: Im Browser hieße das „Seite zurück“.
+        if (e.altKey && (code === "ArrowLeft" || code === "ArrowRight")) e.preventDefault()
+        const now = view && chosenOn(score), { refused } = useStudio.getState()
+        if (!now) return false
+        /** Eine eingefrorene Spur lässt keine Änderung zu, der Hinweis dazu steht schon da. */
+        const tell = (text: () => string) => setSaid(useStudio.getState().refused !== refused ? t("edit_hint_frozen") : text())
         const way = pushOf(code, e.shiftKey, e.altKey)
         if (way) {
-          const before = span([...now.notes], tickOf)[0], moved = push(now, way, tonality, useScoreLook.getState().grid)
+          const before = span([...now.notes], tickOf)[0], moved = push(now, way, tonality, grid)
           if (moved && !cursor?.following) view?.reveal()
-          const after = chosenOn(trackIds)
-          setSaid(moved ? `${describe()}${after && span([...after.notes], tickOf)[0] !== before ? `, ${t(way.time === 1 ? "score_later" : "score_earlier")}` : ""}` : t("score_edge"))
+          const after = chosenOn(score)
+          tell(() => moved ? `${describe()}${after && span([...after.notes], tickOf)[0] !== before ? `, ${t(way.time === 1 ? "score_later" : "score_earlier")}` : ""}` : t("score_edge"))
         } else if (e.altKey || e.shiftKey) return false
         else if (code === "Delete" || code === "Backspace") {
-          deleteNotes()
-          setSaid(t("score_deleted", { count: now.notes.size }))
+          erase(now.part.pattern_id, now.notes)
+          tell(() => t("score_deleted", { count: now.notes.size }))
         } else if (code === "Escape") {
           clearNotes()
           setSaid(t("score_none_chosen"))
@@ -87,6 +94,6 @@ export function useSheetEdit(view: SheetView | null, cursor: SheetCursor | null,
         return true
       },
     }
-  }, [view, cursor, score, t, i18n.language])
+  }, [view, cursor, score, setSaid, t, i18n.language])
   return { edit, said, say: setSaid }
 }

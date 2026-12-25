@@ -403,6 +403,9 @@ solange sie im selben Block oder seinen Kopien stehen. Ein Klick daneben oder Es
 - **Alt mit Pfeil links und rechts:** ein Schritt im Raster von **Glätten**, bei **Aus** ein Sechzehntel. Was ungenau gespielt war, bleibt es.
 - **Entf** oder **Rücktaste:** löscht die Noten. Blöcke löschst du hier nie.
 
+Gemeint sind immer nur Noten, die auf dem Blatt stehen. Hast du in der Pianorolle auch welche ausgewählt, die gerade nicht erklingen, bleiben sie, wie sie sind.
+Rät das Studio die Tonart, kann sie sich beim Ändern von Noten verschieben. Wähl oben eine **Tonart**, dann bleiben die Stufen gleich.
+
 Es sind dieselben Noten und dieselbe Auswahl wie in der Pianorolle. Wiederholt sich ein Block oder gibt es Geister-Kopien, ändern sich alle Stellen mit,
 das Blatt sagt dir, wie viele es sind.
 

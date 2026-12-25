@@ -36,7 +36,7 @@ export function UndoButtons() {
   const undoName = named(t("undo"), undoStep)
   const redoName = named(t("redo"), redoStep)
   return (
-    <div role="group" aria-label={t("undo_group")} className="flex gap-1">
+    <div role="group" data-undo aria-label={t("undo_group")} className="flex gap-1">
       <CockpitButton disabled={!undoStep} aria-label={undoName} title={`${undoName} (${t("undo_keys")})`} onClick={undo}><Undo2 size={14} aria-hidden /></CockpitButton>
       <CockpitButton disabled={!redoStep} aria-label={redoName} title={`${redoName} (${t("redo_keys")})`} onClick={redo}><Redo2 size={14} aria-hidden /></CockpitButton>
     </div>

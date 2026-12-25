@@ -7,6 +7,7 @@ import type { NoteSet } from "../../edit/noteList"
 import { moveInScale, type Scale } from "../../edit/scales"
 import type { ScoreHead } from "../../score/heads"
 import { SMOOTH_GRIDS, type SmoothGrid } from "../../score/smooth"
+import { shownNotes, type SongScore } from "../../score/songScore"
 import type { Tonality } from "../../score/spelling"
 import type { MidiTrack, Part, Pattern, Song } from "../../types"
 import { pushNotes } from "../piano/noteKeyActions"
@@ -24,12 +25,14 @@ export interface Chosen {
   notes: NoteSet
 }
 
-/** Die Auswahl, soweit sie zu diesen Spuren gehört. Was auf dem Blatt nicht vorkommt, ändert man von hier aus auch nicht. */
-export function chosenOn(trackIds: readonly string[]): Chosen | null {
-  const { song } = useStudio.getState(), { patternId, chosen: notes } = useNoteSelection.getState()
+/** Die ausgewählten Noten, die auf dem Blatt stehen. Was dort nicht zu sehen ist, ändert und löscht man von hier aus nicht, auch wenn es in der Pianorolle ausgewählt ist. */
+export function chosenOn(score: Pick<SongScore, "trackIds" | "bars" | "grid">): Chosen | null {
+  const { song } = useStudio.getState(), { patternId, chosen } = useNoteSelection.getState()
   const pattern = song?.patterns[patternId]
-  if (!song || !pattern || notes.size === 0) return null
-  const places = song.tracks.flatMap((track) => (track.kind === "midi" && trackIds.includes(track.id)
+  if (!song || !pattern) return null
+  const notes = shownNotes(song, score, patternId, chosen)
+  if (notes.size === 0) return null
+  const places = song.tracks.flatMap((track) => (track.kind === "midi" && score.trackIds.includes(track.id)
     ? track.parts.filter((p) => p.pattern_id === patternId && !p.mute).map((part) => ({ track, part })) : []))
   const place = places.find(({ part }) => selected().has(part.id)) ?? places[0]
   return place ? { song, pattern, notes, ...place } : null
