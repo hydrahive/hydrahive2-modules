@@ -11,6 +11,7 @@ from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from typing import BinaryIO
 
 from . import song_folder, storage
 from .nofollow import Folder, Untrusted
@@ -24,7 +25,8 @@ MAX_KNOWN = 2_000
 
 # Geprüfte Kurzfassungen, ``None``: nicht lesbar. Sonst prüfte jede Liste alle Noten neu und hielte solange die Sperre aller
 # Songs. Der Schlüssel ändert sich mit jeder Änderung an der Datei. Zugriff nur unter dieser Sperre (``song_folder.opened``).
-_known: OrderedDict[tuple, dict | None] = OrderedDict()
+# Als Text, weil sie für alle Projekte gelten: Wer eine Antwort verändert, verändert so nur seine eigene.
+_known: OrderedDict[tuple, str | None] = OrderedDict()
 
 
 class ProposalsUnreadable(RuntimeError):
@@ -74,11 +76,15 @@ def _read(folder: Folder, proposal_id: str) -> dict:
         raise ProposalMissing
     try:
         with folder.file(f"{proposal_id}.json", linked=True) as f:
-            raw = f.read(MAX_BYTES + 1)
+            return _parse(f, proposal_id)
     except Untrusted:
         raise
     except FileNotFoundError as e:
         raise ProposalMissing from e
+
+
+def _parse(file: BinaryIO, proposal_id: str) -> dict:
+    raw = file.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ProposalsUnreadable
     try:
@@ -92,18 +98,20 @@ def _brief(folder: Folder, proposal_id: str) -> dict | None:
     try:
         with folder.file(f"{proposal_id}.json", linked=True) as f:
             info = os.fstat(f.fileno())
+            key = (proposal_id, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+            if key not in _known:
+                # Aus derselben geöffneten Datei: Unter dem Namen kann inzwischen eine andere liegen.
+                try:
+                    _known[key] = json.dumps(summary(_parse(f, proposal_id)))
+                except ProposalsUnreadable:
+                    _known[key] = None
     except FileNotFoundError:          # auch ``Untrusted``
         return None
-    key = (proposal_id, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-    if key not in _known:
-        try:
-            _known[key] = summary(_read(folder, proposal_id))
-        except (ProposalsUnreadable, ProposalMissing, Untrusted):
-            _known[key] = None
-        while len(_known) > MAX_KNOWN:
-            _known.popitem(last=False)
+    while len(_known) > MAX_KNOWN:
+        _known.popitem(last=False)
     _known.move_to_end(key)
-    return _known[key]
+    text = _known[key]
+    return None if text is None else json.loads(text)
 
 
 def _all(folder: Folder | None) -> tuple[list[dict], int]:

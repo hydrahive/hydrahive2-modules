@@ -168,8 +168,8 @@ def test_at_the_same_time(song, call):
 def test_unchanged_files_are_checked_once(song, call, monkeypatch):
     ids = [put(song) for _ in range(6)]
     call("GET")
-    read, seen = proposals._read, []
-    monkeypatch.setattr(proposals, "_read", lambda folder, pid: seen.append(pid) or read(folder, pid))
+    parse, seen = proposals._parse, []
+    monkeypatch.setattr(proposals, "_parse", lambda file, pid: seen.append(pid) or parse(file, pid))
     assert len(call("GET")[1]["proposals"]) == 6 and seen == []
     call("POST", f"/{ids[0]}/discard")
     states = {p["id"]: p["state"] for p in call("GET")[1]["proposals"]}
@@ -193,3 +193,35 @@ def test_piled_up_marks_are_cut(song, call):
     put(song, title="Z" + "\u0301" * 100, reason="Việt e\u0323\u0302")
     found = call("GET")[1]["proposals"][0]
     assert (found["title"], found["reason"]) == ("Z" + "\u0301" * 4, "Việt e\u0323\u0302")
+
+
+def test_a_changed_answer_stays_with_its_caller(song):
+    put(song)
+    proposals.create(PROJECT_ID, song, {"kind": "arrangement", "title": "Neu", "song_version": 1, "order": ["b", "a"], "sections": [
+        {"id": "a", "tick_start": 0, "tick_end": 1920}, {"id": "b", "tick_start": 1920, "tick_end": 3840}]})
+    before = json.dumps(proposals.listing(PROJECT_ID, song))
+    for p in proposals.listing(PROJECT_ID, song)["proposals"]:
+        p["origin"]["agent"] = p["title"] = "verändert"
+        if p["kind"] == "arrangement":
+            p["order"].reverse()
+            p["sections"][0]["name"] = "verändert"
+    assert json.dumps(proposals.listing(PROJECT_ID, song)) == before
+
+
+def test_a_file_swapped_while_reading_is_not_mixed_up(song, monkeypatch):
+    first, other = put(song, title="Erster"), put(song, title="Anderer")
+    where, fstat = folder(song) / "proposals", os.fstat
+    swapped, inode = [], (where / f"{first}.json").stat().st_ino
+
+    def swap(fd):
+        info = fstat(fd)
+        if not swapped and info.st_ino == inode:
+            swapped.append(os.replace(where / f"{other}.json", where / f"{first}.json"))
+        return info
+    proposals._known.clear()
+    monkeypatch.setattr(proposals.os, "fstat", swap)
+    proposals.listing(PROJECT_ID, song)
+    monkeypatch.undo()
+    assert swapped and [p["title"] for p in proposals.listing(PROJECT_ID, song)["proposals"]] == ["Anderer"]
+    # Was unter der alten Datei gemerkt ist, stammt auch aus ihr.
+    assert [json.loads(text)["title"] for key, text in proposals._known.items() if key[2] == inode] == ["Erster"]
