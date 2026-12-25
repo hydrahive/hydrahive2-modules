@@ -91,6 +91,21 @@ describe("Umgebung", () => {
     }
   })
 
+  it("nennt den ersten Grund, auch wenn beim Aufräumen ein Versprechen liegen bleibt", async () => {
+    // Vitest meldet solche Versprechen selbst als Fehler, für diesen Test hört es weg.
+    const others = process.listeners("unhandledRejection")
+    process.removeAllListeners("unhandledRejection")
+    try {
+      await expect(withWebAudio(async () => {
+        void Promise.reject(new Error("beim Aufräumen"))
+        return new MISSING.ConvolverNode()
+      })).rejects.toThrow("Den Hall (ConvolverNode)")
+      expect(process.listenerCount("unhandledRejection")).toBe(0)
+    } finally {
+      for (const other of others) process.on("unhandledRejection", other)
+    }
+  })
+
   it("beendet einen Render, auf den niemand mehr wartet", async () => {
     let left: Promise<unknown> = Promise.resolve()
     await withWebAudio(async () => { left = open(RATE * 3600).startRendering().catch((e: unknown) => e) })
