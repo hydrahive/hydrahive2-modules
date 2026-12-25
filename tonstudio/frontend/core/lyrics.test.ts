@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { linkLyrics, suggestLinks } from "../edit/lyricsLinks"
 import type { Section, Song } from "../types"
-import { joinLyrics, kindOfName, markerName, MAX_MARK, nextVerse, numberOfName, singsLyrics, splitLyrics } from "./lyrics"
+import { insertMarker, joinLyrics, kindOfName, markerName, MAX_MARK, nextVerse, numberOfName, singsLyrics, splitLyrics } from "./lyrics"
 import { seededRandom } from "./random"
 
 const TEXT = "Titel\n\n[Verse 1]\nÜber den Dächern\n(ooh)\n\n[Chorus]\nHallo\n[Verse 2]\n[Chorus]\n"
@@ -35,6 +35,10 @@ it("Art und Nummer nach dem Namen, nächste Strophe", () => {
     .toEqual(["verse", "verse", "prechorus", "prechorus", "chorus", "chorus", "bridge", "solo", "intro", "outro", null, null])
   expect(["Verse 2", "2. Strophe", "Refrain"].map(numberOfName)).toEqual([2, 2, null])
   expect(["", "[Verse]", TEXT].map((x) => nextVerse(splitLyrics(x)))).toEqual(["Verse 1", "Verse 2", "Verse 3"])
+})
+it("Marke einfügen: in die leere Zeile, sonst darunter, nie mitten in ein Wort", () => {
+  const rein = (text: string, cursor: number) => { const { at, piece } = insertMarker(text, cursor, "Chorus"); return text.slice(0, at) + piece + text.slice(at) }
+  expect([rein("", 0), rein("Hallo", 2), rein("Hallo\n", 6), rein("Hallo\nWelt", 0)]).toEqual(["[Chorus]\n", "Hallo\n\n[Chorus]\n", "Hallo\n[Chorus]\n", "Hallo\n\n[Chorus]\n\nWelt"])
 })
 it("gesungen wird der Text nur, wenn er unverändert als ganze Zeilen im Auftrag steht", () => {
   const text = "\n[Verse]\nHallo Welt\n"

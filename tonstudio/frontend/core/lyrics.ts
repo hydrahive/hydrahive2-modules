@@ -65,3 +65,9 @@ export function nextVerse(blocks: readonly LyricsBlock[]): string {
 
 /** Wird dieser gespeicherte Text in dem Auftrag unverändert gesungen? Er muss dort als ganze Zeilen stehen. */
 export const singsLyrics = (prompt: string, text: string): boolean => text.trim() !== "" && `\n${prompt}\n`.includes(`\n${text.trim()}\n`)
+
+/** Wo und wie eine Marke hineinkommt: in die leere Zeile am Cursor, sonst mit Abstand unter die angefangene. */
+export function insertMarker(text: string, cursor: number, name: string): { at: number; piece: string } {
+  const from = text.lastIndexOf("\n", cursor - 1) + 1, next = text.indexOf("\n", cursor), end = next < 0 ? text.length : next
+  return text.slice(from, end).trim() === "" ? { at: end, piece: `[${name}]\n` } : { at: end, piece: `\n\n[${name}]\n` }
+}

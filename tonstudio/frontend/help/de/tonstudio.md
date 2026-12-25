@@ -265,8 +265,17 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
   Wünsche dazu.
 - **Eng an meinem Song** behält Melodie, Akkorde und Rhythmus möglichst bei. **Nur als Anregung** lässt der KI freie Hand.
   Notengetreu ist beides nicht garantiert.
-- **Mit Gesang** fügt eine Stimme hinzu. Den **Liedtext** schreibst du mit Marken wie [Verse 1] und [Chorus], ohne Text
-  schreibt die KI selbst einen. Mit Gesang weicht die Aufnahme stärker von deinem Song ab.
+- **Mit Gesang** fügt eine Stimme hinzu und zeigt den **Liedtext**. Ohne Text schreibt die KI selbst einen. Mit Gesang weicht die
+  Aufnahme stärker von deinem Song ab.
+- **Liedtext schreiben:** Marken wie [Verse 1] und [Chorus] stehen allein in ihrer Zeile, die Knöpfe darüber fügen sie ein. Was in
+  runden Klammern steht, ist Hintergrundgesang. Rechts neben jeder Zeile steht ihre Silbenzahl. Sie ist geschätzt, bei **Silben** wählst du die Sprache.
+- **Gespeichert** wird der Text zum Song, sobald du das Feld verlässt, und vor dem Bestellen. Jede Änderung ist eine neue Version.
+  Unter **Frühere Versionen** siehst du alte an und holst sie zurück. Hat jemand den Text inzwischen woanders geändert, bleibt deiner im
+  Feld stehen, und du entscheidest, welcher gilt.
+- **Text je Abschnitt** verbindet die Abschnitte des Songs mit den Marken. **Vorschlagen** ordnet nach Name und Art zu, danach änderst du
+  einzelne. Das ist ein Schritt für **Rückgängig**.
+- Bei jeder Fassung steht, welche Version des Textes sie singt. Änderst du den **Auftrag im Wortlaut** von Hand, steht sie nur da, wenn dein
+  Liedtext darin unverändert vorkommt. Das Export-Paket enthält den gespeicherten Text samt Version.
 - Als Vorlage dienen alle hörbaren MIDI-Spuren. Was stumm ist, bleibt draußen. Ist ein **Loop** gesetzt, geht nur dieser Teil
   hinaus. Erlaubt sind 3 Sekunden bis 5:07 Minuten.
 - Der Knopf **Produzieren** zeigt vorher den Preis für alle gewählten **Fassungen**. Eine dauert meist unter einer Minute.

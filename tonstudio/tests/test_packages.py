@@ -68,7 +68,7 @@ def song(client, auth_headers):
 def test_paket_ganz(client, auth_headers, tmp_path, ws, song, art, rate):
     klaenge = [ton(0.5, rate, laut) for laut in (0.5, 0.3, 0.1)]
     e, z = packen(client, auth_headers, song, klaenge, MIDI, audio=art, sample_rate=rate, key="A-Moll", loudness=-14.1, sections=ABSCHNITTE,
-                  lyrics="\r\n[Strophe 1]\r\nHallo Grüße\u202e\x00\r\n\r\n")
+                  lyrics="\r\n[Strophe 1]\r\nHallo Grüße\u202e\x00\r\n\r\n", lyrics_version=7)
     pfade = [f"mix.{art}", f"stems/01 Gesang.{art}", f"stems/02 Bass.{art}"]
     assert sorted(z.namelist()) == sorted([*pfade, "score.mid", "lyrics.md", "manifest.json", "markers.json"])
     for pfad, pcm, titel in zip(pfade, klaenge, ("Mein Lied", "Mein Lied – Gesang", "Mein Lied – Bass"), strict=True):
@@ -79,7 +79,7 @@ def test_paket_ganz(client, auth_headers, tmp_path, ws, song, art, rate):
     assert z.read("score.mid") == MIDI and z.read("lyrics.md").decode() == "[Strophe 1]\nHallo Grüße\n"
     m = json.loads(z.read("manifest.json"))
     assert m == {"format": "hydrahive.song-export", "format_version": 1, "title": "Mein Lied", "song_id": song, "song_version": 3, "bpm": 92.5, "key": "A-Moll",
-                 "duration": 0.5, "loudness": -14.1, "sample_rate": rate, "bits": 24, "sections": ABSCHNITTE, "lyrics_version": None, "files": [
+                 "duration": 0.5, "loudness": -14.1, "sample_rate": rate, "bits": 24, "sections": ABSCHNITTE, "lyrics_version": 7, "files": [
                      {"path": pfade[0], "kind": "mix", "name": "", "track_ids": []}, {"path": pfade[1], "kind": "track", "name": "Gesang", "track_ids": ["t1"]},
                      {"path": pfade[2], "kind": "track", "name": "Bass", "track_ids": ["t2"]}, {"path": "score.mid", "kind": "score"},
                      {"path": "lyrics.md", "kind": "lyrics"}, {"path": "markers.json", "kind": "markers"}]}
@@ -93,7 +93,7 @@ def test_paket_ganz(client, auth_headers, tmp_path, ws, song, art, rate):
 
 
 def test_ohne_noten_text_und_abschnitte(client, auth_headers, song):
-    _, z = packen(client, auth_headers, song, [ton(0.1)], files=[MIX], lyrics=" \n ")
+    _, z = packen(client, auth_headers, song, [ton(0.1)], files=[MIX], lyrics=" \n ", lyrics_version=3)
     assert sorted(z.namelist()) == ["manifest.json", "markers.json", "mix.wav"]
     m = json.loads(z.read("manifest.json"))
     assert m["key"] is None and m["loudness"] is None and m["sections"] == [] == json.loads(z.read("markers.json"))["markers"]
@@ -111,7 +111,7 @@ def test_dateinamen_sind_harmlos_und_verschieden(client, auth_headers, song):
 
 @pytest.mark.parametrize("falsch", [
     {"files": []}, {"files": [spur("a")]}, {"files": [MIX, MIX]}, {"files": [MIX] + [spur("a")] * 65}, {"audio": "mp3"}, {"frames": 0}, {"bpm": 0}, {"song_version": 0},
-    {"sections": [{"t_start": 1, "t_end": 1}]}, {"sections": [ABSCHNITTE[0]] * 201}, {"lyrics": "x" * 100_001}, {"files": [{"kind": "weg"}, MIX]}, {"song_id": "../x"}],
+    {"sections": [{"t_start": 1, "t_end": 1}]}, {"sections": [ABSCHNITTE[0]] * 201}, {"lyrics": "x" * 100_001}, {"lyrics_version": 0}, {"files": [{"kind": "weg"}, MIX]}, {"song_id": "../x"}],
     ids=lambda f: str(f)[:40])
 def test_unbekannte_angaben(client, auth_headers, song, falsch):
     assert bestellen(client, auth_headers, song, **falsch).status_code == 422

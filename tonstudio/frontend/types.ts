@@ -402,6 +402,8 @@ export interface PackageOrder extends Omit<ExportOrder, "format" | "bitrate"> {
   /** Sekunden ab Anfang der Dateien */
   sections: { name: string; kind: Section["kind"]; t_start: number; t_end: number }[]
   lyrics: string | null
+  /** Version des Liedtexts, `null`: Er stammt aus der MIDI-Datei, oder es gibt keinen. */
+  lyrics_version: number | null
   files: PackageFile[]
 }
 

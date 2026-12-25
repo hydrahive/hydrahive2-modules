@@ -13,6 +13,7 @@ import { LOWER_TABS } from "./studio/lowerStore"
 import { SECTION_ACTIONS, SECTION_KINDS } from "./studio/sectionActions"
 import { TRACK_ACTIONS } from "./studio/trackActions"
 import { ROLL_TOOLS } from "./studio/piano/rollTool"
+import { SYLLABLE_LANGUAGES } from "./core/syllables"
 import { EVENT_KINDS } from "./edit/eventFields"
 import { COLUMNS } from "./studio/list/listText"
 import { ACTION_FIELDS, ACTION_NAMES, CHORD_ROLES, EDGES, MATCHES, TEST_NAMES } from "./edit/logicalRule"
@@ -43,7 +44,7 @@ import { LANE_SHAPES } from "./studio/piano/lanes/laneStore"
 import { SNAP_MODES } from "./studio/timeline/grid"
 import { de, en, registerTonstudioTexts } from "./texts"
 
-const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/list/", "studio/logical/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
+const DATEIEN = ["", "studio/", "studio/timeline/", "studio/piano/", "studio/piano/lanes/", "studio/piano/input/", "studio/piano/harmony/", "studio/beat/", "studio/list/", "studio/lyrics/", "studio/logical/", "studio/slots/", "studio/pads/", "studio/record/", "studio/midi/", "studio/produce/", "studio/export/", "studio/launch/", "studio/mixer/", "studio/automation/"].flatMap((dir) => readdirSync(join(__dirname, dir)).map((n) => dir + n))
   .filter((n) => /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n))
   .map((n) => ({ n, text: readFileSync(join(__dirname, n), "utf8") }))
 
@@ -70,6 +71,7 @@ const VORLAGEN: Record<string, string[]> = {
   "produce_voice_${v}": [...VOICES],
   "produce_problem_${problem}": ["empty", "short", "long"],
   "produce_even_${hint}": [...EVEN_HINTS],
+  "lyrics_language_${x}": [...SYLLABLE_LANGUAGES],
   "produce_step_${step}": ["render", "upload", "order"],
   "produce_error_${job.code}": ["recitation", "prohibited", "credit", "timeout", "no_key", "empty"],
   "midi_step_${step}": ["read", "upload", "create"],

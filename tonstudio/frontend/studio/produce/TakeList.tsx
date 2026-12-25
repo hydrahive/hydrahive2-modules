@@ -70,6 +70,7 @@ function Take({ job, song, projectId }: { job: ProduceJob; song: Song; projectId
           <a href={audioUrl(projectId, job.result.source_rel)} download={`${song.title} - ${job.name}.mp3`} aria-label={t("produce_download", { name: job.name })} title={t("produce_download", { name: job.name })} className="rounded-[4px] p-1 hover:text-[#e8eef8]"><Download size={14} aria-hidden /></a>
         </>
       )}
+      {job.lyrics_version != null && <span data-sung={job.lyrics_version} className="w-full text-xs">{t("lyrics_version", { version: job.lyrics_version })}</span>}
       {job.result && <Scores job={job} />}
       {job.state === "error" && <p className="w-full text-xs text-rose-200">{job.code && ERRORS.includes(job.code) ? t(`produce_error_${job.code}`) : job.message}</p>}
     </li>
