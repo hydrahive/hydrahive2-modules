@@ -53,7 +53,7 @@ export class DelayNode extends AudioNode {
     for (let i = 0, at = write; i < BLOCK; i++, at = at + 1 === size ? 0 : at + 1) {
       const back = times ? Math.fround(times[i] * sampleRate) : fixed
       // Wie in Chromium mit 32 Bit gerundet: So treffen Zeiten, die ganze Werte meinen, auch genau einen.
-      let place = Math.fround(at + size - back)
+      let place = Math.fround(at + Math.fround(size - back))
       if (place >= size) place -= size
       const a = Math.floor(place), share = place - a, b = a + 1 === size ? 0 : a + 1
       for (let c = 0; c < rings.length; c++) {
