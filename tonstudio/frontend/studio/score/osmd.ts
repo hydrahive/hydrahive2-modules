@@ -10,7 +10,7 @@ interface EngravingRules {
 }
 interface Display {
   EngravingRules: EngravingRules
-  zoom: number
+  Zoom: number
   load(xml: string): Promise<unknown>
   render(): void
 }
@@ -64,6 +64,6 @@ const drawWith = ({ OpenSheetMusicDisplay }: Library): DrawPage => async (into, 
   rules.PageTopMargin = first ? 3 : 1
   rules.PageBottomMargin = last ? 5 : 1
   await display.load(xml)
-  display.zoom = zoom
+  display.Zoom = zoom
   display.render()
 }

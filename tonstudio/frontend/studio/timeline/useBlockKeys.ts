@@ -23,7 +23,7 @@ const inside = (target: EventTarget | null, selector: string) => target instance
 const GRIP_KEYS = new Set(["delete", "backspace", "d"])
 
 /** Dort gelten dieselben Tasten den Noten oder Punkten. */
-const EDITORS = "[data-piano], [data-piano-tools], [data-beat], [data-event-list], [data-automation], [data-editor-head]"
+const EDITORS = "[data-piano], [data-piano-tools], [data-beat], [data-event-list], [data-score], [data-automation], [data-editor-head]"
 const SWALLOWS_DELETE = `${EDITORS}, [data-mixer], [data-mixes]`
 
 /**
