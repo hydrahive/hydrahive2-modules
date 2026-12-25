@@ -1,6 +1,6 @@
 // Regler eines Bausteins: ein fester oder geplanter Wert, dazu der Klang aller Knoten, die daran hängen.
 import { Bus, mixInto } from "./channels"
-import type { Output, RenderClock } from "./node"
+import type { Output, RenderClock } from "./ports"
 import { BLOCK, Timeline } from "./timeline"
 
 export interface ParamOptions {
