@@ -332,7 +332,13 @@ export interface ProduceOrder {
   template_gain_db?: number | null
   /** Welche Version des Liedtexts gesungen wird. Sie steht danach auch in der Begleitdatei des Clips. */
   lyrics_version?: number | null
+  /** Singt jemand? `null` oder fehlend: nicht bekannt, dann lässt sich die Fassung nicht nachbearbeiten. */
+  vocals?: boolean | null
+  /** Nachbearbeiten: Statt der Vorlage geht diese Fassung hinaus. `source_name` ergänzt der Server. */
+  edit?: { source_rel: string; kind: EditKind; source_name?: string } | null
 }
+
+export type EditKind = "remove" | "add" | "swap" | "isolate" | "section" | "extend"
 
 export interface ProduceJob extends ProduceOrder {
   state: "running" | "done" | "error"

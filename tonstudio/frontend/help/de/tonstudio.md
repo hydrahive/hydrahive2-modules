@@ -291,6 +291,12 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
   darüber, sagt sie nichts. Das sind Anhaltspunkte. Ob eine Fassung gut ist, entscheiden deine Ohren.
 - Warst du auf einer anderen Seite, legst du die Fassung mit **In den Song legen** selbst hinein. Der Pfeil lädt sie als
   MP3 herunter. Alle Fassungen stehen auch in der Bibliothek, dort bleiben sie auch nach einem Neustart von HydraHive.
+- **Bearbeiten** ändert eine fertige Fassung ohne Gesang: **Instrument entfernen**, **Instrument dazu**, **Instrument tauschen**, **Nur ein
+  Instrument behalten**, **Abschnitt neu** oder **Verlängern**, je Bestellung eine Sache. Der Auftrag steht darunter und lässt sich ändern,
+  der Preis steht am Knopf. Heraus kommt eine neue Fassung auf einer eigenen Spur, dort steht, woraus sie entstanden ist. Die alte
+  bleibt. Wie genau sich das Modell daran hält, hörst du erst am Ergebnis.
+- Bei Fassungen mit Gesang geht das nicht, weil das Modell solche Aufnahmen ablehnt. Bei älteren Fassungen ist nicht vermerkt, ob
+  jemand singt, auch dort steht das statt des Knopfs.
 - Bekannte Stücke lehnt das Modell oft ab. Mit eigenen Melodien klappt es.
 
 ### Pianorolle: Noten schreiben und ändern

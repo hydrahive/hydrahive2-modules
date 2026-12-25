@@ -11,13 +11,11 @@ import { loadLyrics, saveLyrics, useLyrics } from "../lyrics/lyricsStore"
 import { usePlayer } from "../player"
 import { useStudio } from "../store"
 import { openProduce, order, ProduceError, useProduce } from "./produceStore"
-import { buildPrompt, STYLE_IDS, VOICES, type StyleId, type Wish } from "./prompt"
+import { buildPrompt, MAX_PROMPT, STYLE_IDS, VOICES, type StyleId, type Wish } from "./prompt"
 import { problemOf, templateOf } from "./range"
 import { TakeList } from "./TakeList"
 
 const box = "rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] px-2 py-1.5 text-sm text-[#e8eef8] outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff]"
-/** Länge des Auftrags in Zeichen, wie `OrderIn.prompt` in routes_produce.py */
-const MAX_PROMPT = 12_000
 const head = "text-xs font-black text-[#e8eef8]"
 const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-[#69d7ff] ${on
   ? "border-[#69d7ff] bg-[#163248] text-[#c8f2ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))] text-[#9aa7bc] hover:text-[#e8eef8]"}`

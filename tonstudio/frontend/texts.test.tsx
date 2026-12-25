@@ -28,6 +28,7 @@ import { MIX_FUNCTIONS } from "./studio/launch/deviceStore"
 import { EFFECTS } from "./studio/launch/lights"
 import { RECORD_MODES } from "./studio/record/RecordOptions"
 import { CHOICES, stepsOf } from "./studio/export/exportModel"
+import { EDIT_KINDS, EDIT_PROBLEMS, INSTRUMENT_IDS } from "./studio/produce/editPrompt"
 import { EVEN_HINTS } from "./studio/produce/compareStore"
 import { STYLE_IDS, VOICES } from "./studio/produce/prompt"
 import { BANDS, ECHO_NOTES, EFFECTS as FX_NAMES, FILTER_TYPES, RANGES, SENDS } from "./edit/effectModel"
@@ -72,6 +73,12 @@ const VORLAGEN: Record<string, string[]> = {
   "produce_problem_${problem}": ["empty", "short", "long"],
   "produce_even_${hint}": [...EVEN_HINTS],
   "lyrics_language_${x}": [...SYLLABLE_LANGUAGES],
+  "edit_kind_${x}": [...EDIT_KINDS],
+  "edit_did_${job.edit.kind}": [...EDIT_KINDS],
+  "edit_name_${kind}": [...EDIT_KINDS],
+  "edit_instrument_${id}": INSTRUMENT_IDS,
+  "edit_instrument_${x}": INSTRUMENT_IDS,
+  "edit_problem_${problem}": [...EDIT_PROBLEMS],
   "produce_step_${step}": ["render", "upload", "order"],
   "produce_error_${job.code}": ["recitation", "prohibited", "credit", "timeout", "no_key", "empty"],
   "midi_step_${step}": ["read", "upload", "create"],

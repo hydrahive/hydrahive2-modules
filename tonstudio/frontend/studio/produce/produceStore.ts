@@ -2,18 +2,19 @@
 // weiter, auch wenn die Seite zugeht. Danach liegt die Fassung in der Bibliothek und unter „Aufträge“.
 import { create } from "zustand"
 import { tonstudioApi } from "../../api"
-import { measureOffset } from "../../core/align"
 import { addTake, hearOnly, takeTrack } from "../../edit/takes"
 import { renderOffline } from "../../engine/offline"
 import { isSilent, toWav, wavScale } from "../../engine/wav"
-import type { MusicModel, ProduceJob } from "../../types"
+import type { EditKind, MusicModel, ProduceJob } from "../../types"
 import { editSong } from "../blockActions"
 import { bankLoader, sampleRate, usePlayer } from "../player"
 import { samplesFor } from "../samples"
 import { readyToSing, sungVersion } from "../lyrics/lyricsStore"
 import { useStudio } from "../store"
 import { loadSound } from "./loadSound"
+import { vocalsIn } from "./prompt"
 import { problemOf, templateOf } from "./range"
+import { lateOf } from "./takeOffset"
 
 const POLL_MS = 2500
 
@@ -87,8 +88,8 @@ export async function order(prompt: string, name: string, count: number): Promis
     set({ step: "order" })
     for (let i = 0; i < count; i++) {
       const job = await tonstudioApi.produce(projectId, {
-        job_id: crypto.randomUUID().replaceAll("-", ""), model: model.id, prompt, template_rel: source_rel, song_id: song.id, name: count > 1 ? `${name} ${i + 1}` : name, from_s: from,
-        template_gain_db: 20 * Math.log10(wavScale(sound)), lyrics_version,
+        job_id: newJobId(), model: model.id, prompt, template_rel: source_rel, song_id: song.id, name: count > 1 ? `${name} ${i + 1}` : name, from_s: from,
+        template_gain_db: 20 * Math.log10(wavScale(sound)), lyrics_version, vocals: vocalsIn(prompt),
       })
       if (here(projectId)) set({ jobs: [job, ...useProduce.getState().jobs] })
     }
@@ -97,6 +98,21 @@ export async function order(prompt: string, name: string, count: number): Promis
   }
   set({ step: null })
   if (here(projectId)) void refresh(projectId)
+}
+
+export const newJobId = (): string => crypto.randomUUID().replaceAll("-", "")
+
+/** Bestellt eine Änderung an einer fertigen Fassung. Dieselbe `job_id` bestellt der Server nie zweimal. Scheitert es, wirft die Funktion. */
+export async function orderEdit(source: ProduceJob, kind: EditKind, prompt: string, name: string, job_id: string): Promise<void> {
+  const { projectId, model, jobs } = useProduce.getState()
+  if (!source.result || !model || jobs.some((j) => j.job_id === job_id)) return
+  // Vorlage, Songstelle und Aussteuerung nimmt der Server aus der Begleitdatei der Ausgangsfassung.
+  const job = await tonstudioApi.produce(projectId, {
+    job_id, model: model.id, prompt, template_rel: source.template_rel, song_id: source.song_id, name: name.slice(0, 120), from_s: source.from_s, vocals: vocalsIn(prompt), edit: { source_rel: source.result.source_rel, kind },
+  })
+  if (!here(projectId)) return
+  set({ jobs: [job, ...useProduce.getState().jobs.filter((j) => j.job_id !== job_id)] })
+  void refresh(projectId)
 }
 
 export class ProduceError extends Error {
@@ -117,10 +133,12 @@ export async function place(job: ProduceJob): Promise<void> {
   try {
     const rate = sampleRate() || 48_000
     const [template, take] = await Promise.all([job.template_rel, result.source_rel].map((rel) => loadSound(projectId, rel, rate)))
-    const { seconds } = measureOffset(template.getChannelData(0), take.getChannelData(0), rate)
+    // Die Ausgangsfassung kann inzwischen gelöscht sein, dann muss die Vorlage reichen.
+    const source = job.edit ? await loadSound(projectId, job.edit.source_rel, rate).catch(() => null) : null
+    const late = lateOf(template.getChannelData(0), take.getChannelData(0), source?.getChannelData(0) ?? null, rate)
     const now = useStudio.getState().song
     if (now?.id === job.song_id && !takeTrack(now, job)) {
-      editSong("produce_add", (s) => addTake(s, { name: job.name, source_rel: result.source_rel, duration: Math.min(result.duration, take.duration), at: job.from_s, late: seconds }))
+      editSong("produce_add", (s) => addTake(s, { name: job.name, source_rel: result.source_rel, duration: Math.min(result.duration, take.duration), at: job.from_s, late }))
     }
   } catch (error) {
     set({ error })
