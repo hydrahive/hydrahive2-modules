@@ -8,6 +8,7 @@ import { AudioDestinationNode, OfflineAudioContext } from "./context"
 import { MISSING } from "./missing"
 import { AudioNode } from "./node"
 import { ChannelMergerNode, ChannelSplitterNode, ConstantSourceNode, DelayNode, GainNode, StereoPannerNode } from "./nodes"
+import { OscillatorNode } from "./oscillator"
 import { AudioParam } from "./param"
 import { WaveShaperNode } from "./shaper"
 import { AudioWorklet, AudioWorkletNode } from "./worklet"
@@ -16,7 +17,7 @@ import { enter, WORKLET_GLOBALS } from "./workletScope"
 const CLASSES = {
   AnalyserNode, AudioBuffer, AudioDestinationNode, AudioNode, AudioParam, AudioWorklet, AudioWorkletNode, BiquadFilterNode,
   ChannelMergerNode, ChannelSplitterNode, ConstantSourceNode, DelayNode, DynamicsCompressorNode, GainNode, StereoPannerNode,
-  WaveShaperNode, ...MISSING,
+  OscillatorNode, WaveShaperNode, ...MISSING,
 }
 
 let busy = false
