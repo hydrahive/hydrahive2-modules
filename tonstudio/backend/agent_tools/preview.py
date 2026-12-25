@@ -102,12 +102,13 @@ def _read(args: dict, pid: str) -> tuple[dict, dict | None, tuple[int, int] | No
     return {**song, "format": "hydrahive.song", "format_version": FORMAT_VERSION}, proposal, *_span(args, song, proposal)
 
 
-async def _preview(args: dict, pid: str, _ctx: ToolContext) -> dict:
+async def _preview(args: dict, pid: str, ctx: ToolContext) -> dict:
     song, proposal, span, where = await asyncio.to_thread(_read, args, pid)
     try:
-        made = await preview.make(pid, song, proposal=proposal, span=span)
-    except preview.Busy:
-        raise Refused("Es werden gerade schon mehrere Hörproben gerechnet. Versuch es gleich noch einmal.") from None
+        made = await preview.make(pid, song, user=ctx.user_id, proposal=proposal, span=span)
+    except preview.Busy as e:
+        raise Refused("Für diesen Nutzer werden schon zwei Hörproben gerechnet. Warte, bis sie fertig sind." if e.own else
+                      "Es werden gerade schon viele Hörproben gerechnet. Versuch es gleich noch einmal.") from None
     except RenderFailed as e:
         raise Refused(_message(e)) from e
     minutes, seconds = divmod(round(made.sound.seconds), 60)

@@ -1,10 +1,13 @@
 """Hörprobe: ein Song oder ein Teil davon als MP3 unter ``tonstudio/previews/<id>.mp3``, auf Wunsch mit einem Vorschlag darin.
+Steckt eine Aufnahme vom Mikrofon darin, unter ``tonstudio/recordings/previews/``: ``storage.is_recording`` erkennt sie am Ordner.
 
-Zwischenstände liegen in Dateien ohne Namen, davon bleibt auch nach einem Absturz nichts. Es bleiben die letzten ``KEEP`` Hörproben."""
+Zwischenstände liegen in Dateien ohne Namen, davon bleibt auch nach einem Absturz nichts. Es bleiben je Ordner
+die letzten ``KEEP`` Hörproben."""
 from __future__ import annotations
 
 import asyncio
 import os
+from collections import Counter
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,22 +21,27 @@ from .sounding import Clock, clip_end, why_silent
 
 FOLDER = "previews"
 KEEP = 50
-MAX_WAITING = 3
+MAX_WAITING = 8          # alle zusammen …
+MAX_PER_USER = 2          # … und je Nutzer, samt der laufenden: So legt keiner die Hörproben der anderen still.
 KEEP_FREE_BYTES = 2 * 1000 ** 3
 # Wie im Browser, frontend/engine/samples.ts
 MAX_SOUND_BYTES, MAX_SOUND_S = 50 * 1024 * 1024, 330
 MAX_SOUNDS = 200          # Jeder hält eine Datei offen, der Server hat davon nur begrenzt viele.
-TIMEOUT_S = 600.0          # alles zusammen, ohne Warten
+TIMEOUT_S = 300.0          # alles zusammen, ohne Warten
 MAX_SOUNDS_BYTES = 1024 ** 3          # entpackt zusammen, wie in frontend/render/program.ts
 _PEAK = 0.891          # −1 dB: Lauteres wird abgesenkt, sonst übersteuert das MP3.
 _FADE_S = 0.03
 
 _one = asyncio.Semaphore(1)
 _waiting = 0
+_users: Counter[str] = Counter()
 
 
 class Busy(RuntimeError):
-    """Es warten schon ``MAX_WAITING`` Hörproben."""
+    """Es warten schon zu viele Hörproben. ``own``: Es sind die dieses Nutzers."""
+    def __init__(self, own: bool) -> None:
+        super().__init__()
+        self.own = own
 
 
 @dataclass(frozen=True)
@@ -43,7 +51,10 @@ class Preview:
     recorded: bool          # enthält womöglich eine Aufnahme vom Mikrofon
 
 
-def _shelf(project_id: str) -> Folder:
+def _shelf(project_id: str, recorded: bool) -> Folder:
+    if recorded:
+        with recordings.shelf(project_id, make=True) as own:
+            return own.make(FOLDER)
     with Folder.at(storage.workspace_root(project_id).resolve()) as root, root.make("tonstudio") as top:
         return top.make(FOLDER)
 
@@ -91,7 +102,7 @@ async def _unpack(source: BinaryIO, target: BinaryIO, room: int) -> Sound | None
         code, _ = await run(
             "ffmpeg", "-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file", "-format_whitelist", FORMATS, "-i", f"file:{reopen(source)}",
             "-map", "0:a:0", "-t", str(MAX_SOUND_S + 1), "-ac", str(channels), "-ar", str(SAMPLE_RATE), "-f", "f32le", f"file:{reopen(target)}",
-            files=(source, target))
+            files=(source, target), background=True)
     except TimeoutError:
         return None
     frames = os.fstat(target.fileno()).st_size // (4 * channels)
@@ -106,7 +117,7 @@ async def _to_mp3(raw: BinaryIO, target: BinaryIO, sound: Rendered, cut: bool) -
         code, _ = await run(
             "ffmpeg", "-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file", "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "2",
             "-i", f"file:{reopen(raw)}", *(["-af", ",".join(filters)] if filters else []), "-map_metadata", "-1", "-c:a", "libmp3lame",
-            "-b:a", "192k", "-f", "mp3", f"file:{reopen(target)}", files=(raw, target))
+            "-b:a", "192k", "-f", "mp3", f"file:{reopen(target)}", files=(raw, target), background=True)
     except TimeoutError as e:
         raise RenderFailed("output_failed") from e
     info = await probe_open(target, "mp3") if code == 0 else None
@@ -114,19 +125,23 @@ async def _to_mp3(raw: BinaryIO, target: BinaryIO, sound: Rendered, cut: bool) -
         raise RenderFailed("output_failed")
 
 
-def _publish(project_id: str, shelf: Folder, mp3: BinaryIO) -> Path:
+def _publish(shelf: Folder, mp3: BinaryIO) -> str:
     name = f"{storage.new_id()}.mp3"
     mp3.seek(0)
     shelf.replace(name, mp3.read())          # höchstens 10 Minuten, also 15 MB
     old = sorted(((shelf.changed(n) or 0, n) for n in shelf.names() if n != name and n.endswith(".mp3")), reverse=True)
     for _, n in old[KEEP - 1:]:
         shelf.remove(n)
-    return storage.workspace_root(project_id) / "tonstudio" / FOLDER / name
+    return name
 
 
 async def _make(project_id: str, song: dict, proposal: dict | None, span: tuple[int, int] | None) -> Preview:
     with ExitStack() as opened:
-        shelf = opened.enter_context(_shelf(project_id))
+        rels = _sources(song, proposal, span)
+        if len(rels) > MAX_SOUNDS:
+            raise RenderFailed("sounds_too_large")
+        recorded = any(storage.leads_to_recording(project_id, rel) for rel in rels)
+        shelf = opened.enter_context(_shelf(project_id, recorded))
         space = os.fstatvfs(shelf.fileno())
         if space.f_bavail * space.f_frsize < KEEP_FREE_BYTES:
             raise RenderFailed("disk_full")
@@ -134,10 +149,7 @@ async def _make(project_id: str, song: dict, proposal: dict | None, span: tuple[
         for bank in {t["instrument"]["soundfont"] for t in song["tracks"] if t["kind"] == "midi"} - {"builtin"}:
             if found := await asyncio.to_thread(soundfonts.open_file, project_id, bank):
                 banks[bank] = opened.enter_context(found[0])
-        sounds, room, recorded = {}, MAX_SOUNDS_BYTES, False
-        rels = _sources(song, proposal, span)
-        if len(rels) > MAX_SOUNDS:
-            raise RenderFailed("sounds_too_large")
+        sounds, room = {}, MAX_SOUNDS_BYTES
         for rel in rels:
             source = await asyncio.to_thread(_open_sound, project_id, rel)
             if source is None:
@@ -147,23 +159,36 @@ async def _make(project_id: str, song: dict, proposal: dict | None, span: tuple[
             if sound:
                 sounds[rel] = sound
                 room -= sound.frames * sound.channels * 4
-                recorded = recorded or storage.leads_to_recording(project_id, rel)
         raw, mp3 = opened.enter_context(shelf.scratch()), opened.enter_context(shelf.scratch())
         rendered = await render_run.render(song, raw, proposal=proposal, span=span, banks=banks, sounds=sounds)
         await _to_mp3(raw, mp3, rendered, span is not None)
-        return Preview(await asyncio.to_thread(_publish, project_id, shelf, mp3), rendered, recorded)
+        folder = storage.workspace_root(project_id).joinpath(*(storage.RECORDINGS if recorded else ("tonstudio",)), FOLDER)
+        return Preview(folder / await asyncio.to_thread(_publish, shelf, mp3), rendered, recorded)
 
 
-async def make(project_id: str, song: dict, *, proposal: dict | None = None, span: tuple[int, int] | None = None) -> Preview:
+async def make(project_id: str, song: dict, *, user: str, proposal: dict | None = None, span: tuple[int, int] | None = None) -> Preview:
     """``song`` und ``proposal`` sind schon geprüft. Immer nur eine Hörprobe zugleich, weitere warten. ``RenderFailed``, ``Busy``"""
     global _waiting
-    if _waiting >= MAX_WAITING:
-        raise Busy
-    _waiting += 1
+    if _users[user] >= MAX_PER_USER or _waiting >= MAX_WAITING:
+        raise Busy(own=_users[user] >= MAX_PER_USER)
+    _users[user] += 1
     try:
-        await _one.acquire()
+        _waiting += 1
+        try:
+            await _one.acquire()          # der Reihe nach
+        finally:
+            _waiting -= 1
+        try:
+            return await _limited(project_id, song, proposal, span)
+        finally:
+            _one.release()
     finally:
-        _waiting -= 1
+        _users[user] -= 1
+        if not _users[user]:
+            del _users[user]
+
+
+async def _limited(project_id: str, song: dict, proposal: dict | None, span: tuple[int, int] | None) -> Preview:
     try:
         async with asyncio.timeout(TIMEOUT_S):
             return await _make(project_id, song, proposal, span)
@@ -171,5 +196,3 @@ async def make(project_id: str, song: dict, *, proposal: dict | None = None, spa
         raise RenderFailed("timeout") from e
     except OSError as e:
         raise RenderFailed("output_failed") from e
-    finally:
-        _one.release()

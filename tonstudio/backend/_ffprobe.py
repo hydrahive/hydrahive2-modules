@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from typing import BinaryIO
 
@@ -17,12 +18,22 @@ TIMEOUT_S = 60.0
 FORMATS = "mp3,wav,flac,ogg,mov,aac"
 
 
-async def run(*args: str, timeout: float | None = None, files: tuple[BinaryIO, ...] = ()) -> tuple[int, bytes]:
+def step_back(pid: int) -> None:
+    try:
+        os.setpriority(os.PRIO_PROCESS, pid, 10)
+    except OSError:          # schon wieder beendet
+        pass
+
+
+async def run(*args: str, timeout: float | None = None, files: tuple[BinaryIO, ...] = (),
+              background: bool = False) -> tuple[int, bytes]:
     """Startet ein Programm und liefert Rückgabewert und Ausgabe. Dauert es zu lange oder bricht der Aufrufer ab, wird
     es beendet (``TimeoutError``). ``timeout`` in Sekunden, sonst ``TIMEOUT_S``.
-    ``files``: offene Dateien, die das Programm erbt (``nofollow.reopen``)."""
+    ``files``: offene Dateien, die das Programm erbt (``nofollow.reopen``). ``background``: weniger Vorrang als der Server"""
     proc = await asyncio.create_subprocess_exec(*args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                                                 pass_fds=tuple(f.fileno() for f in files))
+    if background:
+        step_back(proc.pid)
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), TIMEOUT_S if timeout is None else timeout)
     finally:

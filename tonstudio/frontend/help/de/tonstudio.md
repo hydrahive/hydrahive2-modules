@@ -748,6 +748,9 @@ Mit dem Werkzeug `tonstudio_preview` schickt dir ein Agent einen Song als Player
 - Gerechnet wird der **gespeicherte** Song mit denselben Klängen und Effekten wie im Studio. Ist der Mix zu laut, wird nur die Hörprobe leiser.
 - Der Agent selbst hört nichts. Er kann dir nicht sagen, ob es gut klingt.
 - Es bleiben die letzten 50 Hörproben je Projekt, unter `tonstudio/previews`. Ältere verschwinden, ihr Player im Chat spielt dann nicht mehr.
+- Klingt eine Aufnahme vom Mikrofon mit, liegt die Hörprobe bei den Aufnahmen, unter `tonstudio/recordings/previews`, auch davon die letzten 50. So
+  gilt sie weiter als Aufnahme, und das Tonstudio schickt sie an kein Musikmodell.
+- Je Nutzer laufen oder warten höchstens zwei zugleich, gerechnet wird immer nur eine.
 - Fehlt eine Audiodatei oder Klangbank, kommt keine Hörprobe, sondern eine Meldung mit der Nummer der Spur.
 
 ### Vorschläge: gut zu wissen

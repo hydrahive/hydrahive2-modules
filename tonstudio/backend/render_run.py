@@ -7,12 +7,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
+
+from ._ffprobe import step_back
 
 try:
     import resource
@@ -29,7 +30,7 @@ WORKLETS = {
 }
 SAMPLE_RATE = 48000
 # Gemessen: 8:34 Minuten mit 35 Spuren in 19 s und 740 MB. Klänge dürfen dazu höchstens 1 GB belegen (render/program.ts).
-TIMEOUT_S = 300.0
+TIMEOUT_S = 180.0
 MAX_HEAP_MB = 1024
 MAX_MEMORY = 3 * 1024 ** 3
 
@@ -67,8 +68,8 @@ def _order(song: dict, proposal: dict | None, span: tuple[int, int] | None, bank
 
 def _restrain(pid: int) -> None:
     """Weniger Vorrang als der Server und eine Obergrenze für den Speicher. Letztere gibt es nur unter Linux."""
+    step_back(pid)
     try:
-        os.setpriority(os.PRIO_PROCESS, pid, 10)
         if resource is not None and hasattr(resource, "prlimit"):
             resource.prlimit(pid, resource.RLIMIT_DATA, (MAX_MEMORY, MAX_MEMORY))
     except (OSError, ValueError):          # schon wieder beendet

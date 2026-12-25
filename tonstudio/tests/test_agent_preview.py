@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from backend import preview, proposals, render_run, songs, storage
+from _hh_isolation import remove_test_tree
 from backend.render_run import RenderFailed
 from conftest import OTHER_PROJECT_ID, PROJECT_ID
 from test_agent_tools import _admin, part, run, text  # noqa: F401 - _admin schaltet den Nutzer frei
@@ -205,10 +206,20 @@ def test_too_many_files_and_too_long_altogether(monkeypatch):
     refused("zu lange gedauert", sid, from_bar=1, to_bar=1)
 
 
-def test_microphone_recording_is_pointed_out(monkeypatch):
-    monkeypatch.setattr(storage, "leads_to_recording", lambda *_: True)
-    monkeypatch.setattr("backend.recordings.open_audio", storage.open_inside)
-    assert "Mikrofon" in listen(song(audio(clip(tone()))), from_bar=1, to_bar=1)[1]
+def test_with_a_microphone_recording_the_preview_stays_one():
+    from backend import library, produce, recordings
+    root, name = storage.workspace_root(PROJECT_ID), f"{storage.new_id()}.flac"
+    with recordings.shelf(PROJECT_ID, make=True):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(root / tone()), str(root / "tonstudio/recordings" / name)], check=True)
+    sid = song(audio(clip(f"tonstudio/recordings/{name}")))
+    path, info = listen(sid, from_bar=1, to_bar=1)
+    rel = storage.rel_to_workspace(PROJECT_ID, path)
+    assert "Mikrofon" in info and level(path, 0.5, 1) > 0.2 and rel.startswith("tonstudio/recordings/previews/") and storage.is_recording(rel)
+    library.write_sidecar(path, {"origin": "template"})
+    assert produce.template_path(PROJECT_ID, rel) is None
+    assert [r["source_rel"] for r in recordings.listing(PROJECT_ID)] == [f"tonstudio/recordings/{name}"]          # erscheint nicht in der Bibliothek
+    recordings.remove(PROJECT_ID, f"tonstudio/recordings/{name}")
+    remove_test_tree(path.parent)          # Andere Tests zählen den Ordner der Aufnahmen genau ab.
 
 
 def test_unknown_proposals():
@@ -263,19 +274,21 @@ def test_one_at_a_time_and_cancel_ends_node(monkeypatch, tmp_path):
     content = songs.get(PROJECT_ID, song())
 
     async def go():
-        jobs = [asyncio.create_task(preview.make(PROJECT_ID, content)) for _ in range(1 + preview.MAX_WAITING)]
+        jobs = [asyncio.create_task(preview.make(PROJECT_ID, content, user=f"u{i // 2}")) for i in range(1 + preview.MAX_WAITING)]
         while not note.exists():
             await asyncio.sleep(0.02)
         await asyncio.sleep(0.3)
-        with pytest.raises(preview.Busy):
-            await preview.make(PROJECT_ID, content)
+        for user, own in (("u0", True), ("neu", False)):
+            with pytest.raises(preview.Busy) as busy:
+                await preview.make(PROJECT_ID, content, user=user)
+            assert busy.value.own is own
         pids = note.read_text().split()
         for j in jobs:
             j.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)
         return pids
     pids = asyncio.run(go())
-    assert len(pids) == 1 and not Path(f"/proc/{pids[0]}").exists() and preview._waiting == 0 and not preview._one.locked()
+    assert len(pids) == 1 and not Path(f"/proc/{pids[0]}").exists() and preview._waiting == 0 and not preview._users and not preview._one.locked()
 
 
 def test_foreign_project_gets_nothing():
@@ -292,3 +305,24 @@ def test_every_code_of_the_program_has_a_message():
     from backend.agent_tools.preview import _STALE
     assert reasons == set(_STALE) and "Spur gibt es nicht mehr" in _message(RenderFailed("proposal_stale", "proposal_track"))
     assert all("{" not in _message(RenderFailed(c, "song.tracks[0]")) for c in codes)
+
+
+def test_one_user_cannot_block_the_others(monkeypatch):
+    """Wer zwei bestellt hat, wartet. Ein anderer kommt gleich nach der laufenden und der einen davor dran."""
+    order: list[str] = []
+
+    async def fake(project_id, song, proposal, span):
+        order.append(song)
+        await asyncio.sleep(0.02)
+    monkeypatch.setattr(preview, "_limited", fake)
+    monkeypatch.setattr(preview, "_one", asyncio.Semaphore(1))          # Die andere hängt an der Schleife des vorigen Tests.
+
+    async def go():
+        async def ask(user, name):
+            try:
+                await preview.make(PROJECT_ID, name, user=user)
+            except preview.Busy:
+                order.append(f"{name} abgelehnt")
+        await asyncio.gather(*(ask("a", f"a{i}") for i in range(4)), ask("b", "b0"))
+    asyncio.run(go())
+    assert order == ["a0", "a2 abgelehnt", "a3 abgelehnt", "a1", "b0"] and not preview._users
