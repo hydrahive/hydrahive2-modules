@@ -481,7 +481,13 @@ export const de = {
   copyright: "Urheberhinweis", copyright_none: "In der Datei steht kein Urheberhinweis.", copyright_hint: "Steht in der Datei und bleibt im Song und beim Sichern als MIDI erhalten.",
   startbeat_rock: "Rock", startbeat_pop: "Pop", startbeat_house: "Disco / House", startbeat_techno: "Techno", startbeat_boom_bap: "Hip-Hop (Boom Bap)", startbeat_trap: "Trap", startbeat_funk: "Funk", startbeat_reggae: "Reggae (One Drop)",
   startbeat_bossa: "Bossa Nova", startbeat_swing: "Swing / Jazz", startbeat_shuffle: "Shuffle-Blues", startbeat_drum_and_bass: "Drum and Bass", startbeat_march: "Marsch", startbeat_waltz: "Walzer (3/4)", startbeat_seven_eight: "Progressive (7/8)",
-  studio_empty_title: "Womit fangen wir an?", studio_empty_text: "Öffne eine MIDI-Datei (.mid, .midi oder .kar) oder Noten als MusicXML (.musicxml, .mxl) über den Knopf oder zieh sie einfach in dieses Fenster. Daraus wird ein Song mit allen Spuren. Vorhandene Songs findest du oben in der Auswahl.",
+  song_new_hint: "Leer, mit einer Vorlage oder mit dem Beispielsong beginnen", song_new_title: "Titel (darf leer bleiben)", templates: "Oder mit einer Vorlage beginnen",
+  template_example: "Beispielsong", template_about_example: "Fertig ausgearbeitet, mit Übergängen und Höhepunkt. Zum Anhören und Auseinandernehmen.",
+  template_blank: "Leerer Song", template_about_blank: "Ohne Spuren, 120 BPM. Alles kommt von dir.",
+  template_rock: "Rock-Trio", template_about_rock: "Schlagzeug, Bass, verzerrte Gitarre und Leadgitarre.", template_synthwave: "Synthwave", template_about_synthwave: "Pumpender Synth-Bass, weite Flächen, Arpeggio und Lead.",
+  template_ballad: "Pop-Ballade", template_about_ballad: "Ruhiges Klavier, Streicher im Refrain, darüber eine Flöte.", template_house: "House", template_about_house: "Durchgehende Bassdrum, Bass dazwischen, Klavier-Akkorde.",
+  template_hiphop: "Hip-Hop", template_about_hiphop: "Schleppender Boom-Bap-Beat, E-Piano und Vibraphon.", template_folk: "Akustik / Folk", template_about_folk: "Gezupfte Gitarre, Kontrabass, Flöte und etwas Akkordeon.",
+  studio_empty_title: "Womit fangen wir an?", studio_empty_text: "Such dir unten einen Anfang aus, ein Klick genügt. Oder öffne eine MIDI-Datei (.mid, .midi, .kar) oder Noten als MusicXML (.musicxml, .mxl): über „Datei öffnen“ oder einfach in dieses Fenster ziehen. Vorhandene Songs findest du oben in der Auswahl.",
 }
 export const en = {
   project: "Project", library_count_one: "{{count}} clip", library_count_other: "{{count}} clips", select_project: "Select a project", no_projects: "No projects",
@@ -961,7 +967,13 @@ export const en = {
   copyright: "Copyright notice", copyright_none: "The file contains no copyright notice.", copyright_hint: "It is part of the file and stays with the song and with every saved MIDI file.",
   startbeat_rock: "Rock", startbeat_pop: "Pop", startbeat_house: "Disco / House", startbeat_techno: "Techno", startbeat_boom_bap: "Hip-Hop (Boom Bap)", startbeat_trap: "Trap", startbeat_funk: "Funk", startbeat_reggae: "Reggae (One Drop)",
   startbeat_bossa: "Bossa nova", startbeat_swing: "Swing / Jazz", startbeat_shuffle: "Shuffle blues", startbeat_drum_and_bass: "Drum and bass", startbeat_march: "March", startbeat_waltz: "Waltz (3/4)", startbeat_seven_eight: "Progressive (7/8)",
-  studio_empty_title: "Where do we start?", studio_empty_text: "Open a MIDI file (.mid, .midi or .kar) or sheet music as MusicXML (.musicxml, .mxl) with the button, or simply drag it into this window. It becomes a song with all its tracks. Existing songs are in the selection above.",
+  song_new_hint: "Start empty, with a template or with the example song", song_new_title: "Title (may stay empty)", templates: "Or start with a template",
+  template_example: "Example song", template_about_example: "Fully worked out, with transitions and a climax. Listen to it and take it apart.",
+  template_blank: "Empty song", template_about_blank: "No tracks, 120 BPM. Everything comes from you.",
+  template_rock: "Rock trio", template_about_rock: "Drums, bass, distorted guitar and lead guitar.", template_synthwave: "Synthwave", template_about_synthwave: "Pumping synth bass, wide pads, arpeggio and lead.",
+  template_ballad: "Pop ballad", template_about_ballad: "Calm piano, strings in the chorus, a flute on top.", template_house: "House", template_about_house: "Steady kick drum, offbeat bass, piano chords.",
+  template_hiphop: "Hip-hop", template_about_hiphop: "Laid-back boom bap beat, electric piano and vibraphone.", template_folk: "Acoustic / folk", template_about_folk: "Picked guitar, upright bass, flute and a little accordion.",
+  studio_empty_title: "Where do we start?", studio_empty_text: "Pick a starting point below, one click is enough. Or open a MIDI file (.mid, .midi, .kar) or sheet music as MusicXML (.musicxml, .mxl): with “Open file” or by dragging it into this window. Existing songs are in the selection above.",
 }
 
 /** Beide Sprachen anmelden. Muss vor dem ersten Rendern der Seite laufen, sonst blitzen Schlüssel auf. */

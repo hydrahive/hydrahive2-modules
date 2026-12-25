@@ -4,6 +4,8 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Song } from "../types"
 import { ExportButton } from "./export/ExportButton"
 import { grab } from "./history"
+import type { SongStart } from "./importStore"
+import { NewSongDialog } from "./NewSongDialog"
 import { ProposalsButton } from "./proposals/ProposalsButton"
 import { SaveState } from "./SaveState"
 import { useStudio } from "./store"
@@ -21,14 +23,16 @@ interface Props extends StudioProps {
   busy: boolean
   onSong: (id: string) => void
   onFile: (file: File) => void
+  onStart: (start: SongStart, title: string) => void
   onSave: () => void
 }
 
-/** Kopfzeile: Projekt, Song, Titel, Rückgängig, Speicherstand, Datei öffnen, MIDI sichern, Exportieren. */
-export function StudioHeader({ projects, projectId, songs, busy, onProject, onSong, onFile, onSave, onChanged }: Props) {
+/** Kopfzeile: Projekt, Song, Titel, Rückgängig, Speicherstand, neuer Song, Datei öffnen, MIDI sichern, Exportieren. */
+export function StudioHeader({ projects, projectId, songs, busy, onProject, onSong, onFile, onStart, onSave, onChanged }: Props) {
   const { t } = useTranslation("tonstudio")
   const song = useStudio((s) => s.song)
   const input = useRef<HTMLInputElement>(null)
+  const [starting, setStarting] = useState(false)
   // Den offenen Song kennt der Speicher besser als die Liste: neuer Titel, gerade angelegt
   const others = (songs ?? []).filter((s) => s.id !== song?.id)
   return (
@@ -55,10 +59,12 @@ export function StudioHeader({ projects, projectId, songs, busy, onProject, onSo
             if (file) onFile(file)
           }}
         />
-        <CockpitButton tone="primary" disabled={busy || !projectId} title={t("midi_open_hint")} onClick={() => input.current?.click()}>{t("midi_open")}</CockpitButton>
+        <CockpitButton tone="primary" data-new-song disabled={busy || !projectId} title={t("song_new_hint")} onClick={() => setStarting(true)}>{t("song_new")}</CockpitButton>
+        <CockpitButton disabled={busy || !projectId} title={t("midi_open_hint")} onClick={() => input.current?.click()}>{t("midi_open")}</CockpitButton>
         <CockpitButton disabled={!song?.tracks.some((x) => x.kind === "midi")} aria-label={t("midi_save_song")} title={t("midi_save_song")} onClick={onSave}>{t("midi_save")}</CockpitButton>
         <ExportButton />
       </div>
+      {starting && <NewSongDialog onStart={onStart} onClose={() => setStarting(false)} />}
     </header>
   )
 }

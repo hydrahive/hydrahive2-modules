@@ -93,7 +93,7 @@ export function TransportBar({ song }: { song: Song }) {
           )}
           <CockpitButton className={ICON} disabled={nothing} aria-label={t("bar_back")} title={t("bar_back")} onClick={back}><ChevronLeft size={14} aria-hidden /></CockpitButton>
           <CockpitButton
-            tone="primary" disabled={nothing} className="flex w-24 items-center justify-center gap-1.5 px-2" onClick={toggle} data-state={loading ? "loading" : state}
+            tone="primary" disabled={nothing} className="flex w-24 items-center justify-center gap-1.5 px-2" onClick={toggle} data-play data-state={loading ? "loading" : state}
             title={t("play_hint")}
           >
             {active ? <Square size={12} aria-hidden fill="currentColor" /> : <Play size={12} aria-hidden fill="currentColor" />}

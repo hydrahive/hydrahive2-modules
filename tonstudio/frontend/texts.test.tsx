@@ -36,6 +36,7 @@ import { CHAINS, PRESETS } from "./edit/effectPresets"
 import { DYNAMICS } from "./edit/dynamicsModel"
 import { SIDECHAIN_PRESETS } from "./edit/dynamics"
 import { startBeats } from "./beats/startBeats"
+import { EXAMPLE, TEMPLATES } from "./templates"
 import { ARPEGGIO_MODES } from "./edit/arpeggio"
 import { SCALE_KINDS } from "./edit/scales"
 import { CHORD_SHAPES, SCALE_MODES } from "./studio/piano/harmony/harmonyStore"
@@ -113,6 +114,9 @@ const VORLAGEN: Record<string, string[]> = {
   "beat_lane_${k}": [...LANE_KINDS],
   "beat_lane_${kind}": [...LANE_KINDS],
   "beat_lane_hint_${k}": [...LANE_KINDS],
+  "template_${id}": ["blank", EXAMPLE.id, ...TEMPLATES.map((x) => x.id)],
+  "template_about_${id}": ["blank", EXAMPLE.id, ...TEMPLATES.map((x) => x.id)],
+  "template_${start}": ["blank", EXAMPLE.id, ...TEMPLATES.map((x) => x.id)],
   "startbeat_${id}": startBeats.map((b) => b.id),
   "startbeat_${b.id}": startBeats.map((b) => b.id),
   "lane_name_${id}": [...NAMED_LANES],
