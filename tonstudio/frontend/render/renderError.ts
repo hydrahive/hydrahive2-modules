@@ -8,6 +8,10 @@ export type RenderErrorCode =
   | "job_too_large"
   /** Mehr als `MAX_RENDER_S` Sekunden */
   | "too_long"
+  /** Im Song steht nichts, was klingen könnte */
+  | "empty"
+  /** Der Vorschlag passt nicht mehr zum Song: Eine Spur fehlt, oder die Abschnitte stehen anders */
+  | "proposal_stale"
   /** Diese Klangbank steht nicht in `banks` */
   | "bank_missing"
   /** Sie steht dort, lässt sich aber nicht lesen */
