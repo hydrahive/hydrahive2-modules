@@ -16,10 +16,14 @@ const de = {
   mixes: "Mehr als {limit} Mix-Stände passen nicht in einen Song. Bitte vorher einen Stand löschen oder überschreiben.",
   mix_points: "Mehr als {limit} Automations-Punkte passen nicht in alle Mix-Stände zusammen. Bitte vorher einen Stand löschen.",
   ticks: "So lang darf ein Song nicht werden.",
+  proposal_track: "Die Spur, für die dieser Vorschlag gedacht war, gibt es nicht mehr.",
+  proposal_audio: "Dieser Vorschlag braucht eine MIDI-Spur, seine Spur ist aber eine Audiospur.",
+  proposal_frozen: "Die Spur dieses Vorschlags ist eingefroren. Bitte taue sie zuerst auf.",
+  proposal_pitch: "Die Spur ist inzwischen anders eingestellt. Mindestens ein Ton dieses Vorschlags lässt sich dort nicht mehr spielen.",
 }
 export type EditCode = keyof typeof de
 /** Alles, was eine Zahl als Grenze hat */
-export type EditLimit = Exclude<EditCode, "slot_unknown" | "slot_empty">
+export type EditLimit = Exclude<EditCode, "slot_unknown" | "slot_empty" | `proposal_${string}`>
 
 const en: Record<EditCode, string> = {
   slot_unknown: "There is no slot “{limit}”. A chain consists of the letters A to H, for example AABA.",
@@ -38,6 +42,10 @@ const en: Record<EditCode, string> = {
   mixes: "A song cannot hold more than {limit} mixes. Please delete or overwrite a mix first.",
   mix_points: "All mixes together cannot hold more than {limit} automation points. Please delete a mix first.",
   ticks: "A song cannot be that long.",
+  proposal_track: "The track this suggestion was meant for no longer exists.",
+  proposal_audio: "This suggestion needs a MIDI track, but its track is an audio track.",
+  proposal_frozen: "The track of this suggestion is frozen. Please unfreeze it first.",
+  proposal_pitch: "The track has different settings by now. At least one note of this suggestion can no longer be played there.",
 }
 
 /** Das Zeichen kann aus einer Eingabe stammen, deshalb eine Funktion: „$&“ hätte als Ersatztext eine Bedeutung. */

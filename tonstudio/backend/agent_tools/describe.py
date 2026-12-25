@@ -129,6 +129,18 @@ def lyric_lines(text: str) -> list[str]:
     return out
 
 
+def proposal_lines(song: dict, found: list[dict]) -> list[str]:
+    """Offene Vorschläge, kurz. Titel und Begründung hat ein Agent geschrieben, vielleicht nach fremden Texten: auch Fremdtext."""
+    bars, out = Bars(song["signature_map"]), []
+    for p in found:
+        if p["state"] == "open":
+            new = p["target"]["new_track"]
+            where = f"neue Spur {quote(new['name'])}" if new else f"Spur {ident(p['target']['track_id'])}"
+            out.append(f"Offener Vorschlag {p['id']} {quote(p['title'])} ({p['kind']}): {where}, {bars.text(p['tick_start'])} bis "
+                       f"{bars.text(p['tick_start'] + p['length'])}, {p['notes']} Noten, Begründung {quote(p['reason'])}")
+    return out
+
+
 PARTS: dict[str, Callable[[dict], Iterable[str]]] = {
     "tracks": _tracks, "sections": _sections, "chords": _chords, "tempo": _tempo, "blocks": _blocks, "patterns": _patterns, "texts": _texts,
 }

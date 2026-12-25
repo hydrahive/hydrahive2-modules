@@ -113,7 +113,7 @@ export function drawHead(ctx: Ctx, { scene, view, loop, colors, kindName }: Pict
   }
 }
 
-function drawNotes(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, from: number, to: number): void {
+export function drawNotes(ctx: Ctx, view: View, lane: Lane, block: Block, y: number, from: number, to: number): void {
   if (!block.notes) return
   const { part, pattern } = block.notes
   const count = noteIndex(pattern).ticks.length

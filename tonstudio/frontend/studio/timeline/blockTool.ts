@@ -32,6 +32,10 @@ export interface BlockHost {
   scrollBy(dx: number): void
   invalidate(): void
   setCursor(cursor: string): void
+  /** Liegt hier ein Vorschlag? Blöcke gehen vor. */
+  overGhost(x: number, y: number): boolean
+  /** Zeigt den Vorschlag an dieser Stelle. `false`: Hier liegt keiner. */
+  pickGhost(x: number, y: number): boolean
 }
 
 /** Gehaltene Tasten: Strg (oder Cmd), Umschalt, Alt */
@@ -124,6 +128,9 @@ export class BlockTool {
   /** Es wird gerade gezogen. */
   get active(): boolean {
     return this.press?.moved ?? false
+  }
+  get pressed(): boolean {
+    return this.press !== null
   }
 
   down(x: number, y: number, held: Held): void {
@@ -222,6 +229,8 @@ export class BlockTool {
       select([hit.block.id])
       return hit.block.clip ? undefined : openEditor()
     }
+    // Der erste Klick hat den Vorschlag schon gezeigt. Ein leerer Block darunter war nicht gemeint.
+    if (!this.host.pen && this.host.overGhost(x, y)) return
     const lane = this.freeLane(y)
     if (scene && lane !== null) this.paint(lane, this.wholeBar(xToTick(view, x)))
   }
@@ -260,10 +269,12 @@ export class BlockTool {
     }
   }
 
-  private click({ hit, before }: Press): void {
+  private click({ hit, before, x, y }: Press): void {
     const { ctrl, shift } = this.held
     if (!hit) {
-      if (!ctrl && !shift) select([])
+      if (ctrl || shift) return
+      select([])
+      this.host.pickGhost(x, y)
       return
     }
     const { id } = hit.block
@@ -343,7 +354,7 @@ export class BlockTool {
     const { scene, view } = this.host
     const hit = scene && hitBlock(scene, view, x, y)
     if (!hit && this.host.pen) return this.host.setCursor(this.freeLane(y) === null ? "not-allowed" : "crosshair")
-    this.host.setCursor(!hit ? "" : hit.zone === "body" ? "grab" : CURSORS[hit.zone])
+    this.host.setCursor(!hit ? (this.host.overGhost(x, y) ? "pointer" : "") : hit.zone === "body" ? "grab" : CURSORS[hit.zone])
   }
 
   private reset(): void {

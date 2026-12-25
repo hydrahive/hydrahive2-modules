@@ -1,12 +1,15 @@
 """Wer darf lesen, und was: immer nur das Projekt des Laufs, mit denselben Prüfungen wie die Routen."""
 from __future__ import annotations
 
+import json
+
 from pydantic import ValidationError
 
 from hydrahive.tools.base import ToolContext
 
 from .. import songs, storage
 from ..song_model import SongFormatError, SongIn
+from .foreign import ident, quote
 
 CAPABILITY = "module.tonstudio"
 _SERVER_FIELDS = ("id", "format", "format_version", "version", "created_at", "updated_at")
@@ -50,3 +53,13 @@ def whole(args: dict, name: str, default: int, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise Refused(f"{name} muss eine ganze Zahl von {low} bis {high} sein.")
     return value
+
+
+def find_track(song: dict, track_id: object) -> dict:
+    """MIDI-Spur nach ihrer Kennung, auch so geschrieben, wie tonstudio_song sie zeigt"""
+    track = next((t for t in song["tracks"] if track_id in (t["id"], ident(t["id"]), json.loads(quote(t["id"])))), None)
+    if track is None:
+        raise Refused("Diese Spur gibt es in dem Song nicht. tonstudio_song mit what=\"tracks\" zeigt die Spuren mit ihrer ID.")
+    if track["kind"] != "midi":
+        raise Refused("Das ist eine Audio-Spur, sie hat keine Noten.")
+    return track

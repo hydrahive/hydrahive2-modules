@@ -1,0 +1,32 @@
+// Offene Vorschläge für die Zeitachse und die Spurliste. Beide nehmen dieselbe Reihenfolge, damit ihre Zeilen nebeneinander liegen.
+import { useMemo } from "react"
+import { useTranslation } from "react-i18next"
+import type { ProposalSummary } from "../../edit/proposals"
+import type { Song } from "../../types"
+import { buildGhosts, type Ghosts } from "../timeline/ghosts"
+import type { Scene } from "../timeline/scene"
+import { useListen } from "./listen"
+import { stateOf, useProposals } from "./store"
+
+/** Älteste zuerst: Ein neuer Vorschlag kommt unten dazu, statt die anderen Zeilen zu verschieben. */
+function useOpen(): readonly ProposalSummary[] {
+  const items = useProposals((s) => s.items)
+  const wanted = useProposals((s) => s.wanted)
+  return useMemo(() => (items ?? []).filter((p) => stateOf(p, wanted) === "open").reverse(), [items, wanted])
+}
+
+/** Vorschläge, die eine neue Spur mitbringen */
+export function useNewTracks(): readonly ProposalSummary[] {
+  const open = useOpen()
+  return useMemo(() => open.filter((p) => p.target.new_track), [open])
+}
+
+export function useGhosts(song: Song, scene: Scene): Ghosts {
+  const { t } = useTranslation("tonstudio")
+  const open = useOpen()
+  const full = useProposals((s) => s.full)
+  const heard = useListen((s) => s.id)
+  return useMemo(
+    () => buildGhosts(song, scene, open, full, heard, (title) => t("proposal_ghost", { title, interpolation: { escapeValue: false } })),
+    [song, scene, open, full, heard, t])
+}

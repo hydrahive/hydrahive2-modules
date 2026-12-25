@@ -1,26 +1,21 @@
-"""Die drei Lese-Werkzeuge. Gerechnet wird neben dem Event-Loop, große Songs brauchen eine Weile."""
+"""Die drei Lese-Werkzeuge."""
 from __future__ import annotations
 
-import asyncio
-import json
-from collections.abc import Callable
-
-from hydrahive.tools.base import Tool, ToolContext, ToolResult
-
-from .. import lyrics, songs, storage
+from .. import lyrics, proposals, songs, storage
 from ..sounding import Bars, TooMuch, place, song_end, why_silent
-from .describe import PARTS, lyric_lines, summary
-from .foreign import HINT, answer, ident, quote
+from .build import tool
+from .describe import PARTS, lyric_lines, proposal_lines, summary
+from .foreign import answer, ident
 from .names import sound_name
-from .scope import Refused, load, project, whole
+from .scope import Refused, find_track, load, whole
 
 SONGS_PER_PAGE = 20
 DEFAULT_BARS, MAX_BARS = 8, 64
 MAX_OFFSET = 10_000_000
-WHAT = ("all", *PARTS, "lyrics")
+WHAT = ("all", *PARTS, "lyrics", "proposals")
 
 
-def _songs(args: dict, pid: str) -> str:
+def _songs(args: dict, pid: str, _ctx: object) -> str:
     offset = whole(args, "offset", 0, 0, MAX_OFFSET)
     listed = songs.list_songs(pid)
     folders = [d.name for d in storage.songs_dir(pid).iterdir() if storage.is_valid_id(d.name)]
@@ -38,7 +33,7 @@ def _songs(args: dict, pid: str) -> str:
     return answer(head, lines, 0, "")
 
 
-def _song(args: dict, pid: str) -> str:
+def _song(args: dict, pid: str, _ctx: object) -> str:
     what, offset = args.get("what") or "all", whole(args, "offset", 0, 0, MAX_OFFSET)
     if what not in WHAT:
         raise Refused(f"what muss einer dieser Werte sein: {', '.join(WHAT)}.")
@@ -55,20 +50,21 @@ def _song(args: dict, pid: str) -> str:
             text = ""
             head.append("Der Liedtext ist beschädigt und fehlt hier.")
         lines += lyric_lines(text)
+    if what in ("all", "proposals"):
+        try:
+            lines += proposal_lines(song, (proposals.listing(pid, song["id"]) or {"proposals": []})["proposals"])
+        except (proposals.ProposalsUnreadable, OSError):
+            head.append("Die Ablage für Vorschläge ist beschädigt, offene Vorschläge fehlen hier.")
     if not lines:
         head.append("Dazu enthält der Song nichts.")
     return answer(head, lines, offset, f'tonstudio_song(song_id="{song["id"]}", what="{what}", offset={{offset}})')
 
 
-def _notes(args: dict, pid: str) -> str:
+def _notes(args: dict, pid: str, _ctx: object) -> str:
     first = whole(args, "from_bar", 1, 1, 10_000_000)
     last = whole(args, "to_bar", first + DEFAULT_BARS - 1, first, first + MAX_BARS - 1)
     offset, song = whole(args, "offset", 0, 0, MAX_OFFSET), load(pid, args.get("song_id"))
-    track = next((t for t in song["tracks"] if args.get("track_id") in (t["id"], ident(t["id"]), json.loads(quote(t["id"])))), None)
-    if track is None:
-        raise Refused("Diese Spur gibt es in dem Song nicht. tonstudio_song mit what=\"tracks\" zeigt die Spuren mit ihrer ID.")
-    if track["kind"] != "midi":
-        raise Refused("Das ist eine Audio-Spur, sie hat keine Noten.")
+    track = find_track(song, args.get("track_id"))
     bars, drums, pads = Bars(song["signature_map"]), track["instrument"]["drums"], track.get("pads") or {}
     try:
         found = place(song["patterns"], track, bars.start(first), bars.start(last + 1))
@@ -96,28 +92,14 @@ def _notes(args: dict, pid: str) -> str:
     return answer(head, lines, offset, call)
 
 
-def _run(read: Callable[[dict, str], str]):
-    async def execute(args: dict, ctx: ToolContext) -> ToolResult:
-        try:
-            return ToolResult.ok(await asyncio.to_thread(lambda: read(args if isinstance(args, dict) else {}, project(ctx))))
-        except Refused as e:
-            return ToolResult.fail(str(e))
-    return execute
-
-
-def _tool(name: str, description: str, properties: dict, required: list[str], read: Callable[[dict, str], str]) -> Tool:
-    schema = {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
-    return Tool(name=name, description=description, schema=schema, execute=_run(read), category="tonstudio", prompt_hint=HINT)
-
-
 _SONG_ID = {"type": "string", "description": "ID des Songs (aus tonstudio_songs)."}
 _OFFSET = {"type": "integer", "minimum": 0, "description": "Weiterlesen: Wert aus dem Hinweis der letzten Antwort. Standard 0."}
 TOOLS = [
-    _tool("tonstudio_songs", "Songs im Tonstudio dieses Projekts: ID, Titel, Tempo, Takt, Tonart, Länge, Spurzahl.", {"offset": _OFFSET}, [], _songs),
-    _tool("tonstudio_song", "Aufbau eines Songs: Spuren mit Klang, Lautstärke und Stumm, Abschnitte, Akkorde, Tempo- und Taktwechsel, Blöcke, "
-          "Patterns, Texte aus der Datei und Liedtext. Ändert nichts.",
+    tool("tonstudio_songs", "Songs im Tonstudio dieses Projekts: ID, Titel, Tempo, Takt, Tonart, Länge, Spurzahl.", {"offset": _OFFSET}, [], _songs),
+    tool("tonstudio_song", "Aufbau eines Songs: Spuren mit Klang, Lautstärke und Stumm, Abschnitte, Akkorde, Tempo- und Taktwechsel, Blöcke, "
+          "Patterns, Texte aus der Datei, Liedtext und offene Vorschläge. Ändert nichts.",
           {"song_id": _SONG_ID, "what": {"type": "string", "enum": list(WHAT), "description": "Nur diesen Teil. Standard all."}, "offset": _OFFSET}, ["song_id"], _song),
-    _tool("tonstudio_notes", "Noten einer MIDI-Spur in einem Taktbereich, so wie sie klingen: Blöcke wiederholt, transponiert, ohne Stummes. Ändert nichts.",
+    tool("tonstudio_notes", "Noten einer MIDI-Spur in einem Taktbereich, so wie sie klingen: Blöcke wiederholt, transponiert, ohne Stummes. Ändert nichts.",
           {"song_id": _SONG_ID, "track_id": {"type": "string", "description": "ID der Spur (aus tonstudio_song)."},
            "from_bar": {"type": "integer", "minimum": 1, "description": "Erster Takt, Standard 1."},
            "to_bar": {"type": "integer", "minimum": 1, "description": f"Letzter Takt einschließlich, höchstens {MAX_BARS} Takte. Standard: {DEFAULT_BARS} Takte."},

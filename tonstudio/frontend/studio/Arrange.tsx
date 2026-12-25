@@ -5,6 +5,8 @@ import { AddTrack } from "./AddTrack"
 import { EditNotice } from "./EditNotice"
 import type { TimelineController, TimelinePlayer } from "./timeline/controller"
 import { BAR_HEIGHT } from "./timeline/layout"
+import { GhostTracks } from "./proposals/GhostTracks"
+import { useNewTracks } from "./proposals/useGhosts"
 import { StripLabels, StripToggle } from "./timeline/StripLabels"
 import { Timeline } from "./timeline/Timeline"
 import { ClipTempoStatus } from "./ClipTempoStatus"
@@ -28,6 +30,7 @@ interface Props {
 export function Arrange({ song, controller, onSave, player = null }: Props) {
   const { t } = useTranslation("tonstudio")
   const wide = useWide()
+  const newTracks = useNewTracks()
   return (
     <><EditNotice /><ClipTempoStatus /><CockpitPanel
       eyebrow={t("tracks")} actions={wide && <><AddTrack /><StripToggle /><TimelineTools controller={controller} /></>} flush
@@ -37,7 +40,9 @@ export function Arrange({ song, controller, onSave, player = null }: Props) {
       {!wide && <p role="note" className="border-b border-[rgb(var(--hh-s-rand,42_54_75))] px-3 py-2.5 text-sm text-[#c8f2ff]">{t("small_timeline")}</p>}
       <div className={wide ? "min-w-0 px-1" : "min-w-0 p-1"}>
         {wide && <StripLabels controller={controller} />}
-        <TrackList song={song} onSave={onSave} />
+        {/* Ohne Spuren stünde hier ein Satz, und die Zeilen der Vorschläge lägen nicht mehr neben der Zeitachse. */}
+        {(song.tracks.length > 0 || !wide || newTracks.length === 0) && <TrackList song={song} onSave={onSave} />}
+        {wide && <GhostTracks items={newTracks} first={song.tracks.length === 0} />}
         {wide && <div aria-hidden style={{ height: BAR_HEIGHT }} />}
       </div>
       {wide && <Timeline song={song} controller={controller} player={player} />}

@@ -662,11 +662,26 @@ Dann kannst du ihn zum Beispiel fragen, welche Akkorde in der Strophe stehen ode
 - **Das sieht er:** Titel, Tempo, Takt, Tonart, Spuren mit Klang und Lautstärke, Abschnitte, Akkorde, Blöcke, Patterns, die Noten einer Spur,
   Texte aus der MIDI-Datei und den Liedtext.
 - **Das sieht er nicht:** Songs anderer Projekte, Songs im Papierkorb, ältere Versionen, Effekte und Automation. Hören kann er nichts.
-- **Ändern kann er nichts.** Er braucht dieselben Rechte wie du: die Freigabe für das Tonstudio und Zugang zum Projekt.
+- **Den Song ändern kann er nicht.** Er kann nur Vorschläge ablegen, siehe unten. Er braucht dieselben Rechte wie du: die Freigabe für das Tonstudio und Zugang zum Projekt.
 - Titel, Namen und Texte aus Dateien bekommt der Agent als fremde Daten gekennzeichnet, mit dem Hinweis, Anweisungen darin nicht zu befolgen.
 - Wahrscheinlichkeit, Wirbel und Swing stehen bei den Noten dabei, sind aber nicht ausgerechnet.
 
+### Vorschläge von Agenten
+Hat ein Agent auch das Werkzeug `tonstudio_propose_notes`, kann er einen **Beat**, einen **Bass**, eine **Melodie** oder eine **Begleitung** vorschlagen,
+zum Beispiel auf „Mach mir eine Basslinie zu dem Beat“. Dein Song bleibt dabei, wie er ist. Du entscheidest:
+
+- **Finden:** Die Glühbirne in der Kopfzeile zeigt, wie viele Vorschläge offen sind. Im Song stehen sie blass und gestrichelt auf ihrer Spur, bringt einer eine
+  neue Spur mit, darunter in einer eigenen Zeile. Ein Klick darauf öffnet das Fenster. Liegt ein Block darüber, trifft der Klick den Block, und mit dem Stift malst du wie sonst einen neuen.
+- **Anhören:** spielt den Vorschlag im Song mit, ab seiner Stelle. Mit **Allein anhören** schweigt der Rest. Gespeichert wird dabei nichts.
+- **Übernehmen:** setzt ihn als neuen Block in den Song. Vorhandene Blöcke bleiben stehen. **Rückgängig** nimmt ihn wieder heraus, dann ist er wieder offen.
+- **Verwerfen:** legt ihn unter „Erledigt“ ab. **Zurückholen** macht ihn wieder offen.
+
+Neue Vorschläge erscheinen von selbst nach höchstens anderthalb Minuten, sofort mit **Neu laden**. Je Song sind höchstens 20 offen, von den erledigten bleiben die letzten 50.
+Auf eine eingefrorene Spur lässt sich nichts übernehmen, taue sie vorher auf. Während einer Aufnahme und solange Pads live spielen, geht das Anhören nicht.
+Auf kleinen Bildschirmen ohne Zeitachse stehen die Vorschläge nur im Fenster.
+
 ### Was noch nicht geht
+Agenten können noch keinen Ablauf, Liedtext oder Mix vorschlagen und nichts produzieren.
 MusicXML aus und für MuseScore haben wir noch nicht ausprobiert: Gesicherte Dateien sind gegen das amtliche Schema von MusicXML 4.0 geprüft, geöffnet
 haben wir bisher nur eigene. Taktweise aufgebaute Dateien (score-timewise) gehen nicht. Der Liedtext steht nicht unter den Noten.
 Triolen erkennt das Blatt nur innerhalb eines Viertels.
@@ -752,4 +767,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.33.0, 25.12.2026*
+*Stand: Tonstudio 0.34.0, 25.12.2026*

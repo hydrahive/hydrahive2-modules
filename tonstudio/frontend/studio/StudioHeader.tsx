@@ -4,6 +4,7 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { Song } from "../types"
 import { ExportButton } from "./export/ExportButton"
 import { grab } from "./history"
+import { ProposalsButton } from "./proposals/ProposalsButton"
 import { SaveState } from "./SaveState"
 import { useStudio } from "./store"
 import type { StudioProps } from "./StudioView"
@@ -43,6 +44,7 @@ export function StudioHeader({ projects, projectId, songs, busy, onProject, onSo
       </select></Labeled>
       {song && <TitleField key={song.id} song={song} />}
       {song && <UndoButtons />}
+      <ProposalsButton />
       <SaveState onChanged={onChanged} />
       <div className="ml-auto flex flex-wrap justify-end gap-2">
         <input
