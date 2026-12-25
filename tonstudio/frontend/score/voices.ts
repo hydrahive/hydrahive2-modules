@@ -15,6 +15,10 @@ export interface Entry extends Value {
   heads: Head[]
   /** Pause über den ganzen Takt */
   wholeBar: boolean
+  /** Feste Halsrichtung, sonst entscheidet die Stimme */
+  stem?: "up" | "down"
+  /** Pause, die nur den Takt füllt und nicht zu sehen ist */
+  hidden?: boolean
 }
 /** Eine oder zwei Stimmen, die erste ist die obere. Jede füllt den Takt genau aus. */
 export type BarVoices = Entry[][]

@@ -47,12 +47,12 @@ function entryXml(entry: Entry, voice: number, staff: string, stem: string, tona
   const value = leaf("type", entry.name) + (entry.dot ? el("dot") : "")
   const triplet = entry.triplet ? el("time-modification", [leaf("actual-notes", 3), leaf("normal-notes", 2)]) : ""
   const tuplets = edges.map((type) => el("tuplet", "", { type, number: 1, bracket: type === "start" ? "yes" : undefined }))
-  if (entry.heads.length === 0) return el("note", [el("rest"), duration, number, value, triplet, staff, tuplets.length > 0 ? el("notations", tuplets) : ""])
+  if (entry.heads.length === 0) return el("note", [el("rest"), duration, number, value, triplet, staff, tuplets.length > 0 ? el("notations", tuplets) : ""], { "print-object": entry.hidden ? "no" : undefined })
   return headsOf(entry, tonality).map(({ place, shape, tieIn, tieOut }, i) => {
     const ties = [tieIn && "stop", tieOut && "start"].filter((x): x is string => x !== false)
     const notations = [...ties.map((type) => el("tied", "", { type })), ...(i === 0 ? tuplets : [])]
     return el("note", [
-      i > 0 ? el("chord") : "", place, duration, ties.map((type) => el("tie", "", { type })).join(""), number, value, triplet, stem, shape, staff, notations.length > 0 ? el("notations", notations) : "",
+      i > 0 ? el("chord") : "", place, duration, ties.map((type) => el("tie", "", { type })).join(""), number, value, triplet, entry.stem ? leaf("stem", entry.stem) : stem, shape, staff, notations.length > 0 ? el("notations", notations) : "",
     ])
   }).join("")
 }

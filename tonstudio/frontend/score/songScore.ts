@@ -3,7 +3,7 @@
 import { Budget, placeTrack } from "../core/place"
 import type { MidiTrack, Section, Song } from "../types"
 import { scoreBars, type ScoreBar } from "./bars"
-import { drumHits } from "./drums"
+import { writeDrums } from "./drumVoices"
 import { fitNotes } from "./fit"
 import { songMarks } from "./marks"
 import { measuresXml, type Staff } from "./measures"
@@ -66,7 +66,7 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
     count += fit.notes.length
     const staff = (list: readonly ScoreNote[], clef: Staff["clef"]): Staff => ({ clef, bars: writeStaff(list, bars, fit.triplets) })
     const clefs = drums ? [PERCUSSION] : clefsFor(fit.notes)
-    const staves = drums ? [staff(drumHits(fit.notes, bars, fit.triplets), PERCUSSION)]
+    const staves = drums ? [{ clef: PERCUSSION, bars: writeDrums(fit.notes, bars, fit.triplets) }]
       : clefs.length === 1 ? [staff(fit.notes, clefs[0])] : [staff(fit.notes.filter((n) => n.pitch >= SPLIT_PITCH), clefs[0]), staff(fit.notes.filter((n) => n.pitch < SPLIT_PITCH), clefs[1])]
     return { staves, tonality: drums ? null : tonality, marks: i === 0 ? marks : [] }
   })

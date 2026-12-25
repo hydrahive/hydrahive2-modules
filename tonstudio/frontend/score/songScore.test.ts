@@ -58,7 +58,8 @@ describe("MusicXML", () => {
   it("Schlagzeug auf einem System, ohne Bögen und Tonhöhen", () => {
     const { root } = blatt(lied([spur("d", [[0, 10, 36, 90], [0, 3000, 42, 90], [0, 10, 35, 90], [240, 10, 42, 90], [480, 10, 38, 90], [480, 10, 76, 90]], TROMMEL)]))
     pruefe(root, [1920, 1920, 1920, 1920]); expect([all(root, "pitch").length, all(root, "tie").length, all(root, "clef").map((c) => textOf(c, "sign")), all(root, "key").length]).toEqual([0, 0, ["percussion"], 0])
-    expect(all(root, "note").filter((n) => child(n, "unpitched")).map((n) => all(n, "display-step")[0].text + textOf(n, "notehead"))).toEqual(["F", "Gx", "Gx", "C", "Ediamond"])
+    expect(all(root, "note").filter((n) => child(n, "unpitched")).map((n) => all(n, "display-step")[0].text + textOf(n, "notehead"))).toEqual(["Gx", "Gx", "Ediamond", "F", "C"])
+    expect(all(root, "note").filter((n) => child(n, "unpitched")).map((n) => textOf(n, "stem"))).toEqual(["up", "up", "up", "down", "down"])
   })
   it("fremde Namen bleiben Text", () => {
     const boese = `<script>alert("1")</script>&amp;]]>\u0000\u202e\ud800\uffff 'ä' 🎵`
