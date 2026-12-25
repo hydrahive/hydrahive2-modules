@@ -1,7 +1,7 @@
 // Vorschlag anhören: Er klingt im Song mit oder allein, ohne darin zu stehen. Der Song in `useStudio`, sein Verlauf und das
 // Speichern merken davon nichts. Es endet mit der Wiedergabe, einem anderen Song, einer Aufnahme und Live.
 import { create } from "zustand"
-import { heardProposal, targetProblem, type Proposal } from "../../edit/proposals"
+import { heardProposal, type Proposal } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { useEditNotice } from "../blockActions"
 import { useLaunchpad, useLive } from "../live"
@@ -36,7 +36,7 @@ function layer(proposal: Proposal, alone: boolean): (song: Song) => Song {
       try {
         out = heardProposal(song, proposal, alone)
       } catch {
-        // Passt nach einer Änderung am Song nicht mehr: Der Song klingt dann ohne ihn weiter.
+        // Passt nach einer Änderung am Song nicht mehr: Er klingt ohne ihn weiter, unten endet dann das Anhören.
       }
       last = { song, out }
     }
@@ -101,7 +101,15 @@ usePlayer.subscribe((now, before) => {
 })
 useStudio.subscribe(({ song }, { song: before }) => {
   if (song === before || useListen.getState().id === null) return
-  if (song?.id !== before?.id || (song && current && targetProblem(song, current.target))) endListening()
+  if (!song || song.id !== before?.id) return endListening()
+  if (!current) return
+  try {
+    heardProposal(song, current, useListen.getState().alone)
+  } catch (error) {
+    // Passt nach dieser Änderung nicht mehr dazu, etwa weil die Spur weg ist oder anders transponiert.
+    endListening()
+    useEditNotice.setState({ error, hint: null, trackId: undefined })
+  }
 })
 /** Aufnahme und Live brauchen den Song, wie er ist. Die Wiedergabe gehört dann ihnen. */
 function yieldTo(): void {

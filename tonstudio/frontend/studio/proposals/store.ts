@@ -54,8 +54,8 @@ export async function loadProposals(): Promise<void> {
 /** Antwort auf eine Meldung. Eine Liste, die noch unterwegs ist, kann davon nichts wissen und wird neu geholt. */
 export function serverSaid(songId: string, item: ProposalSummary): void {
   const { items, loading } = useProposals.getState()
-  if (useProposals.getState().songId !== songId || !items) return
-  set({ items: items.map((p) => (p.id === item.id ? { ...p, state: item.state, updated_at: item.updated_at } : p)) })
+  if (useProposals.getState().songId !== songId) return
+  if (items) set({ items: items.map((p) => (p.id === item.id ? { ...p, state: item.state, updated_at: item.updated_at } : p)) })
   if (loading) void loadProposals()
 }
 

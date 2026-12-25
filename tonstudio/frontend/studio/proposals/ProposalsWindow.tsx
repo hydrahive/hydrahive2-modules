@@ -29,11 +29,15 @@ export function ProposalsWindow({ song, anchor, onClose }: Props) {
   useEffect(() => endListening, [])
   useEffect(() => setSaid(""), [song.id])
   // Der Knopf mit dem Fokus verschwindet mit seiner Zeile. Ohne Fokus träfen Tasten die Blöcke im Song.
-  useEffect(() => { if (document.activeElement === document.body) box.current?.focus({ preventScroll: true }) }, [items, wanted])
+  // Lag er vorher woanders, bleibt er dort: Eine neu geladene Liste holt ihn nicht her.
+  const inside = box.current?.contains(document.activeElement) ?? false
+  useEffect(() => { if (inside && document.activeElement === document.body) box.current?.focus({ preventScroll: true }) }, [items, wanted])
 
-  // Im Song angeklickt: seine Zeile ins Bild holen, auch beim zweiten Klick auf denselben
+  // Im Song angeklickt: zu seiner Zeile gehen, auch beim zweiten Klick auf denselben
   useEffect(() => {
-    if (shown) box.current?.querySelector(`[data-proposal="${CSS.escape(shown.id)}"]`)?.scrollIntoView({ block: "nearest" })
+    const row = shown && box.current?.querySelector<HTMLElement>(`[data-proposal="${CSS.escape(shown.id)}"]`)
+    row?.scrollIntoView({ block: "nearest" })
+    row?.focus({ preventScroll: true })
   }, [shown])
 
   const why = (e: unknown) => failureText(e, i18n.language, t("offline"))

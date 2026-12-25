@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest"
 import type { Proposal, ProposalSummary } from "../../edit/proposals"
 import type { MidiTrack, Note, Part, Song } from "../../types"
+import { TimelineController } from "./controller"
 import { buildGhosts, ghostAt, NO_GHOSTS } from "./ghosts"
 import { ROW_PITCH } from "./layout"
 import { buildScene } from "./scene"
@@ -48,6 +49,20 @@ describe("Vorschläge auf der Zeitachse", () => {
   it("Namen übereinander rücken nach unten, auch unter den Namen eines Blocks", () => {
     const song = lied([spur("a", { parts: [teil("b1", 0)] })])
     expect(geister(song, [voll("x", "a"), voll("y", "a"), voll("z", "a", { tick_start: 4 * BAR })]).list.map((v) => v.rank)).toEqual([1, 2, 0])
+  })
+  it("rechnet die Töne nur neu, wenn sich an der Spur etwas ändert, das sie betrifft", () => {
+    const p = voll("x", "a"), noten = (o: Partial<MidiTrack>) => geister(lied([spur("a", o)]), [p]).list[0].block.notes?.pattern
+    const erst = noten({ transpose: 12 }); expect([noten({ transpose: 12, name: "Neu" }) === erst, noten({ transpose: 5 })?.notes[0][2]]).toEqual([true, 35])
+  })
+  it("machen die Zeitachse länger, brechen dabei aber kein Ziehen ab", () => {
+    const song = lied([spur("a", { parts: [teil("b1", 0)] })]), z = new TimelineController()
+    z.view = { scale: 0.1, scroll: 0, width: 700 }; z.setScene(buildScene(song))
+    const nachziehen = () => (z as unknown as { catchUp(): void }).catchUp(), taste = { ctrl: false, shift: false, alt: false }
+    z.blocks.down(20, 40, taste); z.blocks.move(60, 40, taste); const ansicht = z.view
+    z.setGhosts(geister(song, [voll("x", "a", { tick_start: 20 * BAR })]), () => undefined); nachziehen()
+    expect([z.blocks.active, z.scene!.end, z.view === ansicht]).toEqual([true, 4 * BAR, true])
+    z.blocks.cancel(); nachziehen(); expect(z.scene!.end).toBe(21 * BAR)
+    z.setGhosts(NO_GHOSTS, () => undefined); nachziehen(); expect(z.scene!.end).toBe(4 * BAR)
   })
   it("treffen: der oberste gilt, daneben und in der Lücke zwischen den Zeilen keiner", () => {
     const g = geister(lied([spur("a"), spur("b")]), [voll("x", "b"), voll("y", "b")])

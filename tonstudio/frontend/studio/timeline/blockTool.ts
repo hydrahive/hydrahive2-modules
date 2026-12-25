@@ -129,6 +129,9 @@ export class BlockTool {
   get active(): boolean {
     return this.press?.moved ?? false
   }
+  get pressed(): boolean {
+    return this.press !== null
+  }
 
   down(x: number, y: number, held: Held): void {
     const { scene, view } = this.host

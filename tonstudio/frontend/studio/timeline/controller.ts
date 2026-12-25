@@ -8,7 +8,7 @@ import { LOADING } from "./clipWaves"
 import type { ClipLook } from "./drawClip"
 import { drawBlocks, drawHead, drawLanes, type Picture } from "./draw"
 import { drawGhosts, ghostAt, NO_GHOSTS, type Ghosts } from "./ghosts"
-import { barBeat, SNAP_MODES, snapCell, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
+import { barBeat, barEnd, SNAP_MODES, snapCell, snapStep, snapTick, stepTick, type SnapMode } from "./grid"
 import { HEAD_HEIGHT } from "./layout"
 import { readPalette, type Palette } from "./palette"
 import { RecordingArea } from "./recordingArea"
@@ -63,7 +63,10 @@ const NOTHING: ReadonlySet<string> = new Set()
 
 export class TimelineController {
   view: View = { scale: 0, scroll: 0, width: 0 }
+  /** Bis zum Ende des Songs oder des letzten Vorschlags, was weiter hinten liegt */
   scene: Scene | null = null
+  /** Ohne Vorschläge */
+  private own: Scene | null = null
   /** Bedienung der Blöcke */
   readonly blocks = new BlockTool(this)
   /** Bedienung der Abschnittsleiste */
@@ -73,6 +76,8 @@ export class TimelineController {
   private readonly recording = new RecordingArea()
   private follower: Follower | null = null
   private ghosts = NO_GHOSTS
+  /** Das Ende der Vorschläge hat sich geändert, die Zeitachse noch nicht. */
+  private late = false
   private onGhost: (id: string) => void = () => {}
   private snap: SnapMode = SNAP_MODES.find((m) => m === recall("snap")) ?? "auto"
   private penOn = false
@@ -178,10 +183,17 @@ export class TimelineController {
     this.blocks.cancel()          // der Song hat sich unter der Hand geändert
     this.sections.cancel()
     this.strips.cancel()
-    const fitted = this.fitted()
-    this.scene = scene
-    this.view = fitted ? fitView(this.view, scene.end) : clampView(this.view, scene.end)
+    this.own = scene
+    this.reach(scene)
     this.invalidate()
+  }
+
+  private reach(scene: Scene): void {
+    const end = Math.max(scene.end, barEnd(scene.bars, this.ghosts.end))
+    const fitted = this.fitted()
+    this.late = false
+    this.scene = end > scene.end ? { ...scene, end } : scene
+    this.view = fitted ? fitView(this.view, end) : clampView(this.view, end)
   }
 
   setPlayer(player: TimelinePlayer | null): void {
@@ -198,6 +210,7 @@ export class TimelineController {
   }
   /** Offene Vorschläge, blass über den Blöcken. `onPick`: Einer wurde angeklickt. */
   setGhosts(ghosts: Ghosts, onPick: (id: string) => void): void {
+    if (ghosts.end !== this.ghosts.end) this.late = true
     this.ghosts = ghosts
     this.onGhost = onPick
     this.invalidate()
@@ -393,7 +406,14 @@ export class TimelineController {
     })
   }
 
+  /** Unter einem gedrückten Zeiger bleibt die Zeitachse, wie sie ist: Sonst spränge weg, was gerade gezogen wird. */
+  private catchUp(): void {
+    const held = this.drag || this.blocks.pressed || this.sections.pressed || this.strips.pressed || this.follower?.active
+    if (this.late && this.own && !held) this.reach(this.own)
+  }
+
   private paint(): void {
+    this.catchUp()
     const { el, scene, colors } = this
     if (!el || !scene || !colors || this.view.width < 1) return
     const { preview } = this.blocks

@@ -41,17 +41,26 @@ const SLIM_HEIGHT = 8
 
 const overlap = (a: Block, b: Block) => a.start < b.end && b.start < a.end
 
+/** Zuletzt gerechnet, je Pattern: Sonst gingen bei jeder Änderung am Song alle Noten aller Vorschläge noch einmal durch. */
+const fitted = new WeakMap<Pattern, { transpose: number; velocity: number; pads: unknown; pattern: Pattern | null }>()
+
 /** Die Noten, wie sie auf der Spur stünden. `null`: noch nicht geladen, oder sie passen dort nicht mehr. */
 function patternOn(song: Song, proposal: Proposal | undefined): Pattern | null {
   if (!proposal) return null
   const { target, pattern } = proposal
   const track = song.tracks.find((t) => t.id === target.track_id)
   if (track?.kind !== "midi") return pattern
+  const { transpose, velocity_offset: velocity, pads } = track
+  const last = fitted.get(pattern)
+  if (last && last.transpose === transpose && last.velocity === velocity && last.pads === pads) return last.pattern
+  let found: Pattern | null = null
   try {
-    return fittedPattern(pattern, target, track)
+    found = fittedPattern(pattern, target, track)
   } catch {
-    return null          // Den Grund nennt das Übernehmen.
+    // Den Grund nennt das Übernehmen.
   }
+  fitted.set(pattern, { transpose, velocity, pads, pattern: found })
+  return found
 }
 
 export function buildGhosts(

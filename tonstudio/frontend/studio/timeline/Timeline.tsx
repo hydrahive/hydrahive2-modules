@@ -39,11 +39,8 @@ const focus = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-
 export const Timeline = memo(function Timeline({ song, controller, player }: Props) {
   const { t, i18n } = useTranslation("tonstudio")
   const folds = useFolds((s) => s.ids)
-  const own = useMemo(() => buildScene(song, folds), [song, folds])
-  const ghosts = useGhosts(song, own)
-  // Ein Vorschlag darf hinter dem Songende stehen. Dieselbe Szene bleibt dieselbe, sonst bräche jedes Laden der Liste das Ziehen ab.
-  const end = Math.max(own.end, barEnd(own.bars, ghosts.end))
-  const scene = useMemo(() => (end > own.end ? { ...own, end } : own), [own, end])
+  const scene = useMemo(() => buildScene(song, folds), [song, folds])
+  const ghosts = useGhosts(song, scene)
   const root = useRef<HTMLDivElement>(null)
   const head = useRef<HTMLCanvasElement>(null)
   const ruler = useRef<HTMLDivElement>(null)
@@ -138,7 +135,7 @@ export const Timeline = memo(function Timeline({ song, controller, player }: Pro
     e.preventDefault()
   }
 
-  const bars = barBeat(scene.bars, scene.end - 1).bar
+  const bars = barBeat(scene.bars, Math.max(scene.end, barEnd(scene.bars, ghosts.end)) - 1).bar
   const names = scene.sections.slice(0, 50).map((s) => s.name || t(`kind_${s.kind}`)).join(", ")
   const about = t("timeline_about", { tracks: song.tracks.length, bars })
   return (

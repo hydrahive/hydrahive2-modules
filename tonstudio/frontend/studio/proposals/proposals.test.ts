@@ -39,6 +39,7 @@ const { loadProposals, openCount, stateOf, useProposals } = await import("./stor
 const { acceptProposal, discardProposal, restoreProposal } = await import("./actions")
 const { listen, setAlone, useListen } = await import("./listen")
 const { RETRY_MS } = await import("./report")
+const { keepReport, keptReports } = await import("./kept")
 
 const lied = (id = "s"): Song => addTrack({ id, version: 1, title: "T", tracks: [], patterns: {}, sections: [], chords: [], tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], master: {} } as unknown as Song, { kind: "midi", name: "Bass" })
 const st = () => useStudio.getState()
@@ -48,8 +49,14 @@ const ruhe = () => vi.advanceTimersByTimeAsync(1)
 const gespeichert = async () => { useStudio.setState({ status: "saved" }); await ruhe() }
 const steht = (id: string) => { const { items, wanted } = useProposals.getState(); return stateOf(items!.find((p) => p.id === id)!, wanted) }
 
+const ablage = new Map<string, string>()
+vi.stubGlobal("localStorage", {
+  get length() { return ablage.size }, key: (i: number) => [...ablage.keys()][i] ?? null, getItem: (k: string) => ablage.get(k) ?? null,
+  setItem: (k: string, v: string) => { ablage.set(k, v) }, removeItem: (k: string) => { ablage.delete(k) },
+})
+
 beforeEach(async () => {
-  vi.useFakeTimers()
+  vi.useFakeTimers(); ablage.clear()
   Object.assign(server, { states: { a: "open", b: "open" }, down: false, hold: null })
   useStudio.setState({ song: null, status: "saved", past: [], future: [] }); useStudio.setState({ projectId: "p", song: lied() })
   usePlayer.setState({ state: "stopped" }); useRecorder.setState({ state: "off" }); setAlone(false)
@@ -83,6 +90,42 @@ describe("Übernehmen und melden", () => {
   })
 })
 
+describe("Meldungen nach dem Neuladen", () => {
+  /** Als wäre die Seite neu geladen: Im Speicher ist nichts mehr, in der Ablage des Browsers liegt, was dort lag. */
+  const neuGeladen = async (song: Song, rescued: unknown[] = []) => {
+    useStudio.setState({ song: null, past: [], future: [], status: "saved", rescued: [] }); useStudio.setState({ song, rescued: rescued as never }); await ruhe()
+  }
+  const uebernommen = async () => { await acceptProposal("a"); const { song } = st(); return song! }
+  it("war der Song gespeichert, geht sie nach und der Vorschlag bleibt übernommen", async () => {
+    const song = await uebernommen(); server.down = true; await gespeichert(); const liegt = new Map(ablage)
+    expect(keptReports("s").map(([id, k]) => [id, k.state, k.ready])).toEqual([["a", "accepted", true]])
+    server.down = false; await vi.advanceTimersByTimeAsync(RETRY_MS); expect([server.states.a, ablage.size]).toEqual(["accepted", 0])
+    server.states.a = "open"; for (const [k, v] of liegt) ablage.set(k, v)
+    await neuGeladen(song); expect([server.states.a, ablage.size]).toEqual(["accepted", 0])
+  })
+  it("brach es vor der Antwort auf das Speichern ab, zählt, was im Song steht", async () => {
+    const leer = lied(), song = await uebernommen(); expect(keptReports("s")[0][1].ready).toBe(false)
+    const liegt = new Map(ablage)
+    await neuGeladen(song); expect([server.states.a, ablage.size]).toEqual(["accepted", 0])
+    server.states.a = "open"; for (const [k, v] of liegt) ablage.set(k, v)
+    await neuGeladen(leer); expect([server.states.a, ablage.size]).toEqual(["open", 0])
+  })
+  it("ein fremder Block mit denselben Kennungen gilt nicht als übernommen", async () => {
+    const song = await uebernommen(); const [id] = Object.keys(song.patterns)
+    await neuGeladen({ ...song, patterns: { [id]: { ...song.patterns[id], name: "Fremd" } } }); expect([server.states.a, ablage.size]).toEqual(["open", 0])
+  })
+  it("wartet auf die Entscheidung über einen geretteten Stand", async () => {
+    const leer = lied(), song = await uebernommen()
+    await neuGeladen(leer, [{ song }]); expect([server.states.a, ablage.size]).toEqual(["open", 1])
+    useStudio.setState({ rescued: [] }); useStudio.setState({ song, status: "dirty" }); await ruhe(); expect(ablage.size).toBe(1)
+    await gespeichert(); expect([server.states.a, ablage.size]).toEqual(["accepted", 0])
+  })
+  it("Kaputtes in der Ablage verschwindet, Meldungen zu anderen Songs bleiben liegen", async () => {
+    ablage.set("tonstudio-proposal-s-x", "{"); ablage.set("tonstudio-proposal-s-y", '{"state":"weg"}'); keepReport("zwei", "z", { state: "discarded", ready: true, trace: null })
+    expect([keptReports("s"), [...ablage.keys()]]).toEqual([[], ["tonstudio-proposal-zwei-z"]])
+  })
+})
+
 describe("Laden", () => {
   it("eine verspätete Antwort des vorigen Songs zählt nicht, ein Fehler lässt die Liste stehen", async () => {
     let los = () => {}
@@ -102,7 +145,7 @@ describe("Noten für die Zeitachse", () => {
     const { watchProposals } = await import("./store"); const ende = watchProposals(); await ruhe(); await loadProposals(); await ruhe()
     expect([server.calls.filter((c) => c.startsWith("get")), Object.keys(useProposals.getState().full)]).toEqual([["get a"], ["a"]])
     restoreProposal("b"); await ruhe(); expect(Object.keys(useProposals.getState().full)).toEqual(["a", "b"])
-    useStudio.setState({ song: lied("zwei") }); expect(useProposals.getState().full).toEqual({}); await ruhe(); ende(); vi.unstubAllGlobals()
+    useStudio.setState({ song: lied("zwei") }); expect(useProposals.getState().full).toEqual({}); await ruhe(); ende(); vi.stubGlobal("document", undefined); vi.stubGlobal("window", undefined)
   })
 })
 
@@ -124,6 +167,10 @@ describe("Anhören", () => {
   it("Übernehmen und Verwerfen beenden es", async () => {
     await listen("a"); await acceptProposal("a"); expect([player.layer, bloecke()]).toEqual([null, 1])
     await listen("b"); discardProposal("b"); expect(player.layer).toBeNull()
+  })
+  it("passt er nach einer Änderung nicht mehr, endet es und sagt warum", async () => {
+    await listen("a"); st().change("transpose", (s) => ({ ...s, tracks: s.tracks.map((t) => ({ ...t, transpose: 100 }) as MidiTrack) }))
+    expect([player.layer, useListen.getState().id, (useEditNotice.getState().error as { code?: string } | null)?.code]).toEqual([null, null, "proposal_pitch"])
   })
   it("nicht während einer Aufnahme, und eine beginnende Aufnahme beendet es, ohne sie anzuhalten", async () => {
     useRecorder.setState({ state: "recording" }); await listen("a"); expect([player.layer, useEditNotice.getState().hint]).toEqual([null, "proposal_busy"])

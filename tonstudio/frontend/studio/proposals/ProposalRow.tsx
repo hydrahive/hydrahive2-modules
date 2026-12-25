@@ -41,6 +41,7 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
     )
   }
   const problem = targetProblem(song, target)
+  const why = `proposal-problem-${item.id}`
   const track = song.tracks.find((x) => x.id === target.track_id)
   const where = target.new_track ? t("proposal_new_track", { name: target.new_track.name, ...plain })
     : track ? t("proposal_track", { name: track.name || t("proposal_track_unnamed"), ...plain }) : t("proposal_track_gone")
@@ -52,19 +53,19 @@ export function ProposalRow({ song, item, state, heard, shown, onAccept, onDisca
     ...(rounds > 1 ? [t("proposal_rounds", { count: rounds })] : []),
   ]
   return (
-    <li data-proposal={item.id} data-state={state} data-shown={shown || undefined} className={`flex flex-col gap-1 rounded-[4px] border px-2 py-1.5 ${shown ? "bg-[#69d7ff]/10" : ""} ${heard || shown ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}>
+    <li tabIndex={-1} aria-label={title} data-proposal={item.id} data-state={state} data-shown={shown || undefined} className={`flex flex-col gap-1 outline-none rounded-[4px] border px-2 py-1.5 ${shown ? "bg-[#69d7ff]/10" : ""} ${heard || shown ? "border-[#69d7ff]" : "border-[rgb(var(--hh-s-rand,42_54_75))]"}`}>
       {head}
       {reason && <p className="max-h-24 overflow-y-auto break-words">{reason}</p>}
       <p className="break-words text-[11px] text-[#e8eef8]">{facts.join(" · ")}</p>
       <p className="break-words text-[11px]">{t("proposal_from", { agent: origin.agent || t("proposal_agent"), ...plain })} · {whenText(origin.created_at, i18n.language)}</p>
-      {problem && <p className="text-amber-200">{editErrorText(problem, i18n.language)}</p>}
+      {problem && <p id={why} className="text-amber-200">{editErrorText(problem, i18n.language)}</p>}
       <span className="flex flex-wrap gap-1.5 pt-0.5">
         <CockpitButton
-          data-listen className={`${small} flex items-center gap-1 aria-disabled:opacity-40`} tone={heard ? "primary" : "default"} aria-pressed={heard} aria-disabled={problem !== null}
+          data-listen={heard ? "on" : "off"} className={`${small} flex items-center gap-1 aria-disabled:opacity-40`} tone={heard ? "primary" : "default"} aria-disabled={problem !== null} aria-describedby={problem ? why : undefined}
           aria-label={t(heard ? "proposal_listen_stop_name" : "proposal_listen_name", { title, ...plain })} onClick={() => { if (!problem) void listen(item.id) }}
         >{heard ? <Square size={11} aria-hidden /> : <Play size={11} aria-hidden />}{t(heard ? "proposal_listen_stop" : "proposal_listen")}</CockpitButton>
         <CockpitButton
-          data-accept className={`${small} aria-disabled:opacity-40`} tone="primary" aria-disabled={problem !== null} aria-label={t("proposal_accept_name", { title, ...plain })}
+          data-accept className={`${small} aria-disabled:opacity-40`} tone="primary" aria-disabled={problem !== null} aria-describedby={problem ? why : undefined} aria-label={t("proposal_accept_name", { title, ...plain })}
           onClick={() => { if (!problem) onAccept() }}
         >{t("proposal_accept")}</CockpitButton>
         <CockpitButton data-discard className={small} aria-label={t("proposal_discard_name", { title, ...plain })} onClick={onDiscard}>{t("proposal_discard")}</CockpitButton>

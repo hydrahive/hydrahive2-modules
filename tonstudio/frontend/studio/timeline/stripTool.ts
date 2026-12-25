@@ -32,6 +32,9 @@ export class StripTool {
   get active(): boolean {
     return this.press?.moved ?? false
   }
+  get pressed(): boolean {
+    return this.press !== null
+  }
 
   /** Eintrag unter dem Zeiger: seine Beschriftung samt einem schmalen Rand davor */
   hit(kind: StripKind, x: number): Spot | null {

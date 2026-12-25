@@ -671,12 +671,12 @@ Hat ein Agent auch das Werkzeug `tonstudio_propose_notes`, kann er einen **Beat*
 zum Beispiel auf „Mach mir eine Basslinie zu dem Beat“. Dein Song bleibt dabei, wie er ist. Du entscheidest:
 
 - **Finden:** Die Glühbirne in der Kopfzeile zeigt, wie viele Vorschläge offen sind. Im Song stehen sie blass und gestrichelt auf ihrer Spur, bringt einer eine
-  neue Spur mit, darunter in einer eigenen Zeile. Ein Klick darauf öffnet das Fenster. Liegt ein Block darüber, trifft der Klick den Block.
+  neue Spur mit, darunter in einer eigenen Zeile. Ein Klick darauf öffnet das Fenster. Liegt ein Block darüber, trifft der Klick den Block, und mit dem Stift malst du wie sonst einen neuen.
 - **Anhören:** spielt den Vorschlag im Song mit, ab seiner Stelle. Mit **Allein anhören** schweigt der Rest. Gespeichert wird dabei nichts.
 - **Übernehmen:** setzt ihn als neuen Block in den Song. Vorhandene Blöcke bleiben stehen. **Rückgängig** nimmt ihn wieder heraus, dann ist er wieder offen.
 - **Verwerfen:** legt ihn unter „Erledigt“ ab. **Zurückholen** macht ihn wieder offen.
 
-Neue Vorschläge erscheinen spätestens nach etwa einer Minute, sofort mit **Neu laden**. Je Song sind höchstens 20 offen, von den erledigten bleiben die letzten 50.
+Neue Vorschläge erscheinen von selbst nach höchstens anderthalb Minuten, sofort mit **Neu laden**. Je Song sind höchstens 20 offen, von den erledigten bleiben die letzten 50.
 Auf eine eingefrorene Spur lässt sich nichts übernehmen, taue sie vorher auf. Während einer Aufnahme und solange Pads live spielen, geht das Anhören nicht.
 Auf kleinen Bildschirmen ohne Zeitachse stehen die Vorschläge nur im Fenster.
 

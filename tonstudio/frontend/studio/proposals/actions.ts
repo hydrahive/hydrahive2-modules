@@ -1,5 +1,5 @@
 // Über Vorschläge entscheiden. Übernehmen ist ein Schritt im Verlauf, alles andere ändert nur den Zustand auf dem Server.
-import { withProposal } from "../../edit/proposals"
+import { placeProposal, type PlacedProposal } from "../../edit/proposals"
 import { editSong, useEditNotice } from "../blockActions"
 import { useStudio } from "../store"
 import { endListening, useListen } from "./listen"
@@ -29,9 +29,14 @@ export async function acceptProposal(id: string): Promise<boolean> {
       return false
     }
     endListening()
-    editSong("proposal", (s) => withProposal(s, proposal))
-    if (useStudio.getState().song === song) return false
-    accepted(id)
+    const placed: PlacedProposal[] = []
+    editSong("proposal", (s) => {
+      placed[0] = placeProposal(s, proposal)
+      return placed[0].song
+    })
+    if (!placed[0] || useStudio.getState().song === song) return false
+    const { part, pattern } = placed[0]
+    accepted(id, { id: part.id, pattern_id: part.pattern_id, name: pattern.name })
     return true
   } catch (error) {
     useEditNotice.setState({ error, hint: null, trackId: undefined })
@@ -43,6 +48,6 @@ export async function acceptProposal(id: string): Promise<boolean> {
 
 export function discardProposal(id: string): void {
   quiet(id)
-  want(id, "discarded", false)
+  want(id, "discarded")
 }
-export const restoreProposal = (id: string): void => want(id, "open", false)
+export const restoreProposal = (id: string): void => want(id, "open")

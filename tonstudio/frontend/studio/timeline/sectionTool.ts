@@ -41,6 +41,9 @@ export class SectionTool {
   get active(): boolean {
     return this.press?.moved ?? false
   }
+  get pressed(): boolean {
+    return this.press !== null
+  }
 
   hit(x: number): SectionHit | null {
     const { scene, view } = this.host
