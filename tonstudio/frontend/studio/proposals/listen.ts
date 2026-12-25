@@ -3,6 +3,7 @@
 import { create } from "zustand"
 import { barBefore } from "../../core/bars"
 import { isArrangement, placesOf, withArrangement, type ArrangementProposal, type Places } from "../../edit/arrangement"
+import { isLyrics } from "../../edit/lyricsProposal"
 import { heardProposal, type Proposal } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { useEditNotice } from "../blockActions"
@@ -96,7 +97,7 @@ export async function listen(id: string, entry?: number): Promise<void> {
     const proposal = await fullProposal(id)
     const { song } = useStudio.getState()
     if (mine !== turn) return
-    if (!proposal || !song || song.id !== songId || busy()) return endListening()
+    if (!proposal || isLyrics(proposal) || !song || song.id !== songId || busy()) return endListening()
     const order = isArrangement(proposal) ? proposal : null
     const next = layer(proposal, useListen.getState().alone, order && placesOf(order))
     const problem = next.problem(song)          // geht es nicht, steht hier der Grund

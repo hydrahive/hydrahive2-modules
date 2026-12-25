@@ -89,6 +89,8 @@ export async function startMicRecording(trackId: string): Promise<void> {
   const room = tapeRoom()
   if (room < LEAST_BYTES) return useEditNotice.setState({ error: null, hint: "mic_full", trackId: undefined })
   const mine: Run = run = { projectId, song, trackId, abort: new AbortController(), input: null, recording: null, start: 0, started: false }
+  // Vor dem Zustand: Der beendet das Anhören eines Vorschlags, und der kann hinter dem Songende stehen.
+  setOpenEnd(true)
   set({ state: "waiting", source: "mic", trackId, takes: null })
   useMic.setState({ error: null, result: null })
   lockLive(trackId)
@@ -100,7 +102,6 @@ export async function startMicRecording(trackId: string): Promise<void> {
   mine.recording = input.record(room)
   mine.start = heardAt()
   keepLogFrom(mine.start)
-  setOpenEnd(true)
   void mine.recording.done.then((error) => { if (run === mine) finish(error) })
   const { state, loading } = usePlayer.getState()
   if (state === "playing") return set({ state: "recording" })
@@ -129,8 +130,8 @@ function finish(ended: MicError | null = null, closing = false): void {
   set({ state: "off", source: "midi", trackId: null })
   lockLive(null)
   const { input, recording, song, projectId, trackId, start } = mine
-  if (!input || !recording) return
   setOpenEnd(false)
+  if (!input || !recording) return
   keepLogFrom(Infinity)
   input.setMonitor(false)
   if (!begun) {

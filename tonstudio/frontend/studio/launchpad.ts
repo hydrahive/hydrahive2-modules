@@ -5,7 +5,7 @@ import { refuseFrozen } from "./blockActions"
 import { songEnd } from "./facts"
 import { beginPads, hasPlace, hush, isLocked, quietOnes, refuseLocked, switchTracks, trackOf } from "./live"
 import { isPlace, STOP, type LiveSlot } from "./livePlan"
-import { dropSuggestion, play, position, seek, usePlayer } from "./player"
+import { dropSuggestion, play, position, seek, setOpenEnd, usePlayer } from "./player"
 import { useStudio } from "./store"
 
 export { setOnlyPads, useLaunchpad } from "./live"
@@ -18,6 +18,7 @@ export function launch(song: Song, wishes: Map<string, LiveSlot>, starts = [...w
   const { state, loading } = usePlayer.getState()
   const still = state === "stopped" && !loading
   if (still && !starts) return
+  if (starts) setOpenEnd(true, "pads")
   dropSuggestion()
   if (still) {
     // Das Pattern beginnt mit Schritt 1, also am Taktstrich. Hinter dem Songende geht es von vorn los.

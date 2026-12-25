@@ -29,12 +29,19 @@ export const cutMark = (mark: string): string => cut(mark, MAX_MARK)
 /** Zerlegt den Text nach Marken. `joinLyrics` ergibt wieder genau denselben Text. */
 export function splitLyrics(text: string): LyricsBlock[] {
   const blocks: LyricsBlock[] = [{ mark: null, name: "", head: null, lines: [] }], taken = new Set<string>()
+  // Zuletzt vergebene Nummer: Von vorn gezählt stünde die Seite bei tausenden gleichen Marken sekundenlang.
+  const last = new Map<string, number>()
   for (const line of text.split("\n")) {
     const name = markerName(line)
     if (name === null) { blocks[blocks.length - 1].lines.push(line); continue }
     const plain = plainName(name)
     let mark = cutMark(plain), n = 1
-    while (taken.has(mark)) mark = `${cut(plain, MAX_MARK - 6)} #${++n}`
+    if (taken.has(mark)) {
+      const stem = cut(plain, MAX_MARK - 6)
+      n = last.get(stem) ?? 1
+      while (taken.has(mark)) mark = `${stem} #${++n}`
+      last.set(stem, n)
+    }
     taken.add(mark)
     blocks.push({ mark, name: n > 1 ? `${name} #${n}` : name, head: line, lines: [] })
   }

@@ -153,4 +153,16 @@ describe("Aufnahme und Pads beenden das Anhören eines Ablaufs, ohne davon gest�
     while (position() < 5.1 * T) await lauf(0.025)
     expect(h.notes.filter((n) => n[1] === 99 && n[3])).toHaveLength(1); stopAllPads(); stop()
   })
+  /** Der Song hat 8 Takte, der angehörte Vorschlag steht in Takt 12. */
+  async function dahinter() { await laeuft(1); await listen("hinten"); await lauf(0.5); expect([stand(), takt()]).toEqual([["playing", "hinten"], 12]) }
+  it("hinter dem Songende: Tasten-Aufnahme, Pad-Aufnahme und Pad-Start laufen dort weiter", async () => {
+    await dahinter(); void startRecording("t"); await lauf(0.5); expect([stand(), useRecorder.getState().state, takt()]).toEqual([["playing", null], "recording", 12]); stopRecording(); await flush(); stop()
+    await dahinter(); recordPad("t", "A"); await lauf(2); expect([stand(), usePadRecorder.getState().state, takt()]).toEqual([["playing", null], "recording", 13]); stopPadRecording(); await lauf(2.2); stopAllPads(); stop(); await flush()
+    useStudio.getState().change("slot", (s) => ({ ...s, patterns: { ...s.patterns, q: { ...s.patterns.p, length: T, notes: [[0, 240, 99, 90]] } }, tracks: s.tracks.map((t) => ({ ...t, slots: { B: "q" } }) as MidiTrack) }))
+    await dahinter(); h.notes.length = 0; startPad("t", "B"); await lauf(2); expect([stand(), takt(), h.notes.filter((n) => n[1] === 99 && n[3]).length]).toEqual([["playing", null], 13, 1]); stopAllPads(); stop()
+  })
+  it("danach endet der Song wieder von selbst", async () => {
+    await dahinter(); void startRecording("t"); await lauf(0.3); stopRecording(); await lauf(0.3); expect(usePlayer.getState().state).toBe("stopped")
+    seek(7 * T); await play(); await lauf(2.5); expect(usePlayer.getState().state).toBe("stopped")
+  })
 })

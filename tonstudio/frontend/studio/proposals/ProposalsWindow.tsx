@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { AnyProposal } from "../../edit/arrangement"
+import { isLyrics } from "../../edit/lyricsProposal"
 import type { ProposalState } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { failureText } from "../failure"
@@ -45,7 +46,7 @@ export function ProposalsWindow({ song, anchor, onClose }: Props) {
   const all = (items ?? []).map((item) => ({ item, state: stateOf(item, wanted) }))
   const open = all.filter((x) => x.state === "open")
   const done = all.filter((x) => x.state !== "open")
-  const tell = (item: AnyProposal, state: ProposalState) => setSaid(t(`proposal_said_${state}`, { title: item.title, interpolation: { escapeValue: false } }))
+  const tell = (item: AnyProposal, state: ProposalState) => setSaid(t(state === "accepted" && isLyrics(item) ? "proposal_lyrics_said" : `proposal_said_${state}`, { title: item.title, interpolation: { escapeValue: false } }))
   const row = ({ item, state }: (typeof all)[number]) => (
     <ProposalRow
       key={item.id} song={song} item={item} state={state} heard={heard === item.id} shown={shown?.id === item.id}

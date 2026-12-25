@@ -6,6 +6,7 @@ import { fmtDuration } from "../../api"
 import { singsLyrics } from "../../core/lyrics"
 import type { Song } from "../../types"
 import { failureText } from "../failure"
+import { LyricsHint } from "../proposals/LyricsHint"
 import { LyricsEditor } from "../lyrics/LyricsEditor"
 import { loadLyrics, saveLyrics, useLyrics } from "../lyrics/lyricsStore"
 import { usePlayer } from "../player"
@@ -70,6 +71,7 @@ function Produce({ song, projectId }: { song: Song; projectId: string }) {
             </select>
           )}
         </div>
+        <LyricsHint />
         {wish.vocals ? <LyricsEditor song={song} projectId={projectId} /> : words && words.text.trim() !== "" && <p data-lyrics-there className="text-xs">{t("lyrics_there")}</p>}
       </section>
 

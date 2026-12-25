@@ -2,6 +2,7 @@
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { isArrangement, type ArrangementProposal } from "../../edit/arrangement"
+import { isLyrics, type LyricsSummary } from "../../edit/lyricsProposal"
 import type { ProposalSummary } from "../../edit/proposals"
 import type { Song } from "../../types"
 import { buildGhosts, type Ghosts } from "../timeline/ghosts"
@@ -13,7 +14,7 @@ import { stateOf, useProposals } from "./store"
 function useOpen(): readonly ProposalSummary[] {
   const items = useProposals((s) => s.items)
   const wanted = useProposals((s) => s.wanted)
-  return useMemo(() => (items ?? []).filter((p): p is ProposalSummary => !isArrangement(p) && stateOf(p, wanted) === "open").reverse(), [items, wanted])
+  return useMemo(() => (items ?? []).filter((p): p is ProposalSummary => !isArrangement(p) && !isLyrics(p) && stateOf(p, wanted) === "open").reverse(), [items, wanted])
 }
 
 /** Vorschläge für den Songablauf, der neueste zuerst */
@@ -21,6 +22,13 @@ export function useArrangements(): readonly ArrangementProposal[] {
   const items = useProposals((s) => s.items)
   const wanted = useProposals((s) => s.wanted)
   return useMemo(() => (items ?? []).filter((p): p is ArrangementProposal => isArrangement(p) && stateOf(p, wanted) === "open"), [items, wanted])
+}
+
+/** Vorschläge für den Liedtext, der neueste zuerst */
+export function useLyricsProposals(): readonly LyricsSummary[] {
+  const items = useProposals((s) => s.items)
+  const wanted = useProposals((s) => s.wanted)
+  return useMemo(() => (items ?? []).filter((p): p is LyricsSummary => isLyrics(p) && stateOf(p, wanted) === "open"), [items, wanted])
 }
 
 /** Vorschläge, die eine neue Spur mitbringen */

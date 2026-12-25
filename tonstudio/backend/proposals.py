@@ -20,7 +20,7 @@ from .proposal_model import State, checked
 FOLDER = "proposals"
 MAX_OPEN = 20
 MAX_CLOSED = 50          # Übernommene und verworfene zusammen, danach verschwinden die ältesten.
-MAX_BYTES = 2 * 1024 * 1024
+MAX_BYTES = 2 * 1024 * 1024          # Zwei höchstlange Liedtexte brauchen 800.000 (4 Bytes je Zeichen).
 MAX_KNOWN = 2_000
 
 # Geprüfte Kurzfassungen, ``None``: nicht lesbar. Sonst prüfte jede Liste alle Noten neu und hielte solange die Sperre aller
@@ -143,8 +143,16 @@ def _open_count(folder: Folder) -> int:
     return sum(p["state"] == "open" for p in _all(folder)[0])
 
 
+def count_lines(text: str) -> int:
+    """Zeilen, wie tonstudio_song und das Studio sie zählen. Ein leerer Text hat keine."""
+    return text.count("\n") + 1 if text else 0
+
+
 def summary(proposal: dict) -> dict:
-    """Ohne die Noten selbst, für Listen. Ein Songablauf hat keine und bleibt, wie er ist."""
+    """Für Listen: ohne die Noten und ohne den Liedtext selbst. Ein Songablauf bleibt, wie er ist."""
+    if proposal["kind"] == "lyrics":
+        return {**{k: v for k, v in proposal.items() if k not in ("text", "before")},
+                "lines": count_lines(proposal["text"]), "lines_before": count_lines(proposal["before"])}
     pattern = proposal.get("pattern")
     if pattern is None:
         return dict(proposal)

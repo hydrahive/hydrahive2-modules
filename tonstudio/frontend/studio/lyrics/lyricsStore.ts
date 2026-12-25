@@ -16,6 +16,8 @@ export interface LyricsDraft {
   /** `failed`: Es gibt keinen Stand, auf dem sich aufbauen ließe. */
   status: "loading" | "ready" | "failed"
   saving: boolean
+  /** Gerade wird ein ganzer Text eingesetzt. So lange ist das Feld gesperrt, sonst ginge Getipptes unter. */
+  replacing?: boolean
   error: string | null
   /** Jemand anders hat inzwischen das hier gespeichert. Bis zur Entscheidung speichert nichts von selbst. */
   conflict: SongLyrics | null
@@ -87,6 +89,41 @@ export async function restoreLyrics(songId: string, text: string): Promise<boole
   if (!await saveLyrics(songId)) return false
   editLyrics(songId, text)
   return saveLyrics(songId)
+}
+
+/**
+ * Setzt einen Vorschlag als neue Version ein. Was gerade im Feld steht, wird vorher gespeichert, geht also nicht verloren.
+ * `unsaved`: Schon das ging nicht, der Grund steht in `error`. `changed`: Jemand war schneller, hier steht jetzt sein Text. Wirft,
+ * wenn der Server nicht antwortet. In allen drei Fällen bleibt der Vorschlag draußen.
+ */
+export async function replaceLyrics(songId: string, text: string): Promise<"saved" | "changed" | "unsaved"> {
+  if (!await saveLyrics(songId)) return "unsaved"
+  const draft = of(songId)
+  // Inzwischen weitergetippt oder schon das nächste Speichern unterwegs: Das kommt zuerst dran.
+  if (!draft || isDirty(draft) || running.has(songId)) return replaceLyrics(songId, text)
+  const job = put(songId, draft, text)
+  // Wer solange speichern will, wartet darauf.
+  running.set(songId, job.catch(() => false).then((said) => said === "saved").finally(() => running.delete(songId)))
+  return job
+}
+
+async function put(songId: string, { projectId, version }: LyricsDraft, text: string): Promise<"saved" | "changed"> {
+  patch(songId, { saving: true, replacing: true, error: null })
+  const show = (now: SongLyrics) => patch(songId, { version: now.version, saved: now.text, text: now.text })
+  try {
+    show(await tonstudioApi.saveLyrics(projectId, songId, text, version))
+    return "saved"
+  } catch (e) {
+    if ((e as { status?: number }).status !== 409) {
+      // Vielleicht ging nur die Antwort verloren und der Text steht schon da.
+      queueMicrotask(() => void loadLyrics(projectId, songId))
+      throw e
+    }
+    show(await tonstudioApi.lyrics(projectId, songId))
+    return "changed"
+  } finally {
+    patch(songId, { saving: false, replacing: false })
+  }
 }
 
 /** Vor dem Bestellen: Steht der Text im Auftrag, muss er gespeichert sein. `false`: Das ging nicht. */

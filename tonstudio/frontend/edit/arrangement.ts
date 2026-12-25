@@ -4,6 +4,7 @@ import type { Section, Song } from "../types"
 import { place, rearrange, type Piece, type Placed } from "./arrange"
 import { EditError } from "./errors"
 import { LIMITS } from "./limits"
+import type { LyricsSummary } from "./lyricsProposal"
 import type { ProposalBase, ProposalSummary } from "./proposals"
 
 /** Abschnitt, wie er beim Ablegen im Song stand */
@@ -17,7 +18,8 @@ export interface ArrangementProposal extends ProposalBase {
   /** Ihre IDs, wie sie danach aufeinander folgen, höchstens `LIMITS.sections` */
   order: string[]
 }
-export type AnyProposal = ProposalSummary | ArrangementProposal
+/** Alles, was in der Liste des Servers stehen kann */
+export type AnyProposal = ProposalSummary | ArrangementProposal | LyricsSummary
 
 export const isArrangement = <T extends { kind: string }>(proposal: T | ArrangementProposal): proposal is ArrangementProposal => proposal.kind === "arrangement"
 

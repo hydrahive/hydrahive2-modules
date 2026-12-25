@@ -29,12 +29,13 @@ function Editor({ song, draft }: { song: Song; draft: LyricsDraft }) {
   const field = useRef<HTMLTextAreaElement>(null), counts = useRef<HTMLPreElement>(null)
   const chosen = useLyrics((s) => s.language), language: SyllableLanguage = chosen ?? (i18n.language.startsWith("en") ? "en" : "de")
   const [row, setRow] = useState(0)
-  const { text, saved, version, saving, conflict, error } = draft, id = song.id
+  const { text, saved, version, saving, replacing, conflict, error } = draft, id = song.id
   const shown = useDeferredValue(text)
   const syllables = useMemo(() => estimateLines(shown, language), [shown, language]), blocks = useMemo(() => splitLyrics(shown), [shown])
   const here = syllables[row] ?? null, sum = syllables.reduce<number>((a, n) => a + (n ?? 0), 0)
 
   function insert(name: string) {
+    if (replacing) return
     const el = field.current!, { at, piece } = insertMarker(text, el.selectionStart, name)
     el.focus()
     el.setSelectionRange(at, at)
@@ -57,7 +58,7 @@ function Editor({ song, draft }: { song: Song; draft: LyricsDraft }) {
       <div className="flex h-60 min-h-32 resize-y overflow-hidden rounded-[4px] border border-[rgb(var(--hh-s-rand,42_54_75))] bg-[rgb(var(--hh-s-tief,13_20_32))] text-sm leading-5 focus-within:ring-2 focus-within:ring-[#69d7ff]">
         {/* Ohne Umbruch steht jede Zahl neben ihrer Zeile. */}
         <textarea
-          ref={field} aria-label={t("produce_lyrics")} aria-describedby="lyrics-row" placeholder={t("produce_lyrics_hint")} maxLength={MAX_LYRICS} wrap="off" spellCheck={false} value={text}
+          ref={field} aria-label={t("produce_lyrics")} aria-describedby="lyrics-row" placeholder={t("produce_lyrics_hint")} maxLength={MAX_LYRICS} wrap="off" spellCheck={false} readOnly={replacing} value={text}
           onChange={(e) => editLyrics(id, e.target.value)} onBlur={() => void saveLyrics(id)}
           onSelect={(e) => setRow(e.currentTarget.value.slice(0, e.currentTarget.selectionStart).split("\n").length - 1)}
           onScroll={(e) => { counts.current!.style.transform = `translateY(${-e.currentTarget.scrollTop}px)` }}

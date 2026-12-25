@@ -48,9 +48,9 @@ def store(pid: str, song: dict, ctx: ToolContext, body: dict) -> tuple[str, int]
     return made[0]["id"], made[1]
 
 
-def report(proposal_id: str, what: str, not_yet: str, remarks: list[str], count: int) -> str:
+def report(proposal_id: str, what: str, not_yet: str, remarks: list[str], count: int, where: str = "Am Song") -> str:
     """``not_yet``: was der Agent dem Nutzer nicht als schon geschehen melden darf"""
     return "\n".join([
         f"Vorschlag {proposal_id} abgelegt: {what}.",
-        f"Am Song wurde NICHTS geändert. Ob der Vorschlag übernommen oder verworfen wird, entscheidet der Mensch im Tonstudio. Sag nicht, {not_yet}.",
+        f"{where} wurde NICHTS geändert. Ob der Vorschlag übernommen oder verworfen wird, entscheidet der Mensch im Tonstudio. Sag nicht, {not_yet}.",
         *remarks, f"Offene Vorschläge zu diesem Song: {count} von höchstens {proposals.MAX_OPEN}."])

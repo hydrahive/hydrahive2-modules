@@ -140,6 +140,8 @@ def proposal_lines(song: dict, found: list[dict]) -> list[str]:
             order = p["order"]
             more = f" und {len(order) - MAX_ORDER_SHOWN} weitere" if len(order) > MAX_ORDER_SHOWN else ""
             what = f"neuer Ablauf {', '.join(map(ident, order[:MAX_ORDER_SHOWN]))}{more}"
+        elif p["kind"] == "lyrics":
+            what = f"neuer Liedtext, {p['lines']} Zeilen statt bisher {p['lines_before']}"
         else:
             new = p["target"]["new_track"]
             where = f"neue Spur {quote(new['name'])}" if new else f"Spur {ident(p['target']['track_id'])}"
