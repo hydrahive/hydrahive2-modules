@@ -1,5 +1,5 @@
-// Spielt einen Puffer ab. Übertragen aus Chromium (modules/webaudio/audio_buffer_source_handler.cc), wo sich Version 145 anders
-// verhält als der heutige Quelltext, gilt das Gemessene: Der Einstieg rundet auf ganze Werte, die Dauer einer Schleife ist Hörzeit.
+// Spielt einen Puffer ab. Übertragen aus Chromium (modules/webaudio/audio_buffer_source_handler.cc), verglichen mit Version 156.
+// Ältere Versionen runden den Einstieg immer auf ganze Werte und zählen die Dauer einer Schleife anders.
 // Copyright 2022 The Chromium Authors
 //
 // Redistribution and use in source and binary forms, with or without
@@ -40,7 +40,6 @@ export interface BufferSourceOptions {
   loopStart?: number
   loopEnd?: number
 }
-const MAX_RATE = 1024
 
 export class AudioBufferSourceNode extends ScheduledSourceNode {
   readonly playbackRate: AudioParam
@@ -48,12 +47,14 @@ export class AudioBufferSourceNode extends ScheduledSourceNode {
   loop: boolean
   loopStart: number
   loopEnd: number
-  private sound: AudioBuffer | null = null
-  /** Ausschnitt in Sekunden. Er steht erst fest, wenn auch der Puffer da ist. */
+  private sound: AudioBuffer | null
+  /** Ausschnitt in Sekunden des Puffers */
   private offset = 0
   private duration = Infinity
   /** Lesestelle im Puffer, `null`: noch nichts gelesen */
   private place: number | null = null
+  /** So viele Werte des Puffers sind schon gespielt, in einer Schleife alle Durchläufe zusammen */
+  private played = 0
 
   constructor(context: RenderClock, { buffer = null, playbackRate = 1, detune = 0, loop = false, loopStart = 0, loopEnd = 0 }: BufferSourceOptions = {}) {
     super(context)
@@ -62,7 +63,7 @@ export class AudioBufferSourceNode extends ScheduledSourceNode {
     this.loop = loop
     this.loopStart = loopStart
     this.loopEnd = loopEnd
-    this.buffer = buffer
+    this.sound = buffer
   }
 
   get buffer(): AudioBuffer | null {
@@ -74,59 +75,61 @@ export class AudioBufferSourceNode extends ScheduledSourceNode {
     this.sound = buffer
   }
 
-  /** `offset` und `duration` zählen im Puffer, bei einer Schleife zählt `duration` in Hörzeit. */
   override start(when = 0, offset = 0, duration = Infinity): void {
     checked(offset)
     checked(duration)
     super.start(when)
     this.offset = offset
     this.duration = duration
-    if (this.loop && duration < Infinity) this.stop(Math.max(when, this.context.currentTime) + duration)
   }
 
   protected process(): void {
     this.playbackRate.read()
     this.detune.read()
     const span = this.span(), { bus } = this.outputs[0], { sound } = this
-    if (!sound) {
+    if (!span || !sound) {
       if (span) this.finish()
-      return bus.quiet(1)
+      return bus.quiet(sound?.numberOfChannels ?? 1)
     }
-    const channels = sound.numberOfChannels
-    if (!span) return bus.quiet(channels)
-    const { length, sampleRate, duration } = sound, begin = Math.min(this.offset, duration)
-    const pitch = 2 ** Math.fround(this.detune.level / 1200)
-    const rate = Math.min(MAX_RATE, Math.max(0, (sampleRate / this.context.sampleRate) * this.playbackRate.level * pitch))
-    let end = this.loop ? length : Math.min(length, Math.round(framesAt(begin + this.duration, sampleRate))), round = end
-    if (this.loop && this.loopStart >= 0 && this.loopEnd > this.loopStart) {
-      end = Math.min(this.loopEnd * sampleRate, end)
-      round = end - this.loopStart * sampleRate
-    }
-    let place = this.place ?? Math.round(framesAt(begin, sampleRate))
-    if (this.loop && place >= end) place = Math.min(length - 1, Math.max(0, this.loopStart * sampleRate))
-    place += span.late * rate
-    if (rate > round) return bus.quiet(channels)
+    const { length, sampleRate, numberOfChannels } = sound, speed = this.playbackRate.level, cents = this.detune.level
+    const rate = Math.min(1024, (sampleRate / this.context.sampleRate) * speed * 2 ** Math.fround(cents / 1200))
+    if (rate < 0) throw new DOMException("Rückwärts spielt der Render ohne Browser keinen Puffer", "NotSupportedError")
+    const [from, end] = this.bounds(sound), round = end - from
+    if (rate > round) return bus.quiet(numberOfChannels)
 
-    const out = bus.open(channels), sides = out.map((_, c) => sound.getChannelData(c))
+    const begin = Math.min(this.offset, sound.duration)
+    // In Grundstellung auf ganze Werte: Dann kommt der Puffer unverändert heraus.
+    let place = this.place ?? (speed === 1 && cents === 0 ? Math.round(framesAt(begin, sampleRate)) : begin * sampleRate)
+    if (this.loop && place >= end) place = Math.min(from, length - 1)
+    place += span.late * rate
+    this.played += span.late * rate
+    const rest = Math.max(0, this.duration * sampleRate - this.played), wanted = span.end - span.first
+    const count = rest === 0 ? 0 : rate === 0 ? wanted : Math.min(wanted, Math.ceil(rest / rate))
+    const out = bus.open(numberOfChannels), sides = out.map((_, c) => sound.getChannelData(c))
     for (const side of out) side.fill(0)
-    for (let i = span.first; i < span.end; i++) {
-      if (place >= end) {
-        if (!this.loop) {
-          this.finish()
-          break
-        }
-        place = end - round + ((place - end) % round)
-      }
+    for (let i = span.first; i < span.first + count && place < end; i++) {
       const at = Math.floor(place), share = place - at
-      const next = at + 1 < length ? at + 1 : this.loop ? Math.max(0, Math.floor(place + 1 - round)) : at
-      for (let c = 0; c < channels; c++) {
+      const next = this.loop && at + 1 >= end ? Math.max(0, Math.floor(round >= 1 ? place + 1 - round : from)) : Math.min(at + 1, length - 1)
+      for (let c = 0; c < numberOfChannels; c++) {
         const side = sides[c]
         // Hinter dem letzten Wert geht es in derselben Richtung weiter.
-        out[c][i] = share === 0 ? side[at] : next === at && at > 0 ? side[at] + (side[at] - side[at - 1]) * share : (1 - share) * side[at] + share * side[next]
+        out[c][i] = next === at && at > 0 ? side[at] + (side[at] - side[at - 1]) * share : (1 - share) * side[at] + share * side[next]
       }
       place += rate
+      if (this.loop && place >= end) place = from + ((place - end) % round)
     }
-    if (!this.loop && place >= end) this.finish()
+    this.played += count * rate
     this.place = place
+    if (count < wanted || place >= end) this.finish()
+  }
+
+  /** Anfang und Ende der Schleife, ohne sie der ganze Puffer */
+  private bounds({ length, duration, sampleRate }: AudioBuffer): [from: number, end: number] {
+    const inside = (time: number) => Math.min(duration, Math.max(0, time))
+    const from = inside(this.loopStart), end = this.loopEnd === 0 ? duration : inside(this.loopEnd)
+    if (!this.loop || from >= end) return [0, length]
+    // Zeiten aus Kommazahlen liegen manchmal einen Hauch neben dem ganzen Wert.
+    const exact = (time: number) => (Math.abs(time * sampleRate - Math.round(time * sampleRate)) < 1e-9 * length ? Math.round(time * sampleRate) : time * sampleRate)
+    return [exact(from), end < duration ? exact(end) : length]
   }
 }
