@@ -1,6 +1,7 @@
 // Verbindet Songstellen mit Stellen auf dem Papier: für den Strich beim Mitlaufen und den Sprung nach einem Klick. Die Maße liest
 // studio/score/osmd.ts aus der Bibliothek, hier wird nur gerechnet. Alles in Pixeln ab der linken oberen Ecke des Blatts. Reine Funktionen.
 import { barIndex, toSheet, type ScoreBar } from "./bars"
+import type { StaffBox } from "./staves"
 
 /** Anschlag oder Pause: `at` in Ticks ab Taktanfang auf dem Blatt, `x` die Mitte des Notenkopfs */
 export interface Stop {
@@ -19,6 +20,8 @@ export interface BarBox {
 export interface SheetLine {
   top: number
   bottom: number
+  /** Lage jedes Systems, von oben */
+  staves?: StaffBox[]
 }
 export interface PageLayout {
   lines: SheetLine[]

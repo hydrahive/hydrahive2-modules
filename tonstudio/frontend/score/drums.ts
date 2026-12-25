@@ -16,6 +16,10 @@ const PLACES: readonly (readonly [pitches: readonly number[], step: Letter, octa
   [[42, 46], "G", 5, "x"], [[44], "D", 4, "x"], [[49, 52, 55, 57], "A", 5, "x"], [[51, 59], "F", 5, "x"], [[53], "F", 5, "diamond"],
 ]
 const known = new Map(PLACES.flatMap(([pitches, step, octave, head]) => pitches.map((p): [number, DrumPlace] => [p, { step, octave, head }])))
+/** Je Linie der Klang, der dort zuerst gemeint ist, von unten nach oben */
+export const DRUM_LINES: readonly { pitch: number; step: Letter; octave: number }[] = [
+  [44, "D", 4], [36, "F", 4], [41, "G", 4], [43, "A", 4], [38, "C", 5], [45, "D", 5], [48, "E", 5], [51, "F", 5], [42, "G", 5], [49, "A", 5],
+].map(([pitch, step, octave]) => ({ pitch: pitch as number, step: step as Letter, octave: octave as number }))
 /** Was keine übliche Lage hat (Bongos, Triangel …), steht auf der obersten Zwischenlinie als Raute. */
 export const drumPlace = (pitch: number): DrumPlace => known.get(pitch) ?? { step: "E", octave: 5, head: "diamond" }
 

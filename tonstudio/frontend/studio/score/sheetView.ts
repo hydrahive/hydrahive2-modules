@@ -128,7 +128,12 @@ export class SheetView {
   /** Kopf an einem Punkt auf dem Papier, `null`: Dort ist keiner. */
   headAt(x: number, y: number): HeadHit | null {
     const page = this.drawn.find((d) => d && y < d.top + d.height), head = page?.heads?.at(x, y - page.top, this.zoom)
-    return page && head ? { head, tick: page.bars[head.bar].start + head.at } : null
+    return page && head ? { head: { ...head, y: head.y + page.top }, tick: page.bars[head.bar].start + head.at } : null
+  }
+
+  /** Die fertigen Blätter und der Stand, nach dem gezeichnet wird */
+  get paper(): { pages: Drawn[]; score: SongScore | null } {
+    return { pages: this.drawn.flatMap((d) => d ?? []), score: this.score }
   }
 
   /** Färbt genau die Köpfe dieser Noten. Ist der Song schon weiter als das Blatt, bleibt die Farbe stehen, bis es neu gezeichnet ist. */

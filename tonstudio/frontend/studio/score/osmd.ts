@@ -128,7 +128,7 @@ function layoutOf(list: readonly (Measure | undefined)[][], scale: number): Page
     let line = systems.get(system)
     if (line === undefined) {
       const first = system.StaffLines[0], last = system.StaffLines[system.StaffLines.length - 1]
-      line = layout.lines.push({ top: first.PositionAndShape.AbsolutePosition.y * scale, bottom: (last.PositionAndShape.AbsolutePosition.y + last.StaffHeight) * scale }) - 1
+      line = layout.lines.push({ top: first.PositionAndShape.AbsolutePosition.y * scale, bottom: (last.PositionAndShape.AbsolutePosition.y + last.StaffHeight) * scale, staves: system.StaffLines.map((s) => ({ top: s.PositionAndShape.AbsolutePosition.y * scale, gap: scale })) }) - 1
       systems.set(system, line)
     }
     const { AbsolutePosition: { x }, Size: { width } } = top.PositionAndShape

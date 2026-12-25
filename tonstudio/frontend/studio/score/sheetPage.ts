@@ -1,9 +1,8 @@
 // Was Zeichner, Strich und Bearbeitung über ein Blatt wissen. Nur Typen.
 import type { ScoreBar } from "../../score/bars"
-import type { ScoreHead } from "../../score/heads"
 import type { PageLayout } from "../../score/layout"
 import type { PageRange } from "../../score/pages"
-import type { PageHeads } from "./pageHeads"
+import type { PageHeads, PlacedHead } from "./pageHeads"
 
 export interface Drawn {
   /** Alles, wovon das Bild abhängt */
@@ -50,6 +49,6 @@ export interface PaperSpot {
 }
 /** Getroffener Kopf und die Songstelle, an der er beginnt */
 export interface HeadHit {
-  head: ScoreHead
+  head: PlacedHead
   tick: number
 }
