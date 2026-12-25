@@ -401,6 +401,7 @@ solange sie im selben Block oder seinen Kopien stehen. Ein Klick daneben oder Es
 
 - **Pfeil hoch und runter:** eine Stufe in der Tonart des Blatts, mit Umschalt eine Oktave, mit Alt ein Halbton. Beim Schlagzeug sind es immer Halbtöne.
 - **Alt mit Pfeil links und rechts:** ein Schritt im Raster von **Glätten**, bei **Aus** ein Sechzehntel. Was ungenau gespielt war, bleibt es.
+- Steht am Ziel schon derselbe Ton, springt die Note darüber hinweg.
 - **Umschalt mit Pfeil links und rechts:** kürzer oder länger, ebenfalls im Raster.
 - **Entf** oder **Rücktaste:** löscht die Noten. Blöcke löschst du hier nie.
 

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/shared/api-client", () => ({ api: {} }))
 vi.mock("@/features/auth/useAuthStore", () => ({ useAuthStore: { getState: () => ({ username: "a", token: "" }) } }))
+// Beim Verschieben erklingt der neue Ton, hier gibt es kein Audio.
+vi.mock("../player", async (original) => ({ ...(await original<object>()), audition: async () => undefined }))
 
 import { seededRandom } from "../../core/random"
 import { shownNotes, songToScore } from "../../score/songScore"
@@ -71,6 +73,17 @@ describe("Ziehen und Länge", () => {
     const hoch: Note = [0, 240, 110, 90]; await open(song({ transpose: 12 }, {}, { notes: [hoch] })); chooseNotes("p", notes())
     const { notes: moved } = moveOnSheet(s().song!.patterns.p, chosenNotes(), { ticks: 0, steps: 9, chromatic: true }, track(), { fifths: 0, minor: false }); expect(moved[0][2]).toBe(115)
     expect([push(chosenOn(score())!, { semitones: 12 }, score().tonality, null), notes()[0][2]]).toEqual([false, 110])
+  })
+  it("Pfeile springen über denselben Ton hinweg, statt zwei Noten aufeinanderzulegen", async () => {
+    const c: Note = [0, 480, 60, 90], e: Note = [0, 480, 64, 90], spaeter: Note = [120, 100, 60, 90], go = (way: Parameters<typeof push>[1]) => { chooseNotes("p", [notes()[0]]); return push(chosenOn(score())!, way, { fifths: 2, minor: false }, null) }
+    await open(song({}, {}, { notes: [c, e, spaeter] }))
+    expect([go({ steps: 1 }), go({ steps: 1 }), notes()[0][2]]).toEqual([true, true, 65]); expect(notes()[1]).toEqual(e)
+    await open(song({}, {}, { notes: [c, e, spaeter] })); expect([go({ time: 1 }), notes()[0][0], s().past.length]).toEqual([true, 240, 1])
+    await open(song({}, {}, { notes: [[0, 480, 120, 90]] })); expect([go({ semitones: 12 }), notes()[0][2]]).toEqual([false, 120])
+    await open(song({}, { length: 240 }, { notes: [c, spaeter] })); expect([go({ time: 1 }), notes()]).toEqual([false, [c, spaeter]])
+  })
+  it("Akkorde wandern gemeinsam, auch über die Stelle des anderen", async () => {
+    await open(song({}, {}, { notes: [[0, 480, 60, 90], [0, 480, 62, 90]] })); chooseNotes("p", notes()); expect([push(chosenOn(score())!, { semitones: 2 }, score().tonality, null), notes().map((n) => n[2])]).toEqual([true, [62, 64]])
   })
   it("derselbe Ton am Ziel: Es würde ein Kopf für zwei", () => {
     const [a, b] = notes(), auf = (tick: number, pitch: number) => collides(s().song!.patterns.p, new Map([[a, [tick, 460, pitch, 90] as Note]]), 120)

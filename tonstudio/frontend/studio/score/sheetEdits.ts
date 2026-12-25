@@ -9,14 +9,14 @@ import type { ScoreHead } from "../../score/heads"
 import { SMOOTH_GRIDS, type SmoothGrid } from "../../score/smooth"
 import { shownNotes, type SongScore } from "../../score/songScore"
 import type { Tonality } from "../../score/spelling"
-import type { MidiTrack, Part, Pattern, Song } from "../../types"
+import type { MidiTrack, Note, Part, Pattern, Song } from "../../types"
 import { pushNotes } from "../piano/noteKeyActions"
 import { chooseNotes, useNoteSelection } from "../piano/noteSelection"
 import { audition, usePlayer } from "../player"
 import { select, selected } from "../selection"
 import { useStudio } from "../store"
 import { chooseTrack } from "../trackChoice"
-import { roomFor, sounds } from "./sheetRange"
+import { collides, roomFor, sounds } from "./sheetRange"
 
 export interface Chosen {
   song: Song
@@ -65,17 +65,29 @@ export interface Push {
   semitones?: number
 }
 
-/** Verschiebt die Auswahl als ein Schritt im Verlauf, gehalten auch mehrmals. `false`: Weiter geht es nicht. */
+/** So viele besetzte Stellen überspringt eine Taste höchstens. */
+const MOST_SKIPS = 24
+
+/**
+ * Verschiebt die Auswahl als ein Schritt im Verlauf, gehalten auch mehrmals. Steht am Ziel schon derselbe Ton, geht es darüber hinweg:
+ * Zwei Noten unter einem Kopf könnte man nicht mehr trennen. `false`: Weiter geht es nicht.
+ */
 export function push({ pattern, track, part, parts, notes }: Chosen, { time = 0, steps = 0, semitones = 0 }: Push, tonality: Tonality, grid: SmoothGrid | null): boolean {
-  const ticks = time * (grid ? SMOOTH_GRIDS[grid] : PPQ / 4), [back, ahead] = roomFor(parts, pattern, notes)
-  // Ganz oder gar nicht: Am Rand angestoßen verlöre die Note ihren Abstand zum Raster.
-  if (ticks < back || ticks > ahead) return false
+  const step = grid ? SMOOTH_GRIDS[grid] : PPQ / 4, [back, ahead] = roomFor(parts, pattern, notes)
   const { drums } = track.instrument, scale = steps !== 0 && !drums ? patternScale(tonality, track.transpose) : null
-  const by = { ticks, pitch: semitones + (drums ? steps : 0) }
-  const loud = usePlayer.getState().state !== "playing" && ticks === 0
+  const loud = usePlayer.getState().state !== "playing" && time === 0
   const tool = (p: Pattern): NoteEdit => {
-    const edit = scale ? moveInScale(p, notes, scale, steps) : moveNotes(p, notes, by)
-    return [...edit.chosen].every((n) => sounds(n[2], track.transpose)) ? edit : { notes: p.notes, chosen: notes }
+    const stay: NoteEdit = { notes: p.notes, chosen: notes }
+    for (let n = 1; n <= MOST_SKIPS; n++) {
+      const ticks = n * time * step, pitch = n * (semitones + (drums ? steps : 0))
+      // Ganz oder gar nicht: Am Rand angestoßen verlöre die Note ihren Abstand zum Raster.
+      if (ticks < back || ticks > ahead) return stay
+      const edit = scale ? moveInScale(p, notes, scale, n * steps) : moveNotes(p, notes, { ticks, pitch })
+      const moved = new Map(p.notes.flatMap((old, i): [Note, Note][] => (notes.has(old) ? [[old, edit.notes[i]]] : [])))
+      if ([...moved].some(([old, now]) => !sounds(now[2], track.transpose) || (!scale && now[2] - old[2] !== pitch))) return stay
+      if (!collides(p, moved, step)) return edit
+    }
+    return stay
   }
   return pushNotes(part.pattern_id, tool, (pitch, velocity) => { if (loud) void audition(track.id, pitch, velocity) })
 }
