@@ -330,6 +330,8 @@ export interface ProduceOrder {
   from_s: number
   /** So viel lauter als die Skizze im Song ist die hochgeladene Vorlage, in dB. Fehlt bei älteren Aufträgen. */
   template_gain_db?: number | null
+  /** Welche Version des Liedtexts gesungen wird. Sie steht danach auch in der Begleitdatei des Clips. */
+  lyrics_version?: number | null
 }
 
 export interface ProduceJob extends ProduceOrder {
@@ -339,6 +341,18 @@ export interface ProduceJob extends ProduceOrder {
   message: string
   result: { source_rel: string; duration: number } | null
   created_at: string
+}
+
+/** Liedtext eines Songs. Ohne gespeicherten Text ist `version` 0. */
+export interface SongLyrics {
+  version: number
+  text: string
+}
+
+export interface LyricsVersion {
+  version: number
+  current: boolean
+  updated_at: string
 }
 
 export interface MusicRequest {

@@ -1,4 +1,5 @@
 // Was neben dem Klang im Export-Paket steht: Eckdaten, Abschnitte, Liedtext und die Liste der Dateien. Reine Funktionen.
+import { MAX_LYRICS } from "../../core/lyrics"
 import { tempoAt, tempoClock } from "../../core/time"
 import type { StemPlan } from "../../engine/stemPlan"
 import type { PackageFile, PackageOrder, Song } from "../../types"
@@ -14,9 +15,6 @@ export function packageSections(song: Song, { from }: Pick<ExportRange, "from">,
     return end > start ? [{ name, kind, t_start: start, t_end: end }] : []
   })
 }
-
-/** So viele Zeichen Liedtext nimmt der Server an (`MAX_LYRICS` in export_orders.py). */
-export const MAX_LYRICS = 100_000
 
 /** Liedtext aus der eingelesenen MIDI-Datei. „/“ beginnt dort eine Zeile, „\\“ einen Absatz. Einen eigenen Liedtext hat ein Song noch nicht. */
 export function packageLyrics(song: Song): string | null {

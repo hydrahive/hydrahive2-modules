@@ -282,8 +282,14 @@ def test_mehr_als_vier_gb_bleiben_lesbar():
 
 def test_grenze_des_liedtexts_steht_im_browser_gleich():
     from backend.export_orders import MAX_LYRICS
-    text = (Path(__file__).parents[1] / "frontend" / "studio" / "export" / "packageInfo.ts").read_text()
+    from backend.song_model import SongIn
+    text = (Path(__file__).parents[1] / "frontend" / "core" / "lyrics.ts").read_text("utf-8")
     assert int(re.search(r"MAX_LYRICS = ([\d_]+)", text)[1]) == MAX_LYRICS
+    laenge = int(re.search(r"MAX_MARK = (\d+)", text)[1])
+    teil = {"id": "s1", "name": "A", "kind": "verse", "tick_start": 0, "tick_end": 1920}
+    assert SongIn.model_validate({"title": "x", "sections": [{**teil, "lyrics_section": "🎵" * laenge}]})
+    with pytest.raises(ValueError):
+        SongIn.model_validate({"title": "x", "sections": [{**teil, "lyrics_section": "🎵" * (laenge + 1)}]})
 
 
 def test_fremde_kommen_nicht_heran(client, auth_headers, song):
