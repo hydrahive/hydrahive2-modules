@@ -24,6 +24,8 @@ interface Props {
   title: ReactNode
   /** Breite in Pixeln */
   width: number
+  /** Tasten gelten nur dem Fenster, nicht den Noten dahinter */
+  ownKeys?: boolean
   children: ReactNode
 }
 
@@ -31,7 +33,7 @@ interface Props {
 export const WideName = ({ children }: { children: ReactNode }) => <span className="ml-1 hidden min-[1680px]:inline">{children}</span>
 
 /** Knopf samt Fenster */
-export function ToolWindow({ label, hint, icon, named, open, onOpen, title, width, children }: Props) {
+export function ToolWindow({ label, hint, icon, named, open, onOpen, title, width, ownKeys, children }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   return (
     <>
@@ -40,14 +42,14 @@ export function ToolWindow({ label, hint, icon, named, open, onOpen, title, widt
         aria-label={label} title={`${label}: ${hint}`} onClick={() => onOpen(!open)}
       ><span className="flex items-center">{icon}{named && <WideName>{label}</WideName>}</span></CockpitButton>
       {open && (
-        <Frame label={label} title={title} width={width} anchor={button} onClose={() => { onOpen(false); button.current?.focus() }}>{children}</Frame>
+        <Frame label={label} title={title} width={width} ownKeys={ownKeys} anchor={button} onClose={() => { onOpen(false); button.current?.focus() }}>{children}</Frame>
       )}
     </>
   )
 }
 
 /** Schwebendes Fenster über seinem Knopf (`anchor`), ganz oben auf der Seite darunter. `beside`: daneben und unter der Transportleiste, damit `anchor`, Start und Stopp frei bleiben */
-export function Frame({ label, title, width, anchor, beside = false, onClose, onKey, children }: Pick<Props, "label" | "title" | "width" | "children"> & { anchor: { current: HTMLElement | null }; beside?: boolean; onClose: () => void; onKey?: (e: KeyboardEvent) => void }) {
+export function Frame({ label, title, width, ownKeys, anchor, beside = false, onClose, onKey, children }: Pick<Props, "label" | "title" | "width" | "ownKeys" | "children"> & { anchor: { current: HTMLElement | null }; beside?: boolean; onClose: () => void; onKey?: (e: KeyboardEvent) => void }) {
   const { t } = useTranslation("tonstudio")
   const box = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ left: number; top: number; maxHeight?: number }>({ left: 0, top: 0 })
@@ -79,7 +81,7 @@ export function Frame({ label, title, width, anchor, beside = false, onClose, on
 
   return createPortal(
     <div
-      ref={box} data-piano-tools role="dialog" aria-label={label} tabIndex={-1} style={{ ...at, width }}
+      ref={box} data-piano-tools data-own-keys={ownKeys || undefined} role="dialog" aria-label={label} tabIndex={-1} style={{ ...at, width }}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return onKey?.(e)
         e.preventDefault()
