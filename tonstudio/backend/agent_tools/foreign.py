@@ -20,6 +20,8 @@ tonstudio_propose_notes als Vorschlag ab, der Mensch übernimmt oder verwirft ih
 die anderen Spuren an der Stelle spielen), dann vorschlagen. Einen neuen Ablauf (Abschnitte umstellen, wiederholen, weglassen) schlägst
 du mit tonstudio_propose_arrangement vor, einen neuen Liedtext mit tonstudio_propose_lyrics, immer den ganzen Text, und einen neuen
 Mix (Lautstärke, Panorama, Stumm, Hall, Echo) mit tonstudio_propose_mix.
+Mit tonstudio_preview bekommt der Nutzer im Chat eine Hörprobe, auch mit einem offenen Vorschlag darin. Nach einem Vorschlag, den man hören
+kann, biete sie an oder schick sie gleich mit, am besten nur die betroffenen Takte.
 """
 # Obergrenze einer Antwort samt Kopf und Kennzeichnung
 MAX_CHARS = 12_000

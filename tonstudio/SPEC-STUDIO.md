@@ -245,7 +245,9 @@ eigener Lautstärke, Vorzähler (0–2 Takte), Tippen fürs Tempo, Panik-Knopf (
 - Lesen: Songs, Aufbau, Noten, Akkorde. Vorschlagen: Beat, Basslinie, Melodie, Begleitung, Songablauf, Liedtext, Mix.
 - Vorschläge erscheinen als eigene blasse Blöcke, anhörbar im Song. Der Mensch übernimmt oder verwirft (E7 aus Teil 1).
 - Produzieren kostet Geld und braucht eine Bestätigung im Lauf. Löschen gibt es nicht.
-- Für Hörproben ohne offenen Browser rendert der Server mit Node und derselben Klang-Bibliothek (Probe in Paket R).
+- Für Hörproben ohne offenen Browser rendert der Server mit Node und derselben Klang-Bibliothek (`backend/render/render.mjs`, gebaut aus
+  `frontend/render/`, aufgerufen von `backend/render_run.py`). Der Song klingt wie im Browser (Restsignal höchstens −109 dB). Audiodateien
+  entpackt ffmpeg: Versatz 0, bei Dateien mit 44,1 kHz rechnet Chromium die Rate aber anders um, oberhalb von etwa 15 kHz weicht es deshalb ab.
 
 ### 6.12 Anbindungen und Extras
 - Storyteller-Liedtexte, Video-Editor und Media-Studio über das Export-Paket (M6 aus Teil 1).

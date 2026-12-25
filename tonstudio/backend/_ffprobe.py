@@ -13,6 +13,8 @@ from .nofollow import reopen
 
 
 TIMEOUT_S = 60.0
+# Was hinter den Endungen in storage.AUDIO_EXT stecken darf. Nichts davon öffnet andere Dateien, Wiedergabelisten schon.
+FORMATS = "mp3,wav,flac,ogg,mov,aac"
 
 
 async def run(*args: str, timeout: float | None = None, files: tuple[BinaryIO, ...] = ()) -> tuple[int, bytes]:
@@ -39,6 +41,11 @@ async def probe_open(file: BinaryIO, format: str) -> dict | None:
     """Wie ``probe_audio`` für eine geöffnete Datei. Das Format steht fest, geraten wird nichts."""
     file.seek(0)
     return await _probe("-f", format, reopen(file), files=(file,))
+
+
+async def probe_any(file: BinaryIO) -> dict | None:
+    """Wie ``probe_open``, wenn nur feststeht, dass es eines der Formate der Bibliothek sein muss (``FORMATS``)"""
+    return await _probe("-format_whitelist", FORMATS, reopen(file), files=(file,))
 
 
 async def _probe(*source: str, files: tuple[BinaryIO, ...] = ()) -> dict | None:
