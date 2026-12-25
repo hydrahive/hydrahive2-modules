@@ -122,6 +122,8 @@ const VORLAGEN: Record<string, string[]> = {
   "piano_tool_${name}": [...ROLL_TOOLS],
   "piano_tool_hint_${name}": [...ROLL_TOOLS],
   "step_${label}": SCHRITTE,
+  "score_empty_${empty}": ["none", "audio", "many", "silent"],
+  "score_empty_${empty}_text": ["none", "audio", "many", "silent"],
   "clip_do_${action}": [...CLIP_ACTIONS],
   "clip_${side}": ["fade_in", "fade_out"],
   "clip_wave_${state}": ["loading", "missing", "large"],

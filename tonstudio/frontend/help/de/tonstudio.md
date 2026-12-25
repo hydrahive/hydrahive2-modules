@@ -255,8 +255,8 @@ Audiospuren zeigen ihre Clips mit Wellenform. Du bedienst sie wie Blöcke, die D
 - Der **Inspektor** rechts zeigt die gewählte Spur: Name, Farbe, Klang, **Transponieren**, **Anschlag** und
   **Zeitversatz**. Darunter stehen die ausgewählten Blöcke mit Name, Anfang, Länge und Versatz. Bei mehreren Blöcken gilt
   eine Eingabe für alle.
-- Das Feld **Editoren** unten hat Reiter, zum Beispiel für Pianorolle, Beatcomputer, Liste, Launchpad, Mischpult, Automation
-  und Produzieren. Nur **Noten** ist noch in Arbeit.
+- Das Feld **Editoren** unten hat Reiter, zum Beispiel für Pianorolle, Beatcomputer, Liste, Noten, Launchpad, Mischpult,
+  Automation und Produzieren.
 - In Fenstern unter 900 Pixel Breite, zum Beispiel am Handy, kannst du abspielen und Stumm, Solo und Lautstärke stellen.
   Zeitachse und Inspektor brauchen mehr Platz.
 
@@ -374,6 +374,29 @@ Regel, rechts siehst du sofort, was sie täte. Am Song ändert sich erst etwas, 
 4. Stell unter **Dann** die Handlung auf **Dazuzählen** und schreib in das Zahlenfeld 20.
 5. Prüf rechts die Vorschau und drück **Anwenden**. Gefällt es dir nicht, nimmt Strg+Z alles in einem Schritt zurück.
 6. Schreib bei **Name** zum Beispiel „Leises anheben“ und drück **Neu speichern**. Ab jetzt steht die Regel oben unter **Eigene Regeln**.
+
+### Noten: der Song als Notenblatt
+Der Reiter **Noten** zeigt deine MIDI-Spuren in Notenschrift, mit Akkorden, Abschnitten und Tempo. Schlagzeug steht in Schlagzeug-Notation:
+Becken und Hi-Hat mit dem Hals nach oben, Trommeln nach unten.
+Das Blatt ist zum Lesen da: Was du hier einstellst, ändert den Song nicht. Die Einstellungen merkt sich dein Browser.
+
+- **Zeigen:** eine einzelne Spur oder die **ganze Partitur** mit allen MIDI-Spuren untereinander. Wählst du links eine andere Spur, zeigt das Blatt diese.
+- **Glätten:** rundet Anfang und Länge der Noten auf ein Raster, zum Beispiel 1/16. Eingespielte Noten liegen selten genau auf dem Schlag, ohne
+  Glätten stehen dann viele kurze Pausen und Bögen da. Es rundet nur das Blatt, gespielt wird wie vorher.
+- **Tonart:** bestimmt die Vorzeichen. Hat der Song eine Tonart, gilt sie. Sonst rät das Studio sie aus den Noten, und du kannst eine andere wählen.
+- **Größe:** von 50 bis 150 %. Mit **Editor groß** bekommt das Blatt auch den Platz der Zeitachse.
+
+**Mitlaufen:** Ein blauer Strich zeigt, wo der Song gerade ist, und das Blatt blättert Zeile für Zeile mit. Rollst du selbst, hält das Mitlaufen an.
+Mit **Weiter mitlaufen** unten links oder beim nächsten Abspielen geht es weiter. Sind die Noten zu Ende und läuft nur noch Audio, verschwindet der Strich.
+Passen bei einer großen Partitur nicht alle Spuren ins Feld, hilft **Editor groß** oder eine kleinere **Größe**.
+
+**Springen:** Ein Klick aufs Blatt springt an diese Stelle, auch während der Song läuft. Ist das Blatt angewählt, gehen Pfeil links und rechts taktweise,
+Pos1 und Ende an Anfang und Ende. Die Leertaste spielt ab und hält an.
+
+Auf dem Blatt steht, was auch erklingt: Stumme Blöcke und Schläge, die durch die Wahrscheinlichkeit ausfallen, fehlen. Swing ist mitgeschrieben,
+**Glätten** auf 1/16 oder gröber macht das Blatt meist wieder gerade. Stummgeschaltete Spuren stehen trotzdem da.
+
+Änderst du Noten in der Pianorolle, zieht das Blatt nach. Lange Songs erscheinen Stück für Stück, unten rechts steht, wie weit es ist.
 
 ### Beatcomputer: Schlagzeug Schritt für Schritt
 - Jede Zeile ist ein Klang, jedes Feld ein Schritt. Ein Klick setzt oder leert ein Feld, Ziehen malt mehrere. Läuft der
@@ -582,6 +605,8 @@ Die Tasten wirken nicht, solange du in ein Feld schreibst oder ein Dialog offen 
 Knopf, drückt die Leertaste diesen Knopf. Ins Taktlineal kommst du mit der Tabulator-Taste.
 
 ### Was noch nicht geht
+Im Notenblatt lassen sich Noten nicht ändern, und drucken oder als MusicXML sichern geht noch nicht. Der Liedtext steht nicht unter den Noten.
+Triolen erkennt das Blatt nur innerhalb eines Viertels.
 Auf dem Launchpad fehlen mehr als acht Zeilen und frei belegbare Pads. Loops kommen nicht in den Mitschnitt.
 Vom Mikrofon lässt sich nicht direkt in ein Pad aufnehmen, und frühere Durchläufe im Loop lassen sich noch nicht auf der Spur durchschalten.
 
@@ -664,4 +689,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.27.0, 25.12.2026*
+*Stand: Tonstudio 0.28.0, 25.12.2026*

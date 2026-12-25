@@ -12,6 +12,7 @@ import pytest
 MODULE = Path(__file__).resolve().parents[1]
 VENDOR = MODULE / "frontend" / "vendor" / "spessasynth"
 STRETCH = MODULE / "frontend" / "vendor" / "signalsmith"
+OSMD = MODULE / "frontend" / "vendor" / "osmd"
 ASSETS = MODULE / "backend" / "assets"
 SF_SHA = "8a3141fa94f096648795266261b277bfaedb1f9427ca3fc3549badff179639d1"
 META = {"MANIFEST.json", "HERKUNFT.md"}
@@ -25,7 +26,7 @@ def _files(root: Path) -> set[str]:
     return {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
 
 
-@pytest.mark.parametrize("root", [VENDOR, STRETCH, ASSETS], ids=["bibliothek", "dehnen", "klangbank"])
+@pytest.mark.parametrize("root", [VENDOR, STRETCH, OSMD, ASSETS], ids=["bibliothek", "dehnen", "noten", "klangbank"])
 def test_dateien_stimmen_mit_manifest_und_nichts_extra(root):
     files = json.loads((root / "MANIFEST.json").read_text())["files"]
     assert _files(root) - META == set(files)
@@ -49,6 +50,18 @@ def test_dehnen_ist_die_datei_aus_dem_paket():
     assert paket["version"] == "1.3.2" and paket["license"] == "MIT" and "1.3.2" in (STRETCH / "HERKUNFT.md").read_text()
     assert _sha(STRETCH / "SignalsmithStretch.js") == "97530b11d5bc01015af4cde40d6aa55ff10c40aa1294ca4c8c5762027d517a46"
     assert "MIT License" in (STRETCH / "LICENSE").read_text()
+
+
+def test_notenblatt_ist_die_datei_aus_dem_paket_mit_allen_lizenzen():
+    """SHA-256 von `package/build/opensheetmusicdisplay.min.js` aus dem Paket, dessen `integrity` im Manifest steht."""
+    pakete = json.loads((OSMD / "MANIFEST.json").read_text())["packages"]
+    assert pakete["opensheetmusicdisplay"]["version"] == "3.0.0" and pakete["opensheetmusicdisplay"]["license"] == "BSD-3-Clause"
+    assert _sha(OSMD / "opensheetmusicdisplay.min.js") == "919b33bdc0e8142dec5f5d1c596535ed654a04447bc9c609f195c5907ddd5454"
+    assert set(pakete) == {"opensheetmusicdisplay", "vexflow", "jszip", "pako", "typescript-collections", "loglevel", "lie", "immediate", "setimmediate"}
+    for name, p in pakete.items():
+        text = " ".join((OSMD / p["text"]).read_text().split())
+        assert ("Redistributions in binary form" if name == "opensheetmusicdisplay" else "Permission is hereby granted, free of charge") in text, name
+    assert "VexFlow 1.2.93" in (OSMD / "HERKUNFT.md").read_text()
 
 
 def test_nur_die_importe_wurden_geaendert():
@@ -88,7 +101,7 @@ def test_importe_sind_ohne_npm_aufloesbar():
 
 def test_keine_quellkarten_und_nichts_von_gitignore_verschluckt():
     assert not list(VENDOR.rglob("*.map"))
-    paths = [str(p) for root in (VENDOR, STRETCH, ASSETS) for p in root.rglob("*") if p.is_file()]
+    paths = [str(p) for root in (VENDOR, STRETCH, OSMD, ASSETS) for p in root.rglob("*") if p.is_file()]
     try:
         r = subprocess.run(["git", "check-ignore", "--no-index", *paths], cwd=MODULE, capture_output=True, text=True)
     except FileNotFoundError:
