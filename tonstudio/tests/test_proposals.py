@@ -163,3 +163,33 @@ def test_at_the_same_time(song, call):
         answers = list(pool.map(lambda i: call("POST", f"/{made[0]}/{('accept', 'discard')[i % 2]}"), range(10)))
     assert sum(a.get("changed") is True for _, a in answers) == 1
     assert {s for s, _ in answers} == {200, 409}
+
+
+def test_unchanged_files_are_checked_once(song, call, monkeypatch):
+    ids = [put(song) for _ in range(6)]
+    call("GET")
+    read, seen = proposals._read, []
+    monkeypatch.setattr(proposals, "_read", lambda folder, pid: seen.append(pid) or read(folder, pid))
+    assert len(call("GET")[1]["proposals"]) == 6 and seen == []
+    call("POST", f"/{ids[0]}/discard")
+    states = {p["id"]: p["state"] for p in call("GET")[1]["proposals"]}
+    assert states == {**dict.fromkeys(ids, "open"), ids[0]: "discarded"} and set(seen) == {ids[0]}
+    # Von außen geändert, gleich lang und in derselben Datei: Es gilt der neue Inhalt.
+    file = folder(song) / "proposals" / f"{ids[1]}.json"
+    file.write_bytes(file.read_bytes().replace(b"Passt", b"Neuer"))
+    assert {p["id"]: p["reason"] for p in call("GET")[1]["proposals"]}[ids[1]] == "Neuer"
+    file.write_bytes(b"{")
+    assert call("GET")[1]["unreadable"] == 1
+
+
+def test_known_briefs_stay_few(song, call, monkeypatch):
+    monkeypatch.setattr(proposals, "MAX_KNOWN", 3)
+    for _ in range(6):
+        put(song)
+    assert len(call("GET")[1]["proposals"]) == 6 and len(proposals._known) == 3
+
+
+def test_piled_up_marks_are_cut(song, call):
+    put(song, title="Z" + "\u0301" * 100, reason="Việt e\u0323\u0302")
+    found = call("GET")[1]["proposals"][0]
+    assert (found["title"], found["reason"]) == ("Z" + "\u0301" * 4, "Việt e\u0323\u0302")

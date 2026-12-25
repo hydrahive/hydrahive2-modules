@@ -6,6 +6,8 @@ den Zustand. Mit dem Song-Ordner wandern die Vorschläge auch in den Papierkorb 
 from __future__ import annotations
 
 import json
+import os
+from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -18,6 +20,11 @@ FOLDER = "proposals"
 MAX_OPEN = 20
 MAX_CLOSED = 50          # Übernommene und verworfene zusammen, danach verschwinden die ältesten.
 MAX_BYTES = 2 * 1024 * 1024
+MAX_KNOWN = 2_000
+
+# Geprüfte Kurzfassungen, ``None``: nicht lesbar. Sonst prüfte jede Liste alle Noten neu und hielte solange die Sperre aller
+# Songs. Der Schlüssel ändert sich mit jeder Änderung an der Datei. Zugriff nur unter dieser Sperre (``song_folder.opened``).
+_known: OrderedDict[tuple, dict | None] = OrderedDict()
 
 
 class ProposalsUnreadable(RuntimeError):
@@ -80,16 +87,36 @@ def _read(folder: Folder, proposal_id: str) -> dict:
         raise ProposalsUnreadable from e
 
 
+def _brief(folder: Folder, proposal_id: str) -> dict | None:
+    """Kurzfassung ohne Noten, ``None``: nicht lesbar"""
+    try:
+        with folder.file(f"{proposal_id}.json", linked=True) as f:
+            info = os.fstat(f.fileno())
+    except FileNotFoundError:          # auch ``Untrusted``
+        return None
+    key = (proposal_id, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    if key not in _known:
+        try:
+            _known[key] = summary(_read(folder, proposal_id))
+        except (ProposalsUnreadable, ProposalMissing, Untrusted):
+            _known[key] = None
+        while len(_known) > MAX_KNOWN:
+            _known.popitem(last=False)
+    _known.move_to_end(key)
+    return _known[key]
+
+
 def _all(folder: Folder | None) -> tuple[list[dict], int]:
-    """Alle lesbaren, neueste zuerst, und wie viele nicht lesbar sind"""
+    """Kurzfassungen aller lesbaren, neueste zuerst, und wie viele nicht lesbar sind"""
     found, broken = [], 0
     for name in folder.names() if folder else []:
         if not name.endswith(".json") or not storage.is_valid_id(name[:-5]):
             continue
-        try:
-            found.append(_read(folder, name[:-5]))
-        except (ProposalsUnreadable, Untrusted):
+        brief = _brief(folder, name[:-5])
+        if brief is None:
             broken += 1
+        else:
+            found.append(brief)
     found.sort(key=lambda p: (p["origin"]["created_at"], p["id"]), reverse=True)
     return found, broken
 
@@ -142,7 +169,7 @@ def listing(project_id: str, song_id: str) -> dict | None:
             return {"proposals": [], "unreadable": 0}
         with folder:
             found, broken = _all(folder)
-        return {"proposals": [summary(p) for p in found], "unreadable": broken}
+        return {"proposals": found, "unreadable": broken}
 
 
 def get(project_id: str, song_id: str, proposal_id: str) -> dict | None:
@@ -175,5 +202,6 @@ def change(project_id: str, song_id: str, proposal_id: str, state: State) -> dic
                 raise ProposalsFull
             proposal = {**proposal, "state": state, "updated_at": _now()}
             _write(folder, proposal)
-            _prune(folder)
+            if state != "open":
+                _prune(folder)
             return {**summary(proposal), "changed": True}

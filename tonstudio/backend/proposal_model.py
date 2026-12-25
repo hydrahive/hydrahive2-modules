@@ -17,10 +17,17 @@ MAX_REASON = 1_000
 
 # Steuerzeichen, unsichtbare Zeichen und solche, die die Schreibrichtung umdrehen
 _INVISIBLE = {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
+MAX_MARKS = 4          # Echte Schriften stapeln kaum mehr Zeichen auf einem Buchstaben. Hohe Stapel überdeckten die Zeilen daneben.
 
 
 def one_line(text: str) -> str:
-    return " ".join("".join(" " if unicodedata.category(c) in _INVISIBLE else c for c in text).split())
+    out, marks = [], 0
+    for c in text:
+        category = unicodedata.category(c)
+        marks = marks + 1 if category in ("Mn", "Me") else 0
+        if marks <= MAX_MARKS:
+            out.append(" " if category in _INVISIBLE else c)
+    return " ".join("".join(out).split())
 
 
 def _line(least: int, most: int):
