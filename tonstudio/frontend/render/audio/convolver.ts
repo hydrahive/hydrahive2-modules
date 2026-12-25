@@ -50,10 +50,10 @@ export class ConvolverNode extends AudioNode {
   }
 }
 
-/** Faktor, mit dem verschiedene Räume etwa gleich laut klingen, nach der Formel der Norm */
+/** Faktor, mit dem verschiedene Räume etwa gleich laut klingen. Formel der Norm, aber wie Chromium mit genau −58 dB statt 0,00125 */
 function evenLoudness(sides: readonly Float32Array[], sampleRate: number): number {
   let sum = 0
   for (const side of sides) for (const v of side) sum += v * v
   const power = Math.max(0.000125, Math.sqrt(sum / (sides.length * sides[0].length)))
-  return ((1 / power) * 0.00125 * 44100) / sampleRate
+  return ((1 / power) * 10 ** (-58 / 20) * 44100) / sampleRate
 }
