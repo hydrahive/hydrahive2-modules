@@ -1,16 +1,29 @@
 // Notenwerte glätten, nur für die Anzeige: Gespieltes liegt nie genau auf dem Raster und wäre sonst unlesbar. Es entstehen immer neue
 // Noten, der Song und seine Patterns bleiben, wie sie sind. Reine Funktionen.
 import { PPQ } from "../core/time"
+import type { Note, Part } from "../types"
 import { barIndex, type ScoreBar } from "./bars"
 
 export const SMOOTH_GRIDS = { "1/4": PPQ, "1/8": PPQ / 2, "1/8t": PPQ / 3, "1/16": PPQ / 4, "1/16t": PPQ / 6, "1/32": PPQ / 8 } as const
 export type SmoothGrid = keyof typeof SMOOTH_GRIDS
 
-/** Klingende Note, Anfang und Ende in Ticks. `PlacedNote` passt. */
+/** Gespeicherte Note, für die etwas auf dem Blatt steht, und ihr Block */
+export interface Source {
+  note: Note
+  part: Part
+}
+/** Klingende Note, Anfang und Ende in Ticks */
 export interface ScoreNote {
   start: number
   end: number
   pitch: number
+  /** Meist eine. Mehrere, wenn gleiche Töne auf dem Blatt zusammenfallen. */
+  sources?: readonly Source[]
+}
+/** Herkunft zweier Noten, die auf dem Blatt eine sind. Jede gespeicherte Note steht nur einmal darin. */
+export function joinSources(a: readonly Source[] = [], b: readonly Source[] = []): readonly Source[] {
+  const more = b.filter((x) => !a.some((y) => y.note === x.note && y.part === x.part))
+  return more.length === 0 ? a : [...a, ...more]
 }
 
 /** Bis zu diesem Anteil der Note gilt eine Lücke oder Überlappung bis zur nächsten als Spielweise, nicht als Absicht. */
@@ -31,22 +44,25 @@ function after(bars: readonly ScoreBar[], tick: number, step: number): number {
 export function smoothNotes(notes: readonly ScoreNote[], bars: readonly ScoreBar[], grid: SmoothGrid): ScoreNote[] {
   const step = SMOOTH_GRIDS[grid], last = bars[bars.length - 1].end
   const round = (tick: number) => nearest(bars[barIndex(bars, tick)], Math.min(tick, last), step)
-  const out = notes.flatMap(({ start, end, pitch }): ScoreNote[] => {
+  const out = notes.flatMap(({ start, end, pitch, sources }): ScoreNote[] => {
     const from = round(start)
-    return from >= last ? [] : [{ start: from, end: Math.max(round(end), after(bars, from, step)), pitch }]
+    return from >= last ? [] : [{ start: from, end: Math.max(round(end), after(bars, from, step)), pitch, sources }]
   })
   return joinSmall(singleNotes(out), step)
 }
 
-/** Dieselbe Taste gibt es nur einmal: Beginnen zwei zugleich, bleibt die längere. Sonst endet die frühere, wo die spätere beginnt. */
+/** Dieselbe Taste gibt es nur einmal: Beginnen zwei zugleich, bleibt die längere und steht für beide. Sonst endet die frühere, wo die spätere beginnt. */
 export function singleNotes(notes: readonly ScoreNote[]): ScoreNote[] {
   const sorted = [...notes].sort((a, b) => a.start - b.start || b.pitch - a.pitch || b.end - a.end)
   const lasts = new Map<number, ScoreNote>(), out: ScoreNote[] = []
   for (const note of sorted) {
     const before = lasts.get(note.pitch)
-    if (before?.start === note.start) continue
+    if (before?.start === note.start) {
+      if (note.sources) before.sources = joinSources(before.sources, note.sources)
+      continue
+    }
     if (before && before.end > note.start) before.end = note.start
-    const own = { start: note.start, end: note.end, pitch: note.pitch }
+    const own = { start: note.start, end: note.end, pitch: note.pitch, sources: note.sources }
     lasts.set(note.pitch, own)
     out.push(own)
   }

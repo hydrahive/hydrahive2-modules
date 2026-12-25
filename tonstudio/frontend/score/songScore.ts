@@ -49,7 +49,7 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
   const midi = song.tracks.filter((t): t is MidiTrack => t.kind === "midi"), asked = trackId === null ? midi : midi.filter((t) => t.id === trackId)
   if (asked.length === 0) return null
   const budget = new Budget()
-  const placed = asked.map((track) => ({ track, notes: placeTrack(song.patterns, track, budget).notes.filter((n) => n.pitch >= 0 && n.pitch <= 127 && n.end > n.start) }))
+  const placed = asked.map((track) => ({ track, notes: placeTrack(song.patterns, track, budget).notes.filter((n) => n.pitch >= 0 && n.pitch <= 127 && n.end > n.start).map(({ start, end, pitch, note, part }): ScoreNote => ({ start, end, pitch, sources: [{ note, part }] })) }))
   const heard = placed.filter((p) => p.notes.length > 0), chosen = heard.length > 0 ? heard : placed.slice(0, 1)
   // Auch eine einzelne Spur reicht bis zum Ende des Songs, dann passt der Abspielstrich überall.
   const end = midi.reduce((most, t) => t.parts.reduce((m, p) => Math.max(m, p.tick_start + p.length), most), 0)
