@@ -5,12 +5,17 @@ import { CockpitButton } from "@/features/cockpit/CockpitButton"
 import type { SongScore } from "../../score/songScore"
 import { loadOsmd, type DrawPage } from "./osmd"
 import { position } from "../player"
+import { SharedHint } from "./SharedHint"
 import { SheetCursor } from "./sheetCursor"
 import { SheetView } from "./sheetView"
 import { useSheetCursor } from "./useSheetCursor"
+import { useSheetEdit } from "./useSheetEdit"
 
 /** Beim Ziehen am Fenster erst neu zeichnen, wenn es ruht (ms) */
 const CALM = 200
+
+/** Ausgewählte Köpfe, im Bild gesetzt von pageHeads.ts. Auf Weiß 5,2 : 1 */
+const CHOSEN = "[&_[data-chosen]]:fill-[#c2410c] [&_[data-chosen]]:stroke-[#c2410c] [&_[data-chosen]_*]:fill-[#c2410c] [&_[data-chosen]_*]:stroke-[#c2410c]"
 
 /** Das Papier. Es ist in jedem Farbschema hell wie gedruckte Noten. `scope`: Spur oder Partitur, `title`: Titel über den Noten, `label`: für Vorleseprogramme */
 export function Sheet({ scope, score, zoom, title, label }: { scope: string; score: SongScore; zoom: number; title: boolean; label: string }) {
@@ -76,7 +81,8 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
   useEffect(() => {
     if (made && width > 0) void made.view.show(scope, score, { zoom: zoom / 100, width, title }, position())
   }, [made, scope, score, zoom, width, title])
-  const handle = useSheetCursor(made?.cursor ?? null, made?.view ?? null, setJumped)
+  const { edit, said } = useSheetEdit(made?.view ?? null, made?.cursor ?? null, score)
+  const handle = useSheetCursor(made?.cursor ?? null, made?.view ?? null, edit, setJumped)
 
   const state = failed ? "failed" : !draw ? "loading" : busy === null ? "ready" : "drawing"
   return (
@@ -92,13 +98,15 @@ export function Sheet({ scope, score, zoom, title, label }: { scope: string; sco
         style={{ scrollbarGutter: "stable" }}
         className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-2 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69d7ff] ${failed ? "hidden" : ""}`}
       >
-        <div ref={host} data-score-sheet onClick={handle.click} title={t("score_click")} className="min-h-full cursor-pointer select-none rounded-[4px] bg-white text-black" />
+        <div ref={host} data-score-sheet onClick={handle.click} title={t("score_click")} className={`min-h-full cursor-pointer select-none rounded-[4px] bg-white text-black ${CHOSEN}`} />
         <div ref={line} data-score-cursor aria-hidden className="pointer-events-none invisible absolute left-0 top-0 -ml-px w-0.5 bg-[#0284c7]" />
         {/* Hier misst und zeichnet die Bibliothek, bevor das Blatt an seinen Platz kommt. */}
         <div className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden" aria-hidden><div ref={stage} style={{ width }} /></div>
       </div>
       <p id={keysId} hidden>{t("score_keys")}</p>
       <p aria-live="polite" className="sr-only">{jumped !== null && t("score_at_bar", { bar: jumped })}</p>
+      <p aria-live="polite" data-score-said className="sr-only">{said}</p>
+      <SharedHint score={score} />
       {paused && (
         <CockpitButton className="absolute bottom-3 left-4" tone="primary" title={t("follow_paused")} onClick={() => { focusSheet(); made?.cursor.resume() }}>{t("score_follow")}</CockpitButton>
       )}

@@ -27,6 +27,8 @@ export interface ScoreOptions {
 export interface SongScore {
   /** Der ganze Song. Wird bei jedem Lesen neu geschrieben. */
   readonly xml: string
+  /** Der Stand des Songs, aus dem es entstand */
+  song: Song
   /** Nur die Takte `from` bis vor `to`, gezählt ab 0, als eigenes Blatt */
   write(from: number, to: number): string
   /** Die Notenköpfe derselben Takte, nach der Kennung aus heads.ts */
@@ -80,5 +82,5 @@ export function songToScore(song: Song, { trackId, grid, tonality: wanted = null
   }
   const weights = bars.map((_, i) => written.reduce((sum, p) => p.staves.reduce((n, s) => s.bars[i].reduce((m, voice) => m + voice.length, n), sum), 0))
   const heads = (from: number, to: number) => headsOnPage(written, from, to)
-  return { get xml() { return write(0, bars.length) }, write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
+  return { get xml() { return write(0, bars.length) }, song, write, heads, weights, bars, tonality, tonalityFrom: own ? "song" : wanted ? "chosen" : "guessed", trackIds: parts.map((p) => p.track.id), notes: count, cut }
 }

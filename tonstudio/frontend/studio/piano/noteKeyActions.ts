@@ -38,6 +38,20 @@ function hold(what: string): string {
 }
 const inOrder = (): Note[] => [...chosenNotes()].sort((a, b) => a[0] - b[0] || a[2] - b[2])
 
+/**
+ * Verschiebt die Auswahl als ein Schritt im Verlauf, gehaltene Tasten zusammen als einer. `sound` bekommt die erste Note, wenn sich
+ * ihre Tonhöhe geändert hat. `false`: Es hat sich nichts bewegt.
+ */
+export function pushNotes(patternId: string, tool: (pattern: Pattern) => NoteEdit, sound: (pitch: number, velocity: number) => void): boolean {
+  const [before] = inOrder()
+  grab()
+  const moved = change("note_move", patternId, tool, hold("note-nudge"))
+  moving = chosenNotes()
+  const [first] = inOrder()
+  if (moved && first && first[2] !== before?.[2]) sound(first[2], first[3])
+  return moved
+}
+
 /** Pfeile: `steps` Rasterschritte und `pitch` Halbtöne, beim Einrasten auf eine Tonleiter geht ein Halbton als Leiterstufe. Ans Ende stößt die Gruppe ganz oder gar nicht, sonst läge sie neben dem Raster. */
 export function nudge(c: PianoController, steps: number, pitch: number): void {
   const group = inOrder()
@@ -45,12 +59,8 @@ export function nudge(c: PianoController, steps: number, pitch: number): void {
   const ticks = steps * stepAt(c, group[0][0])
   if (group[group.length - 1][0] + ticks >= c.roll.pattern.length) return
   const chosen = chosenNotes()
-  grab()
   const scale = Math.abs(pitch) === 1 ? c.harmony.snap : null
-  const moved = change("note_move", c.roll.part.pattern_id, (p) => (scale ? moveInScale(p, chosen, scale, pitch) : moveNotes(p, chosen, { ticks, pitch })), hold("note-nudge"))
-  moving = chosenNotes()
-  const [first] = inOrder()
-  if (moved && pitch !== 0) c.sound(first[2], first[3])
+  pushNotes(c.roll.part.pattern_id, (p) => (scale ? moveInScale(p, chosen, scale, pitch) : moveNotes(p, chosen, { ticks, pitch })), c.sound)
 }
 
 export function stretch(c: PianoController, steps: number): void {

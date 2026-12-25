@@ -1,0 +1,84 @@
+// Noten auf dem Blatt auswählen, löschen und verschieben. Auswahl und Änderungen sind dieselben wie in der Pianorolle. Bewegt wird immer
+// die gespeicherte Note um den Unterschied: Was das Glätten auf dem Blatt gerade rückt, bleibt so gespielt. Ohne React.
+import { barAt } from "../../core/bars"
+import { PPQ } from "../../core/time"
+import { moveNotes, span, tickOf } from "../../edit/noteEdits"
+import type { NoteSet } from "../../edit/noteList"
+import { moveInScale, type Scale } from "../../edit/scales"
+import type { ScoreHead } from "../../score/heads"
+import { SMOOTH_GRIDS, type SmoothGrid } from "../../score/smooth"
+import type { Tonality } from "../../score/spelling"
+import type { MidiTrack, Part, Pattern, Song } from "../../types"
+import { pushNotes } from "../piano/noteKeyActions"
+import { chooseNotes, useNoteSelection } from "../piano/noteSelection"
+import { audition, usePlayer } from "../player"
+import { select, selected } from "../selection"
+import { useStudio } from "../store"
+import { chooseTrack } from "../trackChoice"
+
+export interface Chosen {
+  song: Song
+  track: MidiTrack
+  part: Part
+  pattern: Pattern
+  notes: NoteSet
+}
+
+/** Die Auswahl, soweit sie zu diesen Spuren gehört. Was auf dem Blatt nicht vorkommt, ändert man von hier aus auch nicht. */
+export function chosenOn(trackIds: readonly string[]): Chosen | null {
+  const { song } = useStudio.getState(), { patternId, chosen: notes } = useNoteSelection.getState()
+  const pattern = song?.patterns[patternId]
+  if (!song || !pattern || notes.size === 0) return null
+  const places = song.tracks.flatMap((track) => (track.kind === "midi" && trackIds.includes(track.id)
+    ? track.parts.filter((p) => p.pattern_id === patternId && !p.mute).map((part) => ({ track, part })) : []))
+  const place = places.find(({ part }) => selected().has(part.id)) ?? places[0]
+  return place ? { song, pattern, notes, ...place } : null
+}
+
+/** Wählt die Noten hinter einem Kopf, ihren Block und ihre Spur. `more`: dazu oder weg, solange es dasselbe Pattern ist. */
+export function pickHead({ sources, trackId }: ScoreHead, more: boolean): void {
+  if (sources.length === 0) return
+  const [{ part }] = sources, id = part.pattern_id, own = sources.filter((s) => s.part.pattern_id === id).map((s) => s.note)
+  const { patternId, chosen } = useNoteSelection.getState()
+  let next = new Set(own)
+  if (more && patternId === id) next = own.every((n) => chosen.has(n)) ? new Set([...chosen].filter((n) => !own.includes(n))) : new Set([...chosen, ...own])
+  select([part.id])
+  chooseTrack(trackId)
+  chooseNotes(id, next)
+}
+
+/** Tonleiter des Blatts, gezählt wie die Noten im Pattern: Das Transponieren der Spur steckt nur im Blatt. */
+export const patternScale = ({ fifths, minor }: Tonality, transpose: number): Scale =>
+  ({ root: (((fifths * 7 + (minor ? 9 : 0) - transpose) % 12) + 12) % 12, kind: minor ? "minor" : "major" })
+
+export interface Push {
+  /** Rasterschritte */
+  time?: -1 | 0 | 1
+  /** Leiterstufen, beim Schlagzeug Halbtöne */
+  steps?: -1 | 0 | 1
+  semitones?: number
+}
+
+/** Verschiebt die Auswahl als ein Schritt im Verlauf, gehalten auch mehrmals. `false`: Weiter geht es nicht. */
+export function push({ pattern, track, part, notes }: Chosen, { time = 0, steps = 0, semitones = 0 }: Push, tonality: Tonality, grid: SmoothGrid | null): boolean {
+  const ticks = time * (grid ? SMOOTH_GRIDS[grid] : PPQ / 4), [first, last] = span([...notes], tickOf)
+  // Ganz oder gar nicht: Am Rand angestoßen verlöre die Note ihren Abstand zum Raster.
+  if (first + ticks < 0 || last + ticks >= pattern.length) return false
+  const { drums } = track.instrument, scale = steps !== 0 && !drums ? patternScale(tonality, track.transpose) : null
+  const by = { ticks, pitch: semitones + (drums ? steps : 0) }
+  const loud = usePlayer.getState().state !== "playing" && ticks === 0
+  return pushNotes(part.pattern_id, (p) => (scale ? moveInScale(p, notes, scale, steps) : moveNotes(p, notes, by)), (pitch, velocity) => { if (loud) void audition(track.id, pitch, velocity) })
+}
+
+/** Takt der ersten ausgewählten Note, in dem Block, um den es geht */
+export function barOf({ song, part, notes }: Chosen): number {
+  return barAt(song.signature_map, Math.max(0, part.tick_start - part.offset + span([...notes], tickOf)[0])).bar
+}
+
+/** So oft steht ein Pattern im Song: jeder Block, jede Wiederholung darin */
+export function timesUsed(song: Song, patternId: string): number {
+  const pattern = song.patterns[patternId]
+  if (!pattern || pattern.length < 1) return 0
+  return song.tracks.reduce((sum, track) => sum + (track.kind === "midi" ? track.parts : []).reduce(
+    (n, p) => (p.pattern_id === patternId && !p.mute ? n + Math.ceil((p.length + (p.offset % pattern.length)) / pattern.length) : n), 0), 0)
+}

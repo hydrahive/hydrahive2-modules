@@ -5,6 +5,7 @@ import { barIndex } from "../../score/bars"
 import { songAt, spotAt } from "../../score/layout"
 import { pageBars, pageRanges } from "../../score/pages"
 import type { SongScore } from "../../score/songScore"
+import type { Song } from "../../types"
 import type { DrawPage, PaperPage } from "./osmd"
 import { PageHeads } from "./pageHeads"
 import type { Drawn, HeadHit, PaperSpot, Reports, SheetLook, SheetParts } from "./sheetPage"
@@ -24,6 +25,7 @@ export class SheetView {
   private scope = ""
   private size = 0
   private zoom = 1
+  private score: SongScore | null = null
   private chosen: NoteSet = new Set()
   /** Die ausgewählten Noten sollen ins Bild, sobald ihr Blatt gezeichnet ist. */
   private wanted = false
@@ -45,6 +47,7 @@ export class SheetView {
 
   /** `tick`: Eine andere Ansicht beginnt mit dem Blatt, auf dem diese Songstelle steht. */
   async show(scope: string, score: SongScore, { zoom, width, title }: SheetLook, tick: number): Promise<void> {
+    this.score = score
     const mine = ++this.turn, same = scope === this.scope, { bars } = score
     const size = pageBars(score.weights, same ? this.size : undefined), fresh = !same || size !== this.size
     const pages = pageRanges(bars.length, size).map((range, i, all) => {
@@ -128,12 +131,16 @@ export class SheetView {
     return page && head ? { head, tick: page.bars[head.bar].start + head.at } : null
   }
 
-  /** Färbt genau die Köpfe dieser Noten. `reveal`: Sie kommen auch ins Bild, spätestens nach dem nächsten Zeichnen. */
-  choose(chosen: NoteSet, reveal = false): void {
+  /** Färbt genau die Köpfe dieser Noten. Ist der Song schon weiter als das Blatt, bleibt die Farbe stehen, bis es neu gezeichnet ist. */
+  choose(chosen: NoteSet, song: Song | null): void {
     this.chosen = chosen
-    this.wanted = reveal || (this.wanted && chosen.size > 0)
-    for (const page of this.drawn) page?.heads?.paint(chosen)
-    this.bringIn()
+    if (chosen.size === 0) this.wanted = false
+    if (song === this.score?.song) for (const page of this.drawn) page?.heads?.paint(chosen)
+  }
+
+  /** Nach dem nächsten Zeichnen kommen die ausgewählten Noten ins Bild. */
+  reveal(): void {
+    this.wanted = true
   }
 
   private bringIn(): void {
