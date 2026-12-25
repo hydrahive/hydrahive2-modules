@@ -14,12 +14,13 @@ const CLOSE = 1e-4
 
 const draft = JSON.parse(readFileSync(join(MODULE, "tests/song_templates.json"), "utf8")).example
 const song = { ...draft, format: "hydrahive.song", format_version: 2, id: "check", version: 1 }
-const end = (song.sections.at(-1).tick_end / song.ppq) * (60 / song.bpm), to = end + 2
+/** Ganzer Song und 2 s Ausklang als Taktbereich: So ist die Länge fest und hängt nicht davon ab, wann es still wird. */
+const ticksPerSecond = (song.ppq * song.bpm) / 60, to_tick = song.sections.at(-1).tick_end + 2 * ticksPerSecond, to = to_tick / ticksPerSecond
 const folder = mkdtempSync(join(tmpdir(), "render-")), file = join(folder, "mix.f32le")
 const files = [openSync(file, "w"), openSync(join(MODULE, "backend/assets/FluidR3Mono_GM.sf3"), "r")]
 const front = join(MODULE, "frontend")
 const job = {
-  song, from: 0, to, end, sampleRate: RATE, output: 3, banks: { builtin: 4 }, sounds: {},
+  song, range: { from_tick: 0, to_tick }, sampleRate: RATE, output: 3, banks: { builtin: 4 }, sounds: {},
   worklets: {
     synth: join(front, "vendor/spessasynth/lib/spessasynth_processor.min.js"), dynamics: join(front, "engine/dynamics.worklet.js"),
     stretch: join(front, "vendor/signalsmith/SignalsmithStretch.js"),
@@ -37,7 +38,7 @@ try {
   for (const v of values) sum += v * v
   const loudness = Math.sqrt(sum / values.length), frames = Math.round(to * RATE)
   console.log(`Node ${process.version}: ${to.toFixed(1)} s Klang in ${seconds.toFixed(1)} s, Spitze ${answer.peak}, Mittel ${loudness}`)
-  if (code !== 0 || !answer.ok || answer.frames !== frames || values.length !== 2 * frames) throw new Error(`Der Render ist gescheitert: ${text}`)
+  if (code !== 0 || !answer.ok || answer.silent || answer.frames !== frames || values.length !== 2 * frames) throw new Error(`Der Render ist gescheitert: ${text}`)
   if (!(Math.abs(answer.peak - EXPECTED.peak) < CLOSE && Math.abs(loudness - EXPECTED.loudness) < CLOSE)) throw new Error("Der Klang weicht vom erwarteten ab")
 } finally {
   files.forEach((fd) => closeSync(fd))
