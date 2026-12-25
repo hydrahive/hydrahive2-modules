@@ -17,7 +17,7 @@ export interface Piece {
   to: number
 }
 /** `at`: neue Stelle des Stücks */
-interface Placed extends Piece {
+export interface Placed extends Piece {
   at: number
 }
 
@@ -55,7 +55,7 @@ export function rearrange(song: Song, pieces: Piece[]): Song {
 }
 
 /** Leere Stücke fallen weg. Was schon vorher aneinander lag, bleibt ein Stück und wird nicht zerschnitten. */
-function place(pieces: Piece[]): Placed[] {
+export function place(pieces: readonly Piece[]): Placed[] {
   const out: Placed[] = []
   for (const { from, to } of pieces) {
     if (to <= from) continue

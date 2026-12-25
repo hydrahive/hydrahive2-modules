@@ -3,13 +3,17 @@
 // zwei Fenster nichts überschreiben.
 import { useAuthStore } from "@/features/auth/useAuthStore"
 import type { ProposalState } from "../../edit/proposals"
-import type { Part, Song } from "../../types"
+import type { Part, Section, Song } from "../../types"
 
 const PREFIX = "tonstudio-proposal-"
 const STATES: readonly unknown[] = ["open", "accepted", "discarded"]
 
 /** Der Block, den das Übernehmen in den Song setzt. `name`: sein Pattern. Ein anderes Fenster kann dieselben Kennungen vergeben haben. */
-export type Trace = Pick<Part, "id" | "pattern_id"> & { name: string }
+export type BlockTrace = Pick<Part, "id" | "pattern_id"> & { name: string }
+/** Woran sich erkennen lässt, dass das Übernehmen im Song steht: der neue Block oder, bei einem Ablauf, alle Abschnitte danach */
+export type Trace = BlockTrace | { sections: string }
+
+export const sectionsTrace = (sections: readonly Section[]): Trace => ({ sections: sections.map((s) => `${s.id} ${s.tick_start} ${s.tick_end}`).join() })
 export interface Kept {
   state: ProposalState
   /** Der Song dazu ist gespeichert. Sonst muss erst nachgesehen werden, ob die Noten darin stehen. */
@@ -58,15 +62,16 @@ function parse(text: string | null): (Kept & { user: unknown }) | null {
   try {
     const { user, state, ready, trace } = JSON.parse(text ?? "") as Record<string, unknown>
     if (!STATES.includes(state)) return null
-    const { id, pattern_id, name } = (trace ?? {}) as Partial<Trace>
-    const known = typeof id === "string" && typeof pattern_id === "string" && typeof name === "string" ? { id, pattern_id, name } : null
+    const { id, pattern_id, name, sections } = (trace ?? {}) as Partial<BlockTrace & { sections: string }>
+    const known = typeof sections === "string" ? { sections }
+      : typeof id === "string" && typeof pattern_id === "string" && typeof name === "string" ? { id, pattern_id, name } : null
     return { user, state: state as ProposalState, ready: ready === true, trace: known }
   } catch {
     return null
   }
 }
 
-/** Steht der Block im Song? */
+/** Steht das Übernommene im Song? */
 export const holds = (song: Song, trace: Trace): boolean =>
-  song.patterns[trace.pattern_id]?.name === trace.name
+  "sections" in trace ? (sectionsTrace(song.sections) as { sections: string }).sections === trace.sections : song.patterns[trace.pattern_id]?.name === trace.name
   && song.tracks.some((t) => t.kind === "midi" && t.parts.some((p) => p.id === trace.id && p.pattern_id === trace.pattern_id))

@@ -1,7 +1,7 @@
 // Vorschläge von Agenten auf dem Server (backend/routes_proposals.py)
 import { api } from "@/shared/api-client"
-import type { AnyProposal } from "../../edit/arrangement"
-import type { Proposal, ProposalState, ProposalSummary } from "../../edit/proposals"
+import type { AnyProposal, ArrangementProposal } from "../../edit/arrangement"
+import type { Proposal, ProposalState } from "../../edit/proposals"
 
 const at = (projectId: string, songId: string) => `/modules/tonstudio/projects/${encodeURIComponent(projectId)}/songs/${songId}/proposals`
 const STEP: Record<ProposalState, string> = { accepted: "accept", discarded: "discard", open: "restore" }
@@ -16,8 +16,8 @@ export interface ProposalList {
 export const proposalsApi = {
   list: (projectId: string, songId: string): Promise<ProposalList> => api.get<ProposalList>(at(projectId, songId)),
   /** Mit den Noten */
-  get: (projectId: string, songId: string, id: string): Promise<Proposal> => api.get<Proposal>(`${at(projectId, songId)}/${id}`),
+  get: (projectId: string, songId: string, id: string): Promise<Proposal | ArrangementProposal> => api.get<Proposal | ArrangementProposal>(`${at(projectId, songId)}/${id}`),
   /** Meldet einen Zustand. `changed` ist falsch, wenn es schon so war. */
-  report: (projectId: string, songId: string, id: string, state: ProposalState): Promise<ProposalSummary & { changed: boolean }> =>
-    api.post<ProposalSummary & { changed: boolean }>(`${at(projectId, songId)}/${id}/${STEP[state]}`, {}),
+  report: (projectId: string, songId: string, id: string, state: ProposalState): Promise<AnyProposal & { changed: boolean }> =>
+    api.post<AnyProposal & { changed: boolean }>(`${at(projectId, songId)}/${id}/${STEP[state]}`, {}),
 }

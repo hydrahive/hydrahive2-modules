@@ -10,25 +10,25 @@ const vorschlag = (id: string, state = "open"): Proposal => ({
   pattern: { name: id, kind: "notes", length: 1920, grid: { steps: 16, swing: 0 }, notes: [[0, 480, 40, 90]], events: [] }, origin: { agent_id: "", agent: "A", session_id: "", user: "", created_at: "" }, updated_at: "",
 })
 /** Die neue Art, wie der Server sie in die Liste stellt: ohne Spur, Stelle und Noten */
-const ablauf = { id: "ablauf", state: "open", kind: "arrangement", title: "Kürzer", reason: "", song_version: 1, sections: [{ id: "s1", name: "", tick_start: 0, tick_end: 1920 }], order: ["s1", "s1"], origin: vorschlag("x").origin, updated_at: "" }
+const ablauf = () => ({ id: "ablauf", state: server.states.ablauf ?? "open", kind: "arrangement", title: "Kürzer", reason: "", song_version: 1, sections: [{ id: "s1", name: "", tick_start: 0, tick_end: 1920 }], order: ["s1", "s1"], origin: vorschlag("x").origin, updated_at: "" })
 const kurz = (id: string) => { const { pattern, ...rest } = vorschlag(id, server.states[id]); return { ...rest, notes: pattern.notes.length, pattern_length: pattern.length } }
 vi.mock("./api", () => ({ proposalsApi: {
-  list: async (_: string, song: string) => { server.calls.push(`list ${song}`); const now = Object.keys(server.states).map(kurz); await server.hold; if (server.down) throw new TypeError("weg"); return { proposals: song === "s" ? [ablauf, ...now] : [], unreadable: 0 } },
-  get: async (_: string, song: string, id: string) => { server.calls.push(`get ${id}`); if (server.down) throw new TypeError("weg"); await server.hold; return { ...vorschlag(id, server.states[id]), song } },
+  list: async (_: string, song: string) => { server.calls.push(`list ${song}`); const now = Object.keys(server.states).filter((id) => id !== "ablauf").map(kurz), umgestellt = server.states.ablauf ? [ablauf()] : []; await server.hold; if (server.down) throw new TypeError("weg"); return { proposals: song === "s" ? [...umgestellt, ...now] : [], unreadable: 0 } },
+  get: async (_: string, song: string, id: string) => { server.calls.push(`get ${id}`); if (server.down) throw new TypeError("weg"); await server.hold; return id === "ablauf" ? ablauf() : { ...vorschlag(id, server.states[id]), song } },
   report: async (_: string, __: string, id: string, state: string) => {
     server.calls.push(`${id} ${state}`)
     if (server.down) throw new TypeError("weg")
     const changed = server.states[id] !== state
     server.states[id] = state
-    return { ...kurz(id), changed }
+    return { ...(id === "ablauf" ? ablauf() : kurz(id)), changed }
   },
 } }))
-const player = vi.hoisted(() => ({ layer: null as ((s: unknown) => unknown) | null, sought: [] as number[], stops: 0 }))
+const player = vi.hoisted(() => ({ layer: null as ((s: unknown) => unknown) | null, order: null as unknown, sought: [] as number[], stops: 0 }))
 vi.mock("../player", async () => {
   const { create } = await import("zustand")
   const usePlayer = create(() => ({ state: "stopped", loading: false }))
   return {
-    usePlayer, setSuggestion: (next: never) => { player.layer = next }, resend: () => undefined, seek: (tick: number) => { player.sought.push(tick) }, loadAudio: async () => null,
+    usePlayer, setSuggestion: (next: never, order: unknown = null) => { player.layer = next; player.order = order }, seekSounding: (tick: number) => { player.sought.push(tick) }, resend: () => undefined, seek: (tick: number) => { player.sought.push(tick) }, loadAudio: async () => null,
     play: async () => usePlayer.setState({ state: "playing" }), stop: () => { player.stops++; usePlayer.setState({ state: "stopped" }) },
     attachLive: () => undefined, attachWatch: () => undefined, setOpenEnd: () => undefined, position: () => 0, playedPosition: () => 0, setOverlay: () => undefined,
   }
@@ -128,14 +128,47 @@ describe("Meldungen nach dem Neuladen", () => {
   })
 })
 
-describe("Laden", () => {
-  it("ein Vorschlag für den Ablauf steht noch nicht in der Liste, zählt nicht und wird nicht geholt", async () => {
-    const nichts = { addEventListener: () => undefined, removeEventListener: () => undefined }
-    vi.stubGlobal("document", { ...nichts, visibilityState: "visible" }); vi.stubGlobal("window", nichts)
-    const { watchProposals } = await import("./store"); const ende = watchProposals(); await ruhe(); ende(); vi.stubGlobal("document", undefined); vi.stubGlobal("window", undefined)
-    expect([useProposals.getState().items!.map((p) => p.id), openCount(useProposals.getState()), server.calls.includes("get ablauf")]).toEqual([["a", "b"], 2, false])
-    expect([await acceptProposal("ablauf"), bloecke(), server.calls.filter((c) => c.startsWith("get")).sort()]).toEqual([false, 0, ["get a", "get b"]])
+describe("Songablauf", () => {
+  const mitAblauf = async (mehr: Partial<Song> = {}) => {
+    const song = lied(); const teil = { id: "s1", name: "", kind: "verse" as const, tick_start: 0, tick_end: 1920, lyrics_section: null }
+    server.states = { ablauf: "open", a: "open" }
+    useStudio.setState({ song: null }); useStudio.setState({ song: { ...song, score: { ref: null }, sections: [teil], tracks: song.tracks.map((t) => ({ ...t, frozen: true }) as MidiTrack), ...mehr } as unknown as Song })
+    await loadProposals(); server.calls = []; return st().song!
+  }
+  it("übernehmen stellt auch Songs mit eingefrorenen Spuren um, Rückgängig und Wiederholen melden mit", async () => {
+    await mitAblauf(); expect(openCount(useProposals.getState())).toBe(2)
+    expect([await acceptProposal("ablauf"), st().song!.sections.map((x) => x.tick_start), st().past.map((x) => x.label), server.states.ablauf]).toEqual([true, [0, 1920], ["section_proposal"], "open"])
+    await gespeichert(); expect(server.states.ablauf).toBe("accepted")
+    st().undo(); await gespeichert(); expect([st().song!.sections.length, server.states.ablauf]).toEqual([1, "open"])
+    st().redo(); await gespeichert(); expect(server.states.ablauf).toBe("accepted")
   })
+  it("nach dem Neuladen zählt, ob der Song umgestellt ist", async () => {
+    const vorher = await mitAblauf(); await acceptProposal("ablauf"); const danach = st().song!, liegt = new Map(ablage)
+    const neu = async (song: Song) => { useStudio.setState({ song: null, past: [], future: [], status: "saved" }); useStudio.setState({ song }); await ruhe() }
+    await neu(danach); expect([server.states.ablauf, ablage.size]).toEqual(["accepted", 0])
+    server.states.ablauf = "open"; for (const [k, v] of liegt) ablage.set(k, v)
+    await neu(vorher); expect([server.states.ablauf, ablage.size]).toEqual(["open", 0])
+  })
+  it("anhören ab der Änderung oder ab einem Abschnitt, ein zweiter Abschnitt springt nur", async () => {
+    await mitAblauf(); st().change("track_thaw", (x) => ({ ...x, tracks: x.tracks.map((t) => ({ ...t, frozen: undefined }) as MidiTrack) })); const vorher = st().song
+    await listen("ablauf"); expect([(player.layer!(st().song) as Song).sections.length, player.order !== null, player.sought, st().song === vorher]).toEqual([2, true, [0], true])
+    await listen("ablauf", 1); expect([useListen.getState().id, player.sought, player.stops]).toEqual(["ablauf", [0, 1920], 0])
+    await listen("a"); expect([useListen.getState().id, player.order]).toEqual(["a", null]); await listen("a")
+    await listen("ablauf", 1); expect(player.sought.at(-1)).toBe(1920)
+  })
+  it("ändern sich die Abschnitte, endet das Anhören mit Grund, und übernehmen geht nicht mehr", async () => {
+    await mitAblauf(); await listen("ablauf"); st().change("section_rename", (x) => ({ ...x, sections: x.sections.map((y) => ({ ...y, name: "Neu" })) }))
+    expect([player.layer, (useEditNotice.getState().error as { code?: string }).code]).toEqual([null, "proposal_sections"])
+    const { song } = st(); expect([await acceptProposal("ablauf"), st().song === song, server.states.ablauf]).toEqual([false, true, "open"])
+  })
+  it("Länge vorher und nachher und was wegfällt", async () => {
+    const { arrangementFacts, minutes } = await import("./arrangementFacts")
+    const song = await mitAblauf(), zwei = { ...ablauf(), sections: [{ id: "s1", name: "A", tick_start: 0, tick_end: 1920 }, { id: "s2", name: "B", tick_start: 3840, tick_end: 5760 }], order: ["s1", "s1"] } as never
+    const f = arrangementFacts(song, zwei); expect([f.before, f.after, f.dropped.map((x) => x.id), minutes(83.4), minutes(59.6)]).toEqual([6, 8, ["s2"], "1:23", "1:00"])
+  })
+})
+
+describe("Laden", () => {
   it("eine verspätete Antwort des vorigen Songs zählt nicht, ein Fehler lässt die Liste stehen", async () => {
     let los = () => {}
     server.hold = new Promise((r) => { los = r }); const alt = loadProposals()

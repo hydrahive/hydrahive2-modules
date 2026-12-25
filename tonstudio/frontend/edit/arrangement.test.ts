@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { Budget, placeTrack } from "../core/place"
 import type { MidiTrack, Note, Pattern, Section, Song } from "../types"
-import { arrangementProblem, isArrangement, withArrangement, type ArrangementProposal } from "./arrangement"
+import { arrangementProblem, isArrangement, placesOf, withArrangement, type ArrangementProposal } from "./arrangement"
 import { EditError, editErrorText } from "./errors"
 import { LIMITS, MAX_TICK } from "./limits"
 import { deleteSection, duplicateSection, renameSection, resizeSection } from "./sections"
@@ -60,6 +60,22 @@ describe("Vorgeschlagener Ablauf", () => {
     expect([n.tracks[1] === s.tracks[1], n.patterns.p === s.patterns.p, n.tempo_map === s.tempo_map, n.signature_map === s.signature_map, n.master === s.master]).toEqual(Array(5).fill(true))
     expect(withArrangement(s, vorschlag(["a", "b", "c"]))).toBe(s)
     expect(folge(withArrangement({ ...s, sections: [...s.sections].reverse() }, vorschlag(["b", "a", "c"])))).toEqual(folge(n))
+  })
+})
+
+describe("Stellen im Ablauf und im Song", () => {
+  it("jeder Takt des Ablaufs zeigt auf den Takt im Song, der dort klingt", () => {
+    for (const order of [["b", "a", "c"], ["c", "a", "c"], ["b", "b"], ["a", "a", "b", "c"], ["c"]]) {
+      const v = vorschlag(order), p = placesOf(v), n = withArrangement(lied(), v)
+      expect(takte(n).map(([wo]) => p.shown((wo - 1) * T + 7) / T + 1 - 7 / T)).toEqual(takte(n).map(([, alt]) => expect.closeTo(alt, 6)))
+      expect(p.starts).toEqual(n.sections.map((s) => s.tick_start))
+    }
+  })
+  it("zurück: die nächste Stelle, wenn sie mehrmals vorkommt, und was danach kommt, wenn sie wegfällt", () => {
+    const p = placesOf(vorschlag(["c", "a", "c"]))
+    expect([p.heard(5 * T, 0), p.heard(5 * T, 9 * T), p.heard(5 * T + 9, 9 * T)]).toEqual([T, 4 * T, 4 * T + 9])
+    expect([p.heard(3 * T, 0) / T, p.heard(7 * T, 0) / T, p.heard(0, 0)]).toEqual([1, 6, 0])
+    expect([placesOf(vorschlag(["a", "c", "b"])).same / T, p.same / T, placesOf(vorschlag(["a", "b", "c"])).same]).toEqual([3, 1, Infinity])
   })
 })
 
