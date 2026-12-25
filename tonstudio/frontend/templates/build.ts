@@ -36,6 +36,8 @@ export interface TemplateSection {
 export interface Template {
   bpm: number
   key: string
+  /** Lautstärke der Summe. Von Hand nach Messung gesetzt: Die Spitzen liegen bei −2 bis −4 dBFS, ein Limiter ist nicht nötig. */
+  master_db: number
   /** Wie `Pattern.grid.swing`, für Bass, Akkorde und Melodie. Die Beats bringen ihren eigenen mit, beide sollten gleich sein. */
   swing?: number
   tracks: readonly TemplateTrack[]
@@ -65,7 +67,7 @@ function notes(track: TemplateTrack, what: string | Beat, chords: string): Patte
 
 /** Der Titel kommt vom Aufrufer, er hängt an der Sprache. Eine Vorlage enthält als Text nur die Namen ihrer Spuren. */
 export function buildSong(template: Template, title: string): SongDraft {
-  const { bpm, key, swing = 0, fadeBars = 0 } = template
+  const { bpm, key, master_db, swing = 0, fadeBars = 0 } = template
   const patterns: Record<string, Pattern> = {}
   const known = new Map<string, string>()
   /** Gleicher Inhalt auf derselben Spur teilt sich ein Pattern: Eine Änderung wirkt dann überall. */
@@ -113,10 +115,10 @@ export function buildSong(template: Template, title: string): SongDraft {
     const once = barsOf(section.chords) * BAR
     return Array.from({ length: length / once }, (_, i) => chordsOf(section.chords).map(({ tick, name }) => ({ tick: start + i * once + tick, name }))).flat()
   }).filter(({ name }, i, all) => name !== all[i - 1]?.name)
-  const fade = [{ param: "gain_db" as const, on: true, points: [{ tick: at - fadeBars * BAR, value: 0 }, { tick: at, value: -40 }] }]
+  const fade = [{ param: "gain_db" as const, on: true, points: [{ tick: at - fadeBars * BAR, value: master_db }, { tick: at, value: -40 }] }]
   return {
     title, ppq: 480, bpm, time_signature: "4/4", tempo_map: [{ tick: 0, bpm }], signature_map: [{ tick: 0, num: 4, den: 4 }], key, chords, patterns, tracks,
     sections: placed.map(({ section: { kind }, start, length }, i) => ({ id: `s${i + 1}`, name: "", kind, tick_start: start, tick_end: start + length, lyrics_section: null })),
-    master: { gain_db: 0, loudness_lufs: -14, ...(fadeBars > 0 && { automation: fade }) }, lyrics: { ref: null }, score: { ref: null },
+    master: { gain_db: master_db, loudness_lufs: -14, ...(fadeBars > 0 && { automation: fade }) }, lyrics: { ref: null }, score: { ref: null },
   }
 }

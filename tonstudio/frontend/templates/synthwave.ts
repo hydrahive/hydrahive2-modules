@@ -11,13 +11,13 @@ const STABS = "X--. ..X- -... X-X-"
 const ARP = "1.2. 3.4. 5.4. 3.2."
 
 export const synthwave: Template = {
-  bpm: 100, key: "A minor",
+  bpm: 100, key: "A minor", master_db: 7,
   tracks: [
     { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -3, pan: 0, reverb: 0.12 },
-    { id: "bass", name: "Synth Bass", part: "bass", low: 33, program: 38, gain_db: -5, pan: 0, reverb: 0 },
-    { id: "pad", name: "Pad", part: "chords", low: 52, program: 89, gain_db: -11, pan: 0, reverb: 0.35 },
-    { id: "arp", name: "Arpeggio", part: "chords", low: 64, program: 81, gain_db: -15, pan: 0.4, reverb: 0.3 },
-    { id: "lead", name: "Lead", part: "melody", program: 80, gain_db: -10, pan: -0.15, reverb: 0.3 },
+    { id: "bass", name: "Synth Bass", part: "bass", low: 33, program: 38, gain_db: -3, pan: 0, reverb: 0 },
+    { id: "pad", name: "Pad", part: "chords", low: 52, program: 89, gain_db: -3, pan: 0, reverb: 0.35 },
+    { id: "arp", name: "Arpeggio", part: "chords", low: 64, program: 81, gain_db: -9, pan: 0.4, reverb: 0.3 },
+    { id: "lead", name: "Lead", part: "melody", program: 80, gain_db: -9, pan: -0.15, reverb: 0.3 },
   ],
   sections: [
     { kind: "intro", chords: "Am F C G", play: { pad: PAD, arp: ARP } },

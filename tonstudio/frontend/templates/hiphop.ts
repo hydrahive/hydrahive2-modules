@@ -11,13 +11,13 @@ const CHOPS = "X-.. x-.X -... x-x-"
 const LONG = "s--- ---- ---- ----"
 
 export const hiphop: Template = {
-  bpm: 90, key: "D minor", swing: 0.35,
+  bpm: 90, key: "D minor", swing: 0.35, master_db: 7,
   tracks: [
-    { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -2, pan: 0, reverb: 0.04 },
+    { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -3, pan: 0, reverb: 0.04 },
     { id: "bass", name: "Bass", part: "bass", low: 29, program: 32, gain_db: -3, pan: 0, reverb: 0 },
-    { id: "keys", name: "E-Piano", part: "chords", low: 53, program: 4, gain_db: -8, pan: -0.2, reverb: 0.15 },
-    { id: "strings", name: "Strings", part: "chords", low: 65, program: 48, gain_db: -16, pan: 0.3, reverb: 0.3 },
-    { id: "melody", name: "Vibraphone", part: "melody", program: 11, gain_db: -9, pan: 0.2, reverb: 0.25 },
+    { id: "keys", name: "E-Piano", part: "chords", low: 53, program: 4, gain_db: -10, pan: -0.2, reverb: 0.15 },
+    { id: "strings", name: "Strings", part: "chords", low: 65, program: 48, gain_db: -9, pan: 0.3, reverb: 0.3 },
+    { id: "melody", name: "Vibraphone", part: "melody", program: 11, gain_db: -3, pan: 0.2, reverb: 0.25 },
   ],
   sections: [
     { kind: "intro", chords: "Dm7 Bbmaj7 Gm7 Am7", play: { drums: { beat: "boom_bap", only: [42, 46], fill: 4 }, keys: KEYS } },

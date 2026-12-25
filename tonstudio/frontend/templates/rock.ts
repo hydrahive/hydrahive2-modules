@@ -11,12 +11,12 @@ const MUTED = "X.s. s.X. s.s. X.s."
 const WIDE = "X--- --X- ---- X-X-"
 
 export const rock: Template = {
-  bpm: 124, key: "E minor",
+  bpm: 124, key: "E minor", master_db: 9,
   tracks: [
     { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -3, pan: 0, reverb: 0.08 },
-    { id: "bass", name: "Bass", part: "bass", low: 28, program: 34, gain_db: -4, pan: 0, reverb: 0 },
-    { id: "guitar", name: "Guitar", part: "chords", low: 52, program: 29, gain_db: -9, pan: -0.35, reverb: 0.1 },
-    { id: "lead", name: "Lead", part: "melody", program: 30, gain_db: -9, pan: 0.3, reverb: 0.22 },
+    { id: "bass", name: "Bass", part: "bass", low: 28, program: 34, gain_db: -3, pan: 0, reverb: 0 },
+    { id: "guitar", name: "Guitar", part: "chords", low: 52, program: 29, gain_db: -12, pan: -0.35, reverb: 0.1 },
+    { id: "lead", name: "Lead", part: "melody", program: 30, gain_db: -8, pan: 0.3, reverb: 0.22 },
   ],
   sections: [
     { kind: "intro", chords: "Em G D Em", play: { drums: { beat: "rock", only: [42, 36], fill: 3 }, guitar: MUTED } },

@@ -10,14 +10,45 @@ gehört zu einem Projekt.
 2. Öffne das **Tonstudio** in der Navigation (Gruppe **Arbeiten**, auf der Startseite im Bereich **Medienstudio**).
 3. Oben links schaltest du zwischen **Studio** und **Bibliothek** um. Die Seite merkt sich, wo du zuletzt warst.
 4. Wähle unter **Projekt** dein Projekt. Hast du noch keins, lege zuerst unter **Projekte** eines an.
-5. **Musik anhören:** Klicke im **Studio** auf **Datei öffnen**, wähle eine Datei und dann **Abspielen**.
-   Umbauen kannst du gleich danach: Zieh auf der Zeitachse einen Block an eine andere Stelle.
+5. **Musik machen:** Klicke im **Studio** auf **Neuer Song** und dann auf eine Vorlage oder den Beispielsong. Mit **Abspielen**
+   hörst du ihn. Eigene MIDI-Dateien öffnest du mit **Datei öffnen**.
 6. **Musik erzeugen:** Schreib in der **Bibliothek** rechts unter **Clip erzeugen** einen Stil oder eine Beschreibung
    und klicke auf **Erzeugen**. Ist der Clip fertig, steht dort „Fertig: …“ und er erscheint in der Mitte.
    Dafür braucht HydraHive einen OpenRouter-Schlüssel. Ohne ihn meldet das Tonstudio „Kein OpenRouter-Schlüssel
    eingerichtet (Einstellungen → KI-Modelle).“ Das Studio läuft auch ohne Schlüssel.
 
+## In 10 Minuten zum ersten Song
+
+Du brauchst dafür weder Noten noch ein Keyboard, nur ein Fenster ab 900 Pixel Breite. Geht etwas schief, hilft **Rückgängig** oben links.
+
+1. **Anfangen (1 Minute).** Klicke im **Studio** auf **Neuer Song** und dann auf **Rock-Trio**. Drücke **Abspielen** oder die Leertaste.
+   Du hörst einen ganzen Song mit Intro, Strophe, Refrain und Schluss.
+2. **Den Beat ändern (2 Minuten).** Klicke in der Zeile **Drums** auf den Block der Strophe und unten auf den Reiter **Beatcomputer**.
+   Jedes Feld ist ein Schlag: Ein Klick setzt oder löscht ihn. Keine Lust auf Kleinarbeit? Hinter **Beats** stehen fertige zur Wahl.
+3. **Die Melodie ändern (2 Minuten).** Roll in der Spurliste nach unten, bis du die Zeile **Lead** siehst: Das untere Feld verdeckt sie auf
+   kleineren Bildschirmen. Doppelklicke dort auf den Block der Strophe. Unten öffnet sich die **Pianorolle**.
+   Zieh eine Note nach oben oder unten. Ein Doppelklick auf eine freie Stelle setzt eine neue.
+4. **Einen anderen Klang wählen (1 Minute).** Klicke in der Zeile **Lead** auf den Namen des Klangs. Mit dem Lautsprecher hörst du
+   einen Klang vorher an.
+5. **Mischen (1 Minute).** Öffne unten den Reiter **Mischpult** und zieh die Fader, während der Song läuft.
+6. **Den Song länger machen (1 Minute).** Klicke oben im **Songablauf** auf den **Refrain** und wähle **Mit Inhalt verdoppeln**. Siehst du den
+   Songablauf nicht, ist unten noch die Pianorolle offen: Auf niedrigen Bildschirmen braucht sie seinen Platz.
+7. **Fertig machen (2 Minuten).** **Exportieren** oben rechts macht daraus eine Tondatei. Oder du öffnest unten den Reiter
+   **Produzieren** und lässt eine KI daraus eine Aufnahme machen. Das kostet Geld, der Preis steht vorher am Knopf.
+
+Gespeichert wird von selbst. Als Nächstes lohnt sich der **Beispielsong**: Er zeigt Übergänge, einen Höhepunkt und ein Ausblenden am Ende.
+
 ## Das Studio
+
+### Neuer Song und Vorlagen
+- **Neuer Song** oben rechts legt einen Song an und öffnet ihn. Der bisherige bleibt gespeichert. Ist noch kein Song offen, steht dieselbe
+  Auswahl gleich in der Mitte.
+- Sechs **Vorlagen** gibt es: Rock-Trio, Synthwave, Pop-Ballade, House, Hip-Hop und Akustik / Folk. Jede hat 24 Takte mit Intro, Strophe,
+  Refrain und Schluss, dazu Schlagzeug, Bass, Akkorde und Melodie. Alles darin kannst du ändern oder löschen.
+- Der **Beispielsong** dauert gut eine Minute und ist weiter ausgearbeitet.
+- **Leerer Song** hat keine Spuren. Die legst du mit **+ MIDI**, **+ Audio** und **+ Schlagzeug** an.
+- Ein **Titel** ist freiwillig. Ohne ihn heißt der Song wie seine Vorlage, umbenennen geht jederzeit.
+- Vorlagen und Beispielsong haben wir selbst geschrieben, sie sind keinem bekannten Lied nachgebaut.
 
 ### Dateien öffnen, MIDI sichern
 - **Datei öffnen** liest eine MIDI-Datei mit der Endung .mid, .midi oder .kar. Du kannst sie auch einfach in das Fenster
@@ -797,4 +828,4 @@ Die Ansicht hat drei Spalten: links **Projekt** und **Songs**, in der Mitte die 
   als Nachfolger: Es „löst Atelier, Video-Editor und Tonstudio ab“. Clips aus dem Tonstudio erscheinen dort automatisch
   in der Bibliothek und lassen sich in Filme einbauen.
 
-*Stand: Tonstudio 0.37.0, 25.12.2026*
+*Stand: Tonstudio 0.38.0, 25.12.2026*

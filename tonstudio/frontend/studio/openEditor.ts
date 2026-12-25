@@ -14,10 +14,10 @@ export function fitsBeat(): boolean {
   const found = chosen()
   return !!song && !!found?.track.instrument.drums && song.patterns[found.part.pattern_id].length / MAX_STEPS <= PPQ / 4
 }
-/** Öffnet den ausgewählten Block. Ist der Beatcomputer schon offen, bleibt er es. */
+/** Öffnet den ausgewählten Block. Ist der Beatcomputer schon offen, bleibt er es für Schlagzeug. Melodien zeigen immer ihre Noten. */
 export function openEditor(): void {
   if (!chosen() && selected().size > 0) return          // nur Audio-Clips
   const { open, tab } = useLower.getState()
-  if ((open && tab === "beat") || fitsBeat()) openBeat()
+  if ((open && tab === "beat" && isDrumBlock()) || fitsBeat()) openBeat()
   else openPiano()
 }

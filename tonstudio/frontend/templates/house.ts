@@ -11,13 +11,13 @@ const SPARSE = "s... ..s. .... ...."
 const PAD = "s--- ---- ---- ----"
 
 export const house: Template = {
-  bpm: 122, key: "G minor", swing: 0.15,
+  bpm: 122, key: "G minor", swing: 0.15, master_db: 7,
   tracks: [
-    { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -3, pan: 0, reverb: 0.05 },
+    { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -5, pan: 0, reverb: 0.05 },
     { id: "bass", name: "Bass", part: "bass", low: 31, program: 39, gain_db: -5, pan: 0, reverb: 0 },
-    { id: "piano", name: "Piano", part: "chords", low: 58, program: 1, gain_db: -8, pan: -0.2, reverb: 0.2 },
-    { id: "pad", name: "Pad", part: "chords", low: 55, program: 90, gain_db: -15, pan: 0.2, reverb: 0.35 },
-    { id: "hook", name: "Hook", part: "melody", program: 11, gain_db: -10, pan: 0.3, reverb: 0.3 },
+    { id: "piano", name: "Piano", part: "chords", low: 58, program: 1, gain_db: -5, pan: -0.2, reverb: 0.2 },
+    { id: "pad", name: "Pad", part: "chords", low: 55, program: 90, gain_db: -5, pan: 0.2, reverb: 0.35 },
+    { id: "hook", name: "Hook", part: "melody", program: 11, gain_db: -3, pan: 0.3, reverb: 0.3 },
   ],
   sections: [
     { kind: "intro", chords: "Gm7 Gm7 Eb Eb", play: { drums: { beat: "house", only: [36, 42], fill: 2 }, pad: PAD } },

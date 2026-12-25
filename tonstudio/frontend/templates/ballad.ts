@@ -11,13 +11,13 @@ const ROOTS = "1--- ---- 1--- ----"
 const MOVING = "1--- --1- 5--- 1-5-"
 
 export const ballad: Template = {
-  bpm: 72, key: "C major",
+  bpm: 72, key: "C major", master_db: 10,
   tracks: [
-    { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -7, pan: 0, reverb: 0.2 },
+    { id: "drums", name: "Drums", part: "drums", program: 0, gain_db: -6, pan: 0, reverb: 0.2 },
     { id: "bass", name: "Bass", part: "bass", low: 31, program: 33, gain_db: -6, pan: 0, reverb: 0 },
     { id: "piano", name: "Piano", part: "chords", low: 55, program: 0, gain_db: -6, pan: -0.15, reverb: 0.25 },
-    { id: "strings", name: "Strings", part: "chords", low: 60, program: 48, gain_db: -13, pan: 0.25, reverb: 0.4 },
-    { id: "melody", name: "Melody", part: "melody", program: 73, gain_db: -8, pan: 0.05, reverb: 0.35 },
+    { id: "strings", name: "Strings", part: "chords", low: 60, program: 48, gain_db: -8, pan: 0.25, reverb: 0.4 },
+    { id: "melody", name: "Melody", part: "melody", program: 73, gain_db: -7, pan: 0.05, reverb: 0.35 },
   ],
   sections: [
     { kind: "intro", chords: "C G/B Am F", play: { piano: BROKEN } },

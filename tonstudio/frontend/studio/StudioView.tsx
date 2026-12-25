@@ -10,7 +10,7 @@ import { download, midiFileName } from "./facts"
 import { useEditNotice } from "./blockActions"
 import { failureText } from "./failure"
 import { ImportStatus } from "./ImportStatus"
-import { useImport } from "./importStore"
+import { useImport, type SongStart } from "./importStore"
 import { Inspector } from "./Inspector"
 import { LowerPanel } from "./LowerPanel"
 import { useLower } from "./lowerStore"
@@ -25,6 +25,7 @@ import { SectionFlow } from "./SectionFlow"
 import { SongFacts } from "./SongFacts"
 import { BUILTIN, useSounds } from "./soundStore"
 import { useStudio } from "./store"
+import { StartChoices } from "./StartChoices"
 import { StudioHeader } from "./StudioHeader"
 import { TimelineController } from "./timeline/controller"
 import { TransportBar } from "./TransportBar"
@@ -59,6 +60,7 @@ export function StudioView(props: StudioProps) {
   const player = useMemo(() => ({ state, loop, position, seek, setLoop }), [state, loop])
   const busy = useImport((s) => s.step !== null)
   const runImport = useImport((s) => s.run)
+  const beginSong = useImport((s) => s.begin)
   const [error, setError] = useState("")
   const [over, setOver] = useState(false)
   const wide = useWide()
@@ -124,6 +126,12 @@ export function StudioView(props: StudioProps) {
     if (await runImport(projectId, file)) onChanged()
   }
 
+  /** Ohne Titel heißt der Song wie seine Vorlage. */
+  async function startSong(start: SongStart, title = "") {
+    setError("")
+    if (await beginSong(projectId, start, title || (start === "blank" ? t("song_new") : t(`template_${start}`)))) onChanged()
+  }
+
   /** Bleibt dieselbe Funktion, solange die Sprache gleich ist: Sonst zeichnet jeder Regler-Zug alle Spuren neu. */
   const save = useCallback((track?: Track) => {
     const open = useStudio.getState().song
@@ -154,7 +162,7 @@ export function StudioView(props: StudioProps) {
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }}
       onDrop={drop}
     >
-      <StudioHeader {...props} busy={busy} onSong={openSong} onFile={openFile} onSave={() => save()} />
+      <StudioHeader {...props} busy={busy} onSong={openSong} onFile={openFile} onStart={startSong} onSave={() => save()} />
       <ImportStatus />
       <MicNotice />
       {error && <p role="alert" className="rounded-[4px] border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">{error}</p>}
@@ -180,10 +188,11 @@ export function StudioView(props: StudioProps) {
         </>
       ) : (
         <CockpitPanel className="flex-1" bodyClassName="grid place-items-center">
-          <div className="flex max-w-lg flex-col items-center gap-3 py-10 text-center">
-            <img src={leerBild} alt="" draggable={false} className="h-28 w-28 select-none object-contain" />
+          <div className="flex w-full max-w-4xl flex-col items-center gap-2 py-2 text-center">
+            <img src={leerBild} alt="" draggable={false} className="h-28 w-28 select-none object-contain [@media(max-height:999px)]:h-14 [@media(max-height:999px)]:w-14" />
             <h2 className="text-lg font-black text-[#e8eef8]">{t("studio_empty_title")}</h2>
-            <p className="text-sm text-[#9aa7bc]">{t("studio_empty_text")}</p>
+            <p className="max-w-3xl text-sm text-[#9aa7bc]">{t("studio_empty_text")}</p>
+            {projectId && <StartChoices busy={busy} onStart={startSong} />}
           </div>
         </CockpitPanel>
       )}
