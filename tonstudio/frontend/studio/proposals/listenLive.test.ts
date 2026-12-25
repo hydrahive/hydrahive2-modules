@@ -166,3 +166,18 @@ describe("Aufnahme und Pads beenden das Anhören eines Ablaufs, ohne davon gest�
     seek(7 * T); await play(); await lauf(2.5); expect(usePlayer.getState().state).toBe("stopped")
   })
 })
+
+describe("Mix anhören, während der Song läuft", () => {
+  const mix = { ...vorschlag("mix", "a"), kind: "mix", changes: [{ kind: "track", id: "t", values: { gain_db: { before: 0, after: -6 } } }] } as never
+  beforeEach(() => { const { items } = useProposals.getState(); useProposals.setState({ items: [mix, ...items!] }) })
+  it("geht an derselben Stelle weiter, auch nach einem längeren Ablauf jenseits des Songendes", async () => {
+    await laeuft(3); await listen("mix"); await lauf(0.3); expect([stand(), takt()]).toEqual([["playing", "mix"], 3])
+    await listen("lang", 6); await lauf(0.5); expect([klang(), takt()]).toEqual([13, 5])
+    await listen("mix"); await lauf(0.3); expect([stand(), takt(), klang()]).toEqual([["playing", "mix"], 5, 5])
+    await listen("mix"); await lauf(0.3); expect([stand(), takt()]).toEqual([["playing", null], 5])
+  })
+  it("nach Noten hinter dem Songende geht es von vorn los, statt anzuhalten", async () => {
+    await laeuft(3); await listen("hinten"); await lauf(0.5); expect(takt()).toBe(12)
+    await listen("mix"); await lauf(0.5); expect([stand(), takt()]).toEqual([["playing", "mix"], 1])
+  })
+})

@@ -56,9 +56,13 @@ def whole(args: dict, name: str, default: int, low: int, high: int) -> int:
 
 
 def by_id(items: list[dict], wanted: object) -> dict | None:
-    """Nach der Kennung, auch so geschrieben, wie tonstudio_song sie zeigt. Die genaue geht vor."""
-    exact = next((x for x in items if x["id"] == wanted), None)
-    return exact or next((x for x in items if wanted in (ident(x["id"]), json.loads(quote(x["id"])))), None)
+    """Nach der Kennung, auch so geschrieben, wie tonstudio_song sie zeigt. Die genaue geht vor. ``Refused``: So geschrieben passen
+    mehrere, etwa weil sie sich nur in unsichtbaren Zeichen unterscheiden. Geraten wird nicht."""
+    exact = [x for x in items if x["id"] == wanted]
+    found = exact or [x for x in items if wanted in (ident(x["id"]), json.loads(quote(x["id"])))]
+    if len(found) > 1:
+        raise Refused("Diese ID passt zu mehreren Spuren oder Gruppen des Songs. Der Nutzer muss das zuerst im Tonstudio bereinigen.")
+    return found[0] if found else None
 
 
 def find_track(song: dict, track_id: object) -> dict:

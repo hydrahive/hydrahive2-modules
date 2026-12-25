@@ -87,7 +87,7 @@ export const MixStrip = memo(function MixStrip({ kind, id, name, color, gain, gh
       ><span data-peak /></button>
       <div className="flex min-h-[64px] flex-1 gap-1.5">
         <div className={`flex gap-1.5 ${quiet ? "opacity-55" : ""}`}>
-          <Fader label={gainName} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={t("mixer_fader_hint")} ghost={ghost} onChange={setDb} />
+          <Fader label={gainName} value={gain} spoken={gain <= GAIN_MIN ? t("quiet_gain") : `${db} dB`} hint={ghost === undefined ? t("mixer_fader_hint") : `${t("mixer_fader_ghost", { db: ghost.toLocaleString(i18n.language, { maximumFractionDigits: 1 }) })} ${t("mixer_fader_hint")}`} ghost={ghost} onChange={setDb} />
           <span aria-hidden className="relative my-[11px] w-2.5 overflow-hidden rounded-[2px] bg-[rgb(var(--hh-s-tief,13_20_32))]">
             <span data-bar className="absolute inset-0 origin-bottom scale-y-0 bg-[linear-gradient(to_top,#34d399_70%,#fbbf24_80%,#fb7185_90%)]" />
             <span data-hold className="absolute inset-0 border-b-2 border-white opacity-0" />

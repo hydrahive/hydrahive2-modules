@@ -12,7 +12,7 @@ import { playEnd } from "../facts"
 import { useLaunchpad, useLive } from "../live"
 import { hearNow, heardMix, useMixes } from "../mixer/mixActions"
 import { padRecording, usePadRecorder } from "../padRecorder"
-import { attachSuggestion, loadAudio, play, resend, seekSounding, setSuggestion, soundingTick, stop, usePlayer } from "../player"
+import { attachSuggestion, loadAudio, play, position, resend, seekSounding, setSuggestion, soundingTick, stop, usePlayer } from "../player"
 import { useRecorder } from "../record/recorderState"
 import { useStudio } from "../store"
 import { fullProposal } from "./store"
@@ -74,7 +74,8 @@ export function endListening(): void {
 /** Ein Mix klingt dort weiter, wo der Song gerade ist: So lassen sich alt und neu an derselben Stelle vergleichen. */
 function hearMix({ apply }: Layer, song: Song): void {
   hearNow()          // Sonst läge er über einem Stand, der gerade zum Vergleich klingt.
-  setSuggestion(apply, null, usePlayer.getState().state !== "stopped" && soundingTick() >= playEnd(song) ? 0 : undefined)
+  // `position` zählt im Song, auch wenn bis eben ein vorgeschlagener Ablauf klang.
+  setSuggestion(apply, null, usePlayer.getState().state !== "stopped" && position() >= playEnd(song) ? 0 : undefined)
   resend()
 }
 
