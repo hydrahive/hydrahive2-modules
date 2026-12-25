@@ -1,6 +1,6 @@
 // Erzeugt von scripts/build-render.mjs, nicht von Hand ändern. Lizenzen: LICENSES.txt
 // rolldown 1.0.0-rc.17
-// Quellen 0867c45771d48cf530740a6078aa982ff795b7a34bb82024779c4e2054347700
+// Quellen 689b9a80b2134ed1b84fa86f2fbc3ffa3ed833c841061656cf63dd142d1ac321
 import { fstatSync, readFileSync, readSync, writeSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -55791,7 +55791,52 @@ function withNewTrack(song, { kind, target }) {
 		tracks
 	};
 }
-const withProposal = (song, proposal) => placeProposal(song, proposal).song;
+function heardProposal(song, proposal, alone) {
+	const { song: placed, trackId, part } = placeProposal(song, proposal);
+	const own = placed.tracks.find((t) => t.id === trackId);
+	const { group: groupId, ...free } = own;
+	const group = placed.groups?.find((g) => g.id === groupId);
+	if (alone) {
+		const tracks = placed.tracks.map((t) => {
+			if (t === own) return {
+				...group?.mute ? free : own,
+				mute: false,
+				solo: true,
+				parts: [part]
+			};
+			return t.kind === "midi" ? {
+				...t,
+				mute: true,
+				solo: false,
+				parts: []
+			} : {
+				...t,
+				mute: true,
+				solo: false,
+				clips: []
+			};
+		});
+		return {
+			...placed,
+			tracks,
+			...placed.groups && { groups: placed.groups.map((g) => g.solo ? {
+				...g,
+				solo: false
+			} : g) }
+		};
+	}
+	const solos = placed.tracks.some((t) => t.solo) || (placed.groups?.some((g) => g.solo) ?? false);
+	if (!own.mute && !group?.mute && (!solos || own.solo || group?.solo)) return placed;
+	const awake = {
+		...group?.mute ? free : own,
+		mute: false,
+		solo: solos
+	};
+	return {
+		...placed,
+		tracks: placed.tracks.map((t) => t === own ? awake : t)
+	};
+}
 //#endregion
 //#region frontend/engine/master.ts
 const LOOK_S = .005;
@@ -55816,9 +55861,9 @@ function planOf({ song: written, proposal, range: ticks, sampleRate, banks, soun
 }
 function withAny(song, proposal) {
 	try {
-		return isArrangement(proposal) ? withArrangement(song, proposal) : isMix(proposal) ? withMixProposal(song, proposal) : withProposal(song, proposal);
+		return isArrangement(proposal) ? withArrangement(song, proposal) : isMix(proposal) ? withMixProposal(song, proposal) : heardProposal(song, proposal, false);
 	} catch (e) {
-		throw e instanceof EditError ? new RenderError("proposal_stale", "proposal", e) : e;
+		throw e instanceof EditError ? new RenderError("proposal_stale", e.code, e) : e;
 	}
 }
 function withSpareBanks(song, banks) {

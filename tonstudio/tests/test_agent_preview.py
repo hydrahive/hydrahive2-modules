@@ -133,6 +133,36 @@ def test_notes_proposal_may_start_behind_the_song():
     refused("er hat 2 Takte", sid, from_bar=4)
 
 
+@pytest.mark.parametrize("quiet", [{"mute": True}, {"group": "g"}, {}])
+def test_proposed_notes_wake_their_silent_track(quiet):
+    """Stumme Spur, stumme Gruppe, Solo auf einer anderen. Das eigene Sample der Spur muss dann auch dabei sein."""
+    pad = {"source_rel": tone("generated/pad.wav", 0.5), "start_s": 0, "end_s": None, "tune": 0, "gain_db": 0, "pan": 0, "choke": 0}
+    drums = {"id": "t1", "kind": "midi", "name": "Beat", "instrument": {"drums": True}, "pads": {"36": pad}, "parts": [], **quiet}
+    other = {"id": "t2", "kind": "midi", "name": "Bass", "solo": not quiet, "mute": False, "parts": [part("b", "p", 0, BAR)], "gain_db": -60}
+    sid = song(drums, other, groups=[{"id": "g", "name": "G", "mute": True}])
+    text("tonstudio_propose_notes", {"song_id": sid, "kind": "beat", "title": "B", "reason": "Test", "track_id": "t1", "from_bar": 1, "bars": 1, "notes": "1.1.0 36 960 127"})
+    pid = proposals.listing(PROJECT_ID, sid)["proposals"][0]["id"]
+    assert level(listen(sid, from_bar=1, to_bar=1)[0], 0.05, 0.3) < 0.005
+    path, info = listen(sid, from_bar=1, to_bar=1, proposal_id=pid)
+    assert level(path, 0.05, 0.3) > 0.05 and "gerade stumm" in info
+
+
+def test_reason_when_the_track_was_transposed():
+    sid = song()
+    text("tonstudio_propose_notes", {"song_id": sid, "kind": "bass", "title": "B", "reason": "Test", "track_id": "t1", "from_bar": 1, "bars": 1, "notes": "1.1.0 C7 960 100"})
+    pid, now = proposals.listing(PROJECT_ID, sid)["proposals"][0]["id"], songs.get(PROJECT_ID, sid)
+    songs.save(PROJECT_ID, sid, {**now, "tracks": [{**now["tracks"][0], "transpose": -60}]}, expected_version=now["version"])
+    refused("anders transponiert", sid, proposal_id=pid)
+
+
+def test_bars_reach_to_the_end_of_a_fade():
+    points = [{"tick": 0, "value": 0}, {"tick": 4 * BAR, "value": -12}, {"tick": 9 * BAR, "value": -12}]
+    sid = song(master={"automation": [{"param": "gain_db", "on": True, "points": points}]})
+    path, info = listen(sid, from_bar=1)
+    assert "Takte 1 bis 4," in info and abs(length(path) - 8) < 0.1
+    refused("er hat 4 Takte", sid, from_bar=5)
+
+
 def test_arrangement_counts_the_new_bars():
     sections = [{"id": f"s{i}", "name": f"S{i}", "tick_start": i * BAR, "tick_end": (i + 1) * BAR} for i in range(2)]
     sid = song(audio(clip(tone(), 2)), sections=sections)
@@ -143,7 +173,7 @@ def test_arrangement_counts_the_new_bars():
     refused("er hat 3 Takte", sid, from_bar=4, proposal_id=pid)
     now = songs.get(PROJECT_ID, sid)
     songs.save(PROJECT_ID, sid, {**now, "sections": sections[:1]}, expected_version=now["version"])
-    refused("passt nicht mehr zum Song", sid, proposal_id=pid)
+    refused("Abschnitte des Songs stehen inzwischen anders", sid, proposal_id=pid)
 
 
 def test_missing_files_are_named_by_number_only():
@@ -258,4 +288,7 @@ def test_every_code_of_the_program_has_a_message():
     codes = set(re.findall(r'\| "(\w+)"', source))
     from backend.agent_tools.preview import _ERRORS, _message
     assert codes - set(_ERRORS) == {"job_invalid", "job_too_large", "stretch_failed", "worklet_failed", "output_failed", "render_failed"}
+    reasons = set(re.findall(r"^  (proposal_\w+):", (Path(__file__).resolve().parents[1] / "frontend/edit/errors.ts").read_text(), re.M))
+    from backend.agent_tools.preview import _STALE
+    assert reasons == set(_STALE) and "Spur gibt es nicht mehr" in _message(RenderFailed("proposal_stale", "proposal_track"))
     assert all("{" not in _message(RenderFailed(c, "song.tracks[0]")) for c in codes)

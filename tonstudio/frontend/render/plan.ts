@@ -3,7 +3,7 @@
 import { isArrangement, withArrangement } from "../edit/arrangement"
 import { EditError } from "../edit/errors"
 import { isMix, withMixProposal } from "../edit/mixProposal"
-import { withProposal } from "../edit/proposals"
+import { heardProposal } from "../edit/proposals"
 import { limiterDelay } from "../engine/master"
 import { audibleIds } from "../engine/strip"
 import { exportRange, leanSong, type ExportRange } from "../studio/export/range"
@@ -46,11 +46,12 @@ export function planOf({ song: written, proposal, range: ticks, sampleRate, bank
   return { song, range, late: song.master.limiter?.on ? limiterDelay(sampleRate) : 0, needs }
 }
 
+/** Wie „Anhören“ im Studio: Ist die Spur der vorgeschlagenen Noten stumm, wacht sie dafür auf. */
 function withAny(song: Song, proposal: AudibleProposal): Song {
   try {
-    return isArrangement(proposal) ? withArrangement(song, proposal) : isMix(proposal) ? withMixProposal(song, proposal) : withProposal(song, proposal)
+    return isArrangement(proposal) ? withArrangement(song, proposal) : isMix(proposal) ? withMixProposal(song, proposal) : heardProposal(song, proposal, false)
   } catch (e) {
-    throw e instanceof EditError ? new RenderError("proposal_stale", "proposal", e) : e
+    throw e instanceof EditError ? new RenderError("proposal_stale", e.code, e) : e
   }
 }
 

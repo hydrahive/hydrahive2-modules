@@ -96,8 +96,13 @@ describe("Vorschlag", () => {
   it("passt er nicht mehr zum Song, ist er veraltet", () => {
     const moved = [section("x", 0, 960), section("y", 1920, 3840)]
     const mix = mixProposal([{ kind: "track", id: "weg", values: { gain_db: { before: 0, after: 1 } } }])
-    for (const proposal of [notesProposal({ track_id: "weg" }), orderProposal(moved, ["y"]), mix]) {
-      expect(refused({ song: played({ sections }), banks, proposal })).toEqual(["proposal_stale", "proposal"])
-    }
+    const reasons = { proposal_track: notesProposal({ track_id: "weg" }), proposal_pitch: notesProposal({ transpose: 100 }), proposal_sections: orderProposal(moved, ["y"]), proposal_channel: mix }
+    for (const [reason, proposal] of Object.entries(reasons)) expect(refused({ song: played({ sections }), banks, proposal })).toEqual(["proposal_stale", reason])
+  })
+
+  it("Noten für eine stumme Spur wecken sie wie beim Anhören im Studio, auch neben einem Solo", () => {
+    const quiet = song([midiTrack("builtin", { mute: true, pads }), { ...audioTrack(), solo: true }]), all = { [SECRET]: { fd: 4, frames: 24000, channels: 1 } }
+    expect(plan({ song: quiet, banks, sounds: all, proposal: notesProposal() }).song.tracks[0]).toMatchObject({ mute: false, solo: true })
+    expect(refused({ song: song([midiTrack("builtin", { mute: true, pads })]), banks, sounds: {}, proposal: notesProposal() })).toEqual(["sound_missing", "song.tracks[0].pads[38]"])
   })
 })

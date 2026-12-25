@@ -742,7 +742,8 @@ Lautstärke der Summe, zum Beispiel auf „Mach den Bass leiser und gib der Melo
 Mit dem Werkzeug `tonstudio_preview` schickt dir ein Agent einen Song als Player in den Chat, zum Beispiel auf „Spiel mir Takt 9 bis 16 vor“ oder
 „Wie klingt der Song mit deinem Bass?“. Das Tonstudio muss dafür nicht offen sein.
 
-- **Was geht:** der ganze Song mit Ausklang oder ein Taktbereich, höchstens 10 Minuten. Auf Wunsch steckt ein Vorschlag für Noten, Ablauf oder Mix darin.
+- **Was geht:** der ganze Song oder ein Taktbereich, mit Ausklang höchstens 10 Minuten. Auf Wunsch steckt ein Vorschlag für Noten, Ablauf oder Mix darin.
+  Ist die Spur vorgeschlagener Noten gerade stumm, klingt sie in der Hörprobe trotzdem.
 - Dein Song bleibt, wie er ist, auch der Vorschlag wird dadurch nicht übernommen. Es kostet nichts, der Server rechnet selbst.
 - Gerechnet wird der **gespeicherte** Song mit denselben Klängen und Effekten wie im Studio. Ist der Mix zu laut, wird nur die Hörprobe leiser.
 - Der Agent selbst hört nichts. Er kann dir nicht sagen, ob es gut klingt.

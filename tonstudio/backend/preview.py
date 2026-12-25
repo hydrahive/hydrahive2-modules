@@ -54,9 +54,10 @@ def _sources(song: dict, proposal: dict | None, span: tuple[int, int] | None) ->
     kind, clock = (proposal or {}).get("kind"), Clock(song["tempo_map"])
     keyed = any((x.get("sidechain") or {}).get("source") for x in [*song["tracks"], *(song.get("groups") or [])])
     lo, hi = (clock.seconds(span[0]), clock.seconds(span[1])) if span and kind != "arrangement" else (0.0, float("inf"))
+    woken = ((proposal or {}).get("target") or {}).get("track_id")          # Vorgeschlagene Noten wecken ihre stumme Spur.
     found: dict[str, None] = {}
     for t in song["tracks"]:
-        if kind != "mix" and not keyed and why_silent(song, t):
+        if kind != "mix" and not keyed and t["id"] != woken and why_silent(song, t):
             continue
         clips = t["clips"] if t["kind"] == "audio" else []
         found.update((c["source_rel"], None) for c in clips if c["t_start"] < hi + 1 and clip_end(c) > lo - 1)

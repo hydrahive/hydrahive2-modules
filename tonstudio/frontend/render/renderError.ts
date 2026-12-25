@@ -10,7 +10,7 @@ export type RenderErrorCode =
   | "too_long"
   /** Im Song steht nichts, was klingen könnte */
   | "empty"
-  /** Der Vorschlag passt nicht mehr zum Song: Eine Spur fehlt, oder die Abschnitte stehen anders */
+  /** Der Vorschlag passt nicht mehr zum Song. `at` ist hier der Grund, ein Code aus edit/errors.ts. */
   | "proposal_stale"
   /** Diese Klangbank steht nicht in `banks` */
   | "bank_missing"
