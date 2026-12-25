@@ -1,0 +1,127 @@
+// Vorschläge im Studio: laden, entscheiden, melden, anhören. Server und Wiedergabe sind nachgebildet, den Ton misst der Browserlauf.
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { Proposal, ProposalState } from "../../edit/proposals"
+import { addTrack } from "../../edit/tracks"
+import type { MidiTrack, Song } from "../../types"
+
+const server = vi.hoisted(() => ({ states: {} as Record<string, string>, calls: [] as string[], down: false, hold: null as Promise<void> | null }))
+const vorschlag = (id: string, state = "open"): Proposal => ({
+  id, state: state as ProposalState, kind: "bass", title: id, reason: "", target: { track_id: "t1", new_track: null, transpose: 0, velocity_offset: 0 }, tick_start: 1920, length: 1920, song_version: 1,
+  pattern: { name: id, kind: "notes", length: 1920, grid: { steps: 16, swing: 0 }, notes: [[0, 480, 40, 90]], events: [] }, origin: { agent_id: "", agent: "A", session_id: "", user: "", created_at: "" }, updated_at: "",
+})
+const kurz = (id: string) => { const { pattern, ...rest } = vorschlag(id, server.states[id]); return { ...rest, notes: pattern.notes.length, pattern_length: pattern.length } }
+vi.mock("./api", () => ({ proposalsApi: {
+  list: async (_: string, song: string) => { server.calls.push(`list ${song}`); const now = Object.keys(server.states).map(kurz); await server.hold; if (server.down) throw new TypeError("weg"); return { proposals: song === "s" ? now : [], unreadable: 0 } },
+  get: async (_: string, song: string, id: string) => { server.calls.push(`get ${id}`); if (server.down) throw new TypeError("weg"); await server.hold; return { ...vorschlag(id, server.states[id]), song } },
+  report: async (_: string, __: string, id: string, state: string) => {
+    server.calls.push(`${id} ${state}`)
+    if (server.down) throw new TypeError("weg")
+    const changed = server.states[id] !== state
+    server.states[id] = state
+    return { ...kurz(id), changed }
+  },
+} }))
+const player = vi.hoisted(() => ({ layer: null as ((s: unknown) => unknown) | null, sought: [] as number[], stops: 0 }))
+vi.mock("../player", async () => {
+  const { create } = await import("zustand")
+  const usePlayer = create(() => ({ state: "stopped", loading: false }))
+  return {
+    usePlayer, setSuggestion: (next: never) => { player.layer = next }, resend: () => undefined, seek: (tick: number) => { player.sought.push(tick) }, loadAudio: async () => null,
+    play: async () => usePlayer.setState({ state: "playing" }), stop: () => { player.stops++; usePlayer.setState({ state: "stopped" }) },
+    attachLive: () => undefined, attachWatch: () => undefined, setOpenEnd: () => undefined, position: () => 0, playedPosition: () => 0, setOverlay: () => undefined,
+  }
+})
+const { useStudio } = await import("../store")
+const { usePlayer } = await import("../player")
+const { useEditNotice } = await import("../blockActions")
+const { useRecorder } = await import("../record/recorderState")
+const { loadProposals, openCount, stateOf, useProposals } = await import("./store")
+const { acceptProposal, discardProposal, restoreProposal } = await import("./actions")
+const { listen, setAlone, useListen } = await import("./listen")
+const { RETRY_MS } = await import("./report")
+
+const lied = (id = "s"): Song => addTrack({ id, version: 1, title: "T", tracks: [], patterns: {}, sections: [], chords: [], tempo_map: [{ tick: 0, bpm: 120 }], signature_map: [{ tick: 0, num: 4, den: 4 }], master: {} } as unknown as Song, { kind: "midi", name: "Bass" })
+const st = () => useStudio.getState()
+const bloecke = (s: Song | null = st().song) => (s!.tracks[0] as MidiTrack).parts.length
+const ruhe = () => vi.advanceTimersByTimeAsync(1)
+/** Als hätte der Server den Song gespeichert */
+const gespeichert = async () => { useStudio.setState({ status: "saved" }); await ruhe() }
+const steht = (id: string) => { const { items, wanted } = useProposals.getState(); return stateOf(items!.find((p) => p.id === id)!, wanted) }
+
+beforeEach(async () => {
+  vi.useFakeTimers()
+  Object.assign(server, { states: { a: "open", b: "open" }, down: false, hold: null })
+  useStudio.setState({ song: null, status: "saved", past: [], future: [] }); useStudio.setState({ projectId: "p", song: lied() })
+  usePlayer.setState({ state: "stopped" }); useRecorder.setState({ state: "off" }); setAlone(false)
+  await loadProposals(); server.calls = []; player.sought = []; player.stops = 0
+})
+
+describe("Übernehmen und melden", () => {
+  it("ein Schritt im Verlauf, gemeldet erst nach dem Speichern; Rückgängig und Wiederholen melden mit", async () => {
+    expect(await acceptProposal("a")).toBe(true)
+    expect([bloecke(), st().past.map((x) => x.label), steht("a"), server.states.a, openCount(useProposals.getState())]).toEqual([1, ["proposal"], "accepted", "open", 1])
+    await gespeichert(); expect(server.states.a).toBe("accepted")
+    st().undo(); expect([bloecke(), steht("a")]).toEqual([0, "open"]); await gespeichert(); expect(server.states.a).toBe("open")
+    st().redo(); expect([bloecke(), steht("a")]).toEqual([1, "accepted"]); await gespeichert(); expect(server.states.a).toBe("accepted")
+    st().undo(); st().change("title", (s) => ({ ...s, title: "Neu" })); await gespeichert(); expect([server.states.a, steht("a")]).toEqual(["open", "open"])
+  })
+  it("Doppelklick setzt die Noten einmal, und was woanders entschieden ist, kommt nicht in den Song", async () => {
+    expect(await Promise.all([acceptProposal("a"), acceptProposal("a")])).toEqual([true, false])
+    server.states.b = "discarded"
+    expect([await acceptProposal("b"), bloecke(), useEditNotice.getState().hint]).toEqual([false, 1, "proposal_decided"])
+  })
+  it("ohne Verbindung bleibt der Song richtig, und die Meldung geht später hinaus", async () => {
+    await acceptProposal("a"); server.down = true; await gespeichert()
+    expect([bloecke(), steht("a"), server.states.a, useProposals.getState().failed?.waiting]).toEqual([1, "accepted", "open", true])
+    server.down = false; await vi.advanceTimersByTimeAsync(RETRY_MS)
+    expect([server.states.a, useProposals.getState().failed, useProposals.getState().wanted]).toEqual(["accepted", null, {}])
+  })
+  it("verwerfen und zurückholen ändern den Song nicht", async () => {
+    const vorher = st().song
+    discardProposal("a"); await ruhe(); expect([server.states.a, steht("a")]).toEqual(["discarded", "discarded"])
+    restoreProposal("a"); await ruhe(); expect([server.states.a, st().song === vorher, st().past]).toEqual(["open", true, []])
+  })
+})
+
+describe("Laden", () => {
+  it("eine verspätete Antwort des vorigen Songs zählt nicht, ein Fehler lässt die Liste stehen", async () => {
+    let los = () => {}
+    server.hold = new Promise((r) => { los = r }); const alt = loadProposals()
+    useStudio.setState({ song: lied("zwei") }); server.hold = null; await loadProposals(); los(); await alt
+    expect([useProposals.getState().songId, useProposals.getState().items]).toEqual(["zwei", []])
+    server.down = true; await loadProposals()
+    expect([useProposals.getState().items, useProposals.getState().error instanceof TypeError]).toEqual([[], true])
+  })
+})
+
+describe("Anhören", () => {
+  const gehoert = () => (player.layer ? player.layer(st().song) : st().song) as Song
+  it("klingt an seiner Stelle, ohne im Song zu stehen; derselbe Klick beendet es", async () => {
+    const vorher = st().song
+    await listen("a"); expect([bloecke(gehoert()), player.sought, usePlayer.getState().state, st().song === vorher, st().past, st().status]).toEqual([1, [1920], "playing", true, [], "saved"])
+    expect(gehoert()).toBe(gehoert())
+    setAlone(true); expect(gehoert().tracks[0].solo).toBe(true)
+    await listen("a"); expect([player.layer, useListen.getState().id, player.stops]).toEqual([null, null, 1])
+  })
+  it("lief der Song schon, läuft er danach weiter; Stopp und Songwechsel beenden es", async () => {
+    usePlayer.setState({ state: "playing" })
+    await listen("a"); await listen("b"); await listen("b"); expect([player.stops, player.layer]).toEqual([0, null])
+    await listen("a"); usePlayer.setState({ state: "stopped" }); expect([player.layer, useListen.getState().id]).toEqual([null, null])
+    await listen("a"); useStudio.setState({ song: lied("zwei") }); expect(player.layer).toBeNull()
+  })
+  it("Übernehmen und Verwerfen beenden es", async () => {
+    await listen("a"); await acceptProposal("a"); expect([player.layer, bloecke()]).toEqual([null, 1])
+    await listen("b"); discardProposal("b"); expect(player.layer).toBeNull()
+  })
+  it("nicht während einer Aufnahme, und eine beginnende Aufnahme beendet es, ohne sie anzuhalten", async () => {
+    useRecorder.setState({ state: "recording" }); await listen("a"); expect([player.layer, useEditNotice.getState().hint]).toEqual([null, "proposal_busy"])
+    useRecorder.setState({ state: "off" }); await listen("a"); expect(player.layer).not.toBeNull()
+    useRecorder.setState({ state: "waiting" }); expect([player.layer, player.stops]).toEqual([null, 0])
+  })
+  it("lädt er noch und der Song wechselt, spielt nichts los", async () => {
+    let los = () => {}
+    server.hold = new Promise((r) => { los = r }); const warten = listen("a")
+    useStudio.setState({ song: lied("zwei") }); los(); await warten
+    expect([player.layer, useListen.getState().id, usePlayer.getState().state]).toEqual([null, null, "stopped"])
+  })
+})
